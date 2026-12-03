@@ -286,7 +286,7 @@ Reduced-motion:  motion-safe: prefix on all transitions
 
 ## Accessible Screen Patterns
 
-Use these shared patterns across floor and office screens. They borrow the practical organization of the ProcureGuard reference while keeping Dyna-Serv's own tokens, typography, surfaces, and floor-first workflows.
+Use these shared patterns across floor and office screens. The guide is organized for quick reference while keeping Dyna-Serv's own tokens, typography, surfaces, and floor-first workflows.
 
 ### Buttons and choices
 
