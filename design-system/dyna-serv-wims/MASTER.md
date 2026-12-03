@@ -284,19 +284,48 @@ Reduced-motion:  motion-safe: prefix on all transitions
 
 ---
 
-## Accessibility Checklist (pre-delivery)
+## Accessible Screen Patterns
 
-- [ ] All interactive elements have visible focus rings (`focus:ring-2 focus:ring-brand-navy` or `focus:ring-white` on dark)
-- [ ] No color-only status signals — always paired with icon or text label
-- [ ] Floor text: nothing below 16px
-- [ ] Touch targets: floor CTAs 64×64px (`h-16`), office 44×44px (`h-11`)
-- [ ] Scanner input: `autoFocus` + `inputMode` set correctly
-- [ ] `motion-safe:` prefix on all transitions
-- [ ] `aria-label` on all icon-only buttons
-- [ ] Contrast checked against the table above
-- [ ] No horizontal scroll at 375px (floor) or 1280px (office)
-- [ ] Tablet fallback tested at 768px for floor screens viewed on larger devices
+Use these shared patterns across floor and office screens. The guide is organized for quick reference while keeping Dyna-Serv's own tokens, typography, surfaces, and floor-first workflows.
 
+### Buttons and choices
+
+- Keep one primary action visually prominent per view. Label actions with a verb and object, such as **Confirm receipt** or **Save organization**.
+- Use segmented controls for two or three views of the same content, switches for settings that apply immediately, and removable chips for active filters.
+- Icon-only buttons need an accessible name. If an icon sits beside visible button text, mark the icon decorative so it is not announced twice.
+- Keyboard users must be able to reach and operate every control; never make hover the only way to reveal an action.
+
+### Fields and validation
+
+- Give each field a visible label. Placeholders may show an example, but do not replace labels.
+- Programmatically associate helper text and errors with their fields. Keep errors next to the affected control and provide a linked summary when a form has multiple errors.
+- Do not signal invalid, selected, or disabled states through color alone.
+
+### Figures and terminology
+
+- Pair important numbers with what they count, the unit, and the relevant period or denominator when applicable.
+- Explain unfamiliar operational and billing terms in plain language. Help controls must be keyboard operable and expose their expanded/collapsed state.
+
+### Loading, feedback, empty, and error states
+
+- Announce routine updates in a polite live region. Reserve assertive announcements for urgent, time-critical errors. Toasts must not steal keyboard focus.
+- Keep loading layouts stable and label what is loading. Never use animation as the only progress signal.
+- Empty states explain what is empty and offer the most likely next step.
+- Errors state what happened, why it happened when known, and the next recovery action. Physical-operation success appears only after server confirmation.
+
+### Accessibility checklist
+
+- [ ] Skip-to-content link appears before navigation and becomes visible on keyboard focus.
+- [ ] Page landmarks and headings are semantic and in a logical order.
+- [ ] Interactive controls have visible keyboard focus; focus remains visible in forced-colors mode.
+- [ ] Icon-only controls have accessible names; decorative icons are hidden from assistive technology.
+- [ ] Fields have visible labels, associated help/error text, and keyboard-accessible validation.
+- [ ] Live announcements use polite or assertive priority appropriately without moving focus.
+- [ ] Status and chart information have text/labels so color is never the only signal.
+- [ ] Office controls meet the 44×44px target; floor defaults meet 56×56px and primary actions 64×64px.
+- [ ] Floor text remains at least 16px; motion respects `prefers-reduced-motion`.
+- [ ] Key figures have labels, units, and time period or denominator when relevant.
+- [ ] Verify contrast and reflow at 375px, 430px, 768px, and 1280px for the applicable surface.
 ---
 
 ## Navigation Design
