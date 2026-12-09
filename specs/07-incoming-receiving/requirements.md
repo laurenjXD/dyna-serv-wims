@@ -266,3 +266,14 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Evaluate expiry at receipt commit; block-policy expired cartons go to Inspection, while permissive-policy Storage acceptance requires recorded acknowledgement and reason.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Receiving lot groups amendment (2026-12-09) — Pending Reapproval
+
+Draft source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` (D1–D3, R-LG-1 to R-LG-9, R-LG-15).
+
+- **Expected lines (R1, line fields):** `lot_number` SHALL NOT be required or stored at WRR creation or edit (R-LG-1). This supersedes the line-field requirement that listed `lot_number` as required.
+- **Lot groups at receiving:** each lot group (cartons on one WRR line sharing one lot number, one location, and one destination) SHALL carry exactly one lot number before commit (R-LG-2). A line MAY have several lot groups (R-LG-3). The same lot number MAY repeat across lines and WRRs (R-LG-4).
+- **Commit:** each lot group SHALL create one lot segment, available for Storage and quarantined for Inspection (R-LG-5). Missing cartons create no lot (carried over from the 2026-11-04 carton destination amendment).
+- **Validation:** lot numbers SHALL be trimmed, non-empty, at most 100 characters, and SHALL NOT repeat within the same line, location, and destination (R-LG-6). Lot groups for a line SHALL reconcile to its received quantity, with any shortage or overage shown before commit (R-LG-7).
+- **Supplier lot (Organization Portal, `22`):** `supplier_lot_number` remains informational and SHALL NOT drive stock or lots (R-LG-9).
+- **Open question carried from the draft:** whether an Inspection lot group opens one inspection case per group or per line (draft §9 item 2). Not decided.

@@ -124,3 +124,13 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Expose Block release / Allow with acknowledgement as an explicit item policy independent of perishability, including audited changes and conservative legacy defaults.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Customisable location enrollment amendment (2026-12-09) — Pending Reapproval
+
+Draft source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md`.
+
+- **R3 (Location enrollment) SHALL change** for `storage` locations: rack, level, and position limits are retired. Label is free text, unique case-insensitively, 1–100 characters after trimming (R-LG-10, R-LG-11).
+- **Capacity edits:** `max_cbm_capacity` SHALL be editable after creation, positive, and SHALL not fall below occupied CBM (R-LG-12).
+- **Bulk generator:** SHALL produce labels from a user-defined naming template, show a preview table before commit, and report duplicate and invalid rows per row. Only valid rows commit (R-LG-13).
+- **Pick order:** SHALL be edited through `pick_sequence` (R-LG-15).
+- **Item enrollment is unchanged** by this amendment.

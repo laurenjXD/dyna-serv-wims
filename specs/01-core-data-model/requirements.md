@@ -219,3 +219,14 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Own item expiry policy/version, durable acknowledgement storage, a shared date/policy eligibility contract, read-model quantities, and migration/backfill design.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Receiving lot groups and customisable location amendment (2026-12-09) — Pending Reapproval
+
+Draft source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` (decisions D1–D5, requirements R-LG-10 to R-LG-15). Not implementable until Product Owner approval and the second sign-off are recorded in this file's `tasks.md`.
+
+- `locations.label` SHALL be user-editable free text, unique per warehouse case-insensitively (R-LG-10). The `Rack+Level-Position` derivation and the rack/level/position limits are retired (R-LG-11). `rack`, `level`, and `position` MAY remain as optional filter tags.
+- The `locations_zone_fields_valid` check SHALL require a non-empty label and positive `max_cbm_capacity` for `storage` rows, and NULL label and capacity for `rcv` and `hold` rows (R-LG-14).
+- `locations.pick_sequence` (integer, nullable, backfilled from the current label order) SHALL define location pick order. Allocation SHALL order by `pick_sequence`, then label, then location ID (R-LG-15).
+- `max_cbm_capacity` edits SHALL require a positive value not below current occupied CBM (R-LG-12).
+- `wrr_items.lot_number` SHALL become nullable. Lot numbers SHALL be captured per lot group at receiving through a new `receiving_lot_groups` table (wrr_item, location, lot number, carton count, destination), which SHALL be the source for lots created at commit (R-LG-1 to R-LG-5, R-LG-8).
+- `lots.lot_number` remains NOT NULL and is not unique; lot identity remains `lots.lot_id` (R-LG-4, R-LG-8).
