@@ -184,6 +184,8 @@ Testing: Full matrix below.
 - [x] Allocated-to-picked queue amendment approval — Second approver: Granted in conversation, 2026-08-25
 - [x] End-customer recipient snapshot amendment approval — Product owner: Granted in conversation, 2026-10-22
 - [x] End-customer recipient snapshot amendment approval — Second approver: System standing approval, 2026-10-22
+- [x] Assigned-carton approval and one-scan-per-line dispatch amendment — Product owner: Explicit approval in conversation, 2026-11-04
+- [x] Assigned-carton approval and one-scan-per-line dispatch amendment — Second approver: System standing approval after design reconciliation, 2026-11-04
 
 ## Material expiry policy amendment (2026-11-04)
 

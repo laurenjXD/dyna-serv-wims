@@ -896,13 +896,16 @@ assigned by an active Stage 1 outbound commitment but not yet scanned at
 Dispatch. The row's `pick_list_item_id` is required for `reserved`, `selected`,
 and `dispatched` states; it is null for `available` and `quarantined`.
 
-`reserved` means committed, not physically scanned. A unique carton QR scan
-transitions only that assigned row from `reserved` to `selected`. Final
-dispatch transitions accepted rows to `dispatched`. Commitment expiry/release
-may return unscanned `reserved` rows to `available`; scanned `selected` rows
-require the owning workflow's explicit recovery decision and cannot be
-silently treated as available. These states do not create a second quantity
-authority: `lot_location_balances` remains authoritative for aggregate stock.
+`reserved` means committed, not physically scanned. One unique carton QR from
+a line's exact reserved set confirms that line as an operator attestation and
+transitions the entire assigned set from `reserved` to `selected`. The system
+records which representative carton QR was scanned; `selected` does not claim
+that each assigned carton was scanned individually. Final dispatch transitions
+the full accepted sets to `dispatched`. Commitment expiry/release may return
+unconfirmed `reserved` rows to `available`; line-confirmed `selected` rows
+require the owning workflow's explicit recovery decision and cannot be silently
+treated as available. These states do not create a second quantity authority:
+`lot_location_balances` remains authoritative for aggregate stock.
 
 The database check constraint and RLS permit only the owning `pick_list`
 commitment/dispatch commands to perform these state transitions. The 2026-11-04

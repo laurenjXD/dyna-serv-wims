@@ -154,7 +154,7 @@ Testing: Full applicable matrix below.
 - [ ] FEFO/FIFO selection, available-lot eligibility, dispersed-location allocation, and commitment accounting.
 - [ ] Override-required detection and approval-state validation.
 - [ ] Commitment/release/dispatch state transitions and idempotency result handling.
-- [ ] Scan matching and rejection classifications, including one matching carton/item/lot QR confirming exactly one jackwrapped committed location line, and rejection of repeat scans after that line is complete.
+- [ ] Scan matching and rejection classifications, including one assigned-carton QR confirming exactly one committed line, and rejection of unassigned, cross-line, and duplicate scans.
 - [ ] Pricing/document contract validation without pricing calculation leakage.
 
 ### Integration tests
@@ -178,20 +178,24 @@ Testing: Full applicable matrix below.
 - [ ] Verify Stage 1 pick list/reservation without on-hand decrement.
 - [ ] Simulate dispatch-only floor scans and verify wrong/duplicate/over/under/stale handling.
 - [ ] Verify the pick view has no barcode/QR scan control, then proceeds directly to dispatch with no pre-dispatch inspection route, state, or block.
-- [ ] Generate pick lists as `allocated`; show them only in To Pick with View / PDF and Mark as Picked. Verify Mark as Picked is authorized, idempotent, does not alter stock/reservations, and moves exactly one list into To Dispatch, where Dispatch becomes available.
-- [ ] Verify one matching carton, item, or lot QR confirms the full committed quantity for its item/lot/location line; split locations require separate scans, and wrong/duplicate/over/under/stale scans are rejected.
+- [ ] Generate pick lists as `allocated`; show them only in To Pick with View / PDF and Review & Approve. Verify approval is authorized, idempotent, does not alter stock/reservations, and moves exactly one list into To Dispatch before the warehouseman starts picking.
+- [ ] Verify one QR from the line's preassigned carton set confirms that line exactly once; split lot/location lines require separate scans, and wrong, unassigned, cross-line, duplicate, stale, or already-dispatched scans are rejected.
 - [ ] Verify final dispatch produces one decrement, one pick transaction, released reservation, and acknowledgement-receipt availability.
 - [ ] Verify Stage 1 reserves exactly one existing carton row per committed box for the exact line/item/lot/location; insufficient carton rows abort the entire commitment.
-- [ ] Verify Dispatch accepts each assigned carton QR once, changes only that carton to selected, and never marks unscanned cartons selected from an item/lot or representative QR.
-- [ ] Verify per-line and whole-list scan counts, final dispatch gating, and immutable carton history for every dispatched carton.
+- [ ] Verify one assigned-carton QR changes the exact preassigned set for its line from reserved to line-confirmed/selected; it does not select cartons from another line or assign unreserved cartons.
+- [ ] Verify line-level and whole-list confirmation counts, final dispatch gating, and immutable carton history for every dispatched carton without describing the set as individually scanned.
 - [ ] Verify expiry/release restores reserved cartons without releasing scanned or unrelated cartons; test concurrency and idempotent retries in real Postgres.
 - [ ] Verify document failure/retry does not reverse inventory.
 - [ ] Verify offline observations, reconnect replay, rejection/conflict, and Tier 2 blocking.
 - [ ] Verify floor 375/430px and office 768/1280px layouts, focus, contrast, touch targets, no-hover feedback, and reduced motion.
 
-## Approved amendment — reserve and verify exact cartons (2026-11-04)
+## Approved amendment — reserve cartons and confirm one line per dispatch scan (2026-11-04)
 
-- [x] Product Owner approval: Lauren, 2026-11-04 (explicit approval to proceed and selection of verifiable per-carton scans in Dispatch).
+- [x] Reserve exactly one existing carton identity per committed box at Stage 1, constrained to the exact line/item/lot/location; fail closed on insufficient identities.
+- [x] Keep To Pick non-scanning. Require an authorized review/approval before the warehouseman picks from the assigned locations.
+- [x] Accept one QR scan per line in Dispatch, using a carton QR already assigned to that line; the scan attests to the complete preassigned carton set. Do not scan each carton individually.
+- [x] Dispatch the exact reserved set atomically after every line has one accepted confirmation; update aggregate stock, commitment, pick transaction, and carton history once.
+- [x] Product Owner approval: Lauren, 2026-11-04 (explicit approval of one assigned-carton QR scan per line in Dispatch).
 - [x] Second approval: System standing approval convention, 2026-11-04.
 
 ### Manual QA
@@ -246,7 +250,7 @@ Sign-off: Engineering — approved 2026-10-22.
 
 ## Approved amendment — jackwrapped line dispatch scan (2026-11-03)
 
-- [x] One matching carton/item/lot QR identifies and confirms the full committed box quantity for its matching item/lot/location line, following receiving's batch confirmation behavior.
+- [x] One QR from a line's preassigned carton set identifies and confirms that line's full committed carton set by operator attestation.
 - [x] A split lot retains a separate confirmation scan for each committed location line; one scan cannot confirm unrelated lines.
 - [x] The server assigns exactly the committed number of internal inventory-unit rows, rejects completed-line duplicates, and retains the existing final dispatch command as the inventory-decrement boundary.
 - [x] Product Owner sign-off: Lauren, 2026-11-03 (explicit direction in conversation).

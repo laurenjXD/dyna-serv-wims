@@ -1,6 +1,6 @@
-# Carton-Level Pick Reservation and Dispatch Confirmation
+# Carton Reservation and Line-Level Dispatch Confirmation
 
-Status: Proposed implementation plan — specification amendment and required sign-offs precede code changes
+Status: Approved implementation plan — specification amendment approved; runtime implementation in progress
 Date: 2026-11-04
 Owner: Product Owner / implementation team
 
@@ -9,19 +9,19 @@ Owner: Product Owner / implementation team
 Keep the floor workflow light while preserving the identity of the cartons assigned to an outbound pick:
 
 1. When a pick list is committed, assign existing `inventory_units` carton identities to each committed pick-list line, in the already-approved FIFO/FEFO order and within its exact lot/location allocation.
-2. Keep the **To Pick** review/checklist screen non-scanning. Retain its current approval/advance action.
-3. In **To Dispatch**, require one scan of every preassigned carton QR, exactly once. Each scanned carton must belong to that exact pick-list line. A line is complete only when every assigned carton is scanned.
-4. Final dispatch remains the sole inventory decrement boundary. It dispatches the preassigned carton records and aggregate quantities atomically.
+2. Keep **To Pick** non-scanning. An authorized reviewer approves the committed list and carton assignments before the warehouseman starts picking from the listed locations.
+3. In **To Dispatch**, require one scan of an already-assigned carton QR per pick-list line. That scan identifies and confirms the line's full preassigned carton set as an operator attestation; it does not mean every carton was scanned.
+4. Final dispatch remains the sole inventory decrement boundary. It dispatches the preassigned carton records and aggregate quantities atomically after every line has one accepted confirmation.
 
-This is carton-level verification at the dispatch/pick handoff. Staff scan each carton once in Dispatch; there is no second line-level scan and no scan at the To Pick approval screen.
+Staff do not scan during To Pick and do not scan every carton. Each line receives one Dispatch scan; a split lot/location has a separate line and therefore its own scan.
 
 ## Current state and gap
 
 - `inventory_units` already stores one durable row and unique QR identity per physical carton, including lot, location, status, and optional `pick_list_item_id` association.
 - Inventory QR lookup resolves carton IDs to the corresponding carton, item, lot, location, and status.
-- Stage 1 currently commits aggregate `inventory_commitment_lines` and `pick_list_items`; it does not reserve a specific set of carton rows.
-- Current dispatch scan may identify an exact carton, but the action can assign the remaining boxes for that line server-side. This does not mean those additional physical carton labels were scanned.
-- The approved `08` contract currently describes line-level dispatch scan evidence and server-side unit assignment. This proposal changes the assignment timing and lifecycle, so `08` requirements/design/tasks need a signed amendment before implementation.
+- Stage 1 now reserves exactly the required existing carton rows for each committed item/lot/location line, in the same transaction as the aggregate commitment. The reservation work is present in the current implementation branch; runtime verification remains tracked separately.
+- Dispatch now requires a QR from that line's reserved set and changes the exact set to line-confirmed/selected. It does not accept a shared item/lot QR or assign additional cartons during scanning.
+- `08` distinguishes the earlier FIFO/FEFO override approval during manual creation from non-scanning To Pick approval after commitment and before physical picking.
 
 ## User workflow
 
@@ -34,22 +34,22 @@ This is carton-level verification at the dispatch/pick handoff. Staff scan each 
 
 ### 2. To Pick checklist (no QR scanning)
 
-- Keep the current non-scan To Pick checklist and **Mark as Picked** action.
+- Keep To Pick non-scanning. The authorized reviewer uses **Review & Approve** on the committed pick list before the warehouseman starts physical picking.
 - Show each line's item, lot, location, box quantity, and assigned-carton count. Provide a manifest/detail view where authorized users can inspect the assigned carton IDs.
-- Marking the list as picked records the operator's line/list confirmation only. It does not change assigned cartons to dispatched, decrement stock, or insert an inventory transaction.
+- Approval moves the committed list to Dispatch; it does not claim that cartons have been physically scanned, decrement stock, or insert an inventory transaction. The warehouseman then picks the assigned cartons from each line's listed location.
 - If assigned cartons cannot be found, damaged, or substituted, do not edit the server assignment locally. Route the list to an approved exception/reallocation workflow; until that exists, block dispatch and give the operator the defined supervisor path.
 
-### 3. To Dispatch (one scan per assigned carton)
+### 3. To Dispatch (one scan per line)
 
 - Present one dispatch task per committed pick-list line (the line is already one exact item/lot/location allocation).
-- Accept a unique registered carton QR only when it belongs to the current pick list and exact line. Reject unassigned, duplicate, already dispatched, wrong-lot, and wrong-location carton scans.
-- Persist each carton scan as server-authoritative evidence. A line becomes complete only when its assigned carton count has been scanned; scanning one carton never confirms the rest of the line.
-- Show progress at both levels: scanned/required cartons per line and overall pick-list totals. A split lot/location retains a separate assigned carton set for each line.
-- After every assigned carton is scanned, enable **Confirm Dispatch**. Reuse the accepted evidence; do not require another line QR scan.
+- Accept one unique registered carton QR only when it belongs to the current pick list and exact line. Reject unassigned, duplicate, already dispatched, wrong-lot, and wrong-location carton scans.
+- Persist one server-authoritative line confirmation with the scanned representative carton identity. The confirmation attests that the whole preassigned line set was gathered; it does not claim that each carton was independently scanned.
+- Show confirmed/required lines and assigned carton counts, not scanned/required carton counts. A split lot/location retains a separate assigned carton set and one scan per line.
+- After every line has one accepted scan, enable **Confirm Dispatch**. Reuse the accepted line evidence; do not require another line QR scan.
 
 ### 4. Atomic final dispatch
 
-In one authoritative transaction, revalidate actor/scope, list state, commitment, scan evidence, line-to-carton assignments, carton statuses, exact carton count, lot/location balances, and document/pricing prerequisites. Then:
+In one authoritative transaction, revalidate actor/scope, list state, commitment, one scan per line, line-to-carton assignments, carton statuses, exact carton count, lot/location balances, and document/pricing prerequisites. Then:
 
 - decrement each affected `lot_location_balances` row and release its committed quantity;
 - transition the matching commitment lines/header and pick list exactly once;
@@ -85,18 +85,18 @@ The database must enforce that one carton cannot be reserved by two active commi
 ## UI behavior and feedback
 
 - Reuse the existing floor design system and mobile-first rules: full-width 64px primary action, touch-sized controls, no shell navigation in active task flow, visible focus, and status that does not rely on color alone.
-- To Pick has a clear checklist, assigned-carton count/manifest, and one primary **Mark as Picked** action; no scanner field or camera CTA appears there.
-- To Dispatch has a scanner-ready task list with carton and line progress, such as “7 of 12 cartons scanned; 2 of 3 lines complete,” and a final **Confirm Dispatch** action only when every assigned carton is scanned.
+- To Pick has a clear checklist, assigned-carton count/manifest, and one primary **Review & Approve** action; no scanner field or camera CTA appears there.
+- To Dispatch has a scanner-ready task list with line progress and assigned-carton counts, such as “2 of 3 lines confirmed; 12 cartons assigned,” and a final **Confirm Dispatch** action only when every line has one accepted scan.
 - Wrong, unassigned, duplicate, already-dispatched, stale, and unavailable carton scans preserve context and give a concrete next action using `specs/00-steering/error-message-writing-guide.md`.
-- Report carton scan progress accurately. A line is ready only when every carton assigned to it has an accepted scan.
+- Report line confirmation accurately. A line is ready after one accepted assigned-carton QR scan; never describe its other assigned cartons as scanned.
 
 ## Implementation phases
 
-### Phase 0 — Amend and approve contracts (no app code)
+### Phase 0 — Amend and approve contracts (complete before implementation)
 
-1. Amend `specs/08-outgoing-withdrawal-and-two-stage-commitment/requirements.md` with the Stage 1 carton assignment, non-scan To Pick checklist, one assigned-carton QR scan per carton at dispatch, and atomic carton lifecycle.
+1. Amend `specs/08-outgoing-withdrawal-and-two-stage-commitment/requirements.md` with Stage 1 carton assignment, non-scan To Pick approval, one assigned-carton QR scan per line at dispatch, and atomic carton lifecycle.
 2. Amend `08/design.md` with transaction ordering, carton eligibility, state transitions, release/expiry, RLS, idempotency, UI behavior, and document/audit linkage.
-3. Amend `08/tasks.md` with ordered schema, server, UI, migration-readiness, exception, documentation, and verification tasks. Preserve the existing approval gate and fill both sign-offs for this amendment before code work.
+3. Amend `08/tasks.md` with ordered schema, server, UI, migration-readiness, exception, documentation, and verification tasks. Product Owner and standing second-approver sign-offs are recorded before code work.
 4. Review `01-core-data-model` impact: carton reservation status/constraints, assignment relation choice, history linkage, and migration/backfill contract. Any 01 amendment receives its own required verification and sign-offs.
 5. Confirm whether 03's offline scan-observation contract changes. Final dispatch remains online-only; no queued client observation may count as accepted dispatch evidence without 03's approved contract.
 6. Reconcile `18-barcode-integration` and user manual wording with the exact scan semantics.
@@ -118,15 +118,15 @@ The database must enforce that one carton cannot be reserved by two active commi
 
 ### Phase 3 — Non-scan To Pick experience
 
-1. Keep the current checkbox/task checklist and **Mark as Picked** command; remove/avoid scanner entry on this route.
+1. Keep To Pick non-scanning and retain the authorized **Review & Approve** action; remove/avoid scanner entry on this route.
 2. Display assigned carton count and authorized manifest details so the picker knows which physical identities were allocated.
 3. Preserve the no-decrement/no-reassignment boundary at this step. Keep expiry and exception states explicit.
 
 ### Phase 4 — Dispatch scan and carton lifecycle
 
 1. Change `selectPickUnit` so a carton QR can only match a carton already reserved to that exact pick-list line. It must not select extra unscanned cartons to fill the line.
-2. Persist one scan-evidence state per carton, idempotently. Reject duplicate carton scans without mutating another carton.
-3. Require exactly one scan per assigned carton and retain the existing final dispatch CTA. Do not require an extra line-level scan.
+2. Persist one line-confirmation state for the exact preassigned carton set, idempotently. Reject duplicate line scans without mutating another line.
+3. Require exactly one scan per committed line and retain the existing final dispatch CTA. Do not require scans for every assigned carton or an extra line-level scan.
 4. Update `dispatchPickList` to dispatch the exact preassigned carton set and aggregate commitment atomically, update carton statuses/history, write linked inventory transaction(s), and preserve document handoff behavior.
 5. Ensure offline replay, if enabled, revalidates the bound pick-list line/carton assignment server-side and cannot replay a stale or cross-line scan.
 
@@ -145,7 +145,7 @@ The database must enforce that one carton cannot be reserved by two active commi
 - Exact carton count equals `number_of_boxes`; wrong item/lot/location, ineligible/pending carton, duplicate assignment, insufficient carton rows, and provisional item gate fail closed.
 - Stage 1 retry is idempotent and creates no duplicate assignment; multi-line failure reserves nothing.
 - To Pick remains non-scan; checklist state does not alter inventory or carton identity.
-- Dispatch accepts each assigned carton QR once; wrong/unassigned QR, duplicate carton scan, scan against another line, stale status, and wrong list status fail without mutation.
+- Dispatch accepts one assigned-carton QR per line; wrong/unassigned QR, duplicate line scan, scan against another line, stale status, and wrong list status fail without mutation.
 - Final dispatch transitions exactly the assigned carton set, decrements aggregate stock once, writes correct `pick_list_id` linkage, and returns the same result on retry.
 - Expiry/release clears every assignment and restores aggregate reservation once; no assigned carton is stranded or double-freed.
 
@@ -154,7 +154,7 @@ The database must enforce that one carton cannot be reserved by two active commi
 - Apply the full migration sequence to disposable real Postgres; test constraints, lock ordering, assignment uniqueness, and rollback.
 - Run concurrent commitments against the same lot/location/carton set; one command may reserve a given carton only once.
 - Verify RLS for allowed and denied user/party/flow scopes on assignment rows and carton history.
-- Verify concurrent duplicate dispatch attempts produce one immutable inventory result and one carton-history transition per assigned carton.
+- Verify concurrent duplicate line scans and dispatch attempts produce one confirmation per line, one immutable inventory result, and one carton-history transition per dispatched carton.
 - Verify expiry, stale-page dispatch, failed document generation after dispatch, and idempotent retry preserve truthful state.
 - Audit representative migration-origin and receiving-origin carton rows against aggregate balance and SPQ.
 
@@ -162,20 +162,20 @@ The database must enforce that one carton cannot be reserved by two active commi
 
 - At 375px and 430px portrait, confirm To Pick checklist and dispatch scanner are usable with gloves/handheld touch targets and a single primary action per active screen.
 - Verify keyboard/focus and screen-reader status for checklist progress, scan success/failure, loading, offline block, and final dispatch readiness.
-- Simulate assigned and unassigned carton QR values; confirm exactly one line becomes confirmed for one valid scan.
+- Simulate assigned, unassigned, and cross-line carton QR values; confirm exactly one line becomes confirmed for one valid assigned-carton scan.
 - Confirm final CTA is disabled until every line has accepted evidence and reuses that evidence without another scan.
-- Confirm dispatch readiness stays blocked until every carton assigned to every line has an accepted scan.
+- Confirm one valid scan confirms one line's complete preassigned carton set; no additional carton scan is required.
 
 ## Acceptance criteria
 
 - Each committed `pick_list_item` has exactly `number_of_boxes` existing, unique carton identities reserved from its exact item/lot/location.
 - No pick-list draft or pending alternate-pallet request reserves cartons.
-- To Pick remains non-scanning and retains the checklist/Mark as Picked action.
-- Dispatch requires one accepted QR scan per assigned carton and no extra line scan.
-- One carton scan cannot confirm another carton, line, source location, pick list, or unassigned carton.
+- To Pick remains non-scanning and retains the review/approval action.
+- Dispatch requires one accepted QR scan per committed line and no per-carton scan loop or extra line scan.
+- One assigned-carton QR confirms only its own line and cannot confirm another line, source location, pick list, or unassigned carton.
 - Final dispatch updates aggregate balance and every exact assigned carton in one idempotent authoritative transaction.
 - Carton lookup/history can trace dispatched carton → pick-list line → pick list → inventory transaction/document where access permits.
-- The system records evidence for each carton; it does not claim a line is complete until all assigned cartons are scanned.
+- The system records the representative scanned carton and line-level attestation; it never claims every assigned carton was scanned.
 - User manual, approved specs, migration records, and implementation agree on behavior.
 
 ## Dependencies and constraints
@@ -185,6 +185,6 @@ The database must enforce that one carton cannot be reserved by two active commi
 - Follow `specs/00-steering/ui-ux-design-plan.md`, `specs/00-steering/error-message-writing-guide.md`, and the `/ui-ux-pro-max` skill for floor accessibility, touch, focus, and state feedback.
 - Do not add a `warehouse_id`, duplicate quantity ledger, new carton QR identity, or second dispatch transaction boundary.
 
-## Open decision to resolve in Phase 0
+## Approved scan decision
 
-The approved direction is the verifiable option: scan every assigned carton once in Dispatch and do not add a redundant per-line scan. This records evidence for every physical carton rather than treating one representative scan as proof of a bundle.
+The approved direction is one Dispatch scan per line using a carton QR already assigned to that line. This records line-level operator attestation for its reserved carton set; it does not provide independent scan evidence for every physical carton.

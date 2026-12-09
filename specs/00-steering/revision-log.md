@@ -1,5 +1,21 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## Specification cleanup — stock-count handoff, stale plans, and mockup labels (2026-12-03)
+
+Audited standalone specification artifacts against the current runtime and
+steering decisions. The Stock Count & Reconciliation feature is implemented
+in the repository, so its future-tense implementation plan was removed. Its
+approved requirements/design/tasks were retained, the stale
+`25-stock-intake-and-scanning` folder name was replaced with the unique
+`26-stock-count-and-reconciliation` identifier, and the current delivery map
+now records runtime presence separately from outstanding automated/browser
+verification. The runtime presence was checked in source; no tests were run.
+
+The `05` mockup and old implementation kickoff remain available for history
+but are explicitly marked superseded. No approved feature contract was
+deleted. See `stale-reference-audit.md` for the remaining stale/conflicting
+spec references.
+
 ## Product Owner direction: item-level material expiry policy (2026-11-04)
 
 The Product Owner accepted an explicit per-item choice between **Block release** and **Allow with acknowledgement** for stock past its recorded expiry date. Non-perishability alone never grants permission. Permissive release requires a visible lot/date/days-past warning, an explicit acknowledgement and reason at pick-list generation, and current validation/acknowledgement at dispatch. Quality holds, quarantine, rejection, authorization, and FIFO/FEFO override rules remain independent controls.

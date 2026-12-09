@@ -77,7 +77,7 @@ The pick list snapshot includes operational identity and instructions required b
 
 One snapshot may contain multiple item-code lines and, where stock is distributed, multiple source lot/location rows for an item. It carries one destination Organization and Inventory Model from the committed parent `pick_list`. The PDF table renders every committed row in the same order as the authoritative snapshot; it does not render or depend on the editable pre-commit draft.
 
-Once generated, the PDF is the physical picking instruction and the parent pick list remains `allocated`. The **To Pick** queue links to **View / PDF** and **Mark as Picked**. The user’s explicit Picked confirmation moves the document to **To Dispatch**, where the explicit **Dispatch** action becomes available; operational QR scanning occurs only at the direct Dispatch route.
+Once generated, the PDF is the physical picking instruction and the parent pick list remains `allocated`. The **To Pick** queue links to **View / PDF** and **Review & Approve**. An authorized reviewer inspects the committed lines, locations, quantities, and assigned carton IDs, then approves before physical picking starts. This approval advances the list to **To Dispatch** without a scan or a claim that cartons have already been physically picked. The warehouseman then gathers the assigned cartons from their listed locations. At Dispatch, one QR from the preassigned carton set confirms each complete pick-list line; scanning every carton is not required. A line split by lot or location is a separate line and requires its own scan. Final dispatch remains the explicit atomic inventory transaction.
 
 ### 4.2 Acknowledgement receipt snapshot
 

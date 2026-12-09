@@ -63,6 +63,7 @@ The delivery flow remains **Requirements → Design → Tasks → Approval → I
 | 3.8 | Cross-module inventory integration testing | `testing.md` | **Process Approved** | Not Started |
 | 3.9 | Milestone 3 inventory control review and launch | Sign-off gate | **Not Started** | Not Started |
 | 3.10 | Warehouse map visualization | `25-warehouse-map-visualization` | **Approved** (2026-10-21) | Ready for Dev |
+| 3.11 | Physical stock count and reconciliation | `26-stock-count-and-reconciliation` | **Approved** (2026-10-27) | Runtime present (migration `0068`, cycle-count server actions, queries, and Master Inventory tab); feature-specific automated/browser verification remains open in `tasks.md` |
 
 ---
 

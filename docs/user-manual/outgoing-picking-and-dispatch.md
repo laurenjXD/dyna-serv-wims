@@ -1,6 +1,6 @@
 # Physical picking and dispatch ? detailed operating procedure
 
-**Last reconciled:** 2026-11-03  
+**Last reconciled:** 2026-11-04  
 **Audience:** Authorized floor staff, dispatch users, supervisors, and administrators  
 **Evidence:** Reviewed implementation and approved workflows; grants and deployment determine available actions.
 
@@ -12,62 +12,62 @@ A Pick List is a committed release plan. Goods still have to be pulled, reviewed
 
 | Checkpoint | Operator's work | Inventory consequence |
 |---|---|---|
-| Allocated list | Review and pull the committed boxes | Availability already reserved; on hand unchanged |
-| Approval/pick completion | Authorized reviewer selects **Approve Pick List for Dispatch** | List enters the application's picked/scan-ready state; no final decrement |
-| Line verification | Identify each committed location line using one matching QR | Confirms that line's full committed box quantity |
+| Allocated list | Authorized reviewer checks the committed lines, carton assignments, quantities, and locations | Availability already reserved; on hand unchanged |
+| Approval | Reviewer selects **Approve & Move to Dispatch** before warehouse picking starts | List advances to Dispatch; no scan, decrement, or reservation change |
+| Physical picking | Warehouseman gathers the assigned cartons from each listed location | No inventory change |
+| Line confirmation | Scan one QR from each line's preassigned carton set | Attests that the line's full assigned carton set was gathered; no per-carton verification |
 | Final dispatch | Explicitly confirm the handoff online | Revalidates, decrements on hand, releases the executed reservation, records outgoing transaction |
 
-The current `/pick-lists/[pickListId]/pick` route redirects to `/pick-lists/[pickListId]/dispatch`. There is not a separate barcode-picking application at the old URL. Physical picking remains a real warehouse task even though the software checkpoints share a route.
+The `/pick-lists/[pickListId]/pick` route is the non-scanning review and approval gate. Approval moves the list to Dispatch; the warehouseman then picks from the listed locations and confirms each line with one assigned-carton QR scan.
 
 ## 2. Prepare and physically pull the goods
 
 1. Open **Master Inventory ? Pick Lists** and locate the allocated Pick List by number.
-2. Use its **PDF**/**View PDF** control and compare Organization, Inventory Model, recipient, item, lot, location, boxes, and derived units against the release instruction.
-3. Pull the committed goods from their exact listed locations. Compare lot and packaging, not merely a similar item description.
-4. Keep groups identifiable when a material/lot is split across locations. They remain separate committed location lines.
-5. Count the actual boxes and set mismatches aside for review before the handoff.
-6. Select **Pick & Dispatch** to open `/pick-lists/[pickListId]/dispatch`.
+2. Open **Review & Approve** and compare the Organization, Inventory Model, recipient, item, lot, location, box quantity, and assigned carton IDs.
+3. Approve the committed list before physical picking begins. The warehouseman should not pick from an unapproved list.
+4. After approval, use the listed location and carton manifest to gather the assigned cartons. Compare the lot and packaging, not merely a similar item description.
+5. Keep each line's cartons together when a lot is split across locations; each location has a separate assigned carton set.
+6. Count the actual cartons. Set mismatches aside and use the approved shortage/exception path; do not substitute another lot or location.
 
 Do not substitute another lot/location because the recommended goods are difficult to reach. Use the supported shortage/exception path. The physical release must agree with the commitment and any approved source exception.
 
 ## 3. Complete the actual allocated-list approval gate
 
-While the list is **allocated**, the dispatch page explains that a **Supervisor or Administrator** must review/approve before dispatch scanning begins. Line items are locked after reservation.
+While the list is **allocated**, an authorized reviewer must approve it before the warehouseman starts picking. Line items and carton assignments are locked after reservation.
 
-1. The authorized reviewer opens the Pick List and compares the committed plan with the physical picking result.
-2. When correct, that reviewer selects **Approve Pick List for Dispatch**.
-3. Verify **Pick List Approved** and the scan-ready state.
+1. The authorized reviewer opens **Review & Approve** and compares the committed lines, assigned carton IDs, quantities, and locations.
+2. When correct, that reviewer selects **Approve & Move to Dispatch**.
+3. Verify the approval confirmation. The warehouseman can now pick from the listed locations; this action does not record physical picking or dispatch.
 4. If forbidden, stale, cancelled, or expired, return to current state and resolve the actual issue. Do not borrow another account's session.
 
-This is the current implementation's role-gated checkpoint. General permission-driven navigation does not mean every custom role can pass this specific action. It is also distinct from FIFO override approval: a source-selection exception is not proof that physical goods were dispatched.
+This is distinct from FIFO override approval. FIFO/alternate-pallet overrides are handled during manual pick-list creation before the list is committed. To Pick approval is a separate review of the committed list and assigned cartons before physical picking.
 
 ## 4. Verify each committed location line
 
-Read the active line's item, lot, location, committed boxes, and progress. Use **Scan item or lot QR (or enter carton barcode)...**, handheld input, or the provided camera control.
+After physically picking a line, read its item, lot, location, and assigned carton count. Scan **one QR from that line's preassigned carton set** using handheld input or the camera control. Do not scan each carton; item and lot QRs do not confirm the assigned carton set.
 
-The confirmed workflow is **one matching carton/item/lot QR identifies a jackwrapped committed line and confirms its remaining committed box quantity**. Repeatedly scanning one shared item label once per box is not the required procedure.
+One assigned carton QR identifies the committed line and attests that its full preassigned carton set was gathered from the listed location. This is line-level confirmation, not independent verification of every carton QR.
 
-1. Confirm the physical group really contains the committed boxes at that line's location.
-2. Scan a permitted matching label.
-3. Read the identified line and accepted quantity. The server resolves the QR; the label and committed context must agree.
-4. Verify progress reaches the required quantity for that line.
-5. Continue with each unfinished committed location line until all are complete.
+1. Confirm the picked group contains the cartons assigned to that line and came from its listed location.
+2. Scan one QR from the line's assigned carton set.
+3. Read the identified line, lot, location, and assigned carton count. The server checks the QR against the committed assignment.
+4. Verify the line changes to **Line Confirmed**. A single scan confirms one line only.
+5. Scan one assigned carton QR for each remaining line. Split lot/location lines each need their own scan.
 
-A unique carton identity resolves its own lot/location. Offline replay also checks its captured target line before mutation. A generic item QR that matches several unfinished lines follows the server's matching order. Use a precise permitted lot/carton label when necessary to distinguish groups and always read which line was accepted.
+A carton QR must belong to the exact line's preassigned set. Offline replay also checks the captured line and carton assignment before accepting the confirmation. Item/lot QRs and cartons assigned to another line are rejected.
 
-A duplicate rejection after completion means check progress and continue to an unfinished line. Do not reset the record or create another Pick List merely to accept the same label again.
+A repeated submission of the same confirmed QR is idempotent and does not add another confirmation. Use a different assigned carton QR only for a different unfinished line; do not reset the record or create another Pick List merely to repeat a scan.
 
 ## 5. Worked case: five boxes from two locations
 
 **Fictional case:** `VMI-100`, SPQ 50, is committed as two boxes from `A1-01` and three from `A1-02` for one permitted recipient.
 
-1. Pull the two boxes from the first location and the three from the second.
-2. Keep those groups identifiable: total five boxes = 250 pieces.
-3. Complete the authorized allocated-list checkpoint.
-4. Identify the first line with a matching QR; verify two boxes confirmed for that location line.
-5. Identify the second line separately; verify three boxes confirmed there.
-6. Check the completed-line summary. One accepted scan is not enough merely because both lines share an item code.
-7. Confirm final dispatch online and verify the resulting outgoing status/ledger entry.
+1. An authorized reviewer checks the two lines, their locations, and their assigned carton IDs, then approves the list.
+2. Pull the two assigned boxes from the first location and the three from the second.
+3. Keep those groups identifiable: total five boxes = 250 pieces.
+4. Scan one assigned carton QR from the first line; confirm that line is complete.
+5. Scan one assigned carton QR from the second line; confirm that line is complete.
+6. Confirm final dispatch online and verify the resulting outgoing status/ledger entry. Two lines require two scans, even though five cartons were assigned.
 
 If on hand was 500 pieces with only this list committing 250, successful dispatch leaves 250 pieces on hand and releases this executed 250-piece commitment. Other active transactions can affect real totals. A retry of the same completed dispatch must not become a second movement.
 

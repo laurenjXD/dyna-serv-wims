@@ -80,7 +80,7 @@ Pick Lists tab
   → Generate Pick List (one server command)
   → atomic reservations + one pick_list + one committed line set
   → request pick-list PDF from the immutable committed snapshot
-  → To Pick queue + confirmation + View / PDF + Mark as Picked
+  → To Pick queue + confirmation + View / PDF + Review & Approve
 ```
 
 Each row displays item code, customer item code, item description, lot number, selected location, boxes, UOM/SPQ, and source availability. The UI may show the FIFO/FEFO recommendation, but every selection is revalidated by the server. The draft can contain many item codes, but only one Organization and Inventory Model; a mixed-organization or mixed-model request is rejected before any reservation is made.
@@ -118,7 +118,7 @@ Committed reservation + pick_list(allocated)
     ▼
 picked / dispatch_ready
     │
-    └── one matching carton/item/lot QR verifies each committed location line → authoritative dispatch commit
+    └── one QR from each line's preassigned carton set confirms that line → authoritative dispatch commit
     │       ├── qty_remaining decremented on lot_location_balances
     │       ├── qty_committed released (decremented) on lot_location_balances
     │       ├── inventory_commitment_lines → executed
@@ -176,9 +176,9 @@ It does not decrement on-hand inventory or insert the final `pick` transaction. 
 
 ## 7. Physical pick confirmation and Stage 2 dispatch scan/transaction
 
-Pick-list generation creates an `allocated` list in the **To Pick** queue. Its PDF provides the non-scan physical picking instructions. Once the warehouse team has completed that physical task, an authorized user selects **Mark as Picked** on that exact list. This explicit, non-scan command transitions only that list to `picked`; it neither decrements inventory nor changes the reservation. The list then moves to the **To Dispatch** queue, where **Dispatch** becomes available. No QR scan occurs before Dispatch.
+Pick-list generation creates an `allocated` list in the **To Pick** queue. An authorized reviewer reviews the committed line and assigned-carton manifest, then uses **Review & Approve** before warehouse picking begins. This explicit, non-scan command transitions only that list to `picked`; it neither decrements inventory nor changes the reservation. The list then moves to the **To Dispatch** queue. The warehouseman picks from each line's listed location and uses one QR from that line's assigned carton set to confirm it in Dispatch. No QR scan occurs in To Pick.
 
-The dispatch view presents the committed location tasks and follows the approved receiving batch-reconciliation pattern: one carton/item/lot QR scan identifies a jackwrapped committed line at its location and confirms that line's full committed box quantity. The scanner does not receive a browser-selected line identifier: it matches the scanned QR to an incomplete `pick_list_items` line itself. A unique inventory-unit QR identifies the line containing that carton; a lot QR selects the exact lot/location line; if a shared item QR matches several lines, the server chooses the first incomplete line. The server assigns exactly the line's remaining committed `inventory_units` rows to `selected`, preserving the accounting invariant without treating browser-supplied unit IDs as authority. Wrong item/lot values, duplicate scans of a completed line, and unavailable stock fail safely. When a lot is split across locations, its committed allocation produces separate pick-list items; each location line must be identified separately. Local scan observations may be stored as Tier 1 only after `03` approval; they are not final inventory outcomes.
+The Dispatch view presents the committed location tasks. One QR from a line's preassigned carton set identifies that exact `pick_list_items` line and confirms the full set as an operator attestation that the cartons were gathered from the listed location. To Pick approval is non-scanning and occurs before warehouse picking; the Dispatch line scan occurs afterward. Stage 1 already reserves exactly `number_of_boxes` existing `inventory_units` rows for each line. The line scan locks that exact set, validates every row's item/lot/location association through the line and `reserved` state, records the representative scanned carton, and transitions the full set to `selected` as line-confirmed. It does not claim that every carton was scanned and it cannot assign unreserved cartons. Unassigned, wrong-line, wrong-location, duplicate, and unavailable carton QR values fail safely. When a lot is split across locations, each committed location line has a separate assignment set and requires its own scan. Local scan observations may be stored as Tier 1 only after `03` approval; they are not final inventory outcomes.
 
 After every committed line has one accepted identifying scan, the floor user or supervisor can submit the final dispatch command. The command receives the pick-list ID and server-recorded line states; browser-supplied line identifiers do not choose the scan target or establish quantity. It reuses the accepted dispatch evidence and does not request a second scan.
 
@@ -289,43 +289,51 @@ selection.
 
 `createPickList` (or its successor) repeats all checks inside the commitment transaction: active Organization, exact relationship, user/RLS scope, model-compatible item/lot/location/stock context, concurrency version, and current allocation. Failure leaves no commitment, pick list, or document snapshot. Legacy generic customer rows are read-compatible but fail new-write validation with a remediation error. This contract also applies to imported DRA values, stale browser state, URL parameters, and direct action calls.
 
-## 14. Approved amendment — reserve and verify exact cartons (2026-11-04)
+## 14. Approved amendment — reserve cartons and confirm one line per dispatch scan (2026-11-04)
 
-This amendment supersedes §7's shared item/lot QR batch confirmation and
-late assignment of internal units. The To Pick review/approval route remains
-non-scanning. During Stage 1, after FIFO/FEFO and any override decision are
+The To Pick review/approval route is non-scanning. After reviewing the
+committed lines and carton assignments, an authorized user approves the list
+before the warehouseman begins picking. The warehouseman uses the listed
+item, lot, location, and box quantity to gather the assigned cartons.
+
+During Stage 1, after FIFO/FEFO and any required override decision are
 revalidated, the server locks and reserves exactly `number_of_boxes` existing
-`inventory_units` rows for every committed line. Each row must match item,
-lot, location, and available status. Carton IDs are never accepted from the
-browser as selection authority. If aggregate quantities are available but
-there are not enough eligible carton identities, the transaction fails closed.
+`inventory_units` rows for every committed line. Each row must match that
+line's lot and location (the lot determines the item) and have available
+status. Carton IDs are never accepted from the browser as allocation
+authority. If aggregate quantities are available but there are not enough
+eligible carton identities, the transaction fails closed.
 
-Use a distinct `reserved` status for a committed carton that has not yet been
-physically scanned; retain `selected` for the exact carton whose QR was scanned
-in Dispatch. Each Dispatch scan transitions only its matching reserved row to
-selected and records carton history. Shared item/lot QRs do not satisfy this
-contract. The line remains incomplete until selected assigned carton count is
-exactly its committed box count. The final online dispatch command rechecks
-the exact assignment and scan set, then transitions those same rows to
-dispatched with transaction-linked history while atomically applying the
-aggregate inventory and commitment changes. No additional line QR scan is
-required after all cartons are scanned.
+After the physical pick, Dispatch accepts one QR from the exact reserved
+carton set for each line. The scan records the representative carton and
+confirms the full preassigned set as an operator attestation. It does not
+independently verify every carton. The line confirmation transitions every
+reserved carton assigned to that line to `selected`; selected therefore means
+the line was confirmed, not that every carton QR was scanned. A split
+lot/location has a separate line and a separate scan. No pick-list scan,
+per-carton scan loop, or second line scan is required.
 
-Commitment expiry/release returns only its reserved cartons to available and
+The final online dispatch command rechecks one accepted confirmation per
+committed line, the exact assignment and carton count, statuses, balances,
+and commitment state. It then transitions those same rows to `dispatched` and
+appends transaction-linked carton history while atomically applying aggregate
+inventory and commitment changes.
+
+Commitment expiry/release returns only reserved cartons to available and
 clears their pick-list links in the same transaction as aggregate reservation
-release. Selected/scanned cartons cannot be silently released or substituted;
-they require an explicit approved exception/reallocation contract. Idempotent
-dispatch retries preserve one transition/history event per carton.
+release. A line-confirmed set cannot be silently released or substituted; it
+requires an explicit approved exception/reallocation contract. Idempotent
+dispatch retries preserve one line confirmation and one transition/history
+event per assigned carton.
 
-The To Pick page retains review/approval and shows the reserved carton count
-or authorized manifest. Dispatch shows per-line and total carton scan
-progress. User-facing states distinguish reserved, scanned, ready to dispatch,
-and dispatched; no line is described as physically verified until every
-assigned carton QR has been accepted.
+The To Pick page shows the reserved carton count and authorized carton-ID
+manifest with the non-scanning review/approval action. Dispatch shows confirmed
+lines versus total lines and separately states assigned carton counts; it
+never reports assigned cartons as individually scanned.
 
 ### Amendment sign-off
 
-- Product Owner: Lauren, 2026-11-04 (explicit approval to proceed and selection of verifiable per-carton scans in Dispatch).
+- Product Owner: Lauren, 2026-11-04 (explicit approval of one assigned-carton QR scan per line in Dispatch).
 - Second approver: System standing approval convention, 2026-11-04.
 
 ## Material expiry policy amendment (2026-11-04)

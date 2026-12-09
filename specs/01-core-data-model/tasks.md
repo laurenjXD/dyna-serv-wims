@@ -181,3 +181,10 @@ Status: Approved
 - [ ] Verify assignment uniqueness and aggregate/carton count invariants with concurrent Stage 1 and Stage 2 commands in real PostgreSQL.
 - [x] Product Owner approval — Lauren, 2026-11-04.
 - [x] Second approver approval — System standing approval convention, 2026-11-04.
+
+### Product Owner clarification — line-level Dispatch confirmation (2026-11-04)
+
+- [x] One assigned-carton QR confirms its pick-list line's entire reserved set; `selected` represents line-level attestation, not individual scans of every carton.
+- [x] Record the representative carton QR and preserve carton lifecycle history for each carton transitioned with the line confirmation and final dispatch.
+- [x] Product Owner approval — Lauren, 2026-11-04.
+- [x] Second approver approval — System standing approval convention, 2026-11-04.

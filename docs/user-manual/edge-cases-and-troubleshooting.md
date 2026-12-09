@@ -126,10 +126,10 @@ Never ignore an error modal or attempt repeated random scanning without consulti
 
 ### 5. Physical Picking & Dispatch Confirmation Edge Cases
 
-#### Scenario 5.1: Attempting Dispatch Before Physical Pick
-* **What Happened**: Dispatch gate scanner rejects the pick list with `"Pick Not Completed"`.
-* **Why It Failed**: The pick list is still in `allocated` status in the **To Pick** queue.
-* **Next Action**: The warehouse floor team must physically retrieve the items using the pick-list PDF, stage them at the loading dock, and click **Mark as Picked**. This advances the document to `picked` in the **To Dispatch** queue.
+#### Scenario 5.1: Dispatch Is Unavailable Before Pick-List Approval
+* **What Happened**: The pick list is not available for dispatch scanning.
+* **Why It Failed**: The committed list has not yet passed the **To Pick** review and approval gate.
+* **Next Action**: An authorized reviewer opens **Review & Approve**, checks the committed lines and their assigned carton IDs/locations, and approves the list before physical picking starts. The warehouseman then gathers the assigned cartons from those locations. In Dispatch, scan one QR from each line's assigned carton set; do not scan every carton.
 
 #### Scenario 5.2: Discrepancy Found at Rack During Picking
 * **What Happened**: Pick list instructs retrieving 5 boxes from Rack C-02, but only 4 boxes are physically on the shelf.
