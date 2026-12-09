@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "@/components/ui/icons";
 import type { ShellState } from "@/lib/shell/state";
+import { ShellExitActions } from "./ShellExitActions";
 
 function messageFor(state: ShellState): string {
   switch (state.kind) {
@@ -185,6 +186,7 @@ export function ShellStateView({ state }: { state: ShellState }) {
           </p>
           <p data-testid="shell-state-why" className="text-text-grey">{threePart.why}</p>
           <p data-testid="shell-state-next" className="text-text-primary">{threePart.next}</p>
+          {state.kind === "empty_access" && <ShellExitActions />}
           {state.kind === "revoked_session" && (
             <a
               href="/login"
