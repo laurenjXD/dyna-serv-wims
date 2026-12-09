@@ -64,7 +64,7 @@ import { cartonIdFromUnitId } from "@/lib/barcode/carton";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { positiveInteger } from "@/lib/inventory/quantities";
 import { expiryReleaseReview, recordExpiryAcknowledgement } from "@/lib/inventory/expiry-acknowledgement";
-import { evaluateExpiry, validateExpiryAcknowledgement, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
+import { evaluateExpiry, manilaBusinessDate, validateExpiryAcknowledgement, type ExpiryAcknowledgementInput, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { freezeTradingPriceInTransaction } from "@/lib/billing/trading-price-freeze";
 import {
   validateOutboundOrganization,
@@ -519,7 +519,7 @@ export async function commitWithdrawal(
         const selected = rows.find((row) =>
           row.lotId === requestedLine.lotId && row.locationId === requestedLine.locationId,
         );
-        if (!selected || !evaluateExpiry({ ...selected, expiryDate: selected.expiryDate ?? null }).eligible || requestedQty !== requestedLine.qty ||
+        if (!selected || !evaluateExpiry({ expiryDate: selected.expiryDate ?? null, expiryPolicy: selected.expiryPolicy, lotStatus: selected.lotStatus, isPerishable: selected.isPerishable }).eligible || requestedQty !== requestedLine.qty ||
             selected.qtyRemaining - selected.qtyCommitted < requestedQty || !db.execute) {
           throw new Error("approval_mismatch");
         }
@@ -807,7 +807,7 @@ export async function commitWithdrawal(
           snapshotHash: hashSnapshot({
             pickListId, commitmentId, lines: data.lines,
             expiryReview: { businessDate: manilaBusinessDate(expiryNow), lines: expiryLines,
-              reason: expiryLines.length ? data.expiryAcknowledgement?.reason.trim() : null },
+              reason: expiryLines.length ? (data.expiryAcknowledgement as ExpiryAcknowledgementInput | undefined)?.reason.trim() ?? null : null },
           }),
           status: documentStatus,
           systemExecutor: "commitWithdrawal",
