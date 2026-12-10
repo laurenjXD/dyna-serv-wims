@@ -50,6 +50,9 @@ const config: Config = {
         "status-pending": "#F59E0B",
         "status-held": "#D40007",
         "status-neutral": "#66789A",
+        // Floor-only strong status marks: pass 3:1 for non-text icons, edges and fills on white.
+        "status-success-strong": "#047857",
+        "status-warning-strong": "#92400E",
       },
       fontFamily: {
         // Font roles per decision D1 (2026-12-10): Inter for UI, JetBrains Mono for codes.

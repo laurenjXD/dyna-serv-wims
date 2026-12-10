@@ -30,6 +30,17 @@
 .rounded-xl,
 .rounded-2xl,
 .rounded-3xl { border-radius: 12px !important; }
+/* Floor surfaces opt out of the 12px normalisation: cards are 16px (radius-lg,
+ * ui-ux-design-plan §9); pills stay full. Matches the surface element itself
+ * and its descendants, with higher specificity than the rules above. */
+[data-surface="floor"].rounded-lg,
+[data-surface="floor"] .rounded-lg,
+[data-surface="floor"].rounded-xl,
+[data-surface="floor"] .rounded-xl { border-radius: 12px !important; }
+[data-surface="floor"].rounded-2xl,
+[data-surface="floor"] .rounded-2xl,
+[data-surface="floor"].rounded-3xl,
+[data-surface="floor"] .rounded-3xl { border-radius: 16px !important; }
 .rounded-t-3xl { border-top-left-radius: 12px !important; border-top-right-radius: 12px !important; }
 
 /* Cards use a hairline border and surface fill; elevation is reserved for

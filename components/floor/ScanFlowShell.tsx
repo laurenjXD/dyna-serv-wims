@@ -6,14 +6,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, Clock, MapPin, ScanLine } from "@/components/ui/icons";
+import { AlertTriangle, CheckCircle2, Clock, CloudOff, MapPin, ScanLine } from "@/components/ui/icons";
 import { FloorActionButton } from "./FloorActionButton";
 import { ThreePartError, type ThreePartErrorIcon } from "./ThreePartError";
 import { floorLabels } from "./scan-flow-copy";
 
 export type ScanFlowLastResult =
-  | { kind: "success"; message: string }
+  | { kind: "confirmed"; message: string; serverConfirmed: true }
   | { kind: "pending"; message: string }
+  | { kind: "queued"; message: string }
   | { kind: "error"; what: string; why: string; next: string; icon?: ThreePartErrorIcon };
 
 export interface ScanFlowShellProps {
@@ -26,6 +27,10 @@ export interface ScanFlowShellProps {
     placeholder: string;
     label: string;
     disabled?: boolean;
+    /**
+     * Every result must be a fresh object: the shell treats a changed
+     * reference as "a new result arrived" and only then clears the input.
+     */
     lastResult?: ScanFlowLastResult;
   };
   currentItem?: {
@@ -35,7 +40,9 @@ export interface ScanFlowShellProps {
   };
   counter?: { expected: number; scanned: number; unit?: string };
   locationOverride?: { current: string | null; onOverride: () => void; label?: string };
-  primaryAction: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
+  primaryAction?: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
+  /** Replaces the built-in primary action zone (e.g. CommitmentConfirmation). */
+  bottomZone?: ReactNode;
   children?: ReactNode;
 }
 
@@ -62,10 +69,17 @@ export function ScanFlowShell({
   counter,
   locationOverride,
   primaryAction,
+  bottomZone,
   children,
 }: ScanFlowShellProps) {
   const [draft, setDraft] = useState(scanInput.value ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
+  // Pessimistic scan: the submitted value stays visible as "Checking ..." until
+  // the parent delivers a new non-pending result.
+  const [submitted, setSubmitted] = useState<{
+    value: string;
+    resultAtSubmit: ScanFlowLastResult | undefined;
+  } | null>(null);
 
   useEffect(() => {
     if (scanInput.value !== undefined) setDraft(scanInput.value);
@@ -74,10 +88,9 @@ export function ScanFlowShell({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = draft.trim();
-    if (!trimmed || scanInput.disabled) return;
+    if (!trimmed || scanInput.disabled || checking) return;
+    setSubmitted({ value: trimmed, resultAtSubmit: scanInput.lastResult });
     scanInput.onScan(trimmed);
-    setDraft("");
-    inputRef.current?.focus();
   };
 
   const state = counter ? counterState(counter.scanned, counter.expected) : null;
@@ -89,6 +102,16 @@ export function ScanFlowShell({
         ? 100
         : 0;
   const result = scanInput.lastResult;
+  const checking =
+    submitted !== null && (result === submitted.resultAtSubmit || result?.kind === "pending");
+
+  useEffect(() => {
+    if (submitted && !checking) {
+      setSubmitted(null);
+      setDraft("");
+      inputRef.current?.focus();
+    }
+  }, [submitted, checking]);
 
   return (
     <div
@@ -143,28 +166,44 @@ export function ScanFlowShell({
             aria-label={scanInput.label}
             placeholder={scanInput.placeholder}
             disabled={scanInput.disabled}
+            readOnly={checking}
+            aria-busy={checking ? true : undefined}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            className="min-h-14 w-full min-w-0 rounded-lg border-2 border-text-secondary bg-surface px-4 font-mono placeholder:text-text-secondary text-mono-md text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-70"
+            className="min-h-14 w-full min-w-0 rounded-lg border-2 border-text-secondary bg-surface px-4 font-mono placeholder:text-text-secondary text-mono-md text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 read-only:bg-background disabled:bg-border disabled:text-text-primary"
           />
         </form>
 
         <div
-          role={result && result.kind === "error" ? undefined : "status"}
-          aria-live={result && result.kind === "error" ? undefined : "polite"}
+          role="status"
+          aria-live="polite"
           data-testid="scan-flow-result"
           className="w-full min-w-0"
         >
-          {result && result.kind === "error" ? (
-            <ThreePartError what={result.what} why={result.why} next={result.next} icon={result.icon} />
-          ) : null}
-          {result && result.kind !== "error" ? (
+          {checking && submitted ? (
             <p
-              data-result-kind={result.kind}
+              data-result-kind="pending"
+              data-testid="scan-flow-checking"
               className="flex w-full min-w-0 items-start gap-2 rounded-2xl border-2 border-text-secondary bg-surface p-4 text-body-md text-text-primary"
             >
-              {result.kind === "success" ? (
-                <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0 text-text-primary" />
+              <Clock aria-hidden="true" className="h-6 w-6 shrink-0 text-text-primary" />
+              <span className="min-w-0 break-words">{`Checking ${submitted.value}...`}</span>
+            </p>
+          ) : null}
+          {!checking && result && result.kind === "error" ? (
+            <ThreePartError what={result.what} why={result.why} next={result.next} icon={result.icon} />
+          ) : null}
+          {!checking && result && result.kind !== "error" ? (
+            <p
+              data-result-kind={result.kind}
+              className={`flex w-full min-w-0 items-start gap-2 rounded-2xl border-2 bg-surface p-4 text-body-md text-text-primary ${
+                result.kind === "confirmed" ? "border-status-success-strong" : "border-text-secondary"
+              }`}
+            >
+              {result.kind === "confirmed" ? (
+                <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0 text-status-success-strong" />
+              ) : result.kind === "queued" ? (
+                <CloudOff aria-hidden="true" className="h-6 w-6 shrink-0 text-text-primary" />
               ) : (
                 <Clock aria-hidden="true" className="h-6 w-6 shrink-0 text-text-primary" />
               )}
@@ -190,7 +229,7 @@ export function ScanFlowShell({
               <dl className="mt-3 grid grid-cols-1 gap-2">
                 {currentItem.details.map((detail) => (
                   <div key={detail.label} className="flex min-w-0 flex-wrap gap-x-2">
-                    <dt className="text-body-md text-text-secondary">{detail.label}</dt>
+                    <dt className="text-body-md font-bold text-text-primary">{detail.label}</dt>
                     <dd className="min-w-0 break-words font-mono text-mono-md text-text-primary">
                       {detail.value}
                     </dd>
@@ -224,7 +263,7 @@ export function ScanFlowShell({
               className="my-3 h-3 w-full overflow-hidden rounded-full border border-border bg-background"
             >
               <div
-                className="h-full bg-primary"
+                className={`h-full ${state === "complete" ? "bg-status-success-strong" : state === "over" ? "bg-status-warning-strong" : "bg-primary"}`}
                 style={{ width: `${percent}%` }}
               />
             </div>
@@ -233,11 +272,11 @@ export function ScanFlowShell({
               className="flex items-center gap-2 font-label text-body-md font-bold text-text-primary"
             >
               {state === "complete" ? (
-                <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-text-primary" />
+                <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-status-success-strong" />
               ) : state === "over" ? (
-                <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-error" />
+                <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-status-warning-strong" />
               ) : (
-                <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-text-primary" />
+                <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-status-warning-strong" />
               )}
               <span>{counterText[state]}</span>
             </p>
@@ -271,20 +310,23 @@ export function ScanFlowShell({
         {children}
       </main>
 
-      <div
-        data-zone="bottom-third"
-        className="sticky bottom-0 w-full min-w-0 border-t border-border bg-surface px-4 pt-4 pb-[env(safe-area-inset-bottom)]"
-      >
-        <div className="pb-4">
-          <FloorActionButton
-            variant="primary"
-            label={primaryAction.label}
-            onPress={primaryAction.onPress}
-            disabled={primaryAction.disabled}
-            busy={primaryAction.busy}
-          />
-        </div>
-      </div>
+      {bottomZone ??
+        (primaryAction ? (
+          <div
+            data-zone="bottom-third"
+            className="sticky bottom-0 w-full min-w-0 border-t border-border bg-surface px-4 pt-4 pb-[env(safe-area-inset-bottom)]"
+          >
+            <div className="pb-4">
+              <FloorActionButton
+                variant="primary"
+                label={primaryAction.label}
+                onPress={primaryAction.onPress}
+                disabled={primaryAction.disabled}
+                busy={primaryAction.busy}
+              />
+            </div>
+          </div>
+        ) : null)}
     </div>
   );
 }

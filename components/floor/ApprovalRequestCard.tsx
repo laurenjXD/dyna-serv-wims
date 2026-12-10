@@ -7,7 +7,7 @@ import { Ban, CheckCircle2, Hourglass, ShieldCheck } from "@/components/ui/icons
 import type { LucideIcon } from "@/components/ui/icons";
 import { FloorActionButton } from "./FloorActionButton";
 import { FloorStatusLabel, type FloorStatusTone } from "./FloorStatusLabel";
-import { ThreePartError } from "./ThreePartError";
+import { ThreePartError, type ThreePartErrorIcon } from "./ThreePartError";
 import { floorErrors, floorLabels, type ThreePartCopy } from "./scan-flow-copy";
 
 export type ApprovalRequestStatus = "pending" | "approved" | "rejected" | "expired";
@@ -28,6 +28,7 @@ export interface ApprovalRequestCardProps {
   onReject: () => void;
   busy?: boolean;
   error?: ThreePartCopy;
+  errorIcon?: ThreePartErrorIcon;
 }
 
 const statusMap: Record<ApprovalRequestStatus, { label: string; tone: FloorStatusTone; icon: LucideIcon }> = {
@@ -51,6 +52,7 @@ export function ApprovalRequestCard({
   onReject,
   busy,
   error,
+  errorIcon,
 }: ApprovalRequestCardProps) {
   const mapped = statusMap[status];
   const pending = status === "pending";
@@ -78,7 +80,7 @@ export function ApprovalRequestCard({
         <dl className="grid grid-cols-1 gap-2">
           {details.map((detail) => (
             <div key={detail.label} className="flex min-w-0 flex-wrap gap-x-2">
-              <dt className="text-body-md text-text-secondary">{detail.label}</dt>
+              <dt className="text-body-md font-bold text-text-primary">{detail.label}</dt>
               <dd className="min-w-0 break-words text-body-md text-text-primary">{detail.value}</dd>
             </div>
           ))}
@@ -100,7 +102,7 @@ export function ApprovalRequestCard({
           data-testid="approval-waiting"
           className="flex items-start gap-2 text-body-md font-bold text-text-primary"
         >
-          <ShieldCheck aria-hidden="true" className="h-5 w-5 shrink-0 text-text-primary" />
+          <ShieldCheck aria-hidden="true" className="h-5 w-5 shrink-0 text-status-warning-strong" />
           <span className="min-w-0 break-words">{floorLabels.waitingForSupervisor}</span>
         </p>
       ) : null}
@@ -113,7 +115,7 @@ export function ApprovalRequestCard({
               : floorLabels.nextExpired}
         </p>
       ) : null}
-      {error ? <ThreePartError what={error.what} why={error.why} next={error.next} /> : null}
+      {error ? <ThreePartError what={error.what} why={error.why} next={error.next} icon={errorIcon} /> : null}
       {pending && !isOwnRequest && canDecide ? (
         <div className="flex flex-col gap-3" aria-busy={busy ? true : undefined}>
           <FloorActionButton variant="destructive" label={floorLabels.reject} onPress={onReject} disabled={busy} testId="approval-reject" />

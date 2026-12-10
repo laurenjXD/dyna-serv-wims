@@ -79,6 +79,7 @@ const EXPECTED_ROUTES: Array<{
   // (supervisors), so it must be declared shared. See revision-log.md.
   { id: "receiving", path: "/receiving", surface: "shared", capability: "receiving.view", featureSpecs: ["07-incoming-receiving"], launchStatus: "launch" },
   { id: "receiving-detail", path: "/receiving/[wrr_id]", surface: "floor", capability: "receiving.view", featureSpecs: ["07-incoming-receiving"], launchStatus: "launch" },
+  { id: "receiving-receive", path: "/receiving/[wrr_id]/receive", surface: "floor", capability: "receiving.scan", featureSpecs: ["07-incoming-receiving"], launchStatus: "launch" },
   // 2026-08-09: corrected back to /inventory — the standalone /pick-lists
   // and /outgoing-ledger routes were merged into inventory/page.tsx (Pick
   // Lists + Ledger tabs). The floor pick/dispatch detail routes stay at

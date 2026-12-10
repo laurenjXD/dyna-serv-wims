@@ -7,61 +7,82 @@ describe("floorErrors exact copy", () => {
     expect(floorErrors.wrongItem({ scanned: "ABC", expected: "Item X" })).toEqual({
       what: "Wrong item scanned",
       why: "ABC is not the item for this line (Item X).",
-      next: "Rescan the correct item.",
+      next: "Scan the pallet for this line.",
     }));
   it("wrongPallet", () =>
     expect(floorErrors.wrongPallet({ scanned: "P1", expected: "P2" })).toEqual({
       what: "Wrong pallet scanned",
       why: "Pallet P1 is not the pallet for this stop.",
-      next: "Scan pallet P2.",
+      next: "Scan the pallet for this line.",
+    }));
+  it("wrongPalletAtPosition", () =>
+    expect(floorErrors.wrongPalletAtPosition({ scanned: "P1" })).toEqual({
+      what: "Wrong pallet at this position",
+      why: "Pallet P1 is not the pallet for this stop.",
+      next: "Stop and tell a supervisor.",
     }));
   it("duplicatePallet", () =>
     expect(floorErrors.duplicatePallet({ palletId: "P1" })).toEqual({
       what: "Pallet already scanned",
       why: "Pallet P1 was already scanned for this line.",
-      next: "Scan the next pallet.",
+      next: "Continue to the next pallet.",
     }));
   it("positionOccupied", () =>
     expect(floorErrors.positionOccupied({ position: "A-01", palletId: "P9" })).toEqual({
       what: "Position is occupied",
       why: "A-01 already holds pallet P9. A position holds one pallet.",
-      next: "Scan an empty position.",
+      next: "Choose an empty position.",
     }));
   it("positionWrongType", () =>
     expect(floorErrors.positionWrongType({ position: "A-01" })).toEqual({
       what: "Position can't take this pallet",
-      why: "A-01 is not set up for this kind of pallet.",
-      next: "Scan another position.",
+      why: "A-01 is not a storage position for this destination.",
+      next: "Choose a storage position.",
     }));
   it("overQuantity", () =>
     expect(floorErrors.overQuantity({ counted: 12, expected: 10, unit: "pcs" })).toEqual({
-      what: "Count is over the expected quantity",
-      why: "You counted 12 pcs; 10 pcs is expected.",
-      next: "Recount, or record the difference for a supervisor.",
+      what: "Count doesn't match this lot group",
+      why: "The pallets counted don't add up to the lot group total.",
+      next: "Recount the pallet, or send it to a supervisor.",
     }));
+  it("overQuantity never leaks any number even when extra args are passed", () => {
+    for (const e of [
+      floorErrors.overQuantity({ counted: 12, expected: 10, unit: "pcs" }),
+      floorErrors.overQuantity({ counted: 987, expected: 654, unit: "cartons" }),
+      floorErrors.overQuantity(),
+    ]) {
+      const text = `${e.what} ${e.why} ${e.next}`;
+      expect(text).not.toMatch(/\d/);
+      expect(text).not.toMatch(/\bpcs\b|\bcartons\b/i);
+    }
+  });
   it("offlineBlocked", () =>
     expect(floorErrors.offlineBlocked({ action: "confirm placement" })).toEqual({
       what: "Can't confirm placement while offline",
-      why: "This is only recorded once the server confirms it. Nothing was saved.",
-      next: "Reconnect, then try again.",
+      why: "This needs a connection to be recorded.",
+      next: "Reconnect to confirm.",
     }));
+  it("offlineBlocked has no 'server' or 'Nothing was saved'", () => {
+    const e = floorErrors.offlineBlocked({ action: "dispatch" });
+    expect(`${e.what} ${e.why} ${e.next}`).not.toMatch(/server|nothing was saved/i);
+  });
   it("notConfirmed", () =>
     expect(floorErrors.notConfirmed({ action: "confirm placement" })).toEqual({
       what: "Confirm placement not confirmed",
       why: "We couldn't confirm it, so don't assume it was recorded.",
-      next: "Check the status, then tap Confirm placement again only if it isn't recorded.",
+      next: "Check the receiving status for this line, then tap Confirm placement again only if it isn't recorded.",
     }));
   it("shortfallBlocksDispatch", () =>
     expect(floorErrors.shortfallBlocksDispatch({ item: "Widget", short: 4, unit: "pcs" })).toEqual({
       what: "Dispatch is blocked",
       why: "Widget is short by 4 pcs. A line can't be dispatched with a shortfall.",
-      next: "Ask a supervisor to approve an alternate pallet.",
+      next: "Complete the remaining stops.",
     }));
   it("wrongLine", () =>
     expect(floorErrors.wrongLine({ scanned: "XYZ" })).toEqual({
       what: "Wrong line scanned",
       why: "XYZ is not a line on this pick list.",
-      next: "Scan an item from this pick list.",
+      next: "Scan the pallet for this line.",
     }));
   it("unapprovedAlternate", () =>
     expect(floorErrors.unapprovedAlternate({ palletId: "P3" })).toEqual({
@@ -73,7 +94,7 @@ describe("floorErrors exact copy", () => {
     expect(floorErrors.selfApproval()).toEqual({
       what: "You can't approve your own request",
       why: "Approvals need a different supervisor.",
-      next: "Ask another supervisor to review it.",
+      next: "Ask another supervisor.",
     }));
   it("staleApproval", () =>
     expect(floorErrors.staleApproval()).toEqual({
@@ -87,6 +108,7 @@ describe("floorErrors writing-guide hygiene", () => {
   const all = [
     floorErrors.wrongItem({ scanned: "A", expected: "B" }),
     floorErrors.wrongPallet({ scanned: "A", expected: "B" }),
+    floorErrors.wrongPalletAtPosition({ scanned: "A" }),
     floorErrors.duplicatePallet({ palletId: "A" }),
     floorErrors.positionOccupied({ position: "A", palletId: "B" }),
     floorErrors.positionWrongType({ position: "A" }),
@@ -99,11 +121,8 @@ describe("floorErrors writing-guide hygiene", () => {
     floorErrors.selfApproval(),
     floorErrors.staleApproval(),
   ];
-  it.each(all.map((e, i) => [i, e] as const))("error #%i avoids the word 'server' unless it is offlineBlocked", (i, e) => {
-    const isOffline = i === 6;
-    const text = `${e.what} ${e.why} ${e.next}`;
-    if (isOffline) expect(text).toMatch(/server/i);
-    else expect(text).not.toMatch(/server/i);
+  it.each(all.map((e, i) => [i, e] as const))("error #%i never mentions 'server'", (_i, e) => {
+    expect(`${e.what} ${e.why} ${e.next}`).not.toMatch(/server/i);
   });
 
   it.each(all.map((e, i) => [i, e] as const))("error #%i has non-empty parts and no banned phrasing", (_i, e) => {
@@ -120,7 +139,7 @@ describe("floorSuccess exact copy", () => {
   it("placementConfirmed", () =>
     expect(floorSuccess.placementConfirmed({ palletId: "P1", position: "A-01" })).toEqual({
       message: "Placement confirmed: pallet P1 is in A-01.",
-      next: "Scan the next pallet.",
+      next: "Place the next pallet.",
     }));
   it("stopConfirmed (not last)", () =>
     expect(floorSuccess.stopConfirmed({ position: 2, total: 5, count: 3, unit: "pcs", palletId: "P1" })).toEqual({
@@ -130,11 +149,11 @@ describe("floorSuccess exact copy", () => {
   it("stopConfirmed (last stop)", () =>
     expect(
       floorSuccess.stopConfirmed({ position: 5, total: 5, count: 3, unit: "pcs", palletId: "P1" }).next,
-    ).toBe("Review the pick list before dispatch."));
+    ).toBe("Go to dispatch."));
   it("dispatchConfirmed", () =>
     expect(floorSuccess.dispatchConfirmed({ pickList: "PL-1" })).toEqual({
       message: "Dispatch confirmed for PL-1.",
-      next: "Open the acknowledgement receipt.",
+      next: "Print the acknowledgement receipt.",
     }));
   it("dispatchConfirmedDocumentFailed", () =>
     expect(floorSuccess.dispatchConfirmedDocumentFailed({ pickList: "PL-1" })).toEqual({
@@ -144,22 +163,22 @@ describe("floorSuccess exact copy", () => {
   it("storeConfirmed", () =>
     expect(floorSuccess.storeConfirmed({ palletId: "P1", position: "A-01" })).toEqual({
       message: "Stored: pallet P1 is in A-01 and available.",
-      next: "Scan the next pallet.",
+      next: "Place the next pallet.",
     }));
   it("approvalRequested", () =>
     expect(floorSuccess.approvalRequested()).toEqual({
       message: "Request sent for approval. The line stays open until a supervisor decides.",
-      next: "Continue with the next stop.",
+      next: "Continue other stops.",
     }));
   it("approvalApproved", () =>
     expect(floorSuccess.approvalApproved({ palletId: "P1" })).toEqual({
       message: "Alternate pallet P1 approved.",
-      next: "Pick from pallet P1.",
+      next: "Continue the pick.",
     }));
   it("approvalRejected", () =>
     expect(floorSuccess.approvalRejected()).toEqual({
       message: "Request rejected. The line stays open.",
-      next: "Ask the picker to use the original pallet.",
+      next: "Pick another stop or ask a supervisor.",
     }));
 
   it("success copy never says queued, pending or syncing", () => {
@@ -179,6 +198,10 @@ describe("floorSuccess exact copy", () => {
 });
 
 describe("floorLabels", () => {
+  it("offline scan copy", () => {
+    expect(floorLabels.scanQueuedOffline).toBe("Scan saved on this device. It will sync when you're back online.");
+    expect(floorLabels.keepScanning).toBe("Keep scanning.");
+  });
   it("statusPending differs from stopPending", () => {
     expect(floorLabels.statusPending).not.toBe(floorLabels.stopPending);
     expect(floorLabels.stopPending).toBe("Not started");

@@ -63,6 +63,29 @@ describe("LotGroupCard", () => {
     expect(screen.getByRole("article", { name: "LOT-0042" })).toBeInTheDocument();
   });
 
+  it("primary/secondary use per-lot testids, not the shared floor-primary-action, and keep 64/56px", () => {
+    render(
+      <LotGroupCard {...base} blindCount={{ state: "not_counted" }} secondaryAction={{ label: "Skip", onPress: () => {} }} />,
+    );
+    const p = screen.getByTestId("lot-group-primary-LOT-0042");
+    const s = screen.getByTestId("lot-group-secondary-LOT-0042");
+    assertPrimary(p);
+    assertSecondary(s);
+    expect(s).toHaveAttribute("data-min-height-px", "56");
+    expect(screen.queryByTestId("floor-primary-action")).toBeNull();
+  });
+
+  it("two cards on one screen have different testids", () => {
+    render(
+      <>
+        <LotGroupCard {...base} lotNumber="L1" blindCount={{ state: "not_counted" }} />
+        <LotGroupCard {...base} lotNumber="L2" blindCount={{ state: "not_counted" }} />
+      </>,
+    );
+    expect(screen.getByTestId("lot-group-primary-L1")).not.toBe(screen.getByTestId("lot-group-primary-L2"));
+    expect(screen.getAllByTestId(/^lot-group-primary-/)).toHaveLength(2);
+  });
+
   it("root carries data-surface=floor", () => {
     render(<LotGroupCard {...base} blindCount={{ state: "not_counted" }} />);
     expect(screen.getByTestId("lot-group-card")).toHaveAttribute("data-surface", "floor");

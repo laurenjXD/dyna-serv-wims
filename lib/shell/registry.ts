@@ -69,6 +69,17 @@ export const ROUTE_REGISTRY: readonly RouteRegistryEntry[] = [
     group: "Main",
   },
   {
+    // Gap G2 (2026-12-10): the floor receive loop and putaway step live on
+    // their own route so navigation can hide during the scan flow.
+    id: "receiving-receive",
+    path: "/receiving/[wrr_id]/receive",
+    surface: "floor",
+    capability: "receiving.scan",
+    featureSpecs: ["07-incoming-receiving"],
+    launchStatus: "launch",
+    group: "Main",
+  },
+  {
     id: "inventory",
     path: "/inventory",
     surface: "shared",

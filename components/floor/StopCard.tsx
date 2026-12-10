@@ -83,13 +83,13 @@ export function StopCard({
       </p>
       <dl className="grid grid-cols-1 gap-2">
         <div className="flex min-w-0 flex-wrap gap-x-2">
-          <dt className="text-body-md text-text-secondary">{floorLabels.pallet}</dt>
+          <dt className="text-body-md font-bold text-text-primary">{floorLabels.pallet}</dt>
           <dd data-testid="stop-card-pallet" className="min-w-0 break-words font-mono text-mono-md text-text-primary">
             {palletId}
           </dd>
         </div>
         <div className="flex min-w-0 flex-wrap gap-x-2">
-          <dt className="text-body-md text-text-secondary">{floorLabels.lot}</dt>
+          <dt className="text-body-md font-bold text-text-primary">{floorLabels.lot}</dt>
           <dd data-testid="stop-card-lot" className="min-w-0 break-words font-mono text-mono-md text-text-primary">
             {lotNumber}
           </dd>

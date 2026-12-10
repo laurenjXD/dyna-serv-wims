@@ -69,4 +69,20 @@ describe("FloorPrimaryAction (ui-ux-design-plan.md §9, requirements.md R7.7)", 
     control.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(onPress).toHaveBeenCalledOnce();
   });
+
+  it("is a pill (rounded-full) with a visible focus ring (ui-ux-design-plan §3, §9)", () => {
+    render(<FloorPrimaryAction label="Confirm" onPress={() => {}} />);
+    const tokens = screen.getByTestId("floor-primary-action").className.split(/\s+/);
+    expect(tokens).toContain("rounded-full");
+    expect(tokens).toContain("focus-visible:ring-2");
+    expect(tokens).toContain("min-h-16");
+    expect(tokens).toContain("w-full");
+  });
+
+  it("delegates to FloorActionButton: testid is floor-primary-action and it renders a single button", () => {
+    const { container } = render(<FloorPrimaryAction label="Confirm" onPress={() => {}} />);
+    expect(container.querySelectorAll("button")).toHaveLength(1);
+    expect(screen.getAllByTestId("floor-primary-action")).toHaveLength(1);
+    expect(screen.getByTestId("floor-primary-action").tagName).toBe("BUTTON");
+  });
 });

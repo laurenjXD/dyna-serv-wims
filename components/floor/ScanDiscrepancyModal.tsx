@@ -1,8 +1,18 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
-import { AlertTriangle, X, Search, PlusCircle, RefreshCw } from "@/components/ui/icons";
+import {
+  AlertTriangle,
+  Ban,
+  CloudOff,
+  PlusCircle,
+  ScanLine,
+  Search,
+  X,
+  XCircle,
+  type LucideIcon,
+} from "@/components/ui/icons";
 
 interface ScanDiscrepancyModalProps {
   isOpen: boolean;
@@ -13,6 +23,26 @@ interface ScanDiscrepancyModalProps {
   contextRef?: string;
 }
 
+function reasonIcon(reasonCode: string): LucideIcon {
+  switch (reasonCode) {
+    case "wrong_item":
+    case "wrong_lot":
+    case "no_match":
+    case "duplicate_unit_scan":
+    case "duplicate":
+      return XCircle;
+    case "unknown_item":
+    case "pick_not_completed":
+    case "invalid_status":
+      return Ban;
+    case "offline":
+    case "offline_blocked":
+      return CloudOff;
+    default:
+      return AlertTriangle;
+  }
+}
+
 export function ScanDiscrepancyModal({
   isOpen,
   onClose,
@@ -21,6 +51,23 @@ export function ScanDiscrepancyModal({
   contextType,
   contextRef,
 }: ScanDiscrepancyModalProps) {
+  const primaryRef = useRef<HTMLButtonElement>(null);
+
+  const dismiss = useCallback(() => {
+    onClose();
+    document.getElementById("scan-flow-input")?.focus();
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    primaryRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismiss();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, dismiss]);
+
   if (!isOpen) return null;
 
   const getDetails = (reasonCode: string) => {
@@ -42,7 +89,7 @@ export function ScanDiscrepancyModal({
       case "unknown_item":
         return {
           title: "Unregistered Item Barcode",
-          description: "This barcode was not found in the Dyna-Serv Master Items database. The item must be enrolled before it can be received.",
+          description: "This barcode isn't a registered item.",
           recommendation: "Enroll this item in Master Data or verify if the vendor used an internal part number.",
           canEnroll: true,
         };
@@ -73,7 +120,7 @@ export function ScanDiscrepancyModal({
       case "fully_scanned":
         return {
           title: "Line Already Fully Scanned",
-          description: "The receiving server reports that this item has already reached its expected carton quantity.",
+          description: "This line has already reached its expected carton quantity.",
           recommendation: "Refresh the receiving screen and continue with the next line. If cartons are still shown as remaining, report the WRR number to a supervisor so the quantities can be reconciled.",
           canEnroll: false,
         };
@@ -123,7 +170,7 @@ export function ScanDiscrepancyModal({
       default:
         return {
           title: "Scan Discrepancy Detected",
-          description: `The scanned barcode could not be processed: ${reasonCode.replace(/_/g, " ")}.`,
+          description: "The scanned barcode could not be processed.",
           recommendation: "Verify the physical label and try scanning again, or contact a warehouse supervisor.",
           canEnroll: false,
         };
@@ -131,35 +178,35 @@ export function ScanDiscrepancyModal({
   };
 
   const details = getDetails(reason);
+  const Icon = reasonIcon(reason);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="discrepancy-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/60 p-4 backdrop-blur-sm animate-in fade-in duration-200"
+      data-surface="floor"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-secondary p-4"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-3">
+      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border-2 border-error bg-surface shadow-elevation-2">
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-outline-variant/30 bg-status-held/10 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-status-held/20 text-status-held">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 id="discrepancy-modal-title" className="font-heading text-headline-sm font-bold text-on-surface">
+        <div className="flex items-center justify-between gap-3 border-b-2 border-error bg-surface px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-error" />
+            <div className="min-w-0">
+              <p className="font-label text-body-md font-bold text-text-primary">What happened</p>
+              <h3 id="discrepancy-modal-title" className="break-words font-heading text-headline-sm font-bold text-text-primary">
                 {details.title}
               </h3>
-              <p className="font-body text-body-xs text-text-grey">Floor Scan Validation Error</p>
-            </div>
+                          </div>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             aria-label="Close modal"
-            className="rounded-lg p-2 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex min-h-14 min-w-14 shrink-0 items-center justify-center rounded-full text-text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            <X className="h-5 w-5" />
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 
@@ -167,11 +214,11 @@ export function ScanDiscrepancyModal({
         <div className="space-y-4 p-4">
           {/* Scanned Barcode Display */}
           {scannedBarcode && (
-            <div className="rounded-xl border border-outline-variant/40 bg-surface-light-grey/60 p-3">
-              <span className="block font-label text-label-xs uppercase tracking-wider text-text-grey">
+            <div className="rounded-xl border-2 border-text-secondary bg-background p-3">
+              <span className="block font-label text-body-md font-bold text-text-primary">
                 Scanned Value / Barcode:
               </span>
-              <span className="mt-1 block font-mono text-mono-md font-bold text-brand-navy break-all">
+              <span className="mt-1 block break-all font-mono text-mono-md font-bold text-heading">
                 {scannedBarcode}
               </span>
             </div>
@@ -179,47 +226,49 @@ export function ScanDiscrepancyModal({
 
           {/* Description & Explanation */}
           <div className="space-y-2">
-            <p className="font-body text-body-md text-on-surface">
+            <p className="font-label text-body-md font-bold text-text-primary">Why</p>
+            <p className="font-body text-body-md text-text-primary">
               {details.description}
             </p>
-            <div className="rounded-lg border border-status-pending/40 bg-status-pending/5 p-3 shadow-sm">
-              <p className="font-body text-body-sm font-semibold text-on-surface">
-                Recommended Action:
+            <div className="rounded-lg border-2 border-text-secondary bg-surface p-3">
+              <p className="font-body text-body-md font-bold text-text-primary">
+                Next action
               </p>
-              <p className="mt-0.5 font-body text-body-sm text-text-grey">
+              <p className="mt-0.5 font-body text-body-md text-text-primary">
                 {details.recommendation}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Modal Footer / Quick Actions */}
-        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-outline-variant/30 bg-surface-light-grey/30 px-4 py-3">
+        {/* Modal Footer / Quick Actions: secondary above, primary full width last */}
+        <div className="flex flex-col gap-3 border-t border-border bg-surface px-4 pt-4 pb-4">
           {details.canEnroll && (
             <Link
               href="/inventory"
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-royal-blue px-4 font-label text-label font-bold text-surface-white hover:bg-brand-royal-blue/90 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full border-2 border-primary bg-surface px-4 font-label text-body-md font-bold text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
-              <PlusCircle className="h-4 w-4" />
+              <PlusCircle aria-hidden="true" className="h-5 w-5" />
               Enroll Item
             </Link>
           )}
 
           <Link
             href="/inventory?tab=stock-view"
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-label font-semibold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full border-2 border-primary bg-surface px-4 font-label text-body-md font-bold text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            <Search className="h-4 w-4" />
+            <Search aria-hidden="true" className="h-5 w-5" />
             Lookup Stock
           </Link>
 
           <button
+            ref={primaryRef}
             type="button"
-            onClick={onClose}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-5 font-label text-label font-bold text-surface-white hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            onClick={dismiss}
+            className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white active:bg-primary-hover transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            <RefreshCw className="h-4 w-4" />
-            Dismiss & Resume
+            <ScanLine aria-hidden="true" className="h-5 w-5" />
+            Back to scanning
           </button>
         </div>
       </div>
