@@ -1,6 +1,6 @@
 # Amendment — Receiving Line Loop (Per-Line Process, Commit, and Edge Cases)
 
-Status: **Draft — pending Product Owner review and second sign-off. Not approved. No implementation code may be written against this document.**
+Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; depends on the pallet and scan-per-pallet drafts in `23`, which are not yet approved. Each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `07-incoming-receiving` (receive screen, placement, commit), `23-carton-level-traceability` (pallet and carton identity), `06-party-and-item-enrollment` (unknown-item hold), `11-transfer-and-inspection` (inspection cases), `03-offline-mode-and-client-storage` (online-only commit), `26-stock-count-and-reconciliation` (position checks)
 Depends on: `receiving-lot-groups-and-location-customisation-amendment.md`, `../23-carton-level-traceability/amendment-scan-per-pallet.md`, `../23-carton-level-traceability/amendment-one-pallet-per-position.md`, `../23-carton-level-traceability/amendment-pallet-label-format.md`, `../23-carton-level-traceability/amendment-inspection-sampling-and-holds.md`, `../23-carton-level-traceability/amendment-label-printing-placement.md`
@@ -66,5 +66,5 @@ Receiving works **one WRR line at a time**. A line is committed **once**, at its
 
 ## 6. Sign-off
 
-- [ ] Product Owner approval — pending
-- [ ] Second sign-off — pending
+- [x] Product Owner approval — User, 2026-12-10 (relayed in chat)
+- [x] Second sign-off — andjhelyn, 2026-12-10 (relayed in chat)

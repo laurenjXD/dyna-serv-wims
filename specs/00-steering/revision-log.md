@@ -2249,3 +2249,11 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Scope: the inspection case grain change recorded above (one inspection case per lot group at receiving; one per lot segment for stored stock).
 - Not covered by this reapproval: the inspection amendment draft itself (`23-carton-level-traceability/amendment-inspection-sampling-and-holds.md`) and the receiving line-loop draft (`07-incoming-receiving/amendment-receiving-line-loop.md`). Both remain Drafts awaiting their own sign-off.
 - The WP1–WP8 code impact flagged in the entry above still needs checking before merge.
+
+## 2026-12-10 — Approval: inspection sampling and holds; receiving line loop
+
+- Product Owner: User. Second approver: andjhelyn. Both approvals relayed in chat, 2026-12-10.
+- Approved: `23-carton-level-traceability/amendment-inspection-sampling-and-holds.md` (per-lot-group inspection cases, sampling from storage without moving the pallet, whole-pallet hold as the exception).
+- Approved: `07-incoming-receiving/amendment-receiving-line-loop.md` (per-line loop, commit once at placement, edge cases, open decisions).
+- Dependency: the line loop relies on the pallet label, scan-per-pallet, label placement, and one-pallet-per-position drafts in `23`. Those have **not** been approved and remain Drafts. The line loop's pallet-scan steps cannot be built until they are.
+- Still open within the approved drafts: stored-stock inspection case grain, sampling rule, hold reasons, re-inspection (inspection draft §4), and commit grain, blocked-line handling, lot pre-fill (line-loop draft §5).

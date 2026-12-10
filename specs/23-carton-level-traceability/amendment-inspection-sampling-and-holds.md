@@ -1,6 +1,6 @@
 # Amendment — Inspection Cases, Sampling, and Holds
 
-Status: **Draft — pending Product Owner review and second sign-off. Not approved. No implementation code may be written against this document.**
+Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `11-transfer-and-inspection` (inspection cases), `07-incoming-receiving` (Inspection destination, R2a(7)), `23-carton-level-traceability` (carton identity at breakout), `01-core-data-model` (lot segments, inspection case link), `08-outgoing-withdrawal-and-two-stage-commitment` (quarantined stock excluded from picks)
 Depends on: `receiving-lot-groups-and-location-customisation-amendment.md`, `amendment-pallet-label-format.md`, `amendment-one-pallet-per-position.md`, `amendment-label-printing-placement.md`, `amendment-scan-per-pallet.md`
@@ -40,5 +40,5 @@ Stock is quarantined at the level the problem is found. Identity is recorded at 
 
 ## 5. Sign-off
 
-- [ ] Product Owner approval — pending
-- [ ] Second sign-off — pending
+- [x] Product Owner approval — User, 2026-12-10 (relayed in chat)
+- [x] Second sign-off — andjhelyn, 2026-12-10 (relayed in chat)
