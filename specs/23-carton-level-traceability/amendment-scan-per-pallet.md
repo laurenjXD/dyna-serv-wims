@@ -18,7 +18,7 @@ This matches common third-party logistics practice for general goods, where the 
 |---|---|
 | `07` R3.1–R3.7: each carton or pallet scan is reconciled against the line, and duplicate or over-quantity scans are rejected per carton | One scan per **pallet**. A duplicate pallet scan is rejected. Carton count is checked per pallet against the lot group count. |
 | `07` R2a(6) and design §6.2: the individual-label scan path is required before placement; each carton has a unique label | The pallet scan is the required line-identifying scan. Individual carton scans are optional and used only on exception (§4.3). |
-| `18` §2.2: N unit labels per line, one per carton, each unique | One Pallet ID label per pallet (`amendment-pallet-label-format.md`). Per-carton labels are printed only at breakout (`amendment-label-printing-placement.md`, L4). |
+| `18` §2.2: N unit labels per line, one per carton, each unique | One Pallet ID label per pallet (`amendment-pallet-label-format.md`). Per-carton labels are printed only at breakout (`amendment-label-printing-placement.md`, L4), or for items set to `carton` scan mode (R-SP-9). |
 | `23` R1: a unique Carton ID for every received physical carton | Carton IDs still exist in the database for every carton, derived from the Pallet ID and position. A physical label is applied only at breakout. |
 | `23` R11–R12, `08` Dispatch: one scan per committed line | No change. Dispatch already scans one unit per line. |
 | `07` §6.2 putaway: staff assign every carton by index | Staff assign **pallets** to locations. A pallet's cartons move with it. Per-carton location assignment is kept only for split pallets (see §3.2). |
@@ -28,7 +28,7 @@ This matches common third-party logistics practice for general goods, where the 
 ### 3.1 Receiving (per lot group, `07`)
 
 1. Staff scan the Pallet ID on arrival. The scan identifies the WRR line and lot group. Pallet IDs are created at receiving commit, so for the first receipt the staff member enters the pallet from the lot group card and prints its label (`amendment-label-printing-placement.md` L1).
-2. For each pallet, staff enter the **carton count on the pallet** (from the lot group). The system checks it against the lot group total (R-LG-7).
+2. For each pallet, staff enter the **carton count on the pallet** as a blind count: the expected count is not shown before entry (R-SP-10). The system then compares the entry with the expected count and with the lot group total (R-LG-7). A vendor label is used as a cross-check only when it shows a count.
 3. The system checks the pallet's item and lot against the lot group. A mismatch is rejected with a recoverable reason.
 4. The pallet is confirmed as one unit. Cartons on it are recorded by count, with database carton identities derived from Pallet ID and position.
 
@@ -59,6 +59,8 @@ This matches common third-party logistics practice for general goods, where the 
 - **R-SP-6** A pallet SHALL be put away as one unit unless it is split first. Cartons SHALL NOT move between pallets without a recorded split or combine (`amendment-pallet-label-format.md` R-PL-4, R-PL-4a).
 - **R-SP-7** Every pallet-level confirmation SHALL be an explicit operator attestation that the counted cartons are present, recorded with actor and time, the same way `07` R2a(5) attests placement.
 - **R-SP-8** Carton counts SHALL be reconciled through `26` cycle counts. A pallet count difference found at count SHALL create a discrepancy, not a silent correction.
+- **R-SP-9** Each item SHALL carry a scan mode: `pallet` (default) or `carton`. Items set to `carton` keep per-carton scanning at receiving and putaway, and their carton labels are printed under §4 of `18`. Which items are set to `carton` is a Product Owner decision (§7 Q3).
+- **R-SP-10** Carton count entry at receiving SHALL be a blind count. The expected count SHALL NOT be displayed before the operator submits the entry. The system SHALL then show any difference from the expected count and from the lot group total.
 
 ## 5. What this does not change
 
@@ -80,9 +82,9 @@ This matches common third-party logistics practice for general goods, where the 
 
 1. **Default scan unit:** accept pallet-level scanning as the default for receiving, putaway, and picking?
 2. **Scope of `07` R3.1–R3.7 and R2a(6):** do you want these rewritten to pallet scanning, or kept for a per-item mode?
-3. **Regulated or high-value items:** should any item flag keep per-carton scanning? If yes, which items?
-4. **Count entry:** is the carton count per pallet typed, scanned from the vendor label, or both?
-5. **Existing `18` unit-label design (§2.2):** retire it, or keep it as an option for vendors who supply per-carton labels?
+3. **Regulated or high-value items (recommendation):** add a per-item scan mode (R-SP-9). Default is `pallet`. Set regulated or high-value items to `carton`. The Product Owner must supply the list, because the specs have no regulated-goods flag today.
+4. **Count entry (recommendation):** a blind count typed by the operator (R-SP-10), checked against the expected count. Scanning the vendor label is a cross-check only when that label shows a count.
+5. **Existing `18` unit-label design (§2.2) (recommendation):** retire it as the default. Keep it only for items set to `carton` scan mode (R-SP-9), and for vendors whose own per-carton labels are already unique, decided vendor by vendor.
 
 ## 8. Implementation order (after sign-off only)
 
