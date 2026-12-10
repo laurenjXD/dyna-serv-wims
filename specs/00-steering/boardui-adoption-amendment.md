@@ -1,9 +1,9 @@
 # BoardUI adoption — amendment draft (2026-12-10)
 
-**Status: Draft. Not approved for code.** Application code may not be written until this amendment is approved by both sign-offs and its items are added to the owning specs as approved `tasks.md` entries (`implementation-brief-2026-12-10.md`, approval gate).
+**Status: Approved** (C1–C5 resolved in `revision-log.md`, 2026-12-11; free-tier components only until the licence text is recorded). Application code may not be written until this amendment is approved by both sign-offs and its items are added to the owning specs as approved `tasks.md` entries (`implementation-brief-2026-12-10.md`, approval gate).
 
-**Product Owner sign-off:** _pending_
-**Second approver sign-off:** _pending_
+**Product Owner sign-off:** Lauren — 2026-12-11
+**Second approver sign-off:** Andj — 2026-12-11
 
 Supersedes the component-architecture part of `shared-ui-board-components-amendment.md` once approved. Until then that draft's six decisions still stand.
 
