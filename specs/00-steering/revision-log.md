@@ -2208,3 +2208,18 @@ migration source so a clean future environment can transfer the security
 definer functions to `expiry_policy_writer` without failing. Verification
 confirmed the expiry acknowledgement table, inventory views/functions, CIPL
 snapshot columns, supplier-code snapshot contract, and a live stock join query.
+
+## 2026-12-10 — `0072` in-place fix ported to `bam` (Product Owner-approved)
+
+`0072_offline_scan_replay_receipts.sql` creates role `offline_replay_writer` but never grants it to `postgres`. Hosted Supabase's `postgres` is `NOSUPERUSER CREATEROLE`, and `createrole_self_grant` is empty, so the `ALTER FUNCTION ... OWNER TO offline_replay_writer` statements fail with `must be able to SET ROLE "offline_replay_writer"`.
+
+Hosted follows this line but has not applied `0072`: there is no `offline_internal` schema and no `offline_replay_writer` role. Its first hosted apply would therefore fail. The Product Owner approved an in-place fix: the role-creation `DO` block now also runs `GRANT offline_replay_writer TO postgres`, guarded on `postgres` existing. This is the same pattern as `0008` and `0076`, and the same fix landed on the `custom` line (`claude/modest-brahmagupta-h3bswe`, PR #7).
+
+**Real-Postgres verification** (`db-migration-verifier`, PG16, `postgres` demoted to `NOSUPERUSER CREATEROLE BYPASSRLS`, chain applied as `postgres`):
+
+- **With the fix:** the full `bam` chain completes through `0078`.
+  - The three `offline_internal` functions are owned by `offline_replay_writer`.
+  - `offline_replay_writer` cannot log in and is not reachable from `authenticated` or `anon`.
+  - The expiry ownership and grants from `0076` are intact.
+- **Control, original `0072`:** fails at line 84 with `must be able to SET ROLE "offline_replay_writer"`.
+- **`server-replay.integration.test.ts`:** passes 7/7.
