@@ -1,6 +1,7 @@
 # Organization Portal — Implementation Plan
 
-Status: Approved
+Status: Approved (documented contract only)
+Runtime status: **Deferred by Product Owner.** None of the tasks below are scheduled for the current delivery. Checkboxes show documentation/reconciliation progress only, not runtime work.
 Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 
 ## Implementation tasks

@@ -1,6 +1,7 @@
 # Organization Portal — Design
 
-Status: Approved
+Status: Approved (documented contract only)
+Runtime status: **Deferred by Product Owner.** This design is not scheduled for the current delivery and has no runtime implementation.
 Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 
 ## 1. Design intent

@@ -1,6 +1,7 @@
 # Organization Portal — Requirements
 
-Status: Approved
+Status: Approved (documented contract only)
+Runtime status: **Deferred by Product Owner.** No Organization Portal runtime is in scope for the current delivery. No supplier-facing pre-arrival labels (`WAN:<uuid>`) are issued by the system today. The requirements below describe the contract for a future phase and must not be read as built or scheduled.
 Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 
 ## 1. Purpose and scope
