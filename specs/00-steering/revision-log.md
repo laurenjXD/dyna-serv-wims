@@ -2339,3 +2339,9 @@ Recorded from the Product Owner's answers in conversation. Applies to the shared
 - **Approval card:** Approve and Reject are both 56px (queue cards have no single primary action).
 - **Legacy translucency removed:** `ScanDiscrepancyModal` (blur and translucent overlay), and the `surface="floor"` variants of `Alert` and `Card` are now solid. The only non-test consumer of the floor `Card`/`Alert` is the design-system page; check its floor mode visually.
 - Not changed: office `Alert`/`Card` styles, `lib/shell/scan-loop.ts`. Real 375/430px layout, contrast and focus checks still need the Playwright prototypes (gap G4).
+
+## 2026-12-10 — F1 receive screen: build order and G4 waiver (Product Owner, in conversation)
+
+- Build order for F1 (`/receiving/[wrr_id]/receive`): backend first (pallet schema, lot-group commit, placement confirmation, unwrap and split, each with RED → GREEN → VERIFY), then the F1 UI.
+- Gap G4 (floor prototype at 375px and 430px reviewed with a warehouse user before build) is **waived for F1 only**. F1 is verified instead by a scanner-simulated Playwright test at 375px and 430px and by `design-system-auditor`. F3 keeps its G4 gate.
+- Second sign-off: not separately recorded for this decision.
