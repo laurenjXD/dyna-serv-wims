@@ -83,7 +83,7 @@ Across all user-facing enrollment forms, tables, headers, and UI screens:
 
 1. All reads/mutations SHALL be capability-gated via `02-rbac-roles`.
 2. All error modals, toasts, or validation failures SHALL display 3 components: **What happened**, **Why it failed**, and **Next Action / Solution**.
-3. All forms SHALL consume exact design system tokens (`#2563EB` primary, `#FFF7ED` background, `#FFFFFF` surface, `#0F172A` text primary) and Etna Sans Serif + Glacial Indifference typography.
+3. All forms SHALL consume exact design system tokens (`#0A2FAE` primary, `#F3F6FE` background, `#FFFFFF` surface, `#33414F` text primary) and Inter + Inter typography.
 4. Glassmorphism and backdrop blur are strictly prohibited.
 
 ## 5. Acceptance criteria

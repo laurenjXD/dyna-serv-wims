@@ -12,12 +12,12 @@
 // When in doubt, a shared route uses floor defaults"). `21`'s own design.md
 // §1.1 never declares the `lg`-sidebar-enhancement exception §3.3 requires,
 // so this module is now built to floor defaults throughout — solid
-// surfaces (no glassmorphism, brand-design-system.md §6), 56px minimum
+// surfaces (no glassmorphism, ui-ux-design-plan.md §6), 56px minimum
 // touch targets (§3), `active:` press feedback instead of `hover:` (§9),
 // `on-surface` body text (§1.2), and no text below 16px (§2).
 //
 // Tabs/side-by-side panels are explicitly named as an office-only pattern
-// (brand-design-system.md §3: "Multi-step forms, tabs, and side-by-side
+// (ui-ux-design-plan.md §3: "Multi-step forms, tabs, and side-by-side
 // panels are office patterns... If a flow genuinely needs multiple
 // decisions, sequence them as separate full screens, not one dense
 // screen"). Account/Security/Preferences read fine as one continuous page

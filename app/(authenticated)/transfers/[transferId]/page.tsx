@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/11-transfer-and-inspection/design.md §3 (route), §4 (state model/commands)
 //   specs/11-transfer-and-inspection/requirements.md R7.1
-//   specs/00-steering/brand-design-system.md §6 (office surface, Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface, Level 1 elevation),
 //     §1.3 (status badge colors), §9 (tables, Roboto Mono for IDs/codes/quantities)
 //
 // Surface: Office. Permission gate: transfer.view.

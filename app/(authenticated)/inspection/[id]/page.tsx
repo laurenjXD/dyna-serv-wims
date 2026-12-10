@@ -4,7 +4,7 @@
 //   specs/11-transfer-and-inspection/design.md §6.1 (inspection contexts),
 //     §6.2 (context isolation), §6.3 (disposition table with balance effects)
 //   specs/11-transfer-and-inspection/requirements.md R3, R3.1–R3.4
-//   specs/00-steering/brand-design-system.md
+//   specs/00-steering/ui-ux-design-plan.md
 
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";

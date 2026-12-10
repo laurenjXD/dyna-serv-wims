@@ -276,3 +276,11 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
 - [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
 - [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Amendment 2026-12-10 — Receiving lot groups and customisable locations
+
+> **Unblocked 2026-12-10:** both sign-offs recorded below. Each item still needs its own RED → GREEN → VERIFY evidence before it is checked off. Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+
+- [ ] Phase 6 (R-LG-15): allocation ordering by `pick_sequence`, then label, then location ID; FIFO regression suite updated.
+
+Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).

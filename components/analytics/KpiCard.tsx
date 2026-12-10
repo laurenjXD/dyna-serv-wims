@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { StatusToken, Trend } from "./types";
 import { trendClass, trendLabel, trendSymbol } from "./utils";
 
-// brand-design-system.md §1.1a: brand/structural colors (brand-royal-blue
+// ui-ux-design-plan.md §1.1a: brand/structural colors (brand-royal-blue
 // included) are never text color. DonutChart.tsx's `stroke-brand-royal-blue/50`
 // for "expired" is a legitimate chart-mark use of that same token (§12's
 // exception) and stays as-is — this is specifically about the KPI figure's

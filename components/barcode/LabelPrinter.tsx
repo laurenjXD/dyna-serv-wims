@@ -33,7 +33,7 @@ export function LabelPrinter({
   }, []);
 
   return (
-    // brand-design-system.md §6: floor cards use solid surface-white, shadow-elevation-2.
+    // ui-ux-design-plan.md §6: floor cards use solid surface-white, shadow-elevation-2.
     <div
       data-print-label
       className="bg-surface-white shadow-elevation-2 rounded-xl p-5 flex flex-col items-center gap-3 w-full max-w-[280px] mx-auto border border-outline-variant/60"

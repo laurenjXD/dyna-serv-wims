@@ -11,7 +11,7 @@
 //     independently on transfer.view / inspection.perform. "Inspection"
 //     replaces the retired "Daily Inspection" label per Terminology
 //     Alignment §12.
-//   specs/00-steering/brand-design-system.md §3 (office tab pattern), §6
+//   specs/00-steering/ui-ux-design-plan.md §3 (office tab pattern), §6
 //     (office surface, Level 1 elevation)
 //   specs/00-steering/revision-log.md (2026-08-09 restructuring — Ledger tab
 //     moved to /outgoing; new Stock View and Daily Inspection placeholder tabs)

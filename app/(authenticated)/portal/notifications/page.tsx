@@ -11,7 +11,7 @@
 //     source_type/source_id, read_at/acknowledged_at/dismissed_at), §6
 //     (client/shell behavior — office views get filtering + bulk read/dismiss;
 //     mobile/floor views get large touch targets and severity icons).
-//   specs/00-steering/brand-design-system.md §1.1a (colored left-accent bar
+//   specs/00-steering/ui-ux-design-plan.md §1.1a (colored left-accent bar
 //     signature pattern), §1.3 (status colors, never color-alone), §6 (office
 //     Level 1 elevation), §9 (office table/card pattern).
 //
@@ -57,7 +57,7 @@ interface NotificationRow {
 }
 
 // ─── Severity helpers — tokens from tailwind.config.ts, never raw hex ─────────
-// brand-design-system.md §1.3: status is never color-alone — every severity
+// ui-ux-design-plan.md §1.3: status is never color-alone — every severity
 // pairs its color with an icon (§1.3, §9's "Status badges/pills" rule).
 
 const SEVERITY_ICON: Record<Severity, typeof AlertTriangle> = {

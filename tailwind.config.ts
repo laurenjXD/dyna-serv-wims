@@ -22,10 +22,10 @@ const config: Config = {
         "primary-hover": "#08248A", // Deep Blue
         secondary: "#071A63",       // Blue Ink
         neutral: "#8CA0E0",         // Muted label / mono text
-        background: "#EEF2FF",      // Blue Tint application canvas
+        background: "#F3F6FE",      // Pale canvas (brand palette, D2)
         surface: "#FFFFFF",         // ⬜ Solid White (Level 1)
         "text-primary": "#33414F", // Body and primary reading text
-        "text-secondary": "#66789A", // Secondary copy and helper text
+        "text-secondary": "#5A6787", // Secondary copy and helper text (brand slate, D2)
         heading: "#071A63",        // Blue Ink heading emphasis
         border: "#DDE4F7",          // Hairline border
         success: "#10B981",         // 🟢 Emerald
@@ -41,9 +41,9 @@ const config: Config = {
         "accent-indigo-50": "#EEF2FF",
         "accent-indigo-300": "#0A2FAE",
         "accent-indigo-600": "#08248A",
-        "text-grey": "#66789A",
+        "text-grey": "#5A6787",
         "surface-white": "#FFFFFF",
-        "surface-light-grey": "#EEF2FF",
+        "surface-light-grey": "#F3F6FE",
         "on-surface": "#33414F",
         "outline-variant": "#DDE4F7",
         "status-available": "#10B981",
@@ -52,10 +52,10 @@ const config: Config = {
         "status-neutral": "#66789A",
       },
       fontFamily: {
-        // Dyna-Serv Brand Guidelines: Avenir Next / Inter / JetBrains Mono.
-        heading: ["Etna Sans Serif", "DM Sans", "Avenir Next", "sans-serif"],
-        body: ["Glacial Indifference", "Inter", "Helvetica Neue", "Arial", "sans-serif"],
-        label: ["Glacial Indifference", "Inter", "Helvetica Neue", "Arial", "sans-serif"],
+        // Font roles per decision D1 (2026-12-10): Inter for UI, JetBrains Mono for codes.
+        heading: ["Inter", "Helvetica Neue", "Arial", "sans-serif"],
+        body: ["Inter", "Helvetica Neue", "Arial", "sans-serif"],
+        label: ["Inter", "Helvetica Neue", "Arial", "sans-serif"],
         mono: ["JetBrains Mono", "SFMono-Regular", "monospace"],
       },
       fontSize: {

@@ -121,7 +121,7 @@ All sub-tabs share a unified office filtering and search interface:
 
 ### R4. Visual design & 3-component error feedback
 
-1. Document previews and print templates follow exact design tokens (`#2563EB` primary, `#0F172A` text primary, `#64748B` text secondary, `#FFF7ED` background, `#FFFFFF` surface).
+1. Document previews and print templates follow exact design tokens (`#0A2FAE` primary, `#33414F` text primary, `#64748B` text secondary, `#F3F6FE` background, `#FFFFFF` surface).
 2. All document errors (retrieval, generation, download, storage timeout) display 3 components:
    - **What happened** (Plain-language description)
    - **Why it failed** (Underlying cause / technical code)

@@ -2178,3 +2178,57 @@ now display the immutable expiry acknowledgement for each matching lot,
 location and quantity. Verification, inspection disposition integration,
 generated-PDF snapshot integration, hosted migration application, and UAT remain
 open; no verification or deployment claim is made here.
+
+---
+
+## 2026-12-10 — System audit, stale-reference cleanup, and remediation plan
+
+Product Owner asked for a current-state audit of the whole system, removal or correction of stale documentation references (especially under `specs/`), and an implementation plan.
+
+**Changes made (documentation only, no application code):**
+
+- Retired visual systems (Epilogue, Outfit, Roboto Mono, Fira Sans, `#002060`, `#2E4094`, `#E30613`) replaced with role-token references in `specs/16` and `specs/10`, and in `.claude/agents/{design-system-auditor,frontend-builder,project-scaffolder}.md`. Exact font families and palette values are **pending decisions D1 and D2**, not chosen here.
+- Dead `brand-design-system.md` and `specs/00-steering/CLAUDE.md` references corrected to `ui-ux-design-plan.md` and `CLAUDE.md`. Migration path in `specs/12` corrected to the real filename.
+- Superseded `implementation-kickoff.md` pointers redirected to `gantt-mapping.md` in `CLAUDE.md`, the implement-feature skill, and the receiving amendment.
+- UI-facing terminology corrected: "Daily Inspection" → "Inspection" / "aging Inspection" (`specs/11`), "SKU" → "item" and "internal warehouse" → "internal Supplies" (`specs/01`, `specs/20`).
+- `design-system/dyna-serv-wims/MASTER.md` marked superseded.
+- `supabase/replication-inventory-2026-12-07.md` counts corrected to live values checked 2026-12-10 (121 public tables, 120 policies, 314 functions, 438 indexes, 0 storage policies); missing schema snapshot documented.
+
+**Findings recorded:** `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md` (F1–F18). Most important: the VMI daily-balance `pg_cron` job is not present in the live database; the app function region (`hnd1`, Tokyo) does not match the live database region (`ap-southeast-1`); four migration files carry malformed numeric prefixes; the test suite has not been run in this pass.
+
+**Open decisions (not yet recorded as decided):** D1 heading/body font family; D2 colour token source; D3 sync-status indicator vs skeleton rule; D4 Daily Inspection surface (Stock View vs Master Inventory); D5 migration renumbering; D6 function region; D7 re-creation of the VMI cron schedule in the live database. Each needs Product Owner sign-off before the owning spec changes.
+
+Specs `05`, `03`, and `08` still contain the conflicting font and spinner instructions until D1–D3 are decided. No feature was re-approved or re-scoped by this entry.
+
+---
+
+## 2026-12-10 — Product Owner decisions D1–D7 and U1–U3
+
+Recorded from the Product Owner's answers to `system-audit-and-implementation-plan-2026-12-10.md` §4.
+
+- **D1 Fonts:** Inter for headings, body, and labels; JetBrains Mono for codes and identifiers. Applied to `tailwind.config.ts` and to the steering and feature specs (`00`, `05`, `08`, `12`, `16`, `22`). Historical records are unchanged.
+- **D2 Colours:** company palette. Brand blue `#0A2FAE`, navy `#071A63`, red `#D40007`, ink `#33414F`, slate `#5A6787`, pale canvas `#F3F6FE`. Applied to `tailwind.config.ts` and specs. Status-semantic colours (`status-held`, `status-neutral`) are not yet changed and need their own decision.
+- **D3 Loading:** skeletons for content loading; sync is a live status label (no spinner, no skeleton). Applied to spec `03` wording. Code spinners (F8) remain.
+- **D4 Daily Inspection:** starts from the Master Inventory dashboard, matching the Product Owner decision already recorded in `CLAUDE.md`. Applied to spec `11` requirements. The glossary line "Stock View replaces Master Inventory" in spec `11` is still to be confirmed.
+- **D5 Migrations:** applied migrations are not renamed. The malformed prefixes (`003201_`, `003301_`, `003401_`, `003501_`) are documented; new migrations use sequential numbers.
+- **D6 Region:** functions moved from `hnd1` (Tokyo) to `sin1` (Singapore) in `app/layout.tsx` and `app/(authenticated)/inventory/export/route.ts`, to match the live database (`ap-southeast-1`). Deployment not yet verified.
+- **D7 VMI cron:** approved in principle. **Not executed.** It needs the Edge Function secrets and a confirmed target before the live database is changed.
+- **U1 UI dependency:** Radix UI approved for dialog focus behaviour. To be installed with the modal slice.
+- **U2 Components:** own components plus Recharts; no full admin template.
+- **U3 Chart motion:** short, reduced-motion-aware animation on office dashboards; none on floor screens.
+
+---
+
+## 2026-12-10 — Receiving lot groups and customisable locations: Product Owner approval
+
+The Product Owner approved the amendment `receiving-lot-groups-and-location-customisation-amendment.md` (decisions D1–D5, R-LG-1 to R-LG-15) and the recommended defaults for its §9 questions: measurements optional; one inspection case per lot group; free-text lot numbers; committed WRR lot numbers kept as history only.
+
+- Approval is recorded here from the Product Owner's chat approval. **The second sign-off is still open** and needs its named approver before any owning `tasks.md` item can be Approved.
+- Amendment tasks were added to `07`, `06`, `01`, `22`, and `08` as blocked items. No application code was written.
+- Per-page audit added: `specs/00-steering/per-page-status-2026-12-10.md`. None of its fixes are implemented yet.
+
+**Amendment §9 decisions, 2026-12-10 (Product Owner, final):** capacity is enforced only by `max_cbm_capacity`; length, width and height are optional reference data and do not drive allocation. Inspection cases are opened per WRR line, not per lot group. Lot numbers are free text (1–100 characters, no format rule). Committed WRR lot numbers remain history only.
+
+**Second sign-off, 2026-12-10:** andjhelyn approved the receiving lot-group and customisable-location amendment, relayed by the Product Owner in chat. Both sign-offs are now recorded in `07-incoming-receiving/tasks.md`. The amendment items are unblocked; none are implemented yet.
+
+**Code approval scope, 2026-12-10 (Product Owner):** code approved for the receiving lot-group work (WP1–WP8) in `implementation-brief-2026-12-10.md`. Screen fixes (WP9–WP11) need task items and both sign-offs first. VMI cron (WP13) stays blocked: the Edge Function secrets are not yet available.

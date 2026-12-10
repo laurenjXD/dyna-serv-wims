@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/09-approval-queue/design.md §7 (queue UI routes, office shell)
 //   specs/09-approval-queue/requirements.md R3 (queue filtering), R7 (audit/security)
-//   specs/00-steering/brand-design-system.md §2 (typography), §6 (office Level 1
+//   specs/00-steering/ui-ux-design-plan.md §2 (typography), §6 (office Level 1
 //     elevation: bg-surface-white), §9 (office table pattern)
 //
 // Surface: Office. Capability gate: fifo_override.approve (supervisor, global scope).

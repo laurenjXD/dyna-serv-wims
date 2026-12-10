@@ -4,7 +4,7 @@
 //   specs/07-incoming-receiving/design.md §3 (route), §4 (state model), §10
 //     (putaway and incoming ledger — the Ledger tab merged here 2026-08-09)
 //   specs/07-incoming-receiving/requirements.md R2.5, R9
-//   specs/00-steering/brand-design-system.md §3 (office tab pattern), §6
+//   specs/00-steering/ui-ux-design-plan.md §3 (office tab pattern), §6
 //     (office surface, Level 1 elevation)
 //   specs/00-steering/revision-log.md (2026-08-09 restructuring — merge the
 //     standalone /incoming-ledger route into this page; 2026-08-09 PO change —
@@ -42,7 +42,7 @@ function ReceivingDataError() {
   );
 }
 
-// Status badges — brand-design-system.md §1.3 semantic color mapping:
+// Status badges — ui-ux-design-plan.md §1.3 semantic color mapping:
 // staged/in_progress → status-pending (amber); confirmed → status-available (green);
 // cancelled → status-held (red).
 const STATUS_LABELS: Record<string, string> = {
@@ -201,7 +201,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
         ) : null}
       />
 
-      {/* Tab switcher — office pattern per brand-design-system.md §3 */}
+      {/* Tab switcher — office pattern per ui-ux-design-plan.md §3 */}
       <div
         role="tablist"
         aria-label="Receiving sections"

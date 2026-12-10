@@ -37,7 +37,7 @@ The Reporting dashboard (`/reports`) features:
 
 ## 5. Visual Design System & Error Feedback
 
-1. Surfaces use Level 0 Cream White (`#FFF7ED`) background, Level 1 Solid White (`#FFFFFF`) cards with `#2563EB` Vibrant Blue accents, and Etna Sans Serif + Glacial Indifference typography.
+1. Surfaces use Level 0 Cream White (`#F3F6FE`) background, Level 1 Solid White (`#FFFFFF`) cards with `#0A2FAE` Vibrant Blue accents, and Inter + Inter typography.
 2. All report loading/export errors display 3-component error feedback (**What happened**, **Why it failed**, **Next Action / Solution**).
 
 ## 6. Acceptance criteria

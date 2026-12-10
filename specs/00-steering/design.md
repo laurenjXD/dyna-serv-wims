@@ -116,7 +116,7 @@ Hex
 Recommended Use
 Primary
 🔵 Vibrant Blue
-#2563EB
+#0A2FAE
 Primary buttons, links, active controls
 Primary Hover
 🔵 Deep Blue
@@ -132,7 +132,7 @@ Neutral
 Disabled/neutral states, secondary icons
 Background
 🥛 Cream White
-#FFF7ED
+#F3F6FE
 Main application background
 Surface
 ⬜ White
@@ -140,7 +140,7 @@ Surface
 Cards, tables, modals, sidebar content
 Text Primary
 🌑 Deep Navy
-#0F172A
+#33414F
 Headings, important numbers, main text
 Text Secondary
 🩶 Slate
@@ -163,7 +163,7 @@ Error
 #EF4444
 Failed, rejected, out of stock, destructive actions
 
-Text-color rule: Headings, labels, and body copy use Text Primary (#0F172A) or Text Secondary (#64748B), never Primary or Secondary brand colors. Brand colors are reserved for backgrounds, icons, borders, active-state fills, and chart marks.
+Text-color rule: Headings, labels, and body copy use Text Primary (#33414F) or Text Secondary (#64748B), never Primary or Secondary brand colors. Brand colors are reserved for backgrounds, icons, borders, active-state fills, and chart marks.
 7. Typography
 Use only two type families to establish hierarchy and clarity.
 Family Role
@@ -171,11 +171,11 @@ Font
 Weights
 Usage
 Primary Heading
-Etna Sans Serif
+Inter
 700, 600
 Page titles, large displays, hero numbers
 Secondary UI & Body
-Glacial Indifference
+Inter
 700, 400
 Body copy, navigation, labels, badges, buttons, table headers, data entry
 
@@ -185,39 +185,39 @@ Family / Weight
 Size
 Line height
 headline-xl
-Etna Sans Serif / Bold
+Inter / Bold
 40px
 48px
 headline-lg
-Etna Sans Serif / Bold
+Inter / Bold
 32px
 40px
 headline-md
-Etna Sans Serif / SemiBold
+Inter / SemiBold
 24px
 32px
 data-display
-Etna Sans Serif / SemiBold
+Inter / SemiBold
 20px
 24px
 body-lg
-Glacial Indifference / Regular
+Inter / Regular
 18px
 28px
 body-md
-Glacial Indifference / Regular
+Inter / Regular
 16px
 24px
 body-sm
-Glacial Indifference / Regular
+Inter / Regular
 14px
 20px
 label
-Glacial Indifference / Bold
+Inter / Bold
 14px
 16px
 
-Floor screens never use text below 16px. body-sm and 14px labels are office-only. Codes and IDs should utilize Glacial Indifference or system standard sans-serif; do not load secondary monospaced fonts to preserve performance.
+Floor screens never use text below 16px. body-sm and 14px labels are office-only. Codes and IDs should utilize Inter or system standard sans-serif; do not load secondary monospaced fonts to preserve performance.
 8. Responsive and Device Strategy
 8.1 Mobile-first operational screens
 Receiving, Picking, Inspection, and any warehouseman-operated withdrawal step are designed first for approximately 375–430px portrait handheld scanners. Office and supervisor screens may be desktop-first but must remain usable on mobile.
@@ -265,7 +265,7 @@ Surface
 Shadow
 Use
 0
-Cream White (#FFF7ED)
+Cream White (#F3F6FE)
 none
 Base application background
 1
@@ -276,12 +276,12 @@ Office cards, modals, and panels
 Floor cards use Level 1 solid White surfaces and avoid translucent effects.
 11. Component Guidance
 Buttons:
-Primary: Vibrant Blue (#2563EB), White text, Glacial Indifference Bold, rounded corners. Minimum 64px height on floor screens.
+Primary: Vibrant Blue (#0A2FAE), White text, Inter Bold, rounded corners. Minimum 64px height on floor screens.
 Destructive: Red (#EF4444).
 Navigation: Office uses a White or Cream White sidebar with Deep Navy text for active items and Slate for inactive. Floor screens collapse navigation to bottom tabs or hide it entirely during active scan flows.
-Status Badges: radius-full, Glacial Indifference Bold uppercase, semantic colors (Emerald, Amber, Red), and icons on floor screens.
-Tables: Office tables use Glacial Indifference Bold uppercase headers and Regular for body copy. Floor workflows avoid dense tables and use card-based lists.
-Forms: Use Glacial Indifference and a visible Vibrant Blue focus ring. Minimize floor form fields; prefer scanning and single-tap selection.
+Status Badges: radius-full, Inter Bold uppercase, semantic colors (Emerald, Amber, Red), and icons on floor screens.
+Tables: Office tables use Inter Bold uppercase headers and Regular for body copy. Floor workflows avoid dense tables and use card-based lists.
+Forms: Use Inter and a visible Vibrant Blue focus ring. Minimize floor form fields; prefer scanning and single-tap selection.
 Dashboard/KPI Cards: Floor screens do not use multi-tile KPI grids; show at most a single relevant large statistic within the task layout.
 12. Motion and Feedback
 Office
@@ -293,7 +293,7 @@ Respect prefers-reduced-motion throughout the application. Functional state chan
 13. Accessibility
 44px minimum office touch targets; 56px default floor targets; 64px floor primary actions.
 WCAG AA for office experiences; WCAG AAA for time-critical floor content.
-2px visible Vibrant Blue (#2563EB) focus ring on every interactive element.
+2px visible Vibrant Blue (#0A2FAE) focus ring on every interactive element.
 Never communicate status by color alone.
 No text below 16px on floor screens.
 Respect reduced-motion preferences.
@@ -322,11 +322,11 @@ Every critical journey includes loading, empty, error, offline/online-required, 
 Design review confirms token usage, contrast, touch targets, focus states, reduced motion, and responsive behavior.
 17. Implementation Guidance
 For a Next.js + Tailwind implementation:
-Define the exact new design tokens (e.g., #2563EB to primary, #FFF7ED to background) in tailwind.config.ts.
+Define the exact new design tokens (e.g., #0A2FAE to primary, #F3F6FE to background) in tailwind.config.ts.
 Components consume tokens rather than introducing undocumented hex colors.
 SVG/chart libraries must use exact documented tokens.
 Base/unprefixed Tailwind classes represent floor/mobile behavior; md: and lg: progressively enhance larger layouts.
-Load Etna Sans Serif and Glacial Indifference only at required weights. Do not load legacy fonts (Inter, JetBrains Mono).
+Load Inter and Inter only at required weights. Do not load legacy fonts (Inter, JetBrains Mono).
 Build and test floor components at 375px first.
 Generated pick lists and acknowledgement receipts should follow the same approved design values.
 18. Open Alignment Items

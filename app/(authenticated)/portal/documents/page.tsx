@@ -10,7 +10,7 @@
 //     vmi_statements.read gate and is NOT rendered here).
 //   specs/22-parties-portal/tasks.md Task 5 (documents view — pick list /
 //     AR sub-tasks; VMI statements sub-task remains blocked).
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation),
 //     §2 (typography), §9 (office table pattern), CLAUDE.md ("VMI prices shown
 //     on any document are a per-release reference only").
 //

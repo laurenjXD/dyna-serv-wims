@@ -165,3 +165,18 @@ Status: Approved
 - [x] Verify lost responses, duplicate/concurrent requests, fingerprint mismatch, rollback, and authorization with unit/real-Postgres coverage.
 
 Verification: 2,364 unit/component tests, seven disposable PostgreSQL 16 tests, scoped lint, typecheck, production build, and independent integration/RBAC review pass. Additional regressions cover actor changes on a shared receiving device, exact queued target validation for carton QRs, malformed envelopes, and inherited policy keys. No production migration or branch merge was performed.
+
+## Sync status presentation amendment (WP9 / WP10) — 2026-12-10
+
+Scope: decision D3 — skeletons for content loading; sync is shown as a status label with text, not a spinner. Source: `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md`. This amendment does not change `Status` and is not approved for code until both sign-offs below are complete.
+
+### 8. Sync status presentation
+Testing: Vitest for the status label text per `SyncStatus` value; Playwright smoke on the floor shell for offline, syncing, and synced states.
+- [ ] Replace the spinner-style "Syncing" indicator with a status label that carries visible text, meeting the 3-component feedback rule (colour + icon + text).
+- [ ] Confirm the sync pill and status label use the `ConnectivityStatus` / `SyncStatus` / `OfflineStatus` contract from `design.md` §9.0 and do not introduce a new status vocabulary.
+- [ ] Remove any spinner used for sync in the floor shell once `05` §8 is complete.
+- [ ] Run `design-system-auditor` against the sync status presentation at 375px and 430px.
+
+### Sign-off — sync status amendment (2026-12-10)
+- [ ] Product Owner approval — Name/Role: ____________ Date: ____________
+- [ ] Second approver approval — Name/Role: ____________ Date: ____________

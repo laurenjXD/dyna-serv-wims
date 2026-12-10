@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/04-services-and-infrastructure/design.md §5 (Resend transactional pipeline)
 //   specs/06-party-and-item-enrollment/design.md §5a (Contact Party)
-//   specs/00-steering/brand-design-system.md §2 (colors), §9 (typography)
+//   specs/00-steering/ui-ux-design-plan.md §2 (colors), §9 (typography)
 
 export interface EmailTemplateOption {
   id: string;

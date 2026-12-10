@@ -80,7 +80,7 @@ The Outgoing page (`/outgoing`) features 2 primary sub-tabs:
 
 1. Floor screens (`/pick-lists/[id]/pick`, `/pick-lists/[id]/dispatch`) enforce 64px full-width primary CTAs in the bottom third thumb zone, 56px default controls, 16px minimum font size, and zero glassmorphism.
 2. Shell navigation is strictly hidden during active scan loops.
-3. Surfaces use the cool blue-gray application canvas (`#F3F6FC`) and Level 1 Solid White (`#FFFFFF`) cards with `#2563EB` Vibrant Blue primary accents. Bold titles use DM Sans.
+3. Surfaces use the cool blue-gray application canvas (`#F3F6FE`) and Level 1 Solid White (`#FFFFFF`) cards with `#0A2FAE` Vibrant Blue primary accents. Bold titles use Inter.
 4. The Outgoing page header SHALL omit a generic Filter button when the active view exposes no corresponding filter panel; only contextual, functioning controls SHALL be displayed.
 5. The active work surface SHALL present allocated documents in a distinct **To Pick** queue and picked documents in a distinct **To Dispatch** queue. Each queue SHALL retain its own count, empty state, status treatment, and phase-correct action.
 
@@ -102,7 +102,7 @@ The Outgoing page (`/outgoing`) features 2 primary sub-tabs:
 - [ ] User-facing UI labels use Organization, Inventory Model, Stock View, Delivery Receipt / Acknowledgement Receipt, Outgoing Ledger, and Logistics.
 - [ ] Stage 1 commitment increments `qty_committed`; Stage 2 dispatch decrements `qty_remaining` and generates Delivery Receipt / Acknowledgement Receipt.
 - [ ] 3-component error feedback is displayed on all validation/scan errors.
-- [ ] Visual design system rules (#2563EB, #0F172A, #64748B, #F3F6FC, #FFFFFF, DM Sans + Glacial typography, 64px floor CTAs) are fully satisfied.
+- [ ] Visual design system rules (#0A2FAE, #33414F, #5A6787, #F3F6FE, #FFFFFF, Inter + JetBrains Mono typography, 64px floor CTAs) are fully satisfied.
 - [ ] Alternate-pallet requests cannot reserve stock until approved and can only generate the exact approved one-time allocation.
 - [ ] Stage 1 assigns and reserves exactly one existing carton identity for every committed box on each pick-list line, within the exact item/lot/location allocation; duplicate or insufficient identities block the whole commitment.
 - [ ] Dispatch requires one matching QR per committed line from its preassigned carton set. One scan confirms the line's full carton set by operator attestation; wrong, unassigned, cross-line, duplicate, stale, or already-dispatched scans are rejected. No per-carton scan loop or extra line scan is required.

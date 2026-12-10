@@ -16,7 +16,7 @@ Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 
 ### 3. Organization Stock view (`/portal/inventory`)
 - [ ] Build scoped `lot_location_balances` read joined to `lots` and `party_visible_items`.
-- [ ] Render live VMI lot balances and occupied CBM using solid Level 1 Solid White (`#FFFFFF`) card surfaces on Level 0 Cream White (`#FFF7ED`) background.
+- [ ] Render live VMI lot balances and occupied CBM using solid Level 1 Solid White (`#FFFFFF`) card surfaces on Level 0 Cream White (`#F3F6FE`) background.
 - [ ] Enforce 3-component error feedback (**What happened**, **Why it failed**, **Next Action / Solution**) on all data loading errors.
 
 ### 4. Orders view (`/portal/orders`)
@@ -32,5 +32,13 @@ Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 - [ ] Generate 1D barcode shipment labels (`WAN:<uuid>`) pointing to `wrr_advance_notices` (`shipment_labels.generate` capability).
 
 ### 7. Visual Design & Error System Audit
-- [ ] Verify 100% adherence to Organization Portal terminology, `#2563EB` Vibrant Blue primary color, Etna Sans Serif + Glacial Indifference typography, and zero glassmorphism.
+- [ ] Verify 100% adherence to Organization Portal terminology, `#0A2FAE` Vibrant Blue primary color, Inter + Inter typography, and zero glassmorphism.
 - [ ] Verify 3-component error structure on all error boundaries.
+
+## Amendment 2026-12-10 — Receiving lot groups and customisable locations
+
+> **Unblocked 2026-12-10:** both sign-offs recorded below. Each item still needs its own RED → GREEN → VERIFY evidence before it is checked off. Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+
+- [ ] R-LG-9: supplier lot kept on the thin form as "Supplier lot (reference only)"; never copied to `lots.lot_number`.
+
+Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).

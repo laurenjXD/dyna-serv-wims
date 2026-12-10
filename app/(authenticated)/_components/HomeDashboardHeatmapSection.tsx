@@ -7,7 +7,7 @@
 // Traceability:
 //   specs/05-ui-shell-and-navigation/requirements.md R11.6 (office-only
 //     heatmap widget, gated reporting.read, omitted entirely if missing).
-//   specs/00-steering/brand-design-system.md §1.1a (filter pill accent).
+//   specs/00-steering/ui-ux-design-plan.md §1.1a (filter pill accent).
 
 import { useRouter } from "next/navigation";
 import { ActivityHeatmap } from "@/components/analytics/ActivityHeatmap";

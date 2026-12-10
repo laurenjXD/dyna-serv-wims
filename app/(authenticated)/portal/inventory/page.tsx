@@ -7,7 +7,7 @@
 //   specs/22-parties-portal/requirements.md R2 (scoped lot_location_balances
 //     read), R2.4 (no inventory_transactions query from this view).
 //   specs/22-parties-portal/tasks.md Task 3 (VMI inventory-position view).
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation),
 //     §2 (typography), §9 (office table pattern, Roboto Mono for numeric cols).
 //
 // Surface: Party (office-style glassmorphism per design.md §3.3).

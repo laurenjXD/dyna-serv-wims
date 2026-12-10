@@ -6,7 +6,7 @@
 //
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §5
-//   specs/00-steering/brand-design-system.md §2, §3, §9, §11
+//   specs/00-steering/ui-ux-design-plan.md §2, §3, §9, §11
 
 import { useActionState, useState, useMemo } from "react";
 import Link from "next/link";

@@ -113,7 +113,7 @@ frontend-builder → design-system-auditor → integration-reviewer` chain):
    page before writing UI. Wire to `listPickLists` and the existing
    allocation engine read paths only.
 3. **Design-system self-audit** — before calling this done, manually check
-   the new page against `specs/00-steering/brand-design-system.md`:
+   the new page against `specs/00-steering/ui-ux-design-plan.md`:
    touch targets, no glassmorphism on floor screens, hover vs. press
    states, single-primary-action-per-screen, floor 16px text minimum.
 4. **Integration check (Pick Lists ↔ Outgoing seam)** — this is the

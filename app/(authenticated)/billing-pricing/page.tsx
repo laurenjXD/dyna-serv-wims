@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/12-vmi-billing/design.md (VMI CBM ledger, period billing, statements)
 //   specs/13-trading-orders-and-pricing/design.md (Trading margin ledger, rate cards)
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation),
 //     §2 (typography — font-mono for numeric columns per §9)
 
 import Link from "next/link";

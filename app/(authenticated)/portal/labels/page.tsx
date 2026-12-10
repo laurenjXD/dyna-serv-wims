@@ -10,7 +10,7 @@
 //     any hybrid party that also holds a customer/end_customer role).
 //   specs/02-rbac-roles/design.md §3.2/§7.4 (shipment_labels.generate
 //     catalog addition, 2026-08-06 — the four-condition RLS pattern).
-//   specs/00-steering/brand-design-system.md §9 (office forms: Inter Regular,
+//   specs/00-steering/ui-ux-design-plan.md §9 (office forms: Inter Regular,
 //     brand-navy focus ring, 44px touch targets), §1.1a (left-accent-bar
 //     pattern for the non-authoritative-quantity and eligibility notices).
 //

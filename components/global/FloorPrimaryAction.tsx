@@ -1,7 +1,7 @@
 // The floor primary-action control — one obvious next action per floor
 // screen (Confirm, Pass/Fail, Scan Next).
 //
-// Traceability: specs/00-steering/brand-design-system.md §3 (floor primary
+// Traceability: specs/00-steering/ui-ux-design-plan.md §3 (floor primary
 // actions: 64px minimum height, full-width, bottom-third thumb zone) and §9
 // ("Floor buttons get an immediate `active:` press state (scale to 0.97, no
 // transition delay) instead of any `hover:` effect"). requirements.md R7.7

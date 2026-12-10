@@ -4,7 +4,7 @@
 //   specs/07-incoming-receiving/design.md §3 (route), §4 (state model/commands),
 //     §5.2 (scan-line state), §7 (disposition)
 //   specs/07-incoming-receiving/requirements.md R2, R7
-//   specs/00-steering/brand-design-system.md §6 (office surface, Level 1 elevation)
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface, Level 1 elevation)
 //
 // Surface: Office. Permission gate: receiving.confirm.
 //

@@ -6,7 +6,7 @@
 //   specs/07-incoming-receiving/design.md §5.1 — expected line fields
 //   specs/07-incoming-receiving/requirements.md R1.3 — lotNumber, expectedQty,
 //     UOM, unit_cbm, disposition required per line
-//   specs/00-steering/brand-design-system.md §9 (forms), §3 (touch targets h-11)
+//   specs/00-steering/ui-ux-design-plan.md §9 (forms), §3 (touch targets h-11)
 //
 // Manages a stateful array of lines. Each line is rendered as a group of
 // form inputs named `line_N_fieldName`. A hidden `lineCount` input tells the

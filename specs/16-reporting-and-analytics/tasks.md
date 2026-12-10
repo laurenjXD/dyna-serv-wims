@@ -97,10 +97,10 @@ Dependency on spec `04` (scheduled infrastructure) is partial: the `daily_transa
 1. Create `components/analytics/KpiCard.tsx` — props interface per `design.md` §4.1; `data-display` typography for value; `label` typography for label; trend arrow + color + text (never color alone); `aria-label` in the format `"{label}: {value}, {direction} {pct}% from prior period"`.
 2. Create `components/analytics/KpiCardGroup.tsx` — responsive CSS grid wrapper; `grid-cols-1` → `md:grid-cols-2` → `lg:grid-cols-3`.
 3. Create `components/analytics/ActivityHeatmap.tsx` — 52-col × 7-row CSS Grid; five `brand-navy` opacity tiers (not arbitrary Tailwind blue shades); legend strip with text labels alongside each swatch; keyboard navigation with `role="grid"` and `role="gridcell"`; tooltip on hover/focus showing date and count in `body-sm` + `mono`; flow filter tabs.
-4. Create `components/analytics/TrendLineChart.tsx` — `brand-royal-blue` line on `surface-white`; Roboto Mono x-axis labels; Epilogue y-axis labels; `role="img"` with `aria-label`; hidden `role="table"` for screen reader data.
+4. Create `components/analytics/TrendLineChart.tsx` — `brand-royal-blue` line on `surface-white`; mono role x-axis labels; label role y-axis labels; `role="img"` with `aria-label`; hidden `role="table"` for screen reader data.
 5. Create `components/analytics/BarChart.tsx` — categorical bars; status color tokens for status-partitioned breakdowns; value label on every bar; `role="img"` + hidden data table.
 6. Create `components/analytics/DonutChart.tsx` — uses canonical `lot_status` tokens (`status-available`, `status-pending`, `status-held`, `status-neutral`, `brand-royal-blue` at 50% opacity for `expired`); legend with text label + count + percentage; center value display; `role="img"` + hidden data table.
-7. Create `components/analytics/StockLevelTable.tsx` — Epilogue SemiBold uppercase headers; Outfit body; Roboto Mono for quantities and codes; `radius-full` status badges with text; `aria-sort` on sortable headers; expiry-imminent warning icon; horizontal scroll container at `md`/base.
+7. Create `components/analytics/StockLevelTable.tsx` — label role SemiBold uppercase headers; body role body; mono role for quantities and codes; `radius-full` status badges with text; `aria-sort` on sortable headers; expiry-imminent warning icon; horizontal scroll container at `md`/base.
 8. Create `components/analytics/AlertBanner.tsx` — severity icon + message + CTA link; `status-pending` / `status-held` color paired with icon; keyboard-focusable link.
 9. Create `components/analytics/RecentActivityFeed.tsx` — movement type badges; `mono` for codes and quantities; `body-sm` timestamp.
 10. Create `components/analytics/FlowPartitionSummary.tsx` — three equal panels at `lg`, stacked at `md`/base; Supplies panel hidden for `party_user` callers; flow accent colors per `design.md` §4.10.
@@ -260,3 +260,22 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
 - [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
 - [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Chart motion and colour amendment (WP11) — 2026-12-10
+
+Scope: decision U3 (reduced-motion-aware chart animation on office dashboards only), decision U2 (own components plus Recharts; no admin template), and decision F2 (chart colours from the D2 palette tokens). Source: `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md`. This amendment does not change `Status` and is not approved for code until both sign-offs below are complete.
+
+Open, not part of this scope: status colours `status-held` (`#EF4444`) and `status-neutral` (`#64748B`). They are not changed until the Product Owner decides.
+
+### 17. Chart motion and colour (WP11)
+Testing: component tests for `prefers-reduced-motion` handling per `design.md` §8.3; axe-core on `/reports` and `/reports/inventory`.
+- [ ] Add a short animation (300–500ms) to office dashboard charts, with `isAnimationActive` set from a `prefers-reduced-motion` check.
+- [ ] Keep floor screens animation-free. Only office dashboards are in scope.
+- [ ] Review `components/analytics/WaterfallChart.tsx`: it currently disables animation only on a helper bar; apply the same reduced-motion rule to its visible series.
+- [ ] Replace legacy colour literals in `components/analytics/*`, `components/dashboard/*`, `components/reporting/*`, and `components/reports/*` with D2 palette token values.
+- [ ] Keep the no-colour-alone rule: each chart series also uses a pattern, label, or text value.
+- [ ] Use own components plus Recharts; do not introduce an admin template.
+
+### Sign-off — chart motion and colour amendment (2026-12-10)
+- [ ] Product Owner approval — Name/Role: ____________ Date: ____________
+- [ ] Second approver approval — Name/Role: ____________ Date: ____________

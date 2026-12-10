@@ -65,7 +65,7 @@ Use these for their specific jobs instead of doing everything in the main thread
 
 Note the pattern: verification/review agents are read-only on purpose (`Read, Grep, Glob` only) — they flag, they don't silently fix, because several of these judgment calls (which font is "correct," which RLS policy is "right") need a human or the main thread to decide, not a subagent acting unsupervised.
 
-For the full build → review → verify sequence per feature, use the `/implement-feature` skill (`.claude/skills/implement-feature/`) rather than improvising the agent order each time. For what to build first, see `specs/00-steering/implementation-kickoff.md`.
+For the full build → review → verify sequence per feature, use the `/implement-feature` skill (`.claude/skills/implement-feature/`) rather than improvising the agent order each time. For what to build first, see `specs/00-steering/gantt-mapping.md`.
 
 ## Cross-tool compatibility
 

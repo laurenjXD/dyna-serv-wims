@@ -6,7 +6,7 @@
 //     (session-only party/flow selection, no persisted preference).
 //   specs/22-parties-portal/requirements.md R1 (party user session scope),
 //     R5 (self-party read), R8 (shell integration via "party" ShellSurface).
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation —
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation —
 //     party sessions use office presentation per design.md §3.3), §2
 //     (typography), §9 (office buttons h-11, hover states).
 //   specs/05-ui-shell-and-navigation/design.md §3.2 ("party" ShellSurface).
@@ -35,7 +35,7 @@ import { listRecentNotifications } from "@/lib/db/queries/notifications";
 
 // ─── Nav card ─────────────────────────────────────────────────────────────────
 // 2×2 grid cards: bg-surface-white, h-44, rounded-2xl.
-// brand-design-system.md §6: Level 1 elevation for office/party surfaces.
+// ui-ux-design-plan.md §6: Level 1 elevation for office/party surfaces.
 // 44×44px effective touch target on hover-states (office default, §3).
 
 interface NavCardProps {
