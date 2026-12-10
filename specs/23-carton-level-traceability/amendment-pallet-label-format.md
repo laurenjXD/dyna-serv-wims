@@ -3,7 +3,7 @@
 Status: **Draft — pending Product Owner review and second sign-off. Not approved. No implementation code may be written against this document.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `23-carton-level-traceability`, `07-incoming-receiving`, `18-barcode-integration`, `05-ui-shell-and-navigation` (item code display), `01-core-data-model` (`inventory_units`, `items` display rules, no new item fields), `08-outgoing-withdrawal-and-two-stage-commitment`
-Relates to: `amendment-gs1-logistics-units.md` (same folder). This draft works with or without GS1; see §6.
+GS1: not used. The GS1 proposal (`amendment-gs1-logistics-units.md`) is withdrawn.
 
 ## 1. Purpose
 
@@ -59,11 +59,10 @@ Not allowed on the label: unit price, buy/sell price, billing values, or any dat
 - **R-PL-5** Cartons on a pallet keep their own Carton IDs in the database (`inventory_units`). A sealed pallet's cartons are identified by pallet ID and position until breakout (`23` amendment, sealed-unit rule).
 - **R-PL-6** The vendor's own pallet label (if any) is recorded as `external_reference` text on the pallet. It is read-only evidence and is never used as the system's Pallet ID.
 
-## 6. Relationship to GS1
+## 6. No GS1
 
-- Without a GS1 company prefix, the Pallet ID uses the internal format in R-PL-2. This is valid for internal use and for VMI/Trading flows as approved.
-- If a customer or carrier needs GS1, the Pallet ID can be replaced by a GS1 SSCC for new pallets only, under `amendment-gs1-logistics-units.md`. Existing pallets keep their IDs.
-- Vendor GS1 labels can be read and recorded as `external_reference` without a DSGC GS1 prefix.
+- The Pallet ID is an internal serialized ID (R-PL-2). DSGC does not use GS1 identifiers, prefixes, or SSCC.
+- A vendor's own label, GS1 or otherwise, is recorded as `external_reference` text (R-PL-6). It is never the Pallet ID.
 
 ## 7. Open decisions for Product Owner
 

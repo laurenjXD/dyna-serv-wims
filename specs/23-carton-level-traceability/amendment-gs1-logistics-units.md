@@ -1,6 +1,6 @@
 # Amendment — GS1 Logistics-Unit Identity and Aggregation Events
 
-Status: **Draft — pending Product Owner review and second sign-off. Not approved. No implementation code may be written against this document.**
+Status: **Withdrawn (2026-12-10). Not adopted.** The Product Owner decided DSGC will not use GS1. Pallet IDs are internal serialized IDs (see `amendment-pallet-label-format.md`). This file is kept for the record only. No implementation code may be written against it.
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `23-carton-level-traceability`, `07-incoming-receiving`, `08-outgoing-withdrawal-and-two-stage-commitment`, `11-transfer-and-inspection`, `18-barcode-integration`, `01-core-data-model` (new event table and columns only), `24-data-migration-and-seeding` (migration-origin identities)
 
