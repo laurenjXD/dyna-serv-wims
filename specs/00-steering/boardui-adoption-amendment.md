@@ -65,3 +65,13 @@ The GitHub address in the request (`github.com/BoardUI/boardui`) is therefore **
 1. Second sign-off on U2 reversal and on the React Aria vs Radix choice (C1, C3).
 2. Workspace owner to allow `www.boardui.com` for the sandbox, or supply the component source files directly.
 3. Confirmation of the official BoardUI repository and the licence tier of each component to be used.
+
+## 9. Registry findings (after the host was allowed on 2026-12-10)
+
+Read from `https://www.boardui.com/r/<name>.json` into a scratch folder. Nothing was copied into the repo.
+
+- **`button`**: registry type `registry:ui`, no `pro` flag, file `components/base/buttons/button.tsx` (about 9 KB). Imports only `react`, `@/utils/cx`, and `@/utils/directional-icon`. It uses no React Aria and no Radix. Dependencies come through registry items `cx` (needs `tailwind-merge@^3.6.0`) and `directional-icon` (needs `@remixicon/react@^4.9.0`).
+- **`globals`**: `styles/globals.css` uses `@import "tailwindcss"` (Tailwind v4 syntax), and depends on registry items `theme` and `typography`. This is the Tailwind v4 requirement (C2) in concrete form. Our repo is on Tailwind 3.4.
+- **Licence:** the registry JSON carries no licence field. The MIT claim in the npm package applies to the CLI, not to the component source. Component licence still needs confirming from BoardUI.
+
+**Consequence:** `button` can be ported with its utilities and an adapted class map. Anything that depends on `globals` (theme tokens, typography, most of the kit) needs the Tailwind v4 slice first.
