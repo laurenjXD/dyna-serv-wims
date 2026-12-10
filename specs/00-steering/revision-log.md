@@ -2226,3 +2226,5 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Approval is recorded here from the Product Owner's chat approval. **The second sign-off is still open** and needs its named approver before any owning `tasks.md` item can be Approved.
 - Amendment tasks were added to `07`, `06`, `01`, `22`, and `08` as blocked items. No application code was written.
 - Per-page audit added: `specs/00-steering/per-page-status-2026-12-10.md`. None of its fixes are implemented yet.
+
+**Amendment §9 decisions, 2026-12-10 (Product Owner, final):** capacity is enforced only by `max_cbm_capacity`; length, width and height are optional reference data and do not drive allocation. Inspection cases are opened per WRR line, not per lot group. Lot numbers are free text (1–100 characters, no format rule). Committed WRR lot numbers remain history only.

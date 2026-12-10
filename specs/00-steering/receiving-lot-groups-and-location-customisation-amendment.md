@@ -94,7 +94,7 @@ Format follows the existing EARS convention used in the feature specs. IDs are `
 - **FIFO/FEFO allocation (`08`, `lib/withdrawal/allocation.ts`):** ordering by label changes once labels are free text. R-LG-15 fixes this, but existing tests that assume label order must be updated.
 - **Pick-list lot grouping (revision log 2026-11-03):** the lot card groups repeated lot numbers in one rank. It already supports several lots with the same number, so it should keep working. Confirm with a test.
 - **Scanner and carton labels (`18`, `23`):** carton QR identity must not depend on the lot number. Confirm before build.
-- **Inspection (`11`):** an Inspection lot group opens one inspection case. Confirm whether one case per group or per line is intended.
+- **Inspection (`11`):** one inspection case per WRR line (decision recorded 2026-12-10).
 - **Reports (`16`):** lot-level reports group by `lots.lot_number`, which can repeat. Check that aggregations use `lot_id`.
 - **Glossary (`structure.md`):** update `location` (no longer `rack-level-position`) and `lot` (lot number may repeat). Add `lot_group`.
 
@@ -128,10 +128,10 @@ Testing layers follow `testing.md`: Vitest for logic, real-Postgres for RLS, mig
 
 ## 9. Open questions — decisions recorded 2026-12-10
 
-Product Owner approved the amendment and asked for the recommended defaults. Each default below is the recorded decision; change any of them through a new revision-log entry.
+Product Owner approved the amendment. Decisions below supersede the recommended defaults where noted. Each default below is the recorded decision; change any of them through a new revision-log entry.
 
-1. **Measurements:** `max_cbm_capacity` is required; optional `length_cm`, `width_cm`, `height_cm` are included (§3.2 step 4 applies).
-2. **Inspection case:** one inspection case per lot group, so each lot's inspection is traceable on its own.
+1. **Measurements:** `max_cbm_capacity` is the only enforced capacity limit, because it matches the CBM basis used for VMI billing and allocation. Optional `length_cm`, `width_cm`, and `height_cm` are stored as reference data for fit checks only. They are not used in allocation, and no validation derives CBM from them, so the two cannot disagree silently.
+2. **Inspection case:** one inspection case per WRR line, as confirmed by the Product Owner. A line's lot groups that go to Inspection share that case, and each group is still traceable on the case.
 3. **Lot number format:** free text after trimming, 1–100 characters, no prefix or format rule.
 4. **Committed WRRs:** existing lot numbers remain as history only. Corrections go through a controlled amendment, not an edit.
 
