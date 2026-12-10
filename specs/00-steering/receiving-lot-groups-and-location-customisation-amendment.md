@@ -145,6 +145,6 @@ Product Owner approved the amendment. Decisions below supersede the recommended 
 ### Original questions (for reference)
 
 1. **"Measurements":** confirm this means `max_cbm_capacity` only, or also length, width, and height (§3.2 step 4 assumes they are optional).
-2. **Inspection case per group or per line (§6)?**
+2. **Inspection case per group or per line (§6)?** *Recorded decision 2026-12-10: one inspection case per WRR line; each lot group's cartons are traced on that case.*
 3. **Lot number format:** is any format or prefix rule required, or is free text acceptable beyond the 100-character limit?
 4. **Existing WRRs already committed:** keep their lot numbers as history only, or allow correction through a controlled amendment?
