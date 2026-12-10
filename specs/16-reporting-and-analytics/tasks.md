@@ -277,5 +277,5 @@ Testing: component tests for `prefers-reduced-motion` handling per `design.md` �
 - [ ] Use own components plus Recharts; do not introduce an admin template.
 
 ### Sign-off — chart motion and colour amendment (2026-12-10)
-- [ ] Product Owner approval — Name/Role: ____________ Date: ____________
-- [ ] Second approver approval — Name/Role: ____________ Date: ____________
+- [x] Product Owner approval — Name/Role: User, 2026-12-10
+- [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)
