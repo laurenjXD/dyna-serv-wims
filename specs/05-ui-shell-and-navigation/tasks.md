@@ -174,3 +174,29 @@ Scope: requirements R4.6 and design §3.4 mobile navigation sheet handle, reques
 - [x] `design-system-auditor` confirms floor/office rules, typography (Inter + Inter), tokens (`#0A2FAE`, `#F3F6FE`, `#FFFFFF`, `#33414F`, `#64748B`), touch targets, solid surfaces, 3-component error feedback, and motion compliance.
 - [x] Product owner approval — Name: User / System Date: 2026-08-14
 - [x] Second approver approval — Name/Role: User / System (auto-sign-off per standing instruction) Date: 2026-08-14
+
+## Design remediation amendment (WP9 shared UI foundations, WP10 floor screens) — 2026-12-10
+
+Scope: design remediation plan §3 step 1 (shared foundations) and §1.1 (floor screens). Source: `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md` and `specs/00-steering/per-page-status-2026-12-10.md`. Decisions D1 (Inter / JetBrains Mono), D2 (company palette), D3 (skeletons for content loading; sync is a status label) are already approved. This amendment does not change `Status` and is not approved for code until both sign-offs below are complete.
+
+### 8. Shared UI foundations (WP9)
+Testing: Vitest for skeleton `aria-busy` and status text; Playwright for modal focus entry, containment and restoration.
+- [ ] `components/ui/Skeleton.tsx`: replace the `bg-white/10` floor variant with a visible token colour; use a `motion-safe` pulse only.
+- [ ] Migrate `isLoading` in `components/ui/LoadingSpinner.tsx` and `components/ui/Button.tsx` to a skeleton or pending text; remove the spinner once its 4 importing callers are migrated.
+- [ ] `app/(authenticated)/loading.tsx`: replace the spinner with an authenticated-shell skeleton and a long-wait recovery state (wording per `error-message-writing-guide.md`).
+- [ ] `components/ui/Modal.tsx`: focus entry, focus containment, focus restoration, accessible name, close target ≥ 44px (office) / 56px (floor). Use Radix Dialog (decision U1) for focus behaviour; keep the existing styling.
+- [ ] `components/ui/TablePagination.tsx`: controls ≥ 44px office, ≥ 56px floor.
+- [ ] Confirm `text-secondary` (`#5A6787`) contrast on tinted surfaces, not only on white (WCAG AA 4.5:1 for normal text).
+
+### 9. Floor screens (WP10)
+Testing: Playwright at 375px and 430px for each listed surface; design-system-auditor review.
+- [ ] `components/global/ShellNavigation.tsx`: mobile labels from 11px to ≥ 16px; keep 56px targets.
+- [ ] Remove `backdrop-blur` from the receiving sticky action and `app/(authenticated)/receiving/_components/CiPlImportModal.tsx` (blur lines at ~192 and ~301).
+- [ ] `components/floor/ScanDiscrepancyModal.tsx`: remove blur; action targets from 44px to 56px.
+- [ ] Dispatch: primary action from 56px to 64px; checklist text ≥ 16px; quantity controls ≥ 56px (`app/(authenticated)/pick-lists/[pickListId]/dispatch/`).
+- [ ] Warehouse-staff routes (`/inventory`, `/receiving`, `/outgoing`, `/profile`): floor text sizes, touch targets and layout per `ui-ux-design-plan.md` §3.
+- [ ] Order the work using `specs/00-steering/per-page-status-2026-12-10.md`.
+
+### Sign-off — screen fixes amendment (2026-12-10)
+- [ ] Product Owner approval — Name/Role: ____________ Date: ____________
+- [ ] Second approver approval — Name/Role: ____________ Date: ____________
