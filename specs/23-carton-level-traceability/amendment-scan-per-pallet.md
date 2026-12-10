@@ -1,6 +1,6 @@
 # Amendment — Scan Per Pallet (Receiving, Putaway, Picking)
 
-Status: **Draft — pending Product Owner review and second sign-off. Not approved. No implementation code may be written against this document.**
+Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `07-incoming-receiving` (R3.1–R3.7, R2a, design §6.2), `18-barcode-integration` (§2.2 unit labels, §2.3 carton QR), `23-carton-level-traceability` (R1, R9, R11, R12), `08-outgoing-withdrawal-and-two-stage-commitment` (pick and Dispatch wording only), `11-transfer-and-inspection` (sampling), `26-stock-count-and-reconciliation` (count checks)
 Depends on: `amendment-pallet-label-format.md` (Pallet ID, one item and lot per pallet), `receiving-lot-groups-and-location-customisation-amendment.md` (lot groups, R-LG-16 to R-LG-19), `amendment-label-printing-placement.md`
@@ -102,5 +102,5 @@ Testing follows `testing.md`: Vitest for matcher rules, real-Postgres for the co
 
 ## 9. Sign-off
 
-- [ ] Product Owner approval — pending
-- [ ] Second sign-off — pending
+- [x] Product Owner approval — User, 2026-12-10 (relayed in chat)
+- [x] Second sign-off — andjhelyn, 2026-12-10 (relayed in chat)

@@ -2257,3 +2257,15 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Approved: `07-incoming-receiving/amendment-receiving-line-loop.md` (per-line loop, commit once at placement, edge cases, open decisions).
 - Dependency: the line loop relies on the pallet label, scan-per-pallet, label placement, and one-pallet-per-position drafts in `23`. Those have **not** been approved and remain Drafts. The line loop's pallet-scan steps cannot be built until they are.
 - Still open within the approved drafts: stored-stock inspection case grain, sampling rule, hold reasons, re-inspection (inspection draft §4), and commit grain, blocked-line handling, lot pre-fill (line-loop draft §5).
+
+## 2026-12-10 — Approval: pallet label, scan-per-pallet, label placement, one-pallet-per-position
+
+- Product Owner: User. Second approver: andjhelyn. Both approvals relayed in chat, 2026-12-10.
+- Approved: `23-carton-level-traceability/amendment-pallet-label-format.md`, `amendment-scan-per-pallet.md`, `amendment-label-printing-placement.md`, `amendment-one-pallet-per-position.md`.
+- Withdrawn earlier and **not** approved: `amendment-gs1-logistics-units.md`.
+- Open questions inside the approved drafts remain open and are not closed by this approval:
+  - Pallet label: VMI item code field (`supplier_item_code` vs `customer_item_code`); pallet ID format; mixed vendor pallets; provisional trading code; label stock.
+  - Scan-per-pallet: which items are `carton` scan mode; count entry (recommended blind count, to confirm in the record); `18` unit labels for vendors with unique per-carton labels.
+  - Label placement: pallet reprint route; breakout screen location; split screen location; capability keys for splits, breakout, and migration; online-only label printing.
+  - One-pallet-per-position: pallet scan at putaway; loose cartons in a position; pallet size vs position; staging location type.
+- The approved line loop, inspection amendment, and lot-group amendment depend on these. Their code cannot be built until the reconciliation into `01`, `07`, `08`, `18`, `23`, `25` is written.

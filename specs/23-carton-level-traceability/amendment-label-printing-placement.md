@@ -1,6 +1,6 @@
 # Amendment — Label Printing Placement
 
-Status: **Draft — pending Product Owner review and second sign-off. Not approved. No implementation code may be written against this document.**
+Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `23-carton-level-traceability`, `07-incoming-receiving`, `08-outgoing-withdrawal-and-two-stage-commitment`, `11-transfer-and-inspection`, `18-barcode-integration`, `24-data-migration-and-seeding`, `05-ui-shell-and-navigation` (route placement only)
 Depends on: `amendment-pallet-label-format.md`, `amendment-gs1-logistics-units.md` (if adopted), `receiving-lot-groups-and-location-customisation-amendment.md`
@@ -60,5 +60,5 @@ Documents stay where they are and are not labels: WRR print at `/receiving/[wrr_
 
 ## 7. Sign-off
 
-- [ ] Product Owner approval — pending
-- [ ] Second sign-off — pending
+- [x] Product Owner approval — User, 2026-12-10 (relayed in chat)
+- [x] Second sign-off — andjhelyn, 2026-12-10 (relayed in chat)

@@ -1,6 +1,6 @@
 # Amendment — One Pallet Per Position (Storage Key and Pallet Identity)
 
-Status: **Draft — pending Product Owner review and second sign-off. Not approved. No implementation code may be written against this document.**
+Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `01-core-data-model` (`locations`, `lot_location_balances`, pallet link, unique constraint), `06-party-and-item-enrollment` (`/master-data/locations`, capacity fields), `07-incoming-receiving` (putaway, unwrap split), `08-outgoing-withdrawal-and-two-stage-commitment` (location-directed picks), `25-warehouse-map-visualization` (position cells), `26-stock-count-and-reconciliation` (count by position)
 Depends on: `amendment-pallet-label-format.md`, `amendment-scan-per-pallet.md`, `receiving-lot-groups-and-location-customisation-amendment.md`
@@ -68,5 +68,5 @@ Testing follows `testing.md`: real-Postgres for the unique constraint and migrat
 
 ## 8. Sign-off
 
-- [ ] Product Owner approval — pending
-- [ ] Second sign-off — pending
+- [x] Product Owner approval — User, 2026-12-10 (relayed in chat)
+- [x] Second sign-off — andjhelyn, 2026-12-10 (relayed in chat)

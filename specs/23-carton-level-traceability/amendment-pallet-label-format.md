@@ -1,6 +1,6 @@
 # Amendment — Pallet Label Format and Identity Rules
 
-Status: **Draft — pending Product Owner review and second sign-off. Not approved. No implementation code may be written against this document.**
+Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `23-carton-level-traceability`, `07-incoming-receiving`, `18-barcode-integration`, `05-ui-shell-and-navigation` (item code display), `01-core-data-model` (`inventory_units`, `items` display rules, no new item fields), `08-outgoing-withdrawal-and-two-stage-commitment`
 GS1: not used. The GS1 proposal (`amendment-gs1-logistics-units.md`) is withdrawn.
@@ -77,5 +77,5 @@ Not allowed on the label: unit price, buy/sell price, billing values, or any dat
 
 ## 8. Sign-off
 
-- [ ] Product Owner approval — pending
-- [ ] Second sign-off — pending
+- [x] Product Owner approval — User, 2026-12-10 (relayed in chat)
+- [x] Second sign-off — andjhelyn, 2026-12-10 (relayed in chat)
