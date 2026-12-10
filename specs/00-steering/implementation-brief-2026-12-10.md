@@ -163,3 +163,12 @@ If the session is limited to one model, use `claude-opus-5-5` for the whole lot-
 1. Status-semantic colours (`status-held`, `status-neutral`) — Product Owner.
 2. D7 VMI cron secrets and target — owner.
 3. Any change to a Product Owner decision in this brief — stop and ask.
+
+---
+
+## 7. Approval scope recorded 2026-12-10
+
+- **Approved for code:** WP1–WP8 (receiving lot groups, WRR without lot, location free label and capacity, pick order, bulk generator, and their UI and documents).
+- **Not yet approved for code:** WP9–WP11 (screen fixes and charts). They need task items in their owning specs and both sign-offs first.
+- **Blocked:** WP13 (VMI cron). The owner does not yet have the Edge Function secrets, so this stays open until they are provided.
+- WP0 (test baseline) and WP12 (docs) may proceed at any time.
