@@ -77,3 +77,10 @@ Built before any page, per the design sequence (§15):
 6. O13 (map), O12 (documents).
 
 Each screen is built with a scanner-simulated Playwright test, and `design-system-auditor` reviews it before it is marked done (`CLAUDE.md`).
+
+## 7. Visual rule for all new screens (Product Owner, 2026-12-10)
+
+- No glassmorphism and no backdrop blur on any screen. Standard, flat surfaces with clear contrast.
+- Use standard, accessible components: large touch targets, clear focus states, text and icon labels (never colour alone), and WCAG 2.1 AA contrast.
+- Apple-style component shapes and spacing are allowed where they do not rely on blur or transparency.
+- Check each new screen against `ui-ux-design-plan.md` §13 (accessibility) before sign-off.
