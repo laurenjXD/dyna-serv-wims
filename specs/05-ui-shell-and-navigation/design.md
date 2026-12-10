@@ -74,9 +74,15 @@ The table below lists every authenticated route planned at launch. Each route na
 | `/settings` | office | `users.read` | `21-user-profile-and-settings` | Launch |
 | `/receiving` | floor | `receiving.view` | `07-incoming-receiving` | Launch |
 | `/receiving/[wrr_id]` | floor | `receiving.view` | `07-incoming-receiving` | Launch |
+| `/receiving/new` | office | `receiving.confirm` | `07-incoming-receiving` | Launch |
+| `/receiving/[wrr_id]/edit` | office | `receiving.confirm` | `07-incoming-receiving` | Launch |
+| `/receiving/[wrr_id]/receive` | floor | `receiving.scan` (placement commit also requires `receiving.confirm`) | `07-incoming-receiving` | Launch |
+| `/receiving/[wrr_id]/print` | office | `receiving.view` | `07-incoming-receiving`, `10-pick-list-and-acknowledgement-receipt` | Launch |
 | `/inventory` | office | `pick_list.read` | `08-outgoing-withdrawal-and-two-stage-commitment` | Launch |
+| `/inventory/pallets/[pallet_id]` | shared | `pick_list.read` | `01-core-data-model`, `08-outgoing-withdrawal-and-two-stage-commitment`, `11-transfer-and-inspection` | Planned (path proposed; see revision log 2026-12-10, gap G2) |
 | `/pick-lists/[pickListId]/pick` | floor | `pick_list.execute` | `08-outgoing-withdrawal-and-two-stage-commitment` | Launch |
 | `/pick-lists/[pickListId]/dispatch` | floor | `dispatch.execute` | `08-outgoing-withdrawal-and-two-stage-commitment` | Launch |
+| `/pick-lists/[pickListId]/print` | office | `pick_list.read` | `10-pick-list-and-acknowledgement-receipt` | Launch |
 | `/inspection` | shared | `inspection.perform` | `07-incoming-receiving`, `08`, `11-transfer-and-inspection` | Launch |
 | `/inspection/[inspection_id]` | floor | `inspection.perform` | `07-incoming-receiving`, `08`, `11-transfer-and-inspection` | Launch |
 | `/outgoing` | office | `dispatch.read` | `08-outgoing-withdrawal-and-two-stage-commitment` | Launch |
