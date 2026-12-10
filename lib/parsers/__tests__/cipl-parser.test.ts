@@ -1,8 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ExcelJS from "exceljs";
 import { parseCiplDocument } from "../cipl-parser";
+
+// pdf-parse v2 exports `PDFParse` and no callable default. Mocking the class
+// the parser actually constructs is what pins the call shape: the previous v1
+// `pdfParse(buffer)` form threw "is not a function" on every PDF upload.
+const pdf = vi.hoisted(() => ({
+  getText: vi.fn(),
+  destroy: vi.fn(),
+  constructor: vi.fn(),
+}));
+
+vi.mock("pdf-parse", () => ({
+  PDFParse: class {
+    constructor(options: unknown) { pdf.constructor(options); }
+    getText = pdf.getText;
+    destroy = pdf.destroy;
+  },
+}));
 
 describe("cipl-parser", () => {
   it("parses valid CIPL Excel buffer correctly", async () => {
@@ -44,6 +61,228 @@ describe("cipl-parser", () => {
       expect(result.rows.length).toBeGreaterThan(0);
       expect(result.header.ciplReference).toBeTruthy();
       expect(result.rows.some((row) => Number(row.expectedQty) > 0)).toBe(true);
+      // Its index column is headed "Item" and its supplier code "UBoT P/N";
+      // the extracted code must be the part number, not the line number.
+      expect(result.rows[0]).toMatchObject({
+        itemCode: "AP01000102",
+        customerItemCode: "82012CP100",
+        expectedQty: 13500,
+        uom: "M",
+      });
     }
+  });
+
+  it("reads manufacture and expiry dates as calendar dates, not Excel serial numbers", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item Code", "Lot Number", "MFG Date", "Expiry Date", "Expected Qty", "UOM"]);
+    worksheet.addRow(["ITEM-101", "LOT-A1", new Date(Date.UTC(2026, 7, 5)), new Date(Date.UTC(2027, 7, 5)), 100, "BOX"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "dated-cipl.xlsx");
+
+    expect(result.ok).toBe(true);
+    expect(result.rows[0]).toMatchObject({ mfgDate: "2026-08-05", expiryDate: "2027-08-05" });
+  });
+
+  it("converts a date column stored as a bare Excel serial number", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item Code", "Lot Number", "MFG Date", "Expected Qty", "UOM"]);
+    // 46239 is the Excel serial for 2026-08-05; some exporters emit the raw
+    // number with no date format, so the cell arrives here untyped.
+    worksheet.addRow(["ITEM-101", "LOT-A1", 46239, 100, "BOX"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "serial-cipl.xlsx");
+
+    expect(result.ok).toBe(true);
+    expect(result.rows[0].mfgDate).toBe("2026-08-05");
+  });
+
+  it("maps a pack-size column as SPQ rather than as a carton count", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    // UOM is a base unit here, so deriving the base-unit total from
+    // cartons × pack size is legitimate; the carton-UOM case is covered below.
+    worksheet.addRow(["Item Code", "Lot Number", "PCS/CTN", "No. of CTN", "UOM"]);
+    worksheet.addRow(["ITEM-101", "LOT-A1", 20, 5, "PC"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "spq-cipl.xlsx");
+
+    expect(result.ok).toBe(true);
+    expect(result.rows[0]).toMatchObject({ spq: 20, packageCount: 5, expectedQty: 100 });
+  });
+
+  it.each(["Standard Pkg", "Units/CTN", "Pcs per Carton"])(
+    "treats %s as a pack size, not a package count",
+    async (header) => {
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Sheet1");
+
+      worksheet.addRow(["Item Code", header, "Box Count"]);
+      worksheet.addRow(["ITEM-101", 20, 5]);
+
+      const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+      const result = await parseCiplDocument(Buffer.from(buffer), "spq-cipl.xlsx");
+
+      expect(result.rows[0]).toMatchObject({ spq: 20, packageCount: 5 });
+    },
+  );
+
+  // Locks the header synonym set and its precedence after the column matcher
+  // was extracted from an inline if/else chain. Each case puts the label under
+  // test beside an item code and a quantity so a table is always recognized.
+  it.each([
+    ["Descriptions", "description"],
+    ["Cust P/N", "customerItemCode"],
+    ["UBoT P/N", "itemCode"],
+    ["Supplier Item", "itemCode"],
+    ["Shipping Lot", "lotNumber"],
+    ["Batch No", "lotNumber"],
+    ["MFD", "mfgDate"],
+    ["Expiry Date", "expiryDate"],
+    ["Unit CBM", "cbm"],
+    ["SPQ", "spq"],
+    ["Pcs/Box", "spq"],
+    ["No. of Packages", "packageCount"],
+    ["Carton Count", "packageCount"],
+    ["UOM", "uom"],
+    ["Disposition", "disposition"],
+    ["Remarks", "remarks"],
+  ])("maps the %s header to %s", async (header, field) => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item Code", "Total Qty", header]);
+    worksheet.addRow(["ITEM-101", 100, ["cbm", "spq", "packageCount"].includes(field) ? 4 : "VALUE"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "headers-cipl.xlsx");
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0][field as keyof (typeof result.rows)[0]]).toBeDefined();
+  });
+
+  it("does not invent a unit of measure when the document states none", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item Code", "Lot Number", "Expected Qty"]);
+    worksheet.addRow(["ITEM-101", "LOT-A1", 100]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "no-uom-cipl.xlsx");
+
+    expect(result.rows[0].uom).toBeUndefined();
+  });
+
+  it("does not turn a carton quantity into a base-unit total", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item Code", "No. of CTN", "PCS/CTN", "UOM"]);
+    worksheet.addRow(["ITEM-101", 5, 20, "BOX"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "carton-cipl.xlsx");
+
+    expect(result.rows[0]).toMatchObject({ packageCount: 5, spq: 20, uom: "BOX" });
+    expect(result.rows[0].expectedQty).toBeUndefined();
+  });
+
+  it("reads the real part-number column when the index column is labelled Item", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    // The production CIPL labels its line-number column "Item" and its real
+    // supplier code "UBoT P/N" in the column beside it.
+    worksheet.addRow(["Item", "UBoT P/N", "Descriptions", "Cust P/N", "Quantity", "UOM"]);
+    worksheet.addRow([1, "AP01000102", "CARRIER TAPE CF04040", "82012CP100", 13500, "M"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "indexed-cipl.xlsx");
+
+    expect(result.rows[0]).toMatchObject({
+      itemCode: "AP01000102",
+      customerItemCode: "82012CP100",
+      expectedQty: 13500,
+      uom: "M",
+    });
+  });
+
+  it("still uses an Item column as the item code when it is the only code column", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item", "Descriptions", "Quantity", "UOM"]);
+    worksheet.addRow(["ITEM-101", "CARRIER TAPE", 100, "PC"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "simple-cipl.xlsx");
+
+    expect(result.rows[0]).toMatchObject({ itemCode: "ITEM-101", expectedQty: 100 });
+  });
+
+  it("does not fall back to fixed column positions when no table header is recognized", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Misc reference", "Unlabelled amount", "Something else"]);
+    worksheet.addRow(["NOT-A-VERIFIED-ITEM", 400, "filler"]);
+    worksheet.addRow(["ALSO-NOT-VERIFIED", 900, "filler"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "unlabelled-cipl.xlsx");
+
+    expect(result.rows).toEqual([]);
+    expect(result.warnings.join(" ")).toMatch(/column header|line item table/i);
+  });
+
+  describe("PDF extraction", () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+      pdf.destroy.mockResolvedValue(undefined);
+      pdf.getText.mockResolvedValue({ text: "Invoice No: INV-2026-77\nITEM-101 LOT-A1 100 BOX\nITEM-102 LOT-B2 50 PCS" });
+    });
+
+    it("parses a searchable PDF using the installed PDFParse API and closes the parser", async () => {
+      const result = await parseCiplDocument(Buffer.from("%PDF fixture"), "cipl.pdf");
+
+      expect(result.ok).toBe(true);
+      expect(result.errors).toEqual([]);
+      expect(result.header.ciplReference).toBe("INV-2026-77");
+      expect(result.rows).toEqual(expect.arrayContaining([
+        expect.objectContaining({ itemCode: "ITEM-101", lotNumber: "LOT-A1", expectedQty: 100, uom: "BOX" }),
+        expect.objectContaining({ itemCode: "ITEM-102", lotNumber: "LOT-B2", expectedQty: 50, uom: "PCS" }),
+      ]));
+      expect(pdf.constructor).toHaveBeenCalledWith(expect.objectContaining({ data: expect.any(Uint8Array) }));
+      expect(pdf.destroy).toHaveBeenCalledOnce();
+    });
+
+    it("reports an unreadable PDF without leaking parser internals, and still closes the parser", async () => {
+      pdf.getText.mockRejectedValueOnce(new Error("XRef parsing failed at offset 0x41"));
+      const result = await parseCiplDocument(Buffer.from("%PDF fixture"), "broken.pdf");
+
+      expect(result.ok).toBe(false);
+      expect(result.rows).toEqual([]);
+      expect(result.errors.join(" ")).toContain("could not be read");
+      expect(result.errors.join(" ")).not.toContain("XRef");
+      expect(pdf.destroy).toHaveBeenCalledOnce();
+    });
+
+    it("tells the operator a text-free PDF may be a scan instead of returning zero rows silently", async () => {
+      pdf.getText.mockResolvedValueOnce({ text: "   \n  " });
+      const result = await parseCiplDocument(Buffer.from("%PDF fixture"), "scanned.pdf");
+
+      expect(result.ok).toBe(true);
+      expect(result.rows).toEqual([]);
+      expect(result.warnings.join(" ")).toMatch(/scanned image/i);
+      expect(pdf.destroy).toHaveBeenCalledOnce();
+    });
   });
 });

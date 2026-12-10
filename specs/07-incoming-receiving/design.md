@@ -1,7 +1,8 @@
 # Incoming Receiving — Design
 
 Status: Approved
-Updated: 2026-11-04 (Product Owner decision: carton destination is authoritative; the floor Hold toggle is retired).
+Updated: 2026-12-11 (CIPL import runtime contract recorded in §5.1b, reconciling this document with the 2026-08-28 adoption; approval unchanged).
+Previously updated: 2026-11-04 (Product Owner decision: carton destination is authoritative; the floor Hold toggle is retired).
 
 ## 1. Design intent
 
@@ -124,7 +125,9 @@ No client command directly updates `lots`, `lot_location_balances`, or `inventor
 
 ## 5. Pre-receiving WRR design
 
-The office form captures the approved CIPL/packing-list reference and structured expected lines. The CIPL file is an external reference; it is stored privately and is not machine-parsed in v1. Structured CIPL parsing is not in scope.
+The office form captures the approved CIPL/packing-list reference and structured expected lines. The CIPL file is stored privately and remains the authoritative external reference.
+
+**Amended 2026-08-28; this section reconciled 2026-12-11.** Structured CIPL parsing **is** in scope and is implemented. This paragraph previously read "it is stored privately and is not machine-parsed in v1. Structured CIPL parsing is not in scope" — that statement was superseded by the Product Owner's 2026-08-28 adoption (recorded in `tasks.md`'s implementation gate and specified in `requirements.md` R1a), but the text here was never updated, so the design contradicted both the approved requirement and the shipped code for three and a half months. The runtime contract is §5.1b. Parsing pre-fills draft expected lines only: it does not skip back-office review, and it changes nothing about the receipt commit invariants in §9.
 
 ### 5.1 Expected line fields
 
@@ -166,6 +169,67 @@ All fields confirmed from the approved `01-core-data-model` schema, plus the `di
 | Remarks | `wrr_items.remarks` | Optional CIPL/receiving note. It is evidence only and cannot adjust quantity. |
 | Disposition | `wrr_items.disposition` | `store` or `inspect`. Retained for pre-receiving defaults and compatibility; carton destination determines committed status and posting location. To be added to `01` via schema amendment. |
 | Putaway location | `wrr_items.putaway_location_id` | Nullable compatibility field. It is populated only for a whole-line single Storage destination; mixed or Inspection placement is represented by `lot_location_balances` and `inventory_units`. |
+
+### 5.1b CIPL import runtime contract (adopted 2026-08-28; implementation recorded 2026-12-11)
+
+Covers `requirements.md` R1a. The import is an optional fast-intake path on the
+staging form; every field it writes is a draft the operator reviews.
+
+**Entry point and authorization.** `CiPlImportModal.tsx` on `/receiving/new` calls
+the `uploadAndParseCiplDocument` Server Action, which requires `receiving.confirm`
+— the same capability `createWrr` and `uploadCiplFile` require, and the one the
+bucket's own INSERT policy checks (`0030_cipl_documents_storage.sql`). The WRR id
+is generated in the browser before the row exists, so the action validates it as a
+UUID before it reaches the Storage object path and writes with `upsert: false`.
+The file is stored in the private `cipl-documents` bucket under
+`04-services-and-infrastructure` design.md §10.2's path convention. Accepts Excel
+(`.xlsx`, `.xls`, `.csv`) and searchable PDF up to 10 MB; PDF text extraction uses
+the installed `PDFParse` v2 API and releases the parser on both the success and
+failure paths. OCR is not part of this implementation; a text-free PDF is reported
+as a probable scan.
+
+**Column identification.** One matcher resolves a header label to a field. The top
+header cell is tested before the two-row combined label, so a header split across
+rows ("UBoT" above "P/N") still resolves without a single-row header absorbing the
+first data value. Unknown headers **never** fall back to fixed column positions —
+the same rule `08-outgoing-withdrawal-and-two-stage-commitment` design.md §3.2
+states for the DRA import — and an unrecognized layout returns zero rows with a
+warning naming the next action. Pack-size headers are matched before carton-count
+headers, since several ("PCS/CTN", "Units/CTN", "Standard Pkg") contain a
+carton-count substring. An index column (`Item`, `No.`, `#`, `S/N`, `Line`) is
+matched as a line number and stands in for the item code only when the table has
+no other code column, so a document that heads its index "Item" and its real code
+"UBoT P/N" yields the part number. A blank row is never a header candidate.
+
+**Dates.** Manufacture and expiry cells are converted from the raw Excel serial
+with exact epoch arithmetic. SheetJS's `cellDates` option is deliberately not used:
+it builds `Date` objects by subtracting the host timezone offset, which shifts the
+calendar date by a day for any warehouse outside UTC — material, since
+`lots.manufacture_date` and the expiry policy consume these values.
+
+**Quantity.** Per R1a item 2, cartons are never silently treated as total units.
+The parser assumes no unit of measure when the document states none, and skips the
+`package_count × SPQ` derivation when the document's UOM names a carton. The review
+table then requires an explicit per-row choice between base units and cartons,
+seeded from the document's UOM rather than assumed; it adopts the enrolled SPQ when
+an item is selected, shows the resolved base-unit total and carton count, blocks
+the apply action while a mapped row has no resolvable quantity, and reports a
+document whose own quantity, carton count and SPQ disagree instead of choosing one.
+The modal emits `expected_qty` as a base-unit total in every case, with the carton
+count carried separately to the line form (§5.1's table: `expected_qty` is
+authoritative total base units; no expected-carton field is persisted).
+
+**Item resolution.** Catalog matching is a suggestion surface only. A resolved
+`item_id` remains the operator's decision, and the staging and commit paths repeat
+every organization-scope and activation check on the submitted ids (§5.1a).
+
+**Open items at the time of writing** (tracked in
+`specs/00-steering/import-pipeline-audit-2026-12-11.md`, none of which change this
+contract): the stored object is not yet linked to `wrr_documents.cipl_file_url` and
+an abandoned staging form leaves it unreferenced; the import writes no `audit_log`
+entry; file validation checks the declared MIME type while the parser dispatches on
+the extension; and catalog matches auto-populate at medium confidence, where
+`08`'s DRA review requires a unique near-exact match.
 
 ### 5.2 Scan-line state and discrepancy
 

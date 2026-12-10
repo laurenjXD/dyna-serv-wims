@@ -51,6 +51,7 @@ import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
+import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getStorageClient } from "@/lib/supabase/storage";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { validateCiplFile, buildCiplObjectPath } from "@/lib/receiving/cipl-upload";
@@ -68,6 +69,11 @@ const defaultRlsDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsP
 // Explicitly opt-in for local/UAT simulation. Production keeps the warehouse
 // Wi-Fi restriction unless this test-only switch is intentionally configured.
 const receivingSimulationMode = process.env.RECEIVING_SIMULATION_MODE === "true";
+
+// `wrr_documents.id` is a UUID. Any client-supplied value that reaches a
+// Storage object path is matched against this first, so a caller cannot steer
+// the path with separators or traversal segments.
+const WRR_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function canonicalItemUom(uom: string): string {
   return uom.toLowerCase() === "pallet" ? "piece" : uom.toLowerCase();
@@ -1462,10 +1468,33 @@ export async function commitWrrLine(
   return rlsResult.value;
 }
 
+/**
+ * Parses an uploaded CIPL/packing-list document into draft expected lines and
+ * keeps a private copy of the source file.
+ *
+ * Requires receiving.confirm — the same capability createWrr and uploadCiplFile
+ * require, and the one the bucket's own INSERT policy checks
+ * (0030_cipl_documents_storage.sql). This is a Server Action reachable by POST,
+ * so the capability gate and the `wrrId` check below are the only thing between
+ * an arbitrary caller and the private `cipl-documents` bucket: `wrrId` is
+ * client-supplied (the create-WRR form generates it before the row exists) and
+ * is interpolated into the object path, so it is validated as a UUID here and
+ * written with `upsert: false` — per design.md §4's
+ * session → capability/scope → input/schema command sequence.
+ */
 export async function uploadAndParseCiplDocument(
   wrrId: string,
   formData: FormData,
 ) {
+  const permission = await requirePermission(await createPageResolver(), "receiving.confirm");
+  if (permission.kind !== "authorized") {
+    return { ok: false, error: "You do not have access to import a CIPL. Ask an administrator for receiving access." };
+  }
+
+  if (typeof wrrId !== "string" || !WRR_ID_PATTERN.test(wrrId)) {
+    return { ok: false, error: "This receiving reference is invalid. Reload the new WRR form and import the document again." };
+  }
+
   const file = formData.get("file");
   if (!file || !(file instanceof File)) {
     return { ok: false, error: "No file was uploaded." };
@@ -1490,7 +1519,7 @@ export async function uploadAndParseCiplDocument(
       const objectPath = buildCiplObjectPath(wrrId, randomUUID(), file.name);
       const { error } = await storageClient
         .from("cipl-documents")
-        .upload(objectPath, buffer, { contentType: file.type, upsert: true });
+        .upload(objectPath, buffer, { contentType: file.type, upsert: false });
 
       if (!error) {
         storagePath = objectPath;

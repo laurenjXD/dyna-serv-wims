@@ -2355,3 +2355,74 @@ Recorded from the Product Owner's answers in conversation. Applies to the shared
 - **Write access:** per-transition, existing capability keys only (placement and split: `receiving.confirm`; location moves also `transfers.execute` or `inspection.perform`; release, consume and count decrease: `pick_list.execute` or `dispatch.execute`). Pallets cannot be deleted; Pallet IDs are never reused and are unique ignoring case and surrounding spaces. A live pallet's ID, item, lot and parent never change.
 - **Review:** an RLS review and an independent real-Postgres verification found and closed three blockers in the first draft (identity rewritable, delete allowing ID reuse, unconstrained insert). Pallet ID format remains proposed and is not enforced in the database yet.
 - Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-11 — BoardUI adoption: decisions C1–C5 (all approved)
+
+**Status: C1–C5 approved on 2026-12-11 by Lauren (Product Owner) and Andj (Second approver), in conversation. C4 remains limited to free-tier components until the component licence text is recorded here.** Per `boardui-adoption-amendment.md`, no BoardUI source may be copied, no `boardui` CLI run, and no Tailwind change made until this entry is completed and the amendment is `Approved` with both sign-offs. Recommendations come from the amendment (§4) and its probe findings (§7, §9); all were accepted as written.
+
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| C1 | Reverse `implementation-brief-2026-12-10.md` WP11/U2 ("own components plus Recharts; no admin template") so the dashboard, tables and navigation shell use BoardUI? | Yes, for dashboard, tables and nav shell only. Charts stay on Recharts unless BoardUI charts are verified. | **Approved as recommended.** |
+| C2 | Approve a Tailwind v3.4 → v4 migration as its own slice before any BoardUI component is copied? (`globals` uses `@import "tailwindcss"`; most of the kit depends on it.) | Approve as a separate slice with its own tests, full build and visual check. Alternative: stay on v3 and port only components verified to work there (for example `button`). | **Approved as recommended:** Tailwind v4 as its own slice. |
+| C3 | Dialog/accessibility primitive: React Aria or Radix? Not both. | React Aria (matches BoardUI). If chosen, the "Use Radix Dialog" line in brief WP9 and `shared-ui-board-components-amendment.md` §4.1 is superseded. | **Approved: React Aria.** |
+| C4 | Licence and tier. Which components are free, are Pro components permitted, and does the licence allow copying source into this private repo? | Free-tier only until the component licence text is supplied. The registry JSON has no licence field; the MIT claim covers the CLI package, not component source. | **Approved: free tier only** until the component licence text is supplied and recorded here. |
+| C5 | Owner and update policy for copied BoardUI source. | Name an owner. Pin the registry version at copy time, record it in the file header, and review upstream changes manually. | **Approved.** Owner of copied BoardUI source: jaime.t.quidit.jr (the requesting user, per git identity; confirm full name). |
+
+**Conditions that still apply**
+- Official repository: confirmed in conversation as `BoardUI/boardui`; `mertcanesmergul/boardui` (declared by the npm CLI package) is the original open-source author. The official docs URL and the component licence text are still unverified.
+- Hard rules carried into every slice: never run `npx boardui init` (it overwrites `AGENTS.md`/`CLAUDE.md` and `globals.css`); run any CLI only with `BOARDUI_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1`; floor rules in `ui-ux-design-plan.md` §3 override BoardUI defaults.
+
+**Product Owner sign-off:** Lauren — 2026-12-11 (in conversation)
+**Second approver sign-off:** Andj — 2026-12-11 (in conversation)
+
+## 2026-12-11 — CIPL import: audit, defect correction, and design reconciliation (`07`)
+
+**No new decision was made and no approval status changed.** This entry records a
+documentation reconciliation to a decision the Product Owner already took on
+2026-08-28, plus the defects found and fixed while reconciling it.
+
+**The contradiction.** On 2026-08-28 structured CIPL parsing was adopted for WRR
+pre-receiving staging, recorded as a resolved item in `07`'s implementation gate
+and specified in `07/requirements.md` R1a. That amendment stated `design.md` §5 had
+been updated. It had not. `design.md` §5 continued to read "The CIPL file is an
+external reference... not machine-parsed in v1. Structured CIPL parsing is not in
+scope" while `lib/parsers/cipl-parser.ts` and `CiPlImportModal.tsx` were built and
+routed against it. The approved requirement, the approved design and the shipped
+code disagreed with each other for three and a half months.
+
+**What was audited.** Both document-import pipelines, at the user's request: CIPL
+into the WRR form, and DRA into the Master Inventory Pick Lists tab. Full findings
+in `specs/00-steering/import-pipeline-audit-2026-12-11.md`. The DRA pipeline
+(`08` design.md §3.2, implemented 2026-11-04) held up; its contract is what the
+CIPL fixes were measured against. The CIPL pipeline carried eight defects, two of
+them blockers:
+
+- **No authorization check.** `uploadAndParseCiplDocument` is an export of a
+  `"use server"` module and ran without `requirePermission` or a session, while
+  interpolating a browser-generated WRR id into the private bucket's object path
+  and writing with `upsert: true`.
+- **PDF import could never work.** The parser called the v1 `pdf-parse` signature
+  against the installed v2 package, which has no callable default export.
+- Excel dates read as serial numbers and passed to the expiry policy as `"46239"`.
+- Pack-size columns (`PCS/CTN`, `Standard Pkg`) captured as carton counts.
+- Unknown headers falling back to fixed column positions 1/6/7.
+- Carton quantities loaded as base-unit totals, violating R1a item 2.
+- The parsed carton count discarded between the modal and the line form.
+- A two-row-header rule that made every exact-match column synonym unreachable.
+
+**What changed.** All eight are fixed, with 52 unit tests; the full unit suite,
+typecheck, lint and production build pass. `design.md` §5's superseded sentence is
+replaced and the implemented contract is recorded as a new §5.1b, written to the
+same shape as `08` §3.2. `07/tasks.md`'s implementation item is updated to the
+actual state and **deliberately left unchecked**: four lower-severity findings
+remain open (no `wrr_documents.cipl_file_url` link for the stored object, no
+`audit_log` entry, MIME-versus-extension validation mismatch, and auto-population
+at medium match confidence), and no browser or UAT verification has been run.
+
+**Process note.** The 2026-08-28 entry asserted a design edit that was never made.
+A spec amendment that names the section it updates should be checked against that
+section before the item is marked resolved.
+
+**Sign-off:** not required and not recorded — reconciling documentation to the
+already-approved 2026-08-28 decision. Checking off the `tasks.md` implementation
+item, and any decision on the four open findings, remain the Product Owner's.
