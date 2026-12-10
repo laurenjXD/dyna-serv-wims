@@ -493,7 +493,7 @@ export default async function DispatchConfirmationPage({
               className="mt-0.5 shrink-0 text-status-held"
             />
             <p className="font-body text-body-md text-status-held">
-              Scan one matching QR for each committed location line. Each scan confirms that line's full box quantity. Dispatch is final and deducts all listed quantities.
+              Scan one matching QR for each committed location line. Each scan confirms that line&apos;s full box quantity. Dispatch is final and deducts all listed quantities.
             </p>
           </div>
         )}

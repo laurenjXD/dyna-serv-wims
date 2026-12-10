@@ -164,6 +164,7 @@ describe.skipIf(!hasLiveDb)(
       await sql.unsafe(`DROP SCHEMA IF EXISTS public CASCADE`);
       await sql.unsafe(`DROP SCHEMA IF EXISTS auth CASCADE`);
       await sql.unsafe(`DROP SCHEMA IF EXISTS rbac_internal CASCADE`);
+      await sql.unsafe(`DROP SCHEMA IF EXISTS offline_internal CASCADE`);
       await sql.unsafe(`CREATE SCHEMA public`);
 
       // Real auth.uid()/auth.jwt() definitions — resolves from the
