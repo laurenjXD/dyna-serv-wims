@@ -713,11 +713,10 @@ describe("requestFifoOverride — exact alternate pallet approval", () => {
 
 // ---------------------------------------------------------------------------
 // commitWithdrawal — Commitment expiry: 24-hour TTL set at creation
-// (RED step — lib/actions/withdrawals.ts commitWithdrawal does not yet set
-// expiresAt on the inventory_commitments insert; the schema/enum support
-// already exist: lib/db/schema/commitments.ts's inventoryCommitments.expiresAt
-// nullable timestamp column, lib/db/schema/enums.ts's commitmentStatusEnum
-// 'expired' value)
+// (Implemented: commitWithdrawal sets expiresAt to now + 24h on the
+// inventory_commitments insert. Schema support: lib/db/schema/commitments.ts's
+// inventoryCommitments.expiresAt column and lib/db/schema/enums.ts's
+// commitmentStatusEnum 'expired' value.)
 //
 // Traceability:
 //   specs/00-steering/revision-log.md — "Spec 08 — Pick-list expiry
@@ -733,7 +732,7 @@ describe("requestFifoOverride — exact alternate pallet approval", () => {
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/tasks.md
 //     Task 1 (line ~46, resolved): "Expiry enforcement mechanism..." —
 //     records the mechanism decision this test protects.
-//     Task 4 (unchecked): "Implement safe cancellation/release/expiry before
+//     Task 4 (checked 2026-08-22): "Implement safe cancellation/release/expiry before
 //     dispatch with concurrency protection" — the implementation item this
 //     test is RED against.
 //
@@ -800,29 +799,22 @@ describe("commitWithdrawal — sets a 24-hour expiresAt at creation (TTL PO deci
 });
 
 // ---------------------------------------------------------------------------
-// commitWithdrawal — Bug 1: allocation SELECT never projects the fields it
-// reads (lib/actions/withdrawals.ts commitWithdrawal, ~lines 165-222)
+// commitWithdrawal — regression guard: allocation SELECT must project the
+// fields allocate() reads (lib/actions/withdrawals.ts commitWithdrawal).
 //
-// The SELECT at lines 165-196 projects lotId/lotNumber/lotStatus/etc. from
-// `lots` and does `.orderBy(asc(lots.expiryDate), asc(lots.createdAt))`, but
-// never SELECTS `lots.expiryDate`/`lots.createdAt` into the row shape (no
-// `receivedAt`/`expiryDate` alias anywhere in the select). Lines 217-218 then
-// read `row.receivedAt`/`row.expiryDate` from those same rows — both always
-// undefined.
+// The commit SELECT projects `receivedAt: lots.createdAt` and
+// `expiryDate: lots.expiryDate` alongside the lot/item/location fields, and
+// orders by the same two columns. An earlier version omitted those aliases,
+// which left allocate()'s FIFO/FEFO comparators with undefined dates. That
+// projection bug is fixed; the tests below keep it from coming back.
 //
-// The tests directly above this block ("rebuilds FIFO allocation
-// server-side...") mask this bug entirely: allocationRow()'s fixture hands
-// `receivedAt`/`expiryDate` straight into the mocked db.select() return
-// value, bypassing the real SELECT's column projection altogether — so they
-// pass today regardless of whether the bug is fixed. makeSelectFidelityDb
-// below instead behaves like a real Postgres round-trip with respect to
-// column projection: a row's receivedAt/expiryDate fields are populated ONLY
-// when the `.select({...})` config actually passed to db.select() this call
-// names a key whose Drizzle Column#name is 'created_at' / 'expiry_date' (the
-// underlying lots columns) — exactly the two aliases the current SELECT is
-// missing. This makes these tests genuinely satisfiable by the real fix
-// (adding `receivedAt: lots.createdAt, expiryDate: lots.expiryDate,` to the
-// select object), not merely by a fixture change.
+// allocationRow()'s fixture hands receivedAt/expiryDate straight into the
+// mocked db.select() return value, so it bypasses column projection and
+// cannot catch a missing alias. makeSelectFidelityDb instead mimics projection:
+// a row's receivedAt/expiryDate are populated ONLY when the `.select({...})`
+// config passed to db.select() names a key whose Drizzle Column#name is
+// 'created_at' / 'expiry_date'. If the SELECT drops those aliases, the FIFO
+// and FEFO tests below fail.
 //
 // Traceability:
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/design.md
@@ -863,12 +855,11 @@ function fidelityLotRow(
     lotFlowType: "trading",
     locationId: "loc-uuid-1",
     locationLabel: "A1-01",
-    // Deliberately no receivedAt/expiryDate keys here — matching today's
-    // actual SELECT shape. __realReceivedAt/__realExpiryDate are the values
-    // a real Postgres row WOULD carry once the select is fixed to project
-    // lots.created_at/lots.expiry_date; makeSelectFidelityDb below only
-    // surfaces them if the projection passed to db.select() actually asks
-    // for those two underlying columns.
+    // No receivedAt/expiryDate keys here: the mock supplies them only through
+    // projection. __realReceivedAt/__realExpiryDate are the values a real
+    // Postgres row carries for lots.created_at/lots.expiry_date; makeSelectFidelityDb
+    // surfaces them only if the projection passed to db.select() asks for
+    // those underlying columns.
     __realReceivedAt: realReceivedAt ?? new Date("2026-08-01T00:00:00Z"),
     __realExpiryDate: realExpiryDate === undefined ? null : realExpiryDate,
     ...rest,
@@ -999,12 +990,10 @@ describe("commitWithdrawal — FIFO across 2+ non-perishable lots (Bug 1, design
 
     const result = await commitWithdrawal(supervisorResolver(), input, mockRlsDeps(db).deps);
 
-    // Today: the allocation SELECT never projects lots.created_at, so
-    // row.receivedAt is always undefined; allocate()'s FIFO branch does
-    // a.receivedAt.getTime() unconditionally, throwing a TypeError that
-    // commitWithdrawal's outer catch swallows into
-    // { ok: false, errors: ["unable_to_reserve_stock"] } — even though 30
-    // units are genuinely available for this 20-unit request.
+    // Regression guard: if the commit SELECT stops projecting lots.created_at
+    // as receivedAt, allocate()'s FIFO comparator reads undefined and the
+    // commit falls through to { ok: false, errors: ["unable_to_reserve_stock"] }
+    // even though 30 units are available for this 20-unit request.
     expect(result.ok).toBe(true);
   });
 
@@ -1086,15 +1075,12 @@ describe("commitWithdrawal — FEFO across 2+ perishable lots (Bug 1, design.md 
 
     const result = await commitWithdrawal(supervisorResolver(), input, mockRlsDeps(db).deps);
 
-    // Today: row.expiryDate is always undefined (never selected), so
-    // commitWithdrawal's mapping (line 218) maps it to `null` for every row;
-    // allocate()'s FEFO comparator then returns NaN for every null-vs-null
-    // comparison, which V8's stable sort treats as "no reorder" — silently
-    // preserving the (deliberately wrong) input order above instead of
-    // genuinely sorting by expiry. With lot-late listed first and having
-    // enough qty (15 >= 12) to satisfy the whole request alone, the buggy
-    // behavior allocates all 12 units from lot-late and never touches
-    // lot-early at all.
+    // Regression guard: if the commit SELECT stops projecting lots.expiry_date
+    // as expiryDate, every row maps to null, allocate()'s FEFO comparator
+    // returns NaN, and the stable sort keeps the deliberately wrong input order.
+    // With lot-late listed first and enough qty (15 >= 12) to satisfy the whole
+    // request alone, that regression allocates all 12 units from lot-late and
+    // never touches lot-early.
     expect(result.ok).toBe(true);
     const pickListItemInserts = (db._inserted as AnyRecord[]).filter(
       (row) => "lotNumber" in row && "qty" in row,
@@ -1361,14 +1347,11 @@ describe("dispatchPickList — already dispatched (R7.6, design.md §7)", () => 
 // (R3.3, design.md §7 "the dispatch command rechecks ... pick-list status
 //  and commitment ownership" / "one atomic transaction")
 //
-// TOCTOU gap (offline-sync-reviewer, 2026-08-20; see the KNOWN GAP comment
-// directly above the `already_dispatched` guard in
-// lib/actions/withdrawals.ts): the initial `pick_lists` SELECT that backs
-// the already_dispatched idempotency guard above is currently a plain,
-// non-locking read under READ COMMITTED. Two genuinely concurrent
-// dispatchPickList calls for the same pickListId can both read
-// status !== 'dispatched' before either commits, both pass the guard, and
-// both run the full per-line loop — producing duplicate immutable
+// TOCTOU guard (offline-sync-reviewer, 2026-08-20): the initial `pick_lists`
+// SELECT that backs the already_dispatched idempotency guard must be a locking
+// read. Without one, two concurrent dispatchPickList calls for the same
+// pickListId can both read status !== 'dispatched' under READ COMMITTED, both
+// pass the guard, and both run the full per-line loop, producing duplicate
 // inventory_transactions rows and duplicate commitment-line executions.
 // R3.3's "atomically decrements... releases... writes an immutable pick
 // transaction" and design.md §7's "the dispatch command rechecks... pick-list
@@ -1504,11 +1487,8 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
 
 // ---------------------------------------------------------------------------
 // dispatchPickList — Commitment expiry enforcement: Stage 2 real-time
-// rejection (RED step — dispatchPickList does not yet check expires_at at
-// all; every commitmentLineRow fixture below carries an expiresAt the
-// current implementation never reads, so the expired-commitment test is
-// expected to fail because dispatch still SUCCEEDS today (ok: true) instead
-// of being rejected, not because of a fixture typo.)
+// rejection. dispatchPickList reads the commitment's expires_at and rejects
+// an expired commitment with commitment_expired before any dispatch write.
 //
 // Traceability:
 //   specs/00-steering/revision-log.md — "Spec 08 — Pick-list expiry
@@ -1525,7 +1505,7 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
 //     protects; the check runs before any of §7's numbered dispatch-write
 //     steps (decrement/release/insert transaction/status transitions).
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/tasks.md
-//     Task 4 (unchecked): "Implement safe cancellation/release/expiry before
+//     Task 4 (checked 2026-08-22): "Implement safe cancellation/release/expiry before
 //     dispatch with concurrency protection."
 //
 // Error-string proposal (flagged, not gospel): "commitment_expired" — chosen
@@ -1877,13 +1857,10 @@ function makeCapturingUpdate(opts: {
   // PostgresJsPreparedQuery.execute(), which returns `client.unsafe(...)`
   // directly, unmapped, whenever no `fields`/`customResultMapper` is
   // present, i.e. exactly the `.set().where()` shape with no `.returning()`
-  // this codebase's update call sites use). No existing call site in this
-  // codebase currently reads an affected-row-count from an update result --
-  // this is deliberately the first one to need it (see
-  // dispatchPickList's lot_location_balances CAS-guard update and its own
-  // documented residual gap), so this mock invents the shape that update
-  // will need to check against, rather than reusing an existing pattern
-  // that doesn't exist yet.
+  // this codebase's update call sites use). dispatchPickList's
+  // lot_location_balances CAS-guard update reads the affected-row count and
+  // returns concurrent_modification on zero rows, so this option is what
+  // lets the test simulate a lost race.
   //
   // Returning `undefined` from this callback (including when the option
   // itself is omitted entirely) preserves the exact prior behavior for
@@ -2264,8 +2241,8 @@ describe("dispatchPickList — Stage 2 full transaction contract (R3.3, design.m
 //     residual gap: "the balance update still has no `.returning()`/
 //     row-count check, so a lost race on a *different* pick list touching
 //     the same `lot_location_balances` row can't be detected... left as an
-//     accepted, documented follow-up, not blocking." This test closes that
-//     follow-up's RED step.
+//     accepted, documented follow-up, not blocking." This test covers that
+//     follow-up (the CAS zero-row check is now implemented).
 //   lib/actions/withdrawals.ts's own inline comment directly above the
 //     `lotLocationBalances` CAS-guard `.update()` call: "A losing writer's
 //     UPDATE affects zero rows and the caller has no way to notice and
@@ -2313,11 +2290,9 @@ describe(
           deps,
         );
 
-        // Must be a distinct, recoverable error result -- not a silent
-        // { ok: true }. The current implementation never reads the
-        // `.where(...)` result at all, so it cannot distinguish this case
-        // from an ordinary successful update and always resolves
-        // `{ ok: true }` here today.
+        // Must be a distinct, recoverable error result, not a silent
+        // { ok: true }. The CAS guard reads the affected-row count and returns
+        // concurrent_modification when it is zero.
         expect(result.ok).toBe(false);
         if (!result.ok) {
           expect(Array.isArray(result.errors)).toBe(true);
