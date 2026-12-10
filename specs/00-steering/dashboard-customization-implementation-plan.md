@@ -1,6 +1,6 @@
 # Customizable Dashboard — Implementation Plan
 
-**Status:** Proposed — planning only; no implementation or migration is authorized
+**Status:** Approved for implementation through `27-dashboard-customization`
 **Prepared:** 2026-12-10
 **Scope:** Personal, widget-based customization of the authenticated office dashboard
 

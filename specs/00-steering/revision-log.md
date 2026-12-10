@@ -2313,3 +2313,17 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Snapshots: `pick_list_items.proof_level` (set at commitment) and `receiving_lot_groups.scan_mode` (set at commit). Later changes never rewrite history.
 - Closes gap G1 in the screen change plan.
 - Second sign-off: not separately recorded for this change.
+
+## Pending cross-track request: personal dashboard configuration (2026-12-10)
+
+The approved `27-dashboard-customization` feature needs one new
+presentation-only table and RLS policies. Reserve migration
+`0084_dashboard_configurations.sql` after the core migration sequence reserved
+through `0083`; do not renumber or alter existing migration files. The table
+will store only one user's dashboard title, description, validated widget JSON,
+schema version, customization flag, and timestamps. It will not add
+`warehouse_id`, inventory fields, workflow state, or capability decisions.
+
+Root owns the shared schema/RBAC/migration files for this request. The
+database/RLS slice must be independently real-Postgres verified before the
+feature's implementation tasks are marked complete.

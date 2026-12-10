@@ -1,0 +1,307 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Activity,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  GripVertical,
+  Maximize2,
+  Minus,
+  Plus,
+  RotateCcw,
+  Save,
+  Settings2,
+  Trash2,
+} from "@/components/ui/icons";
+import { FlowMovementChart } from "./FlowMovementChart";
+import { LocationOccupancyChart } from "./LocationOccupancyChart";
+import type {
+  DashboardKpiData,
+  LocationOccupancyDatum,
+  MonthlyFlowDatum,
+} from "./types";
+import {
+  DEFAULT_DASHBOARD_CONFIGURATION,
+  WIDGET_REGISTRY,
+  validateLayout,
+  type DashboardConfiguration,
+  type DashboardWidget,
+  type WidgetKey,
+} from "@/lib/dashboard/config";
+import {
+  resetDashboardConfiguration,
+  saveDashboardConfiguration,
+} from "@/lib/actions/dashboard";
+
+type Props = {
+  configuration: DashboardConfiguration;
+  updatedAt: string | null;
+  canCustomize: boolean;
+  hasReceivingAccess: boolean;
+  hasPickListAccess: boolean;
+  hasReportingAccess: boolean;
+  openWrrs: number | null;
+  openPickLists: number | null;
+  kpis?: DashboardKpiData;
+  flowData?: Record<string, MonthlyFlowDatum[]>;
+  occupancyData?: LocationOccupancyDatum[];
+  recentActivity: Array<{ id: string; description: string; timestamp?: string }>;
+};
+
+const WIDTH_CLASSES: Record<number, string> = {
+  3: "lg:col-span-3",
+  4: "lg:col-span-4",
+  5: "lg:col-span-5",
+  6: "lg:col-span-6",
+  7: "lg:col-span-7",
+  8: "lg:col-span-8",
+  9: "lg:col-span-9",
+  10: "lg:col-span-10",
+  11: "lg:col-span-11",
+  12: "lg:col-span-12",
+};
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
+function sumFlow(flowData: Record<string, MonthlyFlowDatum[]> | undefined, field: "inbound" | "outbound"): number {
+  return (flowData?.all ?? []).reduce((sum, row) => sum + Number(row[field] ?? 0), 0);
+}
+
+function updateOrder(widgets: DashboardWidget[]): DashboardWidget[] {
+  return widgets.map((widget, index) => ({
+    ...widget,
+    layout: { ...widget.layout, y: index * 6, x: 0 },
+  }));
+}
+
+function widgetTitle(widget: DashboardWidget): string {
+  return widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label;
+}
+
+function MetricWidget({ title, value, detail, href }: { title: string; value: string; detail: string; href?: string }) {
+  const content = (
+    <div className="rounded-xl border border-border bg-surface-white p-5 shadow-elevation-1">
+      <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">{title}</p>
+      <p className="mt-2 font-heading text-3xl font-bold text-brand-navy">{value}</p>
+      <p className="mt-2 font-body text-body-sm text-text-grey">{detail}</p>
+    </div>
+  );
+  return href ? <Link href={href} className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">{content}</Link> : content;
+}
+
+function WidgetContent({
+  widget,
+  hasReceivingAccess,
+  hasPickListAccess,
+  hasReportingAccess,
+  openWrrs,
+  openPickLists,
+  kpis,
+  flowData,
+  occupancyData,
+  recentActivity,
+}: Pick<Props, "hasReceivingAccess" | "hasPickListAccess" | "hasReportingAccess" | "openWrrs" | "openPickLists" | "kpis" | "flowData" | "occupancyData" | "recentActivity"> & { widget: DashboardWidget }) {
+  switch (widget.widgetKey) {
+    case "stock-health":
+      return hasReportingAccess && kpis ? <div className="grid gap-3 sm:grid-cols-3"><MetricWidget title="Low Stock" value={formatNumber(kpis.stockHealth.lowStockCount)} detail="Items at or below reorder level" href="/inventory" /><MetricWidget title="Held Lots" value={formatNumber(kpis.stockHealth.heldLotsCount)} detail="Lots currently quarantined" href="/inventory" /><MetricWidget title="QC Pass Rate" value={`${kpis.stockHealth.qcPassRatePct}%`} detail="Confirmed inspection conformance" href="/inspection" /></div> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Stock health is unavailable for this account." />;
+    case "receiving-volume":
+      return hasReceivingAccess && openWrrs !== null ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(openWrrs)} detail="Receiving documents currently in progress" href="/receiving" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Receiving queue data is unavailable for this account." />;
+    case "outgoing-volume":
+      return hasPickListAccess ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(sumFlow(flowData, "outbound"))} detail="Outgoing quantity in the loaded movement range" href="/outgoing" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Outgoing data is unavailable for this account." />;
+    case "low-stock":
+      return hasReportingAccess && kpis ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(kpis.stockHealth.lowStockCount)} detail="Items at or below their reorder level" href="/inventory" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Low-stock data is unavailable for this account." />;
+    case "location-occupancy":
+      return hasReportingAccess && occupancyData ? <LocationOccupancyChart initialData={occupancyData} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Location occupancy is unavailable for this account." />;
+    case "inventory-model-summary":
+      return hasReportingAccess ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(sumFlow(flowData, "inbound"))} detail="Inbound quantity across the Inventory Models" href="/reports" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Inventory model data is unavailable for this account." />;
+    case "movement-trend":
+      return hasReportingAccess ? <FlowMovementChart initialData={flowData} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Movement data is unavailable for this account." />;
+    case "pick-list-summary":
+      return hasPickListAccess && openPickLists !== null ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(openPickLists)} detail="Pick Lists currently active" href="/outgoing" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Pick List data is unavailable for this account." />;
+    case "recent-receiving":
+      return hasReceivingAccess ? <ActivityList title={widgetTitle(widget)} items={recentActivity.filter((item) => item.description.toLowerCase().includes("receiving"))} empty="No recent receiving records match the current view." /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Receiving activity is unavailable for this account." />;
+    case "recent-outgoing":
+      return hasPickListAccess ? <ActivityList title={widgetTitle(widget)} items={recentActivity.filter((item) => item.description.toLowerCase().includes("pick list"))} empty="No recent outgoing records match the current view." /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Outgoing activity is unavailable for this account." />;
+    case "recent-activity":
+      return <ActivityList title={widgetTitle(widget)} items={recentActivity} empty="No recent warehouse activity was found." />;
+    case "quick-access":
+      return <div className="grid gap-2 sm:grid-cols-2">{hasReceivingAccess && <Link className="rounded-lg border border-border p-3 font-body text-body-sm text-brand-navy hover:bg-surface-light-grey" href="/receiving">Receiving / Incoming</Link>}{hasReportingAccess && <Link className="rounded-lg border border-border p-3 font-body text-body-sm text-brand-navy hover:bg-surface-light-grey" href="/inventory">Master Inventory</Link>}{hasPickListAccess && <Link className="rounded-lg border border-border p-3 font-body text-body-sm text-brand-navy hover:bg-surface-light-grey" href="/outgoing">Withdrawal / Outgoing</Link>}{hasReportingAccess && <Link className="rounded-lg border border-border p-3 font-body text-body-sm text-brand-navy hover:bg-surface-light-grey" href="/reports">Reports & Analytics</Link>}</div>;
+    case "announcement":
+      return <p className="whitespace-pre-wrap font-body text-body-md text-on-surface">{typeof widget.settings.text === "string" && widget.settings.text.trim() ? widget.settings.text : "No announcement has been added."}</p>;
+    default:
+      return <MetricWidget title={widgetTitle(widget)} value="—" detail="This widget is unavailable. Remove it or contact an Administrator." />;
+  }
+}
+
+function ActivityList({ title, items, empty }: { title: string; items: Props["recentActivity"]; empty: string }) {
+  return <section className="rounded-xl border border-border bg-surface-white p-5 shadow-elevation-1"><div className="flex items-center gap-2"><Activity size={18} className="text-brand-navy" aria-hidden="true" /><h2 className="font-heading text-title-md font-bold text-brand-navy">{title}</h2></div>{items.length ? <ol className="mt-3 divide-y divide-border">{items.slice(0, 10).map((item) => <li key={item.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"><span className="font-body text-body-sm text-on-surface">{item.description}</span>{item.timestamp && <time className="shrink-0 font-mono text-label-xs text-text-grey" dateTime={item.timestamp}>{new Date(item.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}</li>)}</ol> : <p className="mt-3 font-body text-body-sm text-text-grey">{empty}</p>}</section>;
+}
+
+export function CustomizableDashboard({
+  configuration,
+  updatedAt,
+  canCustomize,
+  hasReceivingAccess,
+  hasPickListAccess,
+  hasReportingAccess,
+  openWrrs,
+  openPickLists,
+  kpis,
+  flowData,
+  occupancyData,
+  recentActivity,
+}: Props) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(configuration);
+  const [revision, setRevision] = useState(updatedAt);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(configuration), [draft, configuration]);
+
+  const availableWidgetKeys = useMemo(() => (Object.keys(WIDGET_REGISTRY) as WidgetKey[]).filter((key) => {
+    if (["stock-health", "low-stock", "location-occupancy", "inventory-model-summary", "movement-trend"].includes(key)) return hasReportingAccess;
+    if (["receiving-volume", "recent-receiving"].includes(key)) return hasReceivingAccess;
+    if (["outgoing-volume", "pick-list-summary", "recent-outgoing"].includes(key)) return hasPickListAccess;
+    return true;
+  }), [hasPickListAccess, hasReceivingAccess, hasReportingAccess]);
+
+  useEffect(() => {
+    if (!editing) {
+      setDraft(configuration);
+      setRevision(updatedAt);
+    }
+  }, [configuration, editing, updatedAt]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, [dirty]);
+
+  const changeWidget = (instanceId: string, change: (widget: DashboardWidget) => DashboardWidget) => {
+    setDraft((current) => ({ ...current, widgets: current.widgets.map((widget) => widget.instanceId === instanceId ? change(widget) : widget) }));
+    setError(null);
+  };
+
+  const updateWidgetSettings = (instanceId: string, key: string, value: unknown) => {
+    changeWidget(instanceId, (widget) => ({
+      ...widget,
+      settings: { ...widget.settings, [key]: value },
+    }));
+  };
+
+  const reorder = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    setDraft((current) => {
+      const widgets = [...current.widgets];
+      const fromIndex = widgets.findIndex((widget) => widget.instanceId === fromId);
+      const toIndex = widgets.findIndex((widget) => widget.instanceId === toId);
+      if (fromIndex < 0 || toIndex < 0) return current;
+      const [moved] = widgets.splice(fromIndex, 1);
+      widgets.splice(toIndex, 0, moved);
+      return { ...current, widgets: updateOrder(widgets) };
+    });
+  };
+
+  const resize = (widget: DashboardWidget, delta: number) => {
+    const nextWidth = Math.max(3, Math.min(WIDGET_REGISTRY[widget.widgetKey].maxSize.w, widget.layout.w + delta));
+    const nextWidgets = draft.widgets.map((candidate) => candidate.instanceId === widget.instanceId ? { ...candidate, layout: { ...candidate.layout, w: nextWidth } } : candidate);
+    if (!validateLayout(nextWidgets).ok) {
+      setError("That size would overlap another widget. Try a smaller size or move the widget first.");
+      return;
+    }
+    setDraft((current) => ({ ...current, widgets: nextWidgets }));
+    setError(null);
+  };
+
+  const addWidget = (widgetKey: WidgetKey) => {
+    const definition = WIDGET_REGISTRY[widgetKey];
+    const instanceId = `${widgetKey}-${Date.now()}`;
+    const next = {
+      instanceId,
+      widgetKey,
+      displayTitle: definition.label,
+      layout: { ...definition.defaultLayout, x: 0, y: draft.widgets.length * 6 },
+      settings: {},
+    } satisfies DashboardWidget;
+    setDraft((current) => ({ ...current, widgets: [...current.widgets, next] }));
+    setEditing(true);
+  };
+
+  const save = async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("Dashboard changes cannot be saved while you are offline. Reconnect and try again.");
+      return;
+    }
+    setError(null);
+    const result = await saveDashboardConfiguration(draft, revision);
+    if (!result.ok) {
+      setError(result.error === "conflict" ? "This dashboard changed in another session. Refresh to review the current layout before saving." : "Dashboard changes could not be saved. Review the layout and try again.");
+      return;
+    }
+    setRevision(result.updatedAt);
+    setMessage("Dashboard changes saved. The updated layout is now shown.");
+    setEditing(false);
+    router.refresh();
+  };
+
+  const reset = async () => {
+    if (!window.confirm("Reset this dashboard to its default layout? Your saved presentation settings will be replaced.")) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("The dashboard cannot be reset while you are offline. Reconnect and try again.");
+      return;
+    }
+    setError(null);
+    const result = await resetDashboardConfiguration(revision);
+    if (!result.ok) {
+      setError(result.error === "conflict" ? "This dashboard changed in another session. Refresh before resetting." : "The dashboard could not be reset. Try again.");
+      return;
+    }
+    setDraft(DEFAULT_DASHBOARD_CONFIGURATION);
+    setRevision(result.updatedAt);
+    setEditing(false);
+    setMessage("Dashboard reset to the default layout. The default widgets are now shown.");
+    router.refresh();
+  };
+
+  const cancel = () => {
+    if (dirty && !window.confirm("Discard unsaved dashboard changes?")) return;
+    setDraft(configuration);
+    setEditing(false);
+    setError(null);
+  };
+
+  return <div className="space-y-5">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div><h1 className="font-heading text-2xl font-bold text-brand-navy">{editing ? <input aria-label="Dashboard title" className="rounded border border-border bg-surface-white px-2 py-1" value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} /> : configuration.title}</h1>{editing ? <textarea aria-label="Dashboard description" className="mt-2 w-full max-w-xl rounded border border-border bg-surface-white px-2 py-1 font-body text-body-sm" value={draft.description ?? ""} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value || null }))} placeholder="Optional description" rows={2} /> : configuration.description && <p className="mt-1 font-body text-body-sm text-text-grey">{configuration.description}</p>}</div>
+      {canCustomize && !editing && <button type="button" onClick={() => { setMessage(null); setEditing(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 font-label text-label font-bold uppercase tracking-wide text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"><Settings2 size={17} aria-hidden="true" />Edit Dashboard</button>}
+    </div>
+
+    {message && <div role="status" className="rounded-lg border border-status-available/30 bg-status-available/10 px-4 py-3 font-body text-body-sm text-on-surface">{message}</div>}
+    {error && <div role="alert" className="rounded-lg border border-status-held/30 bg-status-held/10 px-4 py-3 font-body text-body-sm text-on-surface">{error}</div>}
+
+    {editing && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-navy/20 bg-surface-white p-3 shadow-elevation-1"><span className="mr-2 font-body text-body-sm text-text-grey">Edit Mode</span><details className="relative"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 font-label text-label font-bold text-brand-navy"><Plus size={16} aria-hidden="true" />Add Widget</summary><div className="absolute left-0 top-12 z-20 grid w-72 gap-1 rounded-lg border border-border bg-surface-white p-2 shadow-elevation-2">{availableWidgetKeys.map((key) => <button type="button" key={key} onClick={() => addWidget(key)} className="rounded px-3 py-2 text-left font-body text-body-sm hover:bg-surface-light-grey">{WIDGET_REGISTRY[key].label}</button>)}</div></details><button type="button" onClick={save} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 py-2 font-label text-label font-bold text-white"><Save size={16} aria-hidden="true" />Save Changes</button><button type="button" onClick={cancel} className="min-h-11 rounded-lg border border-border px-3 py-2 font-label text-label font-bold text-brand-navy">Cancel</button><button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-status-held/30 px-3 py-2 font-label text-label font-bold text-status-held"><RotateCcw size={16} aria-hidden="true" />Reset to Default</button></div>}
+
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {[...draft.widgets].sort((a, b) => a.layout.y - b.layout.y).map((widget) => <div key={widget.instanceId} className={`col-span-full ${WIDTH_CLASSES[widget.layout.w] ?? "lg:col-span-12"}`} draggable={editing} onDragStart={() => editing && setDraggedId(widget.instanceId)} onDragOver={(event) => editing && event.preventDefault()} onDrop={() => { if (editing && draggedId) reorder(draggedId, widget.instanceId); setDraggedId(null); }}>
+        <div className="relative h-full rounded-xl">
+          {editing && <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-brand-navy/30 bg-surface-white px-2 py-2"><GripVertical size={17} className="cursor-grab text-text-grey" aria-hidden="true" /><input aria-label={`${widgetTitle(widget)} title`} value={widget.displayTitle} onChange={(event) => changeWidget(widget.instanceId, (current) => ({ ...current, displayTitle: event.target.value }))} className="min-w-40 flex-1 rounded border border-border px-2 py-1 font-body text-body-sm" /><button type="button" title="Move up" aria-label={`Move ${widgetTitle(widget)} up`} onClick={() => { const index = draft.widgets.findIndex((item) => item.instanceId === widget.instanceId); if (index > 0) reorder(widget.instanceId, draft.widgets[index - 1].instanceId); }} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><ArrowUp size={16} /></button><button type="button" title="Move down" aria-label={`Move ${widgetTitle(widget)} down`} onClick={() => { const index = draft.widgets.findIndex((item) => item.instanceId === widget.instanceId); if (index >= 0 && index < draft.widgets.length - 1) reorder(widget.instanceId, draft.widgets[index + 1].instanceId); }} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><ArrowDown size={16} /></button><button type="button" aria-label={`Make ${widgetTitle(widget)} wider`} onClick={() => resize(widget, 1)} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Maximize2 size={16} /></button><button type="button" aria-label={`Make ${widgetTitle(widget)} narrower`} onClick={() => resize(widget, -1)} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Minus size={16} /></button><button type="button" aria-label={`Duplicate ${widgetTitle(widget)}`} onClick={() => setDraft((current) => ({ ...current, widgets: [...current.widgets, { ...widget, instanceId: `${widget.widgetKey}-${Date.now()}`, layout: { ...widget.layout, y: current.widgets.length * 6 } }] }))} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Copy size={16} /></button><button type="button" aria-label={`Remove ${widgetTitle(widget)}`} onClick={() => setDraft((current) => ({ ...current, widgets: current.widgets.filter((item) => item.instanceId !== widget.instanceId) }))} className="rounded p-2 text-status-held hover:bg-status-held/10"><Trash2 size={16} /></button></div>}
+          {editing && <div className="mb-2 grid gap-2 rounded-lg border border-border bg-surface-white p-3 sm:grid-cols-2">{WIDGET_REGISTRY[widget.widgetKey].formats.length > 1 && <label className="font-body text-body-sm text-text-grey">Format<select aria-label={`${widgetTitle(widget)} format`} className="mt-1 block min-h-10 w-full rounded border border-border bg-surface-white px-2 text-on-surface" value={typeof widget.settings.format === "string" ? widget.settings.format : WIDGET_REGISTRY[widget.widgetKey].formats[0]} onChange={(event) => updateWidgetSettings(widget.instanceId, "format", event.target.value)}>{WIDGET_REGISTRY[widget.widgetKey].formats.map((format) => <option key={format} value={format}>{format}</option>)}</select></label>}{widget.widgetKey === "announcement" && <label className="font-body text-body-sm text-text-grey sm:col-span-2">Announcement text<textarea aria-label="Announcement text" className="mt-1 block min-h-24 w-full rounded border border-border bg-surface-white px-2 py-1 text-on-surface" maxLength={2000} value={typeof widget.settings.text === "string" ? widget.settings.text : ""} onChange={(event) => updateWidgetSettings(widget.instanceId, "text", event.target.value)} /></label>}</div>}
+          <WidgetContent widget={widget} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} recentActivity={recentActivity} />
+        </div>
+      </div>)}
+    </div>
+  </div>;
+}

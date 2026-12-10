@@ -1,0 +1,144 @@
+# Dashboard Customization — Requirements
+
+Status: Approved
+Updated: 2026-12-10
+
+## 1. Purpose and scope
+
+This feature adds personal, persistent customization to the authenticated
+office dashboard at `/`. It does not replace the operational landing-page
+contract owned by `05-ui-shell-and-navigation`, the analytics/reporting
+surface at `/reports` owned by `16-reporting-and-analytics`, or the scoped
+Organization Portal at `/portal`.
+
+The feature changes presentation only. It never changes inventory, workflow,
+pricing, approval, audit, or document records.
+
+Floor users retain the existing floor-priority presentation. The editor is
+office-only in this release because dense drag/resize editing conflicts with
+the floor and active scan-loop contracts.
+
+## 2. Requirements
+
+### R1 — View mode
+
+1. The dashboard SHALL open in View Mode by default.
+2. View Mode SHALL render the user's saved configuration, or the versioned
+   default configuration when no saved configuration exists.
+3. View Mode SHALL not expose layout mutation controls.
+4. `/dashboard` SHALL continue resolving to the same dashboard and SHALL not
+   have a separate configuration.
+
+### R2 — Edit mode
+
+1. A user with `dashboard.customize` SHALL be able to enter Edit Mode through
+   `Edit Dashboard`.
+2. Edit Mode SHALL support adding, removing, duplicating, moving, resizing,
+   retitling, and configuring widgets.
+3. Edit Mode SHALL provide `Add Widget`, `Save Changes`, `Cancel`, and
+   `Reset to Default` actions.
+4. All edits SHALL remain local until a confirmed save.
+5. The system SHALL warn before leaving with unsaved changes.
+
+### R3 — Widget library
+
+1. Widgets SHALL be selected from a server-owned allowlist.
+2. Every widget SHALL declare its required capability, supported formats,
+   permitted settings, default layout, and authoritative data source.
+3. The first release MAY ship only widgets whose sources pass the data audit
+   in `27-dashboard-customization/design.md`.
+4. The system SHALL reject unknown widget keys, unsupported settings, and
+   client-supplied executable or query content.
+
+Initial approved widget families are Stock Health Summary, Receiving Volume,
+Outgoing Volume, Low Stock Items, Recent Receiving, Recent Outgoing, Location
+Occupancy, Inventory Model Summary, Stock Movement Trend, Pick List Summary,
+Recent Activity, Quick Access, and Announcement/Notes. Financial valuation and
+classification widgets require a separately verified source and capability
+contract before they can be enabled.
+
+### R4 — Widget settings
+
+Each widget SHALL expose only settings relevant to its definition. Supported
+settings MAY include display title, visualization type, date range, location,
+Organization, Inventory Model, record limit, and enumerated sort order.
+
+The server SHALL validate identifiers, dates, limits, sort choices, and scope
+before querying data. User-entered titles and notes SHALL be bounded plain
+text; arbitrary HTML SHALL be rejected.
+
+### R5 — Responsive layout
+
+1. The layout SHALL use a responsive office grid on desktop and tablet.
+2. Mobile rendering SHALL collapse to a readable single-column stack.
+3. The system SHALL prevent overlap, negative coordinates, off-grid placement,
+   and dimensions outside each widget's permitted range.
+4. Every pointer-based move or resize operation SHALL have a keyboard-accessible
+   alternative.
+
+### R6 — Persistence
+
+1. A saved configuration SHALL persist the user ID, title, description, widget
+   keys, widget titles, positions, dimensions, settings, schema version, and
+   last-updated timestamp.
+2. A user's configuration SHALL persist across refresh, logout/login, and
+   another authorized device or browser.
+3. One user's configuration SHALL never change another user's dashboard.
+4. Reset SHALL restore the canonical versioned default after confirmation and
+   server confirmation.
+
+### R7 — Authorization and RLS
+
+1. The root dashboard SHALL remain readable without `dashboard.customize`.
+2. The editor SHALL require the server-resolved `dashboard.customize`
+   capability; the client SHALL not supply the role or capability decision.
+3. Widget availability and data loading SHALL enforce the widget's existing
+   module permissions and Organization/Inventory Model scope.
+4. Financial data SHALL remain gated by `reporting.financial_read` and SHALL
+   not be introduced into the operational root dashboard by customization.
+5. Backend authorization and database Row Level Security SHALL prevent access
+   to another user's configuration.
+
+### R8 — Data integrity and performance
+
+1. Widget data SHALL come from live approved query layers and existing business
+   logic. Production widgets SHALL never use mock or placeholder values.
+2. Aggregate inventory values SHALL continue using canonical read models,
+   including `lot_inventory_totals` where applicable.
+3. Compatible widget queries SHALL be batched and bounded; the browser SHALL
+   not issue one independent request per widget.
+4. A failed read SHALL remain unavailable and SHALL never be rendered as zero
+   or as a successful empty result.
+
+### R9 — State and terminology contract
+
+Loading, empty, unavailable, validation, conflict, forbidden, offline, and
+success states SHALL follow `error-message-writing-guide.md` and
+`ui-ux-edge-case-state-matrix.md`. User-facing copy SHALL use Organization,
+Inventory Model, item, and location terminology.
+
+### R10 — Non-regression
+
+The feature SHALL preserve existing root landing-page behavior, floor
+presentation, active scan-loop navigation, `/reports`, role boundaries, and
+all inventory/workflow calculations. Dashboard save/reset SHALL be online-only
+and SHALL not enter the Tier 1 offline mutation queue.
+
+## 3. Acceptance criteria
+
+- A new user sees the approved default layout without a configuration row.
+- An authorized office user can complete View Mode → Edit Mode → add/configure/
+  move/resize/duplicate/remove → Save and see the result after reload.
+- Cancel, reset confirmation, unsaved-leave warning, and optimistic conflict
+  behavior are covered.
+- Unauthorized users cannot edit or read another user's configuration.
+- Revoked widget permissions do not expose that widget's data.
+- Desktop, tablet, and mobile layouts are collision-free and accessible.
+- Live, empty, unavailable, and error states are distinguishable.
+- Existing lint, typecheck, unit, integration, E2E, accessibility, and build
+  gates pass.
+
+## Sign-off
+
+- Technical Lead: User / System, 2026-12-10
+- Product/Operations Lead: User / System, 2026-12-10
