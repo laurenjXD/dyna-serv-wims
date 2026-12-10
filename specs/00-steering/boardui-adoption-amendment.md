@@ -52,3 +52,16 @@ The GitHub address in the request (`github.com/BoardUI/boardui`) is therefore **
 3. **Tailwind v4 slice** (if approved under C2), with its own tests and build check.
 4. **Component slices:** one component family per commit (sidebar, dropdown, table, settings, headings), each with a failing test first, then implementation, then a screenshot at 375/430px and at office width.
 5. **Retire replaced components** in `components/ui` only after every caller is migrated.
+
+## 7. Findings from the 2026-12-10 probe (no repo or app code changed)
+
+- **npm package:** `boardui` v0.5.12, MIT, is the CLI only. Its declared repository is `mertcanesmergul/boardui`, which is not the `BoardUI/boardui` URL in the request. The official repository still needs confirming.
+- **Where code comes from:** components are fetched from `https://www.boardui.com/r` (free) and `https://www.boardui.com/api/pro/r` (Pro, licence-checked against `/api/licenses`). The sandbox proxy returns HTTP 403 for `www.boardui.com`, so no component source could be inspected. Allowing that host is a network decision for the workspace owner.
+- **Intrusive init:** `npx boardui init` writes `AGENTS.md`, appends to `CLAUDE.md`, replaces the `globals.css` import, and creates `.claude/skills/boardui`. Those files govern this repo. Do not run `init` here. Copy approved component files only, reviewed by hand.
+- **Telemetry:** the CLI sends anonymous events to `boardui.com/api/cli/telemetry` and an MCP analytics stream to PostHog (`eu.i.posthog.com`). Any run must set `BOARDUI_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1`.
+
+## 8. What is needed to proceed
+
+1. Second sign-off on U2 reversal and on the React Aria vs Radix choice (C1, C3).
+2. Workspace owner to allow `www.boardui.com` for the sandbox, or supply the component source files directly.
+3. Confirmation of the official BoardUI repository and the licence tier of each component to be used.
