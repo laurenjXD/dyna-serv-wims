@@ -2293,3 +2293,9 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Scope: all reconciled sections in `01`, `07`, `08`, `11`, `18`, `23`, and `25`, and the day-one scope in `00-steering/implementation-plan-receiving-and-carton-traceability.md` §7.
 - Both sign-offs are now recorded. Code may start one phase at a time, each with RED → GREEN → VERIFY evidence.
 - Not yet started: no code has been changed. Phase 0 is complete.
+
+## 2026-12-10 — Scope revised to full implementation for Saturday turnover
+
+- Product Owner: User, in conversation. The day-one cut (§7 of the implementation plan) is withdrawn.
+- Scope: all phases 0–9 of `00-steering/implementation-plan-receiving-and-carton-traceability.md`, including partial-pallet breakout, loose-carton moves, inspection sampling, Location Map, `carton` scan mode, all label types (L3–L6), and the data backfill.
+- Risk recorded: this scope is larger than the earlier cut. Each phase still needs RED → GREEN → VERIFY evidence before it is marked done.

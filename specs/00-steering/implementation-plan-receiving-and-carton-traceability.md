@@ -139,6 +139,6 @@ In scope:
 3. One pallet per position, enforced by the database, with putaway checks.
 4. Pick by position for whole pallets.
 
-Deferred until after turnover: partial-pallet breakout and loose-carton moves, inspection sampling (whole-pallet holds only for day one), the Location Map, `carton` scan mode, and the data backfill.
+**Revised 2026-12-10 (Product Owner): full scope required for Saturday turnover.** All phases are in scope, including partial-pallet breakout and loose-carton moves, inspection sampling, the Location Map, `carton` scan mode, all label types (L3–L6), and the data backfill. The earlier day-one cut is withdrawn.
 
 Code status: no code has been changed for this plan yet. Both sign-offs are now recorded (Product Owner: User; second sign-off: andjhelyn, relayed in chat, 2026-12-10), so code may start under `CLAUDE.md`, one phase at a time, each with RED → GREEN → VERIFY evidence.
