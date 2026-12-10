@@ -74,5 +74,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Load local Supabase stub (auth and storage schemas for vanilla Postgres)
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/local-stub.sql
+
       - name: Integration tests (serial, applies migrations)
         run: npm run test:integration

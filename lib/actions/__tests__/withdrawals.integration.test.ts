@@ -45,6 +45,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     await sql.unsafe("DROP SCHEMA IF EXISTS public CASCADE");
     await sql.unsafe("DROP SCHEMA IF EXISTS auth CASCADE");
     await sql.unsafe("DROP SCHEMA IF EXISTS rbac_internal CASCADE");
+    await sql.unsafe("DROP SCHEMA IF EXISTS offline_internal CASCADE");
     await sql.unsafe("CREATE SCHEMA public");
     await sql.unsafe("CREATE SCHEMA auth");
     await sql.unsafe(`CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
