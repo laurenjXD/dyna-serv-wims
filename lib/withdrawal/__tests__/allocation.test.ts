@@ -74,7 +74,18 @@
 //
 // ---------------------------------------------------------------------------
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Expiry fixtures in this file are 2026 dates. evaluateExpiry() reads the wall clock
+// (Manila business date), so pin the clock to before every fixture expiry. Without
+// this, the fixtures age past expiry and block_release correctly excludes them.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-01-15T00:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 import { allocate, buildAllocationPlan, checkProvisionalItemCodes } from "../allocation";
 
 // ---------------------------------------------------------------------------

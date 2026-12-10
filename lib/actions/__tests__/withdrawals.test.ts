@@ -87,7 +87,17 @@
 //
 // ---------------------------------------------------------------------------
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Expiry fixtures here are 2026 dates. Pin the wall clock before them so the
+// expiry gate (block_release) reads them as in-date, as the fixtures intend.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-01-15T00:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 import type {
   AuthorizationContext,
   AuthorizationResolution,
@@ -224,10 +234,27 @@ function makeSelectChain(rows: unknown[], forCalls: string[] = []) {
   return chain;
 }
 
+// Available inventory_units rows for one commit line, one row per carton.
+function cartonRows(count: number, locationId = "loc-uuid-1", prefix = "carton"): AnyRecord[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${prefix}-id-${i + 1}`,
+    unitId: `${prefix}-unit-${i + 1}`,
+    cartonId: `${prefix.toUpperCase()}-${i + 1}`,
+    unitIndex: i + 1,
+    locationId,
+  }));
+}
+
 function makeWithdrawalDb(
   pickListRows: AnyRecord[] = [],
   selectRows: unknown[][] = [],
+  cartonQueue: AnyRecord[][] = [],
 ) {
+  // Each inventory_units select (one per commit line) consumes the next entry in
+  // cartonQueue. The following carton update returns those same rows, as the
+  // real UPDATE ... RETURNING would for rows it locked and changed.
+  let lastCartonSelect: AnyRecord[] = [];
+  const cartonMode = cartonQueue.length > 0;
   const inserted: unknown[] = [];
   const updated: unknown[] = [];
   // Shared across every `db.select()` call this db instance produces, so a
@@ -279,6 +306,10 @@ function makeWithdrawalDb(
         if (tableName === "forex_rates") {
           return makeSelectChain([], forCalls);
         }
+        if (cartonMode && tableName === "inventory_units") {
+          lastCartonSelect = cartonQueue.shift() ?? [];
+          return makeSelectChain(lastCartonSelect, forCalls);
+        }
         return makeSelectChain(selectRows.shift() ?? pickListRows, forCalls);
       });
       return chain;
@@ -293,12 +324,15 @@ function makeWithdrawalDb(
       }),
     })),
 
-    update: vi.fn().mockImplementation(() => ({
+    update: vi.fn().mockImplementation((table: Record<PropertyKey, unknown>) => ({
       set: vi.fn().mockImplementation((vals: unknown) => {
         updated.push(vals);
+        const isCartonUpdate = cartonMode && table?.[Symbol.for("drizzle:Name")] === "inventory_units";
         return {
           where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: "balance-uuid-1" }]),
+            returning: vi.fn().mockResolvedValue(
+              isCartonUpdate ? lastCartonSelect.map((carton) => ({ id: carton.id })) : [{ id: "balance-uuid-1" }],
+            ),
           }),
         };
       }),
@@ -356,6 +390,8 @@ function allocationRow(overrides: Partial<AnyRecord> = {}): AnyRecord {
     lotId: "lot-uuid-1",
     lotNumber: "LOT-001",
     lotStatus: "available",
+    expiryPolicy: "block_release",
+    expiryPolicyVersion: 1,
     lotFlowType: "trading",
     locationId: "loc-uuid-1",
     locationLabel: "A1-01",
@@ -528,7 +564,7 @@ describe("commitWithdrawal — provisional item code blocks generation (R1.3, de
 
 describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
   it("(AC: returns pickListId on success) returns { ok: true, pickListId: string } when authorized with valid non-provisional input", async () => {
-    const db = makeWithdrawalDb([], [[allocationRow()]]);
+    const db = makeWithdrawalDb([], [[allocationRow()]], [cartonRows(2)]);
 
     const result = await commitWithdrawal(
       supervisorResolver(),
@@ -556,7 +592,7 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
       lotNumber: "LOT-NEW",
       receivedAt: new Date("2026-02-01T00:00:00Z"),
     });
-    const db = makeWithdrawalDb([], [[oldest, newer]]);
+    const db = makeWithdrawalDb([], [[oldest, newer]], [cartonRows(2, "loc-uuid-1", "oldest")]);
     const input = validCommitInput();
     input.lines[0].lotId = "lot-newer"; // browser tries to skip FIFO
 
@@ -585,7 +621,7 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
       defaultSupplierPartyId: null,
       organizationPartyId: "party-uuid-owner",
       lotFlowType: "vmi",
-    })]]);
+    })]], [cartonRows(2)]);
     const input = validCommitInput();
     input.partyId = "party-uuid-owner";
     input.flowType = "vmi";
@@ -599,7 +635,7 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
   it("uses the exact alternate pallet only when an approval reference is supplied", async () => {
     const oldest = allocationRow({ lotId: "lot-oldest", lotNumber: "LOT-OLD", receivedAt: new Date("2026-01-01T00:00:00Z") });
     const newer = allocationRow({ balanceId: "balance-uuid-2", lotId: "lot-newer", lotNumber: "LOT-NEW", locationId: "loc-uuid-2", receivedAt: new Date("2026-02-01T00:00:00Z") });
-    const db = makeWithdrawalDb([], [[oldest, newer]]);
+    const db = makeWithdrawalDb([], [[oldest, newer]], [cartonRows(2, "loc-uuid-1", "oldest")]);
     const input = validCommitInput();
     input.lines[0].lotId = "lot-newer";
     input.lines[0].locationId = "loc-uuid-2";
@@ -722,7 +758,7 @@ function resolveExpiresAtMs(value: unknown): number {
 
 describe("commitWithdrawal — sets a 24-hour expiresAt at creation (TTL PO decision; revision-log.md 'Pick-list expiry enforcement: Option C'; design.md §6; tasks.md Task 1 line ~46 / Task 4)", () => {
   it("(AC: inventory_commitments row includes a computed expiresAt ~24h after creation) inserts inventory_commitments with expiresAt set to approximately now + 24 hours", async () => {
-    const db = makeWithdrawalDb([], [[allocationRow()]]);
+    const db = makeWithdrawalDb([], [[allocationRow()]], [cartonRows(2)]);
     const before = Date.now();
 
     const result = await commitWithdrawal(supervisorResolver(), validCommitInput(), mockRlsDeps(db).deps);
@@ -743,7 +779,7 @@ describe("commitWithdrawal — sets a 24-hour expiresAt at creation (TTL PO deci
   });
 
   it("(AC: expiresAt is computed server-side, not client-suppliable) ignores a client-supplied far-future expiresAt on the input and still computes ~24h from now", async () => {
-    const db = makeWithdrawalDb([], [[allocationRow()]]);
+    const db = makeWithdrawalDb([], [[allocationRow()]], [cartonRows(2)]);
     const input = validCommitInput() as AnyRecord;
     // A client attempting to extend its own reservation lifetime.
     input.expiresAt = "2099-01-01T00:00:00.000Z";
@@ -822,6 +858,8 @@ function fidelityLotRow(
     lotId: "lot-uuid-1",
     lotNumber: "LOT-001",
     lotStatus: "available",
+    expiryPolicy: "block_release",
+    expiryPolicyVersion: 1,
     lotFlowType: "trading",
     locationId: "loc-uuid-1",
     locationLabel: "A1-01",
@@ -837,8 +875,10 @@ function fidelityLotRow(
   };
 }
 
-function makeSelectFidelityDb(rows: AnyRecord[]) {
+function makeSelectFidelityDb(rows: AnyRecord[], cartonQueue: AnyRecord[][] = []) {
   const inserted: unknown[] = [];
+  let lastCartons: AnyRecord[] = [];
+  const cartonMode = cartonQueue.length > 0;
   const updated: unknown[] = [];
   const organizationRows = [
     { id: "party-uuid-customer", isActive: true, role: "customer", relationship: "vmi_customer", relationshipIsActive: true },
@@ -885,7 +925,7 @@ function makeSelectFidelityDb(rows: AnyRecord[]) {
         effectiveTo: null,
       }];
       const chain: AnyRecord = {};
-      for (const method of ["from", "where", "innerJoin", "leftJoin", "orderBy", "limit", "offset"]) {
+      for (const method of ["from", "where", "innerJoin", "leftJoin", "orderBy", "limit", "offset", "for"]) {
         chain[method] = vi.fn(() => chain);
       }
       chain.from.mockImplementation((table: Record<PropertyKey, unknown>) => {
@@ -893,6 +933,10 @@ function makeSelectFidelityDb(rows: AnyRecord[]) {
         if (tableName === "parties") resultRows = organizationRows;
         if (tableName === "trading_policies") resultRows = tradingPolicyRows;
         if (tableName === "forex_rates") resultRows = [];
+        if (cartonMode && tableName === "inventory_units") {
+          lastCartons = cartonQueue.shift() ?? [];
+          resultRows = lastCartons;
+        }
         return chain;
       });
       chain["then"] = (onFulfilled: (value: unknown[]) => unknown, onRejected?: (reason: unknown) => unknown) =>
@@ -911,12 +955,15 @@ function makeSelectFidelityDb(rows: AnyRecord[]) {
       }),
     })),
 
-    update: vi.fn().mockImplementation(() => ({
+    update: vi.fn().mockImplementation((table: Record<PropertyKey, unknown>) => ({
       set: vi.fn().mockImplementation((vals: unknown) => {
         updated.push(vals);
+        const isCartonUpdate = cartonMode && table?.[Symbol.for("drizzle:Name")] === "inventory_units";
         return {
           where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: "balance-uuid-1" }]),
+            returning: vi.fn().mockResolvedValue(
+              isCartonUpdate ? lastCartons.map((carton) => ({ id: carton.id })) : [{ id: "balance-uuid-1" }],
+            ),
           }),
         };
       }),
@@ -942,7 +989,11 @@ describe("commitWithdrawal — FIFO across 2+ non-perishable lots (Bug 1, design
       isPerishable: false,
       realReceivedAt: new Date("2026-02-01T00:00:00Z"),
     });
-    const db = makeSelectFidelityDb([oldest, newer]);
+    // Allocation: 15 from oldest (spq 5 → 3 cartons) then 5 from newer (1 carton).
+    const db = makeSelectFidelityDb([oldest, newer], [
+      cartonRows(3, "loc-uuid-1", "oldest"),
+      cartonRows(1, "loc-uuid-1", "newer"),
+    ]);
     const input = validCommitInput();
     input.lines[0].qty = 20; // spans both lots (15 + 5); genuinely available
 
@@ -979,7 +1030,11 @@ describe("commitWithdrawal — FIFO across 2+ non-perishable lots (Bug 1, design
     // Deliberately returned newest-first — a correct implementation must
     // sort by the real receivedAt value itself, not rely on rows already
     // arriving pre-sorted.
-    const db = makeSelectFidelityDb([newer, oldest]);
+    // Allocation: 5 from oldest then 7 from newer (spq 1 → one carton per unit).
+    const db = makeSelectFidelityDb([newer, oldest], [
+      cartonRows(5, "loc-uuid-1", "oldest"),
+      cartonRows(7, "loc-uuid-1", "newer"),
+    ]);
     const input = validCommitInput();
     input.lines[0].qty = 12; // exhausts the oldest lot (5) then takes 7 from newer
 
@@ -1021,7 +1076,11 @@ describe("commitWithdrawal — FEFO across 2+ perishable lots (Bug 1, design.md 
     // Deliberately returned with the LATER-expiring lot first — design.md §5
     // rule 2 requires FEFO ("by expiry") for perishable items; this must not
     // depend on rows already arriving pre-sorted by expiry.
-    const db = makeSelectFidelityDb([lateExpiry, earlyExpiry]);
+    // Allocation: 5 from earliest-expiry then 7 from later (spq 1).
+    const db = makeSelectFidelityDb([lateExpiry, earlyExpiry], [
+      cartonRows(5, "loc-uuid-1", "early"),
+      cartonRows(7, "loc-uuid-1", "late"),
+    ]);
     const input = validCommitInput();
     input.lines[0].qty = 12; // exhausts the earlier-expiring lot (5) then takes 7 from later
 
@@ -1101,7 +1160,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
 
   it("rejects a QR that does not match any Pick List item or lot", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
     ]);
 
     const result = await selectPickUnit(
@@ -1117,7 +1176,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
 
   it("counts a repeated matching QR against its matching line", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [{ id: "already-selected" }],
       [{ id: "unit-row-1", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null }],
     ]);
@@ -1139,8 +1198,8 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
   it("chooses the matching Pick List line instead of a client-selected active line", async () => {
     const db = makeWithdrawalDb([], [
       [
-        { id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, pickListStatus: "picked" },
-        { id: "line-2", itemCode: "ITEM-2", itemBarcode: "ITEM-2", lotId: "lot-2", lotNumber: "LOT-2", locationId: "loc-b", numberOfBoxes: 1, pickListStatus: "picked" },
+        { id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" },
+        { id: "line-2", itemCode: "ITEM-2", itemBarcode: "ITEM-2", lotId: "lot-2", lotNumber: "LOT-2", locationId: "loc-b", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" },
       ],
       [],
       [{ id: "unit-row-2", lotId: "lot-2", locationId: "loc-b", status: "available", pickListItemId: null }],
@@ -1162,7 +1221,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
 
   it("counts a committed shared-QR box when a legacy lot is missing its internal unit row", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [{ id: "already-selected" }],
       [],
       [{ wrrItemId: "wrr-item-1", unitIndex: 1 }],
@@ -1180,7 +1239,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
 
   it("creates selectable box identities for an aggregate lot without WRR provenance", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [],
       [],
       [{ wrrItemId: null, migrationBatchId: "migration-1", unitIndex: null }],
@@ -1207,7 +1266,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
 
   it("verifies all remaining boxes for a wrapped pallet line in a single scan", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 5, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 5, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [], // no selections yet
       [
         { id: "unit-1", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
@@ -1363,7 +1422,7 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
     const picked = pickListRow({ status: "picked" });
     const db = makeWithdrawalDb([picked], [
       [picked],
-      [{ id: "pick-list-item-uuid-1", numberOfBoxes: 1 }],
+      [{ id: "pick-list-item-uuid-1", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false }],
       [{ id: "commitment-uuid-1", status: "active", expiresAt: null }],
     ]);
 
@@ -1399,6 +1458,13 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
         locationId: "loc-uuid-1",
         qty: 10,
         numberOfBoxes: 1,
+        // Expiry gate fields the implementation selects (lots.expiry_date,
+        // lots.status, items.expiry_policy*, items.is_perishable). In-date stock.
+        expiryDate: null,
+        lotStatus: "available",
+        expiryPolicy: "block_release",
+        expiryPolicyVersion: 1,
+        isPerishable: false,
       }],
       [{ id: "commitment-uuid-1", status: "active", expiresAt: null }],
       [{ pickListItemId: "pick-list-item-uuid-1" }],
@@ -1486,6 +1552,11 @@ describe("dispatchPickList — commitment expiry enforcement (24-hour TTL PO dec
     locationId: "loc-uuid-1",
     qty: 10,
     numberOfBoxes: 1,
+    expiryDate: null,
+    lotStatus: "available",
+    expiryPolicy: "block_release",
+    expiryPolicyVersion: 1,
+    isPerishable: false,
   };
 
   it("(AC: expired commitment rejected in real time, no dispatch write) returns { ok: false, errors: ['commitment_expired'] } and inserts NO inventory_transactions 'pick' row when the commitment's expires_at is in the past", async () => {
@@ -1863,6 +1934,11 @@ const lineA = {
   locationId: "loc-uuid-1",
   qty: 10,
   numberOfBoxes: 1,
+  expiryDate: null,
+  lotStatus: "available",
+  expiryPolicy: "block_release",
+  expiryPolicyVersion: 1,
+  isPerishable: false,
 };
 const lineB = {
   id: "pli-uuid-2",
@@ -1872,6 +1948,11 @@ const lineB = {
   locationId: "loc-uuid-2",
   qty: 4,
   numberOfBoxes: 1,
+  expiryDate: null,
+  lotStatus: "available",
+  expiryPolicy: "block_release",
+  expiryPolicyVersion: 1,
+  isPerishable: false,
 };
 
 const balanceA = {
