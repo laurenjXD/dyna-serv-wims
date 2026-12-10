@@ -7,6 +7,7 @@ import path from "node:path";
 import postgres, { type Sql } from "postgres";
 import type { AuthorizationContext, RequestAuthorizationResolver } from "@/lib/rbac/session";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
+import { truncateForTests } from "@/lib/db/__tests__/helpers/real-postgres";
 
 const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "";
 const hasLiveDb = connectionString.length > 0;
@@ -105,9 +106,9 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   }
 
   beforeEach(async () => {
-    await sql.unsafe(`TRUNCATE TABLE inventory_transactions, inventory_commitment_lines,
+    await truncateForTests(sql, `inventory_transactions, inventory_commitment_lines,
       inventory_commitments, pick_list_items, pick_lists, lot_location_balances, lots,
-      wrr_items, wrr_documents, items, locations, parties RESTART IDENTITY CASCADE`);
+      wrr_items, wrr_documents, items, locations, parties`);
     const [party] = await sql`INSERT INTO parties (code, name) VALUES ('CUST-01', 'Customer One') RETURNING id`;
     partyId = party.id as string;
     await sql`INSERT INTO party_roles (party_id, role) VALUES (${partyId}, 'customer')`;

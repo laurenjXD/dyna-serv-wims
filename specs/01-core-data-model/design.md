@@ -923,8 +923,8 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 
 1. `receiving_lot_groups` (`0077_receiving_lot_groups.sql`, already on `v1`; verify content matches the lot-group amendment §3.1 before reuse).
 2. `locations`: label free text, case-insensitive unique index, `pick_sequence`, optional dimensions. Migration `0078` (next free number).
-3. `pallets`: Pallet ID, item, lot number, carton count, status, parent pallet, `external_reference`. Migration `0080`.
-4. One active pallet per position: unique constraint on the active pallet-to-position link. Migration `0079`.
+3. `pallets`: Pallet ID, item, lot (`lot_id`), optional `wrr_item_id`, lot number, carton count, status (`active`, `released`, `consumed`), parent pallet, `external_reference`, and the pallet-to-position link `location_id`. Migration `0079` (numbers swapped with the one-pallet migration on 2026-12-10: the constraint needs the table, so the table comes first).
+4. One active pallet per storage position: unique partial index on `pallets.location_id` for active pallets in storage locations only (receiving and hold zones may hold many pallets). Migration `0080`.
 5. `inventory_units`: derived carton identity, `reserved` state, breakout history. Migration `0081`.
 6. Inspection cases linked to lot groups. Migration `0082`.
 

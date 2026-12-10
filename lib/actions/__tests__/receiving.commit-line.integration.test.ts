@@ -103,6 +103,7 @@ import type {
   RequestAuthorizationResolver,
 } from "@/lib/rbac/session";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
+import { truncateForTests } from "@/lib/db/__tests__/helpers/real-postgres";
 
 const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "";
 const hasLiveDb = connectionString.length > 0;
@@ -277,11 +278,10 @@ describe.skipIf(!hasLiveDb)(
     beforeEach(async () => {
       // Clean slate: truncate every table this test touches, in FK-safe
       // order, before seeding fresh fixtures for the next test.
-      await sql.unsafe(`
-        TRUNCATE TABLE inventory_transactions, lot_location_balances, lots,
+      // (pallets is protected by a BEFORE TRUNCATE trigger; helper truncates it too in replica mode)
+      await truncateForTests(sql, `inventory_transactions, lot_location_balances, lots,
           wrr_inspection_logs, wrr_items, wrr_documents, items, locations,
-          parties RESTART IDENTITY CASCADE
-      `);
+          parties`);
 
       const [party] = await sql`
         INSERT INTO parties (code, name) VALUES ('VEND-01', 'Test Vendor')

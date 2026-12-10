@@ -2345,3 +2345,13 @@ Recorded from the Product Owner's answers in conversation. Applies to the shared
 - Build order for F1 (`/receiving/[wrr_id]/receive`): backend first (pallet schema, lot-group commit, placement confirmation, unwrap and split, each with RED → GREEN → VERIFY), then the F1 UI.
 - Gap G4 (floor prototype at 375px and 430px reviewed with a warehouse user before build) is **waived for F1 only**. F1 is verified instead by a scanner-simulated Playwright test at 375px and 430px and by `design-system-auditor`. F3 keeps its G4 gate.
 - Second sign-off: not separately recorded for this decision.
+
+## 2026-12-10 — Phase 1a schema: pallets, one pallet per position, free location labels (Product Owner decisions, in conversation)
+
+- **Numbering:** `0079_pallets.sql` and `0080_one_pallet_per_position.sql` (swapped from the earlier plan, because the one-pallet index needs the pallets table). `0078_location_free_label_and_pick_sequence.sql` unchanged. `01` design and the implementation plan updated to match.
+- **Position link:** `pallets.location_id`. One active pallet per **storage** position; receiving and hold zones may hold several pallets.
+- **Status values:** `active`, `released`, `consumed`. Add inspection states when inspection is built.
+- **Owner link:** pallets carry `lot_id` (required) and `wrr_item_id` (optional) so party-scoped reads and the label's owner/WRR fields can be served later. Read access stays global until the portal needs it.
+- **Write access:** per-transition, existing capability keys only (placement and split: `receiving.confirm`; location moves also `transfers.execute` or `inspection.perform`; release, consume and count decrease: `pick_list.execute` or `dispatch.execute`). Pallets cannot be deleted; Pallet IDs are never reused and are unique ignoring case and surrounding spaces. A live pallet's ID, item, lot and parent never change.
+- **Review:** an RLS review and an independent real-Postgres verification found and closed three blockers in the first draft (identity rewritable, delete allowing ID reuse, unconstrained insert). Pallet ID format remains proposed and is not enforced in the database yet.
+- Second sign-off: not separately recorded for these decisions.

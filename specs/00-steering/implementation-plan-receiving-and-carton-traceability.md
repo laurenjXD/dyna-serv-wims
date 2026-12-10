@@ -48,8 +48,8 @@ Each phase: RED (failing test first) → GREEN → VERIFY, per `testing.md`. Dat
 ### Phase 1 — Data model
 - Migrations (numbering from C1; names are proposals):
   - `0078_location_free_label_and_pick_sequence.sql`: free-text labels, case-insensitive uniqueness, `pick_sequence` (lot-group draft §3.2).
-  - `0079_one_pallet_per_position.sql`: unique constraint, one active pallet per position (one-pallet draft R-PP-1).
-  - `0080_pallets.sql`: `pallets` table with Pallet ID, item, lot, count, status, parent link, external reference (pallet label draft R-PL-1 to R-PL-6).
+  - `0079_pallets.sql`: `pallets` table with Pallet ID, item, lot, count, status, parent link, external reference, and the position link `location_id` (pallet label draft R-PL-1 to R-PL-6).
+  - `0080_one_pallet_per_position.sql`: partial unique index, one active pallet per storage position (one-pallet draft R-PP-1). Numbers of this and `0079` were swapped 2026-12-10 because the index needs the table.
   - `0081_carton_identity_and_states.sql`: derived carton identity, `reserved` state, breakout event (`23` amendment, `08` R3).
   - `0082_inspection_cases_per_lot_group.sql`: case per lot group (inspection draft R-IN-1, R-IN-2).
 - RLS on every new table, mirroring the existing receiving policies.
