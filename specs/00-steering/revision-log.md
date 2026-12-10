@@ -2242,3 +2242,10 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 **Sign-off status:** the Product Owner's direction is recorded here. **The second approver must reapprove this item** before it is treated as approved. No second sign-off has been recorded for this change.
 
 **Impact to check:** the receiving lot-group work (WP1–WP8) was approved for code on 2026-12-10. Any code that groups inspection cases by WRR line must be checked against this change before it is merged.
+
+## 2026-12-10 — Reapproval: inspection case per lot group
+
+- Product Owner: User. Second approver: andjhelyn. Both approvals relayed in chat, 2026-12-10.
+- Scope: the inspection case grain change recorded above (one inspection case per lot group at receiving; one per lot segment for stored stock).
+- Not covered by this reapproval: the inspection amendment draft itself (`23-carton-level-traceability/amendment-inspection-sampling-and-holds.md`) and the receiving line-loop draft (`07-incoming-receiving/amendment-receiving-line-loop.md`). Both remain Drafts awaiting their own sign-off.
+- The WP1–WP8 code impact flagged in the entry above still needs checking before merge.
