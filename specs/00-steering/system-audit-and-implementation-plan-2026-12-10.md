@@ -214,3 +214,19 @@ Each slice: test first (`test-writer`), build (`frontend-builder` / `backend-bui
 | Product Owner | | | D1–D7 |
 | Track lead | | | P2 acceptance |
 | Database owner | | | P3 acceptance |
+
+---
+
+## Baseline record (WP0, 2026-12-10, commit before this entry)
+
+Run on the branch `v1` with dependencies installed from the lockfile (`npm ci`). Nothing was fixed in this step.
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | **Pass** (exit 0) |
+| `npm test` (vitest, unit) | **32 failed, 2,467 passed** in 221 files; 7 files fail: `lib/actions/__tests__/withdrawals.test.ts` (22), `lib/withdrawal/__tests__/allocation.test.ts` (4), `app/(authenticated)/pick-lists/[pickListId]/dispatch/__tests__/page.test.tsx` (2), `lib/db/schema/__tests__/pick_lists.test.ts` (1), `lib/db/schema/__tests__/enums.test.ts` (1), `lib/db/queries/__tests__/inventory.test.ts` (1), `app/(authenticated)/inventory/_components/__tests__/MultiItemPickListDraft.test.tsx` (1) |
+| `npm run lint` | **1 error**, 157 warnings |
+| `npm run test:integration` | Not run (needs a real Postgres) |
+| Playwright e2e | Not run |
+
+The dominant failure is `expiry_policy_unavailable` thrown from `lib/inventory/expiry-acknowledgement.ts` during `commitWithdrawal`. That points to the expiry-policy work (08 / material expiry amendment) not being wired into the test fixtures, not to the lot-group work. Investigate before WP6 (allocation order) changes allocation.
