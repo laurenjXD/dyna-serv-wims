@@ -2232,3 +2232,13 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 **Second sign-off, 2026-12-10:** andjhelyn approved the receiving lot-group and customisable-location amendment, relayed by the Product Owner in chat. Both sign-offs are now recorded in `07-incoming-receiving/tasks.md`. The amendment items are unblocked; none are implemented yet.
 
 **Code approval scope, 2026-12-10 (Product Owner):** code approved for the receiving lot-group work (WP1–WP8) in `implementation-brief-2026-12-10.md`. Screen fixes (WP9–WP11) need task items and both sign-offs first. VMI cron (WP13) stays blocked: the Edge Function secrets are not yet available.
+
+## 2026-12-10 — Inspection case grain reinstated per lot group (Product Owner, in conversation)
+
+**Change:** the 2026-12-10 entry above that opened inspection cases per WRR line is superseded. Product Owner direction in conversation: one inspection case per **lot group** at receiving, and one per lot segment for stored stock. Each lot group that goes to Inspection opens its own case, so each lot's inspection is traceable on its own.
+
+**Affected:** `00-steering/receiving-lot-groups-and-location-customisation-amendment.md` (§6 and §9, status line); `23-carton-level-traceability/amendment-inspection-sampling-and-holds.md` (I1, R-IN-1, open question 4); `07-incoming-receiving/amendment-receiving-line-loop.md` (R-RL-9, edge-case table).
+
+**Sign-off status:** the Product Owner's direction is recorded here. **The second approver must reapprove this item** before it is treated as approved. No second sign-off has been recorded for this change.
+
+**Impact to check:** the receiving lot-group work (WP1–WP8) was approved for code on 2026-12-10. Any code that groups inspection cases by WRR line must be checked against this change before it is merged.

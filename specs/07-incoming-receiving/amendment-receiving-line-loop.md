@@ -29,7 +29,7 @@ Receiving works **one WRR line at a time**. A line is committed **once**, at its
 - **R-RL-6** Placement confirmation SHALL be the single commit for the line, and SHALL be idempotent: a repeated request returns the original result (`07` R2a(4), R2a(8)).
 - **R-RL-7** A committed line SHALL be terminal. A correction SHALL go through a controlled amendment with an audit record, not an edit of the committed line.
 - **R-RL-8** Lot numbers SHALL be entered fresh for each line. Reusing a lot number from the previous line is allowed (R-LG-4) but SHALL be entered again.
-- **R-RL-9** An Inspection destination SHALL open one inspection case per WRR line, listing each lot group that goes to Inspection (recorded Product Owner decision 2026-12-10; `amendment-inspection-sampling-and-holds.md` I1, R-IN-1). A discrepancy and an inspection case are separate records (R-IN-8).
+- **R-RL-9** An Inspection destination SHALL open one inspection case per lot group (Product Owner decision 2026-12-10, in conversation; `amendment-inspection-sampling-and-holds.md` I1, R-IN-1). A discrepancy and an inspection case are separate records (R-IN-8).
 - **R-RL-10** A line that cannot be fully placed (for example, no empty position) SHALL stay open. Partial placement SHALL NOT be saved as stock.
 - **R-RL-11** The WRR SHALL become `confirmed` only when every line is committed or discarded (`07`, WRR lifecycle).
 
@@ -43,7 +43,7 @@ Receiving works **one WRR line at a time**. A line is committed **once**, at its
 | Same pallet scanned twice | Duplicate rejected. | Draft (R-SP-2) |
 | Count short | Receiver enters the real count. Shortage shown. Supervisor decides disposition. | Approved in principle (`07` discrepancies) |
 | Count over | Supervisor disposition, as for short. | Approved in principle |
-| Pallet damaged | Inspection destination (one case per WRR line, recorded decision), or Rejects with return-to-vendor. | Approved (`07`), recorded decision (I1) |
+| Pallet damaged | Inspection destination (one case per lot group), or Rejects with return-to-vendor. | Approved (`07`), Product Owner decision (I1) |
 | Vendor label only, no Pallet ID | New Pallet ID printed at receiving. Vendor label kept as reference. | Draft (R-PL-6) |
 | Lot number typed wrong | Editable until the line is committed. After commit, corrected by controlled amendment. | Draft (R-RL-7) |
 | Position occupied | Rejected. Screen suggests empty positions. | Draft (R-PP-2) |

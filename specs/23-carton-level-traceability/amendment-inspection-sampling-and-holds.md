@@ -11,14 +11,14 @@ Stock is quarantined at the level the problem is found. Identity is recorded at 
 
 ## 2. Decisions
 
-- **I1** At receiving, one inspection case per **WRR line**, as recorded by the Product Owner on 2026-12-10 (`00-steering/receiving-lot-groups-and-location-customisation-amendment.md`, Decisions). The case lists each lot group that goes to Inspection, so every lot stays traceable on it. For stored stock, one case per lot segment (pending Q4).
+- **I1** One inspection case per **lot group** at receiving, and one per **lot segment** for stored stock. Set by the Product Owner on 2026-12-10 in conversation, superseding the per-WRR-line entry recorded earlier that day. A line with several lots opens several cases.
 - **I2** Sampling a carton from stored stock does not move the whole pallet. The sampled carton is removed as a breakout event and quarantined. The rest of the pallet stays available in its position.
 - **I3** A whole-pallet hold moves the pallet to an Inspection position as one unit. Use it only when the problem covers the whole pallet, for example water damage or a vendor recall.
 - **I4** Quarantined stock is never allocated for picks until the case closes with a pass.
 
 ## 3. Requirements (draft, R-IN-n)
 
-- **R-IN-1** An Inspection destination at receiving SHALL create quarantined lot stock for each lot group, and one inspection case per WRR line that lists those lot groups (I1, `07` R2a(7)).
+- **R-IN-1** An Inspection destination at receiving SHALL create quarantined lot stock and one inspection case per lot group (I1, `07` R2a(7)).
 - **R-IN-2** An inspection case SHALL record: the lot segment, the item, the quantity held, the sampled carton IDs (if any), the inspector, the outcome, and the timestamps.
 - **R-IN-3** Sampling from stored stock SHALL be a breakout event (`23` breakout rule, `amendment-label-printing-placement.md` L4). The sampled carton SHALL receive a carton label before it moves.
 - **R-IN-4** A sampled carton SHALL move to an Inspection position as a loose-carton group. That group SHALL hold one item and one lot only (`amendment-one-pallet-per-position.md` R-PP-9).
@@ -34,7 +34,7 @@ Stock is quarantined at the level the problem is found. Identity is recorded at 
 ## 4. Open decisions
 
 1. **Sampling rule:** how many cartons per case, and does the inspector choose or does the system pick a sample?
-4. **Stored-stock cases (I1):** one case per lot segment, or one per lot? The receiving rule (one case per WRR line) does not settle this.
+4. **Stored-stock cases (I1):** confirm one case per lot segment for stored stock (the drafted default).
 2. **Hold reasons:** keep the current hold reasons, or add a standard list?
 3. **Re-inspection:** can a held case be reopened after a pass?
 

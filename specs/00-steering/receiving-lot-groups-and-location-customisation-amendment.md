@@ -1,6 +1,6 @@
 # Amendment — Receiving Lot Groups and Customisable Locations
 
-Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
+Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (relayed in chat). Inspection case grain changed to per lot group by the Product Owner in conversation on 2026-12-10; the second approver must reapprove that item. Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `01-core-data-model`, `06-party-and-item-enrollment`, `07-incoming-receiving`, `22-parties-portal`, `00-steering/structure.md` (glossary), `00-steering/per page specs.md` §8
 
@@ -101,7 +101,7 @@ Format follows the existing EARS convention used in the feature specs. IDs are `
 - **FIFO/FEFO allocation (`08`, `lib/withdrawal/allocation.ts`):** ordering by label changes once labels are free text. R-LG-15 fixes this, but existing tests that assume label order must be updated.
 - **Pick-list lot grouping (revision log 2026-11-03):** the lot card groups repeated lot numbers in one rank. It already supports several lots with the same number, so it should keep working. Confirm with a test.
 - **Scanner and carton labels (`18`, `23`):** carton QR identity must not depend on the lot number. Confirm before build.
-- **Inspection (`11`):** one inspection case per WRR line (decision recorded 2026-12-10).
+- **Inspection (`11`):** one inspection case per lot group (Product Owner, 2026-12-10, in conversation). This supersedes the per-WRR-line entry recorded earlier that day. Reapproval by the second approver is required for this item.
 - **Reports (`16`):** lot-level reports group by `lots.lot_number`, which can repeat. Check that aggregations use `lot_id`.
 - **Glossary (`structure.md`):** update `location` (no longer `rack-level-position`) and `lot` (lot number may repeat). Add `lot_group`.
 
@@ -138,13 +138,13 @@ Testing layers follow `testing.md`: Vitest for logic, real-Postgres for RLS, mig
 Product Owner approved the amendment. Decisions below supersede the recommended defaults where noted. Each default below is the recorded decision; change any of them through a new revision-log entry.
 
 1. **Measurements:** `max_cbm_capacity` is the only enforced capacity limit, because it matches the CBM basis used for VMI billing and allocation. Optional `length_cm`, `width_cm`, and `height_cm` are stored as reference data for fit checks only. They are not used in allocation, and no validation derives CBM from them, so the two cannot disagree silently.
-2. **Inspection case:** one inspection case per WRR line, as confirmed by the Product Owner. A line's lot groups that go to Inspection share that case, and each group is still traceable on the case.
+2. **Inspection case:** one inspection case per lot group (Product Owner, 2026-12-10, in conversation; supersedes the per-WRR-line decision recorded earlier that day). Each lot group that goes to Inspection opens its own case, so each lot's inspection is traceable on its own.
 3. **Lot number format:** free text after trimming, 1–100 characters, no prefix or format rule.
 4. **Committed WRRs:** existing lot numbers remain as history only. Corrections go through a controlled amendment, not an edit.
 
 ### Original questions (for reference)
 
 1. **"Measurements":** confirm this means `max_cbm_capacity` only, or also length, width, and height (§3.2 step 4 assumes they are optional).
-2. **Inspection case per group or per line (§6)?** *Recorded decision 2026-12-10: one inspection case per WRR line; each lot group's cartons are traced on that case.*
+2. **Inspection case per group or per line (§6)?** *Decision 2026-12-10 (Product Owner, in conversation): one inspection case per lot group.*
 3. **Lot number format:** is any format or prefix rule required, or is free text acceptable beyond the 100-character limit?
 4. **Existing WRRs already committed:** keep their lot numbers as history only, or allow correction through a controlled amendment?
