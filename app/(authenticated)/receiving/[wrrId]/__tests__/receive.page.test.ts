@@ -40,7 +40,7 @@
 //             with one primary floor action.
 // specs/07-incoming-receiving/design.md §3 (route), §4 (state model),
 //   §6 (floor scan design)
-// specs/00-steering/brand-design-system.md §3 (floor surface rules —
+// specs/00-steering/ui-ux-design-plan.md §3 (floor surface rules —
 //   mobile-first 375px base, bg-brand-navy page wrapper, one primary action,
 //   primary action in bottom third, scan input auto-focused)
 //
@@ -148,7 +148,7 @@ describe(
     );
 
     // ── Test 5 (source-content) ──────────────────────────────────────────────
-    // brand-design-system.md §3 — barcode scanner input must have autoFocus so
+    // ui-ux-design-plan.md §3 — barcode scanner input must have autoFocus so
     // it captures keyboard-emulated scanner events immediately on mount without
     // requiring the warehouseman to tap the input first.
     // testing.md — "Barcode scanner input → simulated as keyboard
@@ -183,7 +183,7 @@ describe(
 
     // ── Test 7 (source-content) ──────────────────────────────────────────────
     // R2.5 — progress (X of Y lines matched) must be visible.
-    // brand-design-system.md §3 — one task per screen, current progress visible.
+    // ui-ux-design-plan.md §3 — one task per screen, current progress visible.
     it(
       "AC R2.5: page tracks and displays per-line scan progress (scanned vs expected)",
       () => {
@@ -245,7 +245,7 @@ describe(
     );
 
     // ── Test 12 (added — design-system-auditor finding 1) ────────────────────
-    // brand-design-system.md §3 "One primary action per floor screen": exactly
+    // ui-ux-design-plan.md §3 "One primary action per floor screen": exactly
     // one full-width brand-red Store/Hold CTA may be visible at a time. Only
     // the first ready-but-uncommitted line (by wrr.items order) gets that
     // primary CTA, anchored in the sticky bottom primary-action area; any
@@ -305,7 +305,7 @@ describe(
     );
 
     // ── Test 14 (added — design-system-auditor finding 3) ────────────────────
-    // brand-design-system.md §2: no text below 16px anywhere on a floor
+    // ui-ux-design-plan.md §2: no text below 16px anywhere on a floor
     // screen — text-mono-md (14px) is not permitted.
     it(
       "AC brand §2: commit-error line-id feedback uses a 16px+ mono token, not text-mono-md (14px)",
@@ -316,7 +316,7 @@ describe(
     );
 
     // ── Test 15 (added — design-system-auditor finding 4) ────────────────────
-    // brand-design-system.md §1.5: AAA contrast for time-critical floor text
+    // ui-ux-design-plan.md §1.5: AAA contrast for time-critical floor text
     // — semantic red must be carried by the border/icon, not paragraph text
     // color, matching the existing scan-error/commit-error block pattern.
     it(

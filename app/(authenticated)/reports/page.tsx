@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/16-reporting-and-analytics/design.md (KPI cards FR-1.2, activity
 //     heatmap FR-1.3, analytics domains FR-2 through FR-7)
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation),
 //     §2 (typography), §1.3 (status colors)
 //   specs/00-steering/revision-log.md (2026-08-07: /reports owns KPI dashboard,
 //     not /; 2026-08-07: reporting.financial_read added for supervisor + admin)

@@ -2,7 +2,7 @@
 //
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §7 (list, search, pagination)
-//   specs/00-steering/brand-design-system.md §3 (office tab pattern), §6
+//   specs/00-steering/ui-ux-design-plan.md §3 (office tab pattern), §6
 //     (office surface, Level 1 elevation)
 //   lib/shell/registry.ts — id: "enrollment", surface: "office",
 //     capability: "parties.read"
@@ -110,7 +110,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         </Link>
       </div>
 
-      {/* Tab switcher — office pattern per brand-design-system.md §3 */}
+      {/* Tab switcher — office pattern per ui-ux-design-plan.md §3 */}
       <div
         role="tablist"
         aria-label="Data Management sections"

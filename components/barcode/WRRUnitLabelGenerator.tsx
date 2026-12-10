@@ -4,7 +4,7 @@
 // Traceability:
 //   specs/18-barcode-integration/design.md §2.2 (WRR-time per-unit label generation)
 //   specs/07-incoming-receiving/design.md §6.2 / §9 (scan reconciliation & duplicate rejection)
-//   specs/00-steering/brand-design-system.md §9 (physical label and print typography)
+//   specs/00-steering/ui-ux-design-plan.md §9 (physical label and print typography)
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";

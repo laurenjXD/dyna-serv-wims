@@ -11,7 +11,7 @@
 //             direct and has no pre-dispatch inspection route or state."
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/design.md §3 (route),
 //     §7 (Stage 2 physical execution)
-//   specs/00-steering/brand-design-system.md §3 (floor surface rules: mobile-first
+//   specs/00-steering/ui-ux-design-plan.md §3 (floor surface rules: mobile-first
 //     375px base, 64px primary CTAs, active: not hover:, no glassmorphism,
 //     solid backgrounds, one primary action per screen)
 //

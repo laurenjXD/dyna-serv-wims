@@ -4,7 +4,7 @@
 // - specs/05-ui-shell-and-navigation/design.md §3 (unauthenticated entry:
 //   single sign-in/recovery boundary from 04-services-and-infrastructure)
 //   and §7 (server-validated session; never trust client-supplied identity).
-// - specs/00-steering/brand-design-system.md §9 (office button: 44px height,
+// - specs/00-steering/ui-ux-design-plan.md §9 (office button: 44px height,
 //   brand-navy primary button; form inputs: brand-navy focus ring).
 //
 // Uses createClient() from @/lib/supabase/client (the SSR browser client)

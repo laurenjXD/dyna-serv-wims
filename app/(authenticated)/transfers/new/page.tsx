@@ -4,7 +4,7 @@
 //   specs/11-transfer-and-inspection/design.md §2 (transfer_requests fields),
 //     §4 (staged initial status), §5 (request design)
 //   specs/11-transfer-and-inspection/requirements.md R1.1–R1.3
-//   specs/00-steering/brand-design-system.md §6 (office surface, Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface, Level 1 elevation),
 //     §3 (touch targets h-11), §9 (primary CTA bg-brand-red)
 //
 // Surface: Office. Permission gate: transfer.request.
@@ -347,7 +347,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
 
         {/* Form actions */}
         <div className="flex flex-wrap gap-3">
-          {/* Primary CTA — brand-red per brand-design-system.md §9, h-11 office touch target */}
+          {/* Primary CTA — brand-red per ui-ux-design-plan.md §9, h-11 office touch target */}
           <button
             type="submit"
             className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-none focus:ring-2 focus:ring-brand-navy"

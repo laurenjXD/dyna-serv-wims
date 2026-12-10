@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/11-transfer-and-inspection/design.md §3 (route), §7 (physical execution/commit)
 //   specs/11-transfer-and-inspection/requirements.md R2.1–R2.3
-//   specs/00-steering/brand-design-system.md §3 (floor surface rules — mobile-first
+//   specs/00-steering/ui-ux-design-plan.md §3 (floor surface rules — mobile-first
 //     base styles, NO glassmorphism, active: press not hover:, one primary action,
 //     primary action in bottom third full-width, 64px minimum touch targets),
 //     §6 (solid bg-surface-white — no backdrop-blur on floor), §1.5 (AAA contrast
@@ -115,7 +115,7 @@ export default async function ExecuteTransferPage({
 
   return (
     // Floor screen: solid bg-surface-light-grey, no glassmorphism, 16px padding.
-    // brand-design-system.md §4: floor screens use 16px page padding.
+    // ui-ux-design-plan.md §4: floor screens use 16px page padding.
     <div className="flex min-h-screen flex-col bg-surface-light-grey">
       {/* Top bar — compact, floor-appropriate, brand-navy background */}
       <div className="bg-brand-navy px-4 py-3">
@@ -169,7 +169,7 @@ export default async function ExecuteTransferPage({
         </div>
 
         {/* Execution feedback — full-screen flash equivalent via solid color block.
-            brand-design-system.md §9 §10: scan feedback is a solid color fill,
+            ui-ux-design-plan.md §9 §10: scan feedback is a solid color fill,
             not a gradient or blurred overlay. AAA contrast (7:1) for
             time-critical text per §1.5.
             text-on-surface (#0F172A) on status-available (#10B981) → 7.04:1, meets AAA. */}
@@ -179,7 +179,7 @@ export default async function ExecuteTransferPage({
             aria-live="assertive"
             // White background + status-available left border — text-on-surface (#0F172A)
             // on white (#FFFFFF) → >15:1, meets AAA (7:1 floor requirement per
-            // brand-design-system.md §1.5). Left border + icon carry the semantic
+            // ui-ux-design-plan.md §1.5). Left border + icon carry the semantic
             // color signal per §1.3 floor color-blind rule.
             className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-sm"
           >
@@ -199,7 +199,7 @@ export default async function ExecuteTransferPage({
             aria-live="assertive"
             // White background + status-held left border — text-on-surface (#0F172A)
             // on white (#FFFFFF) → >15:1, meets AAA (7:1 floor requirement per
-            // brand-design-system.md §1.5). The left border + icon carry the
+            // ui-ux-design-plan.md §1.5). The left border + icon carry the
             // color-semantic signal per §1.3 floor color-blind rule.
             className="mt-4 rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-4 shadow-sm"
           >
@@ -214,7 +214,7 @@ export default async function ExecuteTransferPage({
         )}
 
         {/* Transfer lines — card-based list, NOT a table.
-            brand-design-system.md §9: floor tables are a fail case;
+            ui-ux-design-plan.md §9: floor tables are a fail case;
             use card-based list, one item per row. */}
         <div className="mt-4 space-y-2">
           {transfer.lines.map((line: TransferLineRow) => {
@@ -279,7 +279,7 @@ export default async function ExecuteTransferPage({
       </div>
 
       {/* Primary action — full-width, sticky bottom, 64px minimum height.
-          brand-design-system.md §3: primary action in the bottom third of the
+          ui-ux-design-plan.md §3: primary action in the bottom third of the
           viewport, full-width, always visible. 64px minimum for floor primary actions.
           No hover: on floor — active: press feedback only (§3 §10).
           focus:ring-brand-navy — NEVER focus:ring-brand-red (§9 forms). */}

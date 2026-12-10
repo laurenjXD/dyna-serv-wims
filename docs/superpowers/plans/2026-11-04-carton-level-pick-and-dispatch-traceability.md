@@ -1,3 +1,5 @@
+> **Historical record — superseded 2026-12-10.** This plan predates the current steering decisions (fonts, palette, route names, and the missing `brand-design-system.md`). Do not use it as an instruction. Current sources: `specs/00-steering/ui-ux-design-plan.md`, `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md`, and `specs/00-steering/implementation-brief-2026-12-10.md`.
+
 # Carton Reservation and Line-Level Dispatch Confirmation
 
 Status: Approved implementation plan — specification amendment approved; runtime implementation in progress

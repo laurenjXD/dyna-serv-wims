@@ -19,7 +19,7 @@
 //     §7 (Stage 2 dispatch disposition — atomic qty_remaining decrement,
 //     qty_committed release, commitment → executed, pick transaction insert,
 //     pick_list → dispatched, AR generation trigger)
-//   specs/00-steering/brand-design-system.md §3 (floor surface: 64px primary
+//   specs/00-steering/ui-ux-design-plan.md §3 (floor surface: 64px primary
 //     CTA, active: press not hover:, no glassmorphism, solid bg-brand-navy,
 //     one primary action per screen), §6 (no glassmorphism on floor), §2 (no
 //     text below 16px on floor), §1.3 (status-held for warning text)
@@ -252,7 +252,7 @@ export default async function DispatchConfirmationPage({
 
   return (
     // Floor screen: solid bg-surface-white, no glassmorphism, 16px padding.
-    // brand-design-system.md §4: floor screens use 16px page padding.
+    // ui-ux-design-plan.md §4: floor screens use 16px page padding.
     <div className="flex min-h-screen flex-col bg-surface-white">
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
@@ -400,7 +400,7 @@ export default async function DispatchConfirmationPage({
           </div>
 
           {/* Items list — one per card, scan status indicator per item.
-              brand-design-system.md §9: floor tables are a fail case — card list. */}
+              ui-ux-design-plan.md §9: floor tables are a fail case — card list. */}
           <div className="mt-4">
             <PickListInteractiveChecklist
               items={items}

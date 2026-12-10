@@ -4,7 +4,7 @@
 //   specs/10-pick-list-and-acknowledgement-receipt/requirements.md §3, §4
 //   specs/10-pick-list-and-acknowledgement-receipt/design.md §9
 //   specs/10-pick-list-and-acknowledgement-receipt/tasks.md Task 7
-//   specs/00-steering/brand-design-system.md §6, §2, §9
+//   specs/00-steering/ui-ux-design-plan.md §6, §2, §9
 //
 // Surface: Office. Capability gate: documents.read (SOAs additionally require reporting.financial_read).
 // Offline: Tier 2 — online only, never cached.

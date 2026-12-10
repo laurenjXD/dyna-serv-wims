@@ -1,3 +1,5 @@
+> **Historical record — superseded 2026-12-10.** This plan predates the current steering decisions (fonts, palette, route names, and the missing `brand-design-system.md`). Do not use it as an instruction. Current sources: `specs/00-steering/ui-ux-design-plan.md`, `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md`, and `specs/00-steering/implementation-brief-2026-12-10.md`.
+
 # Remaining Tasks — Frontend/UI-UX Implementation Plan
 
 > Companion status doc to `docs/superpowers/plans/2026-08-12-frontend-ui-ux-implementation-plan.md` (the governing plan — read that first, this file only tracks progress against its §14 execution order). Written mid-run so work can resume cold in a new session if this one ends before the plan is complete. **Read this file's "Resume instructions" section (bottom) before doing anything else in a fresh session.**

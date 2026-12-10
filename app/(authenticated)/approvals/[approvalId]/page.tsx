@@ -6,7 +6,7 @@
 //     §7 (queue UI — office surface, one primary action, rejection secondary)
 //   specs/09-approval-queue/requirements.md R4 (decision recording), R4.5
 //     (self-approval prohibition), R5 (consumption), R8 (offline: Tier 2 only)
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation:
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation:
 //     bg-surface-white), §9 (buttons: h-11 office target, brand-red
 //     primary, diagonal-cut motif), §10 (motion: motion-safe: prefix always)
 //

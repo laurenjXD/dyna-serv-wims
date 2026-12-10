@@ -2,7 +2,7 @@
 
 // Generic floor-surface camera scanner toggle.
 // Traceability: specs/18-barcode-integration design.md §1 (Mobile Camera Scanner)
-// brand-design-system.md §3 (floor surface rules — mobile-first, no glassmorphism)
+// ui-ux-design-plan.md §3 (floor surface rules — mobile-first, no glassmorphism)
 // Used by any floor scan page that needs camera input (receiving, pick).
 
 import { useState } from "react";

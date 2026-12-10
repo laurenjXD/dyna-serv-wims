@@ -7,14 +7,14 @@
 //     R3.3 (snapshot fields only — no live lots join), R3.4 (margin/cost
 //     fields are NEVER selected or rendered in any query).
 //   specs/22-parties-portal/tasks.md Task 4 (Trading order/document history).
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation),
 //     §2 (typography), §9 (office table pattern, Roboto Mono for codes).
 //
 // Surface: Party (office-style glassmorphism per design.md §3.3).
 // Capability gate: pick_list.read, scoped to the caller's own party + the
 //   'trading' flow (this view is Trading-only per design.md §6).
 // Offline: no offline caching (design.md Task 8, requirements.md R8).
-// Pricing: Trading prices shown on pick list items are FINAL (brand-design-system.md
+// Pricing: Trading prices shown on pick list items are FINAL (ui-ux-design-plan.md
 //   "Trading/3PL" note). Margin, buying_price, and cost fields are NEVER
 //   rendered — requirements.md R3.4, tasks.md Task 4 query-shape assertion.
 //

@@ -14,7 +14,7 @@ Across all user-facing transfer and inspection screens, forms, and headers:
 - **Organization** replaces Party.
 - **Inventory Model** replaces Flow Type.
 - **Organization Portal** replaces Party Portal.
-- **Stock View** replaces Master Inventory.
+- **Master Inventory** (`/inventory`) is the page and the Daily Inspection initiation surface (decision D4, 2026-12-10). **Stock View** is a tab on that page, not a replacement for it.
 - **Inspection** replaces Daily Inspection in UI labels.
 
 *(Note: `parties` and `flow_type` remain canonical database identifiers.)*

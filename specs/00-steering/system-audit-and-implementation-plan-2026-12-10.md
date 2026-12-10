@@ -230,3 +230,14 @@ Run on the branch `v1` with dependencies installed from the lockfile (`npm ci`).
 | Playwright e2e | Not run |
 
 The dominant failure is `expiry_policy_unavailable` thrown from `lib/inventory/expiry-acknowledgement.ts` during `commitWithdrawal`. That points to the expiry-policy work (08 / material expiry amendment) not being wired into the test fixtures, not to the lot-group work. Investigate before WP6 (allocation order) changes allocation.
+
+### Real-Postgres baseline (WP0, same date)
+
+Run against a disposable local PostgreSQL 16 (not the live project), with `supabase/tests/local-stub.sql` applied first and a fresh database for the run.
+
+| Check | Result |
+|---|---|
+| `npm run test:integration` (6 files) | **5 failed, 3 passed, 45 skipped** |
+| Failing | `receiving.commit-line.integration.test.ts` (WP3 path); `rls-pool.drizzle.integration.test.ts`; `withdrawals.integration.test.ts` (4 cases: reservation, FIFO across two lots, expiry, sweep). Pick-list errors: `carton_traceability_incomplete` |
+
+Treat these as pre-existing until each is traced. Fix them under their own slices, not inside WP1–WP8 changes.

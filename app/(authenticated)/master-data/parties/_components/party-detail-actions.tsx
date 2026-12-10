@@ -8,7 +8,7 @@
 //
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §5 (party_roles), §5a (Contact Party)
-//   specs/00-steering/brand-design-system.md §9 (buttons, modals)
+//   specs/00-steering/ui-ux-design-plan.md §9 (buttons, modals)
 
 import { useActionState, useState } from "react";
 import {

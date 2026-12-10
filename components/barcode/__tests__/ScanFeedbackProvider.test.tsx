@@ -7,10 +7,10 @@
 //   specs/18-barcode-integration/requirements.md
 //     AC-2 — Successful scan flashes screen green and plays audio beep
 //     FR-4.1 — Visual feedback: full-screen color flash (green = success,
-//               red = failure) per brand-design-system.md §9 and §10
+//               red = failure) per ui-ux-design-plan.md §9 and §10
 //     FR-4.2 — Auditory feedback: short Web Audio API beep on successful decode
 //
-//   specs/00-steering/brand-design-system.md
+//   specs/00-steering/ui-ux-design-plan.md
 //     §1.3 — status-available (#10B981) for success, status-held (#EF4444) for error
 //     §9   — Full-screen color flash is functional feedback, highest priority,
 //             must never be delayed or skipped

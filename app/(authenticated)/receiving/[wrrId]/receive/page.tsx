@@ -6,7 +6,7 @@
 //     §9 (per-line immediate commit)
 //   specs/07-incoming-receiving/requirements.md R3 (barcode reconciliation),
 //     R2.5 (floor flow shows WRR, expected lines, quantities, exceptions)
-//   specs/00-steering/brand-design-system.md §3 (floor surface rules — mobile-first
+//   specs/00-steering/ui-ux-design-plan.md §3 (floor surface rules — mobile-first
 //     base styles, NO glassmorphism, active: press not hover:, one primary action,
 //     primary action in bottom third full-width, 64px minimum touch targets),
 //     §6 (solid bg-surface-white — no backdrop-blur on floor), §5 (AAA contrast),
@@ -403,7 +403,7 @@ export default async function ReceiveFloorPage({
   return (
     // Floor screen uses the active light surface by default. Dark mode is
     // controlled globally from the Profile preference, never hard-coded here.
-    // brand-design-system.md §4: floor screens use 16px page padding.
+    // ui-ux-design-plan.md §4: floor screens use 16px page padding.
     <div className="flex min-h-screen flex-col bg-[#F3F6FC]">
       {/* Top bar — compact, floor-appropriate */}
       <div className="border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-sm">
@@ -492,7 +492,7 @@ export default async function ReceiveFloorPage({
         </div>
 
         {/* Scan feedback — full-screen flash equivalent via solid color block.
-            brand-design-system.md §9 §10: scan feedback is a solid color fill,
+            ui-ux-design-plan.md §9 §10: scan feedback is a solid color fill,
             not a gradient or blurred overlay. AAA contrast (7:1) for
             time-critical text per §1.5. */}
         {scanSuccess && (

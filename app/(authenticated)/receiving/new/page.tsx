@@ -4,7 +4,7 @@
 //   specs/07-incoming-receiving/design.md §5 (pre-receiving WRR design), §5.1
 //     (expected line fields)
 //   specs/07-incoming-receiving/requirements.md R1 (CIPL/WRR pre-receiving staging)
-//   specs/00-steering/brand-design-system.md §6 (office surface), §3 (touch targets)
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface), §3 (touch targets)
 //
 // Surface: Office. Permission gate: receiving.confirm.
 // The createWrr action stages the WRR header and every expected line together.

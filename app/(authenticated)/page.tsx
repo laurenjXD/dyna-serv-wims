@@ -7,7 +7,7 @@
 //   specs/05-ui-shell-and-navigation/requirements.md R11.2 (floor vs. office
 //     summary shape per resolved surface), R11.5 (no raw financial metrics
 //     on `/`).
-//   specs/00-steering/brand-design-system.md §3 (floor primary actions,
+//   specs/00-steering/ui-ux-design-plan.md §3 (floor primary actions,
 //     touch targets, dark surface), §6 (no glassmorphism on floor), §9
 //     (floor CTA h-16 full-width), §10 (active: press feedback, no hover
 //     on floor).

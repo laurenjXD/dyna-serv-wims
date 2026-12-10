@@ -1,3 +1,5 @@
+> **Historical record — superseded 2026-12-10.** This plan predates the current steering decisions (fonts, palette, route names, and the missing `brand-design-system.md`). Do not use it as an instruction. Current sources: `specs/00-steering/ui-ux-design-plan.md`, `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md`, and `specs/00-steering/implementation-brief-2026-12-10.md`.
+
 # Frontend & UI/UX Implementation Plan — Dyna-Serv WIMS (all pages, all tabs)
 
 > **For agentic workers, including autonomous overnight runs:** This plan is the single source of truth for what every page in this app must contain, how it must look, and what real backend it must call. It is built from three governing sources, cross-checked against each other — where they disagreed, the disagreement is called out explicitly rather than silently resolved:

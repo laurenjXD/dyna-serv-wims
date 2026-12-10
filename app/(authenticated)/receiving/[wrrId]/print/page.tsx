@@ -5,7 +5,7 @@
 //     header/per-line/footer field contract), §5.4 (print/reprint behavior —
 //     does not create inventory or change WRR status)
 //   specs/07-incoming-receiving/requirements.md R2.1, R2.2
-//   specs/00-steering/brand-design-system.md §6 (office surface, Level 1),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface, Level 1),
 //     §9 (tables: Inter SemiBold uppercase headers)
 //
 // Surface: Office. Permission gate: receiving.view (design.md §5.4 — print-only, no state change).
