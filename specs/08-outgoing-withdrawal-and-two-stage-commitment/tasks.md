@@ -284,3 +284,12 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [ ] Phase 6 (R-LG-15): allocation ordering by `pick_sequence`, then label, then location ID; FIFO regression suite updated.
 
 Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).
+
+## Reconciled tasks — position-directed picks and breakout (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Phase 5: whole-pallet pick scans the pallet at its position (R-PP-4).
+- [ ] Phase 5: partial pick breaks out a carton with label and history before confirmation.
+- [ ] Phase 5: quarantined stock excluded from allocation (R-IN-9). Verify with a real-Postgres allocation test.
+- [ ] Phase 5: pick sequence uses `pick_sequence`, then label, then location ID (R-LG-15).

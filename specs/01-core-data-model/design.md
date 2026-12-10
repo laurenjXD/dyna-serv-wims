@@ -915,3 +915,16 @@ carton reservation migration is migration `0075`.
 
 - Technical Lead: User / System, 2026-11-04.
 - Product/Operations Lead: User / System, 2026-11-04.
+
+## Reconciled schema changes (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+1. `receiving_lot_groups` (`0077_receiving_lot_groups.sql`, already on `v1`; verify content matches the lot-group amendment §3.1 before reuse).
+2. `locations`: label free text, case-insensitive unique index, `pick_sequence`, optional dimensions. Migration `0078` (next free number).
+3. `pallets`: Pallet ID, item, lot number, carton count, status, parent pallet, `external_reference`. Migration `0080`.
+4. One active pallet per position: unique constraint on the active pallet-to-position link. Migration `0079`.
+5. `inventory_units`: derived carton identity, `reserved` state, breakout history. Migration `0081`.
+6. Inspection cases linked to lot groups. Migration `0082`.
+
+Migration numbers are proposals; confirm against `supabase/migrations/` before creating any file.

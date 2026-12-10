@@ -247,3 +247,18 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 
 - [x] Receiving lot-group and customisable-location amendment approval — Product owner: User, 2026-12-10 (chat).
 - [x] Receiving lot-group and customisable-location amendment approval — Second approver: andjhelyn, 2026-12-10 (relayed by the Product Owner in chat).
+
+## Reconciled tasks — receiving line loop (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- ~~[ ] Stale: line 43 "putaway is a post-commit handoff"~~ — superseded by placement-confirmation commit (see requirements reconciliation).
+- [ ] Phase 2: lot groups per line, blind count, pallet scan, duplicate rejection (R-SP-1 to R-SP-3, R-SP-10).
+- [ ] Phase 2: unwrap and child pallet split with count verification (R-RL-4, R-SP-11).
+- [ ] Phase 2: idempotent placement-confirmation commit per line (R-RL-5, R-RL-6). Real-Postgres verification.
+- [ ] Phase 2: lines that cannot be placed stay open (R-RL-10).
+- [ ] Phase 3: putaway with position scan, pallet scan, and placement (`23` reconciliation).
+- [ ] Phase 7: Receive screen (per-line loop), putaway step, "Confirm placement" action (`amendment-receiving-line-loop.md`).
+- [ ] Phase 7: WRR detail shows committed lot groups and pallets, read-only.
+- [ ] Phase 1: remove lot number from expected WRR lines (R-LG-1); lot number captured per lot group.
+- [ ] Verify before merge: WP1–WP8 code must not group inspection cases by WRR line (decision 2026-12-10).

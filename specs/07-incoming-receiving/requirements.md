@@ -266,3 +266,25 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Evaluate expiry at receipt commit; block-policy expired cartons go to Inspection, while permissive-policy Storage acceptance requires recorded acknowledgement and reason.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Reconciled amendments — receiving line loop, pallet scanning, and inspection grain (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+Sources: `00-steering/receiving-lot-groups-and-location-customisation-amendment.md`, `07-incoming-receiving/amendment-receiving-line-loop.md`, and the `23` pallet and inspection amendments.
+
+### Supersessions
+
+- **R3.1–R3.7 and R2a(6):** for items in `pallet` scan mode, one accepted **pallet** scan identifies the line and lot group. Per-carton scanning applies only to `carton` scan-mode items and to exceptions. Duplicate pallet scans are rejected (R-SP-1, R-SP-2).
+- **Lot number:** entered per lot group at receiving, not on the expected WRR line (R-LG-1, R-LG-2). Several lots per line allowed (R-LG-3). Same lot number allowed on several lines and WRRs (R-LG-4).
+- **Commit:** one idempotent placement-confirmation command commits each whole line, after every pallet or loose group has a position or a Missing destination (R-RL-5, R-RL-6). This is the approved `07` R2a(4) model.
+- **Stale statement:** `07` tasks line 43 ("putaway is a post-commit handoff") is superseded by the placement-confirmation model above.
+- **Inspection grain:** one inspection case per lot group, set by the Product Owner on 2026-12-10 in conversation (R-RL-9, `11` I1).
+
+### New requirements
+
+- Per-line loop, progress display, and WRR completion rules (R-RL-1, R-RL-11).
+- Unwrap creates child pallets; counts must sum to the parent (R-RL-4, R-SP-11).
+- Lines that cannot be placed stay open; partial placement is never saved as stock (R-RL-10).
+- Corrections to a committed line go through a controlled amendment (R-RL-7).
+- Lot numbers are entered fresh per line; reuse is allowed but re-entered (R-RL-8).

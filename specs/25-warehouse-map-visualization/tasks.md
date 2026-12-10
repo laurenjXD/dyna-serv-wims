@@ -60,3 +60,10 @@ approved for implementation under the requirements and design documents.
 - [x] Technical Lead approval — User / System, 2026-10-21
 - [x] Product/Operations Lead approval — User / System, 2026-10-21
 - [x] Final PDF mapping and spacing approval — User / System, 2026-10-23
+
+## Reconciled tasks — position cells (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Phase 8: map cells show one pallet or empty; verify against the database constraint.
+- [ ] Phase 8: counts by position with pallet ID check (`26`, R-PP-6).

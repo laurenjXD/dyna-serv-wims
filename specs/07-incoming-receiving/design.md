@@ -584,3 +584,29 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Evaluate expiry at receipt commit; block-policy expired cartons go to Inspection, while permissive-policy Storage acceptance requires recorded acknowledgement and reason.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Reconciled design — receiving line loop and placement commit (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+**Dependencies (added):** `01-core-data-model` (`wrr_items`, `receiving_lot_groups`, `lots`, `lot_location_balances`, `inventory_units`, `pallets`, `locations`), `23-carton-level-traceability` (pallet and carton identity, label rules), `11-transfer-and-inspection` (inspection cases), `06-party-and-item-enrollment` (unknown-item hold), `03-offline-mode-and-client-storage` (commit is online-only).
+
+### Replaces design §6.2 for pallet-mode items
+
+Sequence per line:
+
+1. Select line. Enter lot groups (lot number, destination, blind count per pallet).
+2. Scan each pallet. Print its pallet label.
+3. Unwrap and split if needed (child pallets, counts re-verified).
+4. Place each pallet or loose group: scan empty position, then pallet, then confirm.
+5. Confirm placement: one command commits the line. Creates lot segments, `lot_location_balances`, `inventory_units`, and `inventory_transactions`. Missing creates nothing.
+
+§6.2 per-carton scan wording still applies to `carton` scan-mode items.
+
+### Inspection
+
+Inspection destination creates quarantined stock and one inspection case per lot group (`11` reconciliation). A discrepancy and an inspection case are separate records.
+
+### Open design points
+
+Commit grain (whole line or per pallet), blocked-line handling, and lot pre-fill are open (`amendment-receiving-line-loop.md` §5).

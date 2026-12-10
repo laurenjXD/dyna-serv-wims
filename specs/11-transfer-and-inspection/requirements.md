@@ -64,3 +64,15 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Preserve held/rejected/quarantined exclusions; record return, reject, hold, or authorized write-off without silently deleting physically present stock or bypassing reservations.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Reconciled amendment — inspection cases, sampling, and holds (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+Source: `23-carton-level-traceability/amendment-inspection-sampling-and-holds.md`.
+
+- **One inspection case per lot group** at receiving (Product Owner decision 2026-12-10, in conversation). One case per lot segment for stored stock (drafted default; open).
+- **Sampling from storage** removes one carton as a breakout event, labels it, and moves it to an Inspection position as a loose group. The pallet stays in its position and remaining stock stays available (R-IN-3 to R-IN-5).
+- **Whole-pallet hold** moves the pallet to one empty Inspection position (R-IN-6).
+- **Outcomes:** pass returns quarantined stock to available; fail moves it to rejects with return-to-vendor; hold stays quarantined (R-IN-7).
+- **Discrepancy and inspection case are separate records** (R-IN-8).

@@ -173,3 +173,13 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
 - [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
 - [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Reconciled tasks — inspection cases and sampling (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Phase 6: inspection case per lot group, real-Postgres verified.
+- [ ] Phase 6: sampling from storage keeps the pallet in place; sampled carton labelled and moved to an Inspection position.
+- [ ] Phase 6: whole-pallet hold to an Inspection position.
+- [ ] Phase 6: pass, fail, and hold outcomes with rejects and return-to-vendor linkage.
+- [ ] Phase 6: quarantined stock blocked from picks and moves until a pass.

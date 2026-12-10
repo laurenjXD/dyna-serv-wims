@@ -122,3 +122,12 @@ The Unit Labels sheet additionally renders one prominent carton label before the
 ```
 
 The matcher resolves `wrr_item_id` to the same expected line as §2.2, then accepts the scan only when `quantity === expected_qty - scanned_qty`. This exact-remaining-quantity rule means a carton QR completes an untouched ten-unit line in one scan, but is rejected if one or more individual labels have already been scanned. No unit-label records are fabricated for a carton scan: the authoritative WRR line count is incremented by the carton quantity and the individual labels remain valid for a separate, unstarted or partial receiving scenario. A second carton scan is rejected because the line is already complete.
+
+## Reconciled amendment — pallet labels and per-carton labels (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- **§2.2 (one unique label per carton, N per line)** is retired as the default for general goods. Pallet labels replace it (`amendment-pallet-label-format.md`).
+- Per-carton labels still apply to: items in `carton` scan mode (R-SP-9), breakout (`amendment-label-printing-placement.md` L4), sampling (L4 and R-LP-8), and loose cartons (L4a).
+- Label payload stays the ID only. Human-readable text shows the item code per inventory model: DSGC item number for trading, owner's item code for VMI (VMI field open, pallet label §7 Q1).
+- GS1 is not used. The GS1 proposal is withdrawn.

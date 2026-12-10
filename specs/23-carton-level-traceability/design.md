@@ -104,3 +104,27 @@ representative scan must be a unique carton QR assigned to the line.
 
 - Technical Lead: User / System, 2026-11-04.
 - Product/Operations Lead: User / System, 2026-11-04.
+
+## Reconciled design — pallet, position, and breakout model (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+**Dependencies (added):** `01-core-data-model` (`inventory_units`, `lot_location_balances`, `locations`, `pick_list_items`, `inventory_transactions`), `07-incoming-receiving` (receiving commit, placement), `08-outgoing-withdrawal-and-two-stage-commitment` (picks, dispatch), `11-transfer-and-inspection` (inspection cases), `18-barcode-integration` (label payloads), `05-ui-shell-and-navigation` (route placement), `02-rbac-roles` (capability keys to confirm, see open questions).
+
+### Model
+
+- **Position** (`locations`) is the storage key. One active pallet per position (`01` constraint, R-PP-1).
+- **Pallet** (new `pallets` table, `01`) is the identity of a handled unit. It carries Pallet ID, item, lot number, carton count, parent pallet link, status, and `external_reference` for any vendor label.
+- **Carton** (`inventory_units`) keeps a database identity from receiving. Sealed cartons are identified by pallet and position. A physical carton label is applied at breakout (identity is derived from pallet and position; no separate identity scheme).
+- **Lot segments** (`lots`, `lot_location_balances`) remain the quantity authority (`23` R10). Status split across locations follows `08` R6 and `07` R2a(7).
+
+### Command boundaries (additions)
+
+- `createPallet` / `splitPallet` / `combinePallet`: owned by `07` receiving and `23`. Each writes a pallet event in the same transaction as the affected balances.
+- `breakoutCarton`: owned by `08` (pick) or `11` (sample) or `07` (unwrap). Writes the carton label event and a carton history row.
+- `moveLooseCarton`: two scans (carton label, then destination). Owned by `23`.
+- Placement confirmation (`07`) remains the single idempotent line commit (`07` R2a(4), R2a(8)).
+
+### Open design points (not decided)
+
+See each amendment's open questions. Notably: VMI item code field, pallet ID format, loose cartons in a position, whether pallet scan at putaway is kept.

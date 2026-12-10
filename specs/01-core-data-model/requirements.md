@@ -219,3 +219,12 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Own item expiry policy/version, durable acknowledgement storage, a shared date/policy eligibility contract, read-model quantities, and migration/backfill design.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Reconciled amendments — pallets, positions, lot groups, and locations (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- **Pallets:** new `pallets` table (`amendment-pallet-label-format.md`).
+- **One active pallet per position:** unique constraint on the pallet-to-position link (`amendment-one-pallet-per-position.md` R-PP-1).
+- **Locations:** `label` is free text, 1–100 characters, unique case-insensitively. Rack, level, and position are optional filter tags. `pick_sequence` is stored. Capacity is `max_cbm_capacity` only; length, width, and height are optional reference data (lot-group amendment §3, decisions 2026-12-10).
+- **Lot groups:** `receiving_lot_groups` table. Lot number on lot groups, not expected WRR lines. `lots.lot_number` copied from the lot group.

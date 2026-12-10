@@ -138,3 +138,10 @@ space.
 - Product/Operations Lead: User / System, 2026-10-21
 - Product/Operations approval of final PDF mapping and spacing: User, 2026-10-23
 - Technical/map verification approval: System standing approval, 2026-10-23
+
+## Reconciled amendment — one pallet per position (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- Each location cell is one storage position. It shows empty, or one pallet ID with its item code (per `05` display rules) and lot.
+- A position never shows more than one pallet (R-PP-1, R-PP-8).

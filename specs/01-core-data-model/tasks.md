@@ -197,3 +197,14 @@ Status: Approved
 - [ ] Schema for Phase 5: location zone check relaxed to label and capacity rules; `pick_sequence`; optional length/width/height.
 
 Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).
+
+## Reconciled tasks — schema for the approved amendments (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Verify `0077_receiving_lot_groups.sql` against the lot-group amendment §3.1 (C1 in the implementation plan).
+- [ ] Phase 1: `locations` label and pick sequence migration, with real-Postgres checks.
+- [ ] Phase 1: one-pallet-per-position constraint; first check existing data for violations.
+- [ ] Phase 1: `pallets` table with RLS mirroring receiving policies.
+- [ ] Phase 1: carton identity and `reserved` state.
+- [ ] Phase 1: inspection case per lot group.

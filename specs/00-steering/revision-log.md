@@ -2269,3 +2269,13 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
   - Label placement: pallet reprint route; breakout screen location; split screen location; capability keys for splits, breakout, and migration; online-only label printing.
   - One-pallet-per-position: pallet scan at putaway; loose cartons in a position; pallet size vs position; staging location type.
 - The approved line loop, inspection amendment, and lot-group amendment depend on these. Their code cannot be built until the reconciliation into `01`, `07`, `08`, `18`, `23`, `25` is written.
+
+## 2026-12-10 — Reconciliation of approved amendments into owning specs
+
+- Approved amendments reconciled into: `01` (requirements, design, tasks), `07` (requirements, design, tasks), `08` (requirements, design, tasks), `11` (requirements, design, tasks), `18` (design, tasks), `23` (requirements, design, tasks), `25` (design, tasks).
+- Method: each owning spec gets a dated section that cites its source amendment and states what it supersedes. Approved text is not rewritten, so history stays visible.
+- Superseded: `07` tasks line 43 (putaway after commit), `18` §2.2 as the default label rule, `23` R1 as a physical per-carton label rule.
+- Withdrawn and not reconciled: `amendment-gs1-logistics-units.md`.
+- New tasks are blocked until their phase starts under `00-steering/implementation-plan-receiving-and-carton-traceability.md`. Checkboxes stay unchecked until RED → GREEN → VERIFY evidence exists.
+- Sign-off: these sections inherit the approvals of their source amendments. Owning `tasks.md` items still need the usual verification before they are checked.
+- Open questions inside the amendments remain open and are listed in each source amendment.

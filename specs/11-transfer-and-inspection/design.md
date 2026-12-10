@@ -306,3 +306,12 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Preserve held/rejected/quarantined exclusions; record return, reject, hold, or authorized write-off without silently deleting physically present stock or bypassing reservations.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Reconciled design — inspection cases and sampling (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- Case per lot group, linked to the quarantined lot segment and the WRR line.
+- Sampling is a breakout event (`23` breakout rule). It writes the carton label event before the carton moves.
+- Outcome transitions update `lot_location_balances` and `lots` status; they do not reopen the receiving line.
+- Open: stored-stock case grain, sampling rule, hold reasons, re-inspection (`amendment-inspection-sampling-and-holds.md` §4).

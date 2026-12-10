@@ -168,3 +168,14 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Use the shared expiry predicate for manual and DRA allocation; record exact-lot acknowledgements, revalidate at dispatch, and provide reviewed replacement/shortage recovery for affected reservations.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Reconciled amendments — picking by position and breakout (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+Sources: `23` pallet, position, and label amendments.
+
+- **Picks direct to a storage position** (one pallet per position). A whole-pallet pick scans the pallet at its position (R-PP-4).
+- **Partial picks break out a carton.** The carton gets its label before it is picked (`amendment-label-printing-placement.md` L4). Breakout is recorded as an event.
+- **Quarantined stock is never picked** (R-IN-9).
+- **Dispatch** keeps one scan per committed line (R-12 and R5 unchanged).
