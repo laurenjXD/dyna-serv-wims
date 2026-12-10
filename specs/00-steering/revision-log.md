@@ -2313,3 +2313,16 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Snapshots: `pick_list_items.proof_level` (set at commitment) and `receiving_lot_groups.scan_mode` (set at commit). Later changes never rewrite history.
 - Closes gap G1 in the screen change plan.
 - Second sign-off: not separately recorded for this change.
+
+## 2026-12-10 — Gap G2: `05` route table extended for receiving and picking screens
+
+- Source: `screen-change-plan-receiving-picking.md` §2, §3, §5 (gap G2). Documentation only; no approved requirement text changed, no existing route-table row changed or removed.
+- Added to `05-ui-shell-and-navigation/design.md` §3.2 (six rows):
+  - `/receiving/new` (office, `receiving.confirm`) and `/receiving/[wrr_id]/edit` (office, `receiving.confirm`): plan O3. Both routes already exist in `app/`; the table now lists them.
+  - `/receiving/[wrr_id]/receive` (floor, `receiving.scan`; placement commit also requires `receiving.confirm`): plan F1 and F2 (receive loop and putaway step on one route). Matches the guard in the existing page and the entry already in `lib/shell/scan-loop.ts`.
+  - `/receiving/[wrr_id]/print` (office, `receiving.view`) and `/pick-lists/[pickListId]/print` (office, `pick_list.read`): plan O12 (WRR print shows lot groups; pick list shows stops). Owned by `10`.
+  - `/inventory/pallets/[pallet_id]` (shared, `pick_list.read`, **Planned**): plan F5 and O5 pallet detail. **The plan names no path; this one is proposed** and needs Product Owner or Track A confirmation before the route is built.
+- Plan items that need no new row: F3 and F4 (`/pick-lists/[pickListId]/pick` and `/dispatch`), O1/O2/O4 (`/receiving`, `/receiving/[wrr_id]`), O6/O11/F6 (`/inventory` tabs; `?tab=inspection` is a query, not a route), O7 (`/approvals`), O12 (`/documents`). O8–O10 (locations, items, parties) and O13 (Location Map) live on `/enrollment` (`?tab=locations&view=map` for the map per `25`); the `/master-data/*` rows in the table are the older paths that redirect there. That drift predates this change and is left as is.
+- Not done here (outside the "table and log only" scope), still open under G2:
+  - `lib/shell/registry.ts` has no entry for `/receiving/[wrr_id]/receive` (Track A locked file).
+  - `05/design.md` §3.3 surface-routing table does not yet list the new routes.
