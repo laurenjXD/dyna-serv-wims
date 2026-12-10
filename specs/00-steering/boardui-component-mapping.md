@@ -32,16 +32,40 @@ Source inventory: the BoardUI navigation list supplied by the Product Owner on 2
 | Team and account pages | Team Members, Account Settings (templates, Pro) | Pro. |
 | Inspection and reporting charts | Line Chart, Bar List, Heatmap, Funnel, Radial (Pro) | Pro; Recharts remains the free default. |
 
-## 2. Keep custom (no BoardUI equivalent or domain logic)
+## 2. Pro items replaced by free components (no licence needed)
 
-- Barcode and QR scanning screens, scan-to-confirm flows, and the floor scanner layouts.
-- Print templates: pick-list print, receipt, receiving print, SOA print.
-- `WorkflowState` and the state machines for receiving, picking, dispatch, transfers.
-- Domain status badges and their wording.
-- Offline queue and sync UI (`sync`, offline-tier banners).
+Scope rule: only visual components change. Every business process, state machine, permission check, and calculation stays exactly as it is.
+
+| Pro item | Free replacement | Notes |
+|---|---|---|
+| Calendar block | Date Picker, Date Calendar (free) | Popup calendar only. |
+| Area, Bar List, Heatmap, Funnel, Radial, Line, and other Pro charts | Recharts (already the default under U2), styled with our tokens | Free Revenue Chart and Orders Chart may be used directly if their look suits the dashboard. |
+| Home Dashboard template | Stat Cards block, Revenue Chart, Orders Chart (free) | Built from free blocks, not the template. |
+| Settings templates (Notification Settings, Team Settings, Account Settings, Company Settings) | Settings Modal block, Sidebar block, Switch, Checkbox (free) | Built from free blocks, not the templates. |
+| Team Members template | Data Table, Avatar, Modal (free) | Built from free blocks, not the template. |
+| Billing, Integrations, Support, Project Board, Multi-agent Chat, AI Chat, other Pro templates | Not in current scope | Not used unless a future spec needs them. |
+
+## 3. Keep the process; swap only the visual shell
+
+Each item keeps its existing logic unchanged. The listed free components only replace the visible parts.
+
+| Area | Logic kept as-is | Visual shell (free BoardUI) |
+|---|---|---|
+| Barcode and QR scan flows | Scan matching, confirm-by-scan rules, per-line verification | Input (entry), Button (primary action), Toast (scan result) |
+| Print templates | Print layouts and document content | Plain print CSS. BoardUI is a screen library, so it doesn't apply to print. |
+| Workflow state machines (receiving, picking, dispatch, transfers) | All transitions and guards | Tabs or Chip to show the current step. BoardUI has no stepper, so the step indicator is styled in our own CSS. |
+| Offline queue and sync | Queue, retry, and Tier 1 / Tier 2 split | Notification or Toast for status; our own banner for offline state |
+| Approval, pricing and FIFO/FEFO allocation | All calculation and approval rules | Only the tables, buttons and modals around them change, using the free components |
+| Domain status badges | Status values and their meaning (e.g. `cancelled`, `allocated`) | Chip or Tag Group; wording stays under `error-message-writing-guide.md` |
+
+## 4. Keep custom (no BoardUI equivalent)
+
+- Print templates and their document content.
+- The state-machine logic for receiving, picking, dispatch and transfers.
+- The offline queue and sync logic.
 - Anything carrying Tier 2 logic (approval, pricing, FIFO allocation).
 
-## 3. Blockers before any of §1 can ship
+## 5. Blockers before any of §1 can ship
 
 1. **Tailwind v4.** BoardUI's theme (`globals`, `theme`, `typography`) and the CLI's `init` assume Tailwind v4. We are on Tailwind 3.4. Upgrading touches styling everywhere.
 2. **React Aria vs Radix.** The CLI's `init` installs `react-aria-components`. WP9 (approved intent, not approved for code) chose Radix Dialog for the modal (U1).
@@ -51,7 +75,7 @@ Source inventory: the BoardUI navigation list supplied by the Product Owner on 2
 6. **Approval gate.** Each affected feature's `tasks.md` must be `Approved` with both sign-offs before any component is copied in.
 7. **Floor-priority rules.** Each mapped component must pass the touch-target, hover-vs-press, single-primary-action and no-glassmorphism rules in `ui-ux-design-plan.md` §3 before it is used on a floor screen. Run `design-system-auditor` on each component.
 
-## 4. Verification still to do (no code yet)
+## 6. Verification still to do (no code yet)
 
 - Obtain the full registry source for each component in §1 through the BoardUI MCP server in a new session, or from the Product Owner, and record file paths, dependencies and licence per component.
 - Check each free component against `ui-ux-design-plan.md` and the WCAG notes in the shared-UI amendment.
