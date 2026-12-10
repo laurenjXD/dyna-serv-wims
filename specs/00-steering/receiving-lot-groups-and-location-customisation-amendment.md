@@ -1,6 +1,6 @@
 # Amendment — Receiving Lot Groups and Customisable Locations
 
-Status: **Approved by Product Owner, 2026-12-10 (recorded in chat). Second sign-off: [pending — named approver required by repo convention]. Implementation not started; code is blocked until the owning `tasks.md` items are Approved with both sign-offs.**
+Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `01-core-data-model`, `06-party-and-item-enrollment`, `07-incoming-receiving`, `22-parties-portal`, `00-steering/structure.md` (glossary), `00-steering/per page specs.md` §8
 

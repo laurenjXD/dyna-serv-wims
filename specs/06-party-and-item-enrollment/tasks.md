@@ -287,7 +287,9 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 
 ## Amendment 2026-12-10 — Receiving lot groups and customisable locations
 
-> **Blocked:** code for these items may not start until the amendment's second sign-off is recorded and this file is Approved with both sign-offs (`CLAUDE.md`). Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+> **Unblocked 2026-12-10:** both sign-offs recorded below. Each item still needs its own RED → GREEN → VERIFY evidence before it is checked off. Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
 
 - [ ] Phase 5 (R-LG-10 to R-LG-12): free-text location label, case-insensitive uniqueness, capacity validation; migration `0078_location_free_label_and_pick_sequence.sql`.
 - [ ] Phase 9: location edit form and WRR form without lot field (Playwright).
+
+Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).
