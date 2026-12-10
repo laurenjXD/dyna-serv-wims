@@ -19,16 +19,15 @@
 -- copy of 0076 (origin/bam, 19ea4e88) that already includes
 -- `GRANT CREATE ON SCHEMA public TO expiry_policy_writer;`; the hosted catalog
 -- shows `expiry_policy_writer=UC/pg_database_owner` on schema public. This
--- migration records that grant in this line's chain. Per Product Owner
--- decision D5 (system-audit-and-implementation-plan-2026-12-10.md §4) the
--- already-applied 0076 is left unchanged and the fix takes the next sequential
--- number. On hosted the GRANT is a no-op; it is idempotent everywhere.
+-- migration records that grant in this line's chain.
 --
--- Limitation: this does NOT by itself make a fresh replay of this line's 0076
--- succeed under a non-superuser `postgres` -- 0076 runs (and its OWNER TO
--- statements would fail) before 0085 is reached. It fixes the end-state
--- privilege and documents the requirement; fresh non-superuser replays still
--- need the grant present before 0076's OWNER TO statements.
+-- Product Owner decision (2026-12-10): this line's 0076 was synced to the
+-- copy hosted actually applied (bam), so 0076 itself now grants CREATE before
+-- its OWNER TO statements and fresh non-superuser replays succeed. 0085 is
+-- kept as an idempotent safety net for any database that already ran the
+-- earlier text of 0076 (e.g. a superuser local/test database, where the
+-- missing grant went unnoticed), so every database converges on the same
+-- end state. On hosted, and after the synced 0076, the GRANT is a no-op.
 --
 -- Safety: expiry_policy_writer is NOLOGIN and is not granted to
 -- `authenticated` or `anon`, so this does not expand what any externally
