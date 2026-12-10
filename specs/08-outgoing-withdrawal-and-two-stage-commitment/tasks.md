@@ -293,3 +293,14 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 - [ ] Phase 5: partial pick breaks out a carton with label and history before confirmation.
 - [ ] Phase 5: quarantined stock excluded from allocation (R-IN-9). Verify with a real-Postgres allocation test.
 - [ ] Phase 5: pick sequence uses `pick_sequence`, then label, then location ID (R-LG-15).
+
+## Decisions — partial-pick proof and short-count approval (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation).
+
+- [ ] Add `proof_level` to pick stops; resolve it from item scan mode and customer override at commitment. Real-Postgres verification.
+- [ ] Count-level stop: record pallet ID, position, count taken; decrement pallet count in the same transaction as the pick confirmation.
+- [ ] Short stop: record missing quantity; create a `09` approval request with candidate pallets in FIFO/FEFO order.
+- [ ] Alternate pallet reserved to the stop only after approval, in one transaction with release of the unusable reservation.
+- [ ] Rejected or unanswered alternate request keeps the line open; final dispatch rejects a line whose stops do not sum to the line quantity.
+- [ ] Playwright: short count, approval, rejection, and blocked dispatch.

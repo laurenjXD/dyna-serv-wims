@@ -353,3 +353,11 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 - Stage 1 still reserves exact `inventory_units` rows. Those rows exist from receiving with derived identity, so reservations stay exact.
 - Breakout writes the carton label event and a carton history row in the same transaction as the reservation change.
 - Position is taken from `locations` (one active pallet per position). Pick sequence follows `locations.pick_sequence` (lot-group draft R-LG-15).
+
+## Decisions — partial-pick proof and short-count approval (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation).
+
+- **Proof level.** Stop records store `proof_level` (`count` or `carton`), resolved from the item's scan mode and any customer override at pick-list creation. `count` stops record pallet ID, position, and count taken. `carton` stops record one breakout event and carton label per carton.
+- **Short counts.** A `short` stop records the missing quantity. The alternate-pallet proposal is a `09` approval request with the stop, the missing quantity, and the candidate pallets. On approval, the alternate pallet's cartons are reserved to the stop in the same transaction as the release of any unusable reservation. On rejection, the line stays open with the shortfall visible.
+- **No dispatch with a shortfall.** Final dispatch rejects any line whose stops do not sum to the line quantity.

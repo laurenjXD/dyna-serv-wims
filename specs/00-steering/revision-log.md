@@ -2299,3 +2299,10 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Product Owner: User, in conversation. The day-one cut (§7 of the implementation plan) is withdrawn.
 - Scope: all phases 0–9 of `00-steering/implementation-plan-receiving-and-carton-traceability.md`, including partial-pallet breakout, loose-carton moves, inspection sampling, Location Map, `carton` scan mode, all label types (L3–L6), and the data backfill.
 - Risk recorded: this scope is larger than the earlier cut. Each phase still needs RED → GREEN → VERIFY evidence before it is marked done.
+
+## 2026-12-10 — Decisions: partial-pick proof level and short-count approval (Product Owner, in conversation)
+
+- **Proof level (D-PK1):** count-level proof by default for partial picks. Carton-level proof where the item is in `carton` scan mode or a customer requires it, with the customer requirement overriding the item setting.
+- **Short counts (D-PK2):** a short stop shows the missing quantity and proposes alternate pallets in FIFO/FEFO order. A picker cannot use an alternate until a supervisor approves it through the approval queue (`09`). The line stays open until resolved and is never dispatched with a shortfall.
+- Recorded in `08-outgoing-withdrawal-and-two-stage-commitment` requirements, design, and tasks.
+- Second sign-off: not separately recorded for these decisions.

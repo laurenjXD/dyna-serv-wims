@@ -179,3 +179,10 @@ Sources: `23` pallet, position, and label amendments.
 - **Partial picks break out a carton.** The carton gets its label before it is picked (`amendment-label-printing-placement.md` L4). Breakout is recorded as an event.
 - **Quarantined stock is never picked** (R-IN-9).
 - **Dispatch** keeps one scan per committed line (R-12 and R5 unchanged).
+
+## Decisions — partial-pick proof and short-count approval (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation).
+
+- **D-PK1 Proof level for partial picks.** Count-level proof is the default. A partial pick from a pallet-mode item records the pallet, the position, and the count taken. Carton-level proof (a label and a scan per box) applies only where the item is in `carton` scan mode, or where a customer requires box-level proof. The scan mode is set per item, and a customer requirement overrides it to carton mode.
+- **D-PK2 Short counts.** When a stop is short, the stop is marked short and the system shows the quantity still missing. Alternate pallets are proposed in FIFO/FEFO order. A picker cannot use an alternate pallet until a supervisor approves it. The request goes through the approval queue (`09`). The line stays open until the request is approved or rejected. It is never committed or dispatched with a shortfall.
