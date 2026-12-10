@@ -228,3 +228,14 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 - **One active pallet per position:** unique constraint on the pallet-to-position link (`amendment-one-pallet-per-position.md` R-PP-1).
 - **Locations:** `label` is free text, 1–100 characters, unique case-insensitively. Rack, level, and position are optional filter tags. `pick_sequence` is stored. Capacity is `max_cbm_capacity` only; length, width, and height are optional reference data (lot-group amendment §3, decisions 2026-12-10).
 - **Lot groups:** `receiving_lot_groups` table. Lot number on lot groups, not expected WRR lines. `lots.lot_number` copied from the lot group.
+
+## Reconciled schema — item scan mode and customer proof requirement (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
+
+- **`items.scan_mode`** (`text`, NOT NULL, default `pallet`, check in `pallet` or `carton`). Sets whether receiving and picking of the item use pallet scanning or carton scanning (`amendment-scan-per-pallet.md` R-SP-9).
+- **`parties.proof_requirement`** (`text`, NOT NULL, default `count`, check in `count` or `carton`). Applies to customer organizations. `carton` means the customer requires box-level proof on partial picks (`08` D-PK1).
+- **Effective proof level** for a pick stop is `carton` when the item's `scan_mode` is `carton` or the customer's `proof_requirement` is `carton`. Otherwise `count`.
+- **History rule:** changing either field never rewrites history. The proof level is stored on each pick stop at commitment. The scan mode in effect is stored on each receiving lot group at commit.
+- **Audit:** every change to either field is written to `audit_log`.
+- **Access:** writes require the existing `items.manage` and `parties.manage` capabilities. Reads follow the existing `items.read` and `parties.read` rules.

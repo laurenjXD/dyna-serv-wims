@@ -61,7 +61,7 @@ Built before any page, per the design sequence (§15):
 
 ## 5. Gaps to close before build
 
-- **G1 (schema):** `scan_mode` on `items` and `proof_requirement` on `parties` are decided (08 D-PK1, R-SP-9) but are **not yet in the `01` reconciliation**. Add them to `01` before O9 and O10 are built.
+- **G1 (schema): closed 2026-12-10.** `items.scan_mode` and `parties.proof_requirement` are in the `01` reconciliation (migration `0083`), with snapshot columns on pick stops and receiving lot groups. O9 and O10 can now be built after that migration.
 - **G2 (route inventory):** `05` route table still lists `/receiving/[wrr_id]` for receiving. This plan adds `/receiving/[wrr_id]/receive`. Update the `05` route table and navigation registry.
 - **G3 (screen copy):** every new error and success state needs wording from `error-message-writing-guide.md` before build.
 - **G4 (prototype):** the design gates require floor prototypes at 375px and 430px for F1 and F3 before they are built. Review each with a warehouse user.

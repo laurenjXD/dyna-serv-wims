@@ -928,3 +928,17 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 6. Inspection cases linked to lot groups. Migration `0082`.
 
 Migration numbers are proposals; confirm against `supabase/migrations/` before creating any file.
+
+## Reconciled schema — item scan mode and customer proof requirement (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
+
+1. **Migration `0083_item_scan_mode_and_party_proof_requirement.sql`** (next free number after `0082`, the inspection migration in the plan; renumber if the plan changes).
+   - `ALTER TABLE items ADD COLUMN scan_mode text NOT NULL DEFAULT 'pallet' CHECK (scan_mode IN ('pallet','carton'));`
+   - `ALTER TABLE parties ADD COLUMN proof_requirement text NOT NULL DEFAULT 'count' CHECK (proof_requirement IN ('count','carton'));`
+   - Backfill is the default for all existing rows. No existing row changes meaning.
+2. **Stored snapshots (new columns, same migration or the pick-stop migration `0082`):**
+   - `pick_list_items.proof_level text NOT NULL CHECK (proof_level IN ('count','carton'))`, set at commitment.
+   - `receiving_lot_groups.scan_mode text NOT NULL CHECK (scan_mode IN ('pallet','carton'))`, set at commit from `items.scan_mode`.
+3. **RLS:** no new policies. The existing `items` and `parties` policies cover the new columns. Real-Postgres check: a user without `items.manage` cannot update `scan_mode`; a user without `parties.manage` cannot update `proof_requirement`.
+4. **Audit:** triggers or application writes to `audit_log` on change, following the existing audit pattern.

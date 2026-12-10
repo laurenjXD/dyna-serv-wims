@@ -208,3 +208,13 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 - [ ] Phase 1: `pallets` table with RLS mirroring receiving policies.
 - [ ] Phase 1: carton identity and `reserved` state.
 - [ ] Phase 1: inspection case per lot group.
+
+## Reconciled tasks — item scan mode and customer proof requirement (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
+
+- [ ] Migration `0083`: add `items.scan_mode` (default `pallet`) and `parties.proof_requirement` (default `count`) with check constraints. Real-Postgres: existing rows unchanged; invalid values rejected.
+- [ ] Add `pick_list_items.proof_level` and `receiving_lot_groups.scan_mode` snapshot columns. Real-Postgres: values set at commitment and not changed by later edits.
+- [ ] RLS checks: update rights for `scan_mode` and `proof_requirement` follow `items.manage` and `parties.manage`. `rbac-rls-reviewer` review before sign-off.
+- [ ] Audit: a change to either field writes an `audit_log` row.
+- [ ] Update `06` item and party forms (screen O9, O10) after this migration.

@@ -2306,3 +2306,10 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - **Short counts (D-PK2):** a short stop shows the missing quantity and proposes alternate pallets in FIFO/FEFO order. A picker cannot use an alternate until a supervisor approves it through the approval queue (`09`). The line stays open until resolved and is never dispatched with a shortfall.
 - Recorded in `08-outgoing-withdrawal-and-two-stage-commitment` requirements, design, and tasks.
 - Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-10 — Schema: item scan mode and customer proof requirement (Product Owner, in conversation)
+
+- Added to `01-core-data-model` requirements, design, and tasks: `items.scan_mode` (default `pallet`) and `parties.proof_requirement` (default `count`), planned as migration `0083`.
+- Snapshots: `pick_list_items.proof_level` (set at commitment) and `receiving_lot_groups.scan_mode` (set at commit). Later changes never rewrite history.
+- Closes gap G1 in the screen change plan.
+- Second sign-off: not separately recorded for this change.
