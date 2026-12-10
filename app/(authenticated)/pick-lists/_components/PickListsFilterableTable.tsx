@@ -14,6 +14,7 @@ import {
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { FilterSelect } from "@/components/ui/FilterSelect";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const STATUS_CLASSES: Record<string, string> = {
   allocated: "bg-status-pending/15 text-status-pending",
@@ -98,6 +99,7 @@ export function PickListsFilterableTable({
   isDeleted,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
+  const { formatDate } = useFormatSettings();
   const [selectedFlow, setSelectedFlow] = useState<string>("all");
   const [sortField, setSortField] = useState<SortField>("createdAt");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
@@ -269,7 +271,7 @@ export function PickListsFilterableTable({
                     </div>
                     <div>
                       <dt className="font-label text-label uppercase tracking-wide text-text-grey">Created</dt>
-                      <dd className="mt-1 text-on-surface">{row.createdAt.toLocaleDateString()}</dd>
+                      <dd className="mt-1 text-on-surface">{formatDate(row.createdAt)}</dd>
                     </div>
                   </dl>
                   <PickListAction row={row} canExecute={canExecute} deleted={isDeleted} />

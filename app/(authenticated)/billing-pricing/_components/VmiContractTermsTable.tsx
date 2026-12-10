@@ -14,6 +14,7 @@ import {
 import type { VmiContractTermsRow } from "@/lib/db/queries/vmi-contracts";
 import { VmiContractTermsModal } from "../vmi/contracts/_components/VmiContractTermsModal";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type Option = { id: string; name: string; code: string };
 
@@ -35,6 +36,7 @@ type SortField =
 type SortDirection = "asc" | "desc";
 
 export function VmiContractTermsTable({ rows, parties }: Props) {
+  const { formatDate } = useFormatSettings();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -335,8 +337,8 @@ export function VmiContractTermsTable({ rows, parties }: Props) {
                         )}
                       </td>
                       <td className="px-4 py-3 font-mono text-mono-md text-text-grey">
-                        {new Date(row.effectiveFrom).toLocaleDateString()}
-                        {row.effectiveTo ? ` — ${new Date(row.effectiveTo).toLocaleDateString()}` : " — Present"}
+                        {formatDate(row.effectiveFrom)}
+                        {row.effectiveTo ? ` — ${formatDate(row.effectiveTo)}` : " — Present"}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">

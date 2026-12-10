@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import type { OutgoingLedgerRow } from "@/lib/db/queries/withdrawals";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 interface OutgoingLedgerClientTableProps {
   rows: OutgoingLedgerRow[];
@@ -87,6 +88,7 @@ export function OutgoingLedgerClientTable({
   const selectedRows = selectedDrNumber ? drGroups[selectedDrNumber] ?? [] : [];
   const activeDrMeta = selectedRows[0];
 
+  const { formatDate, formatDateMedium, formatTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<OutgoingLedgerRow, unknown>[]>(() => [
     // 1. Date / Time (Date Range Filter)
     {
@@ -101,11 +103,11 @@ export function OutgoingLedgerClientTable({
         return (
           <div className="min-w-[110px]">
             <div className="font-mono text-sm font-bold text-slate-800">
-              {d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {formatDateMedium(d)}
             </div>
             <div className="text-xs text-text-grey font-mono flex items-center gap-1 mt-0.5">
               <Clock size={11} className="text-text-grey/70" />
-              {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {formatTime(d)}
             </div>
           </div>
         );
@@ -408,7 +410,7 @@ export function OutgoingLedgerClientTable({
         );
       },
     },
-  ], [rowConformance, removeDeliveryReceiptAction, uploadDeliveryReceiptAction, drGroups]);
+  ], [rowConformance, removeDeliveryReceiptAction, uploadDeliveryReceiptAction, drGroups, formatDateMedium, formatTime]);
 
   return (
     <div className="space-y-4">
@@ -599,7 +601,7 @@ export function OutgoingLedgerClientTable({
               </div>
               <div>
                 <span className="text-text-grey block text-xs">Dispatched Date:</span>
-                <strong className="text-on-surface">{new Date(activeDrMeta.createdAt).toLocaleDateString()}</strong>
+                <strong className="text-on-surface">{formatDate(activeDrMeta.createdAt)}</strong>
               </div>
               <div>
                 <span className="text-text-grey block text-xs">Line Items:</span>

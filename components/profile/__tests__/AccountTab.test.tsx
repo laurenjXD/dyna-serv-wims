@@ -30,6 +30,7 @@ const profile: OwnProfile = {
   phone: "+63 917 123 4567",
   avatarUrl: null,
   status: "active",
+  passwordChangedAt: null,
   roles: [
     {
       key: "supervisor",

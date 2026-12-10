@@ -29,6 +29,8 @@ import { CancelInviteDialog } from "./CancelInviteDialog";
 import { UserAuditDrawer } from "./UserAuditDrawer";
 import { RoleManagementModal } from "./RoleManagementModal";
 import { UserAccessModal } from "./UserAccessModal";
+import { Button } from "@/components/ui/Button";
+import { SettingsPageHeader } from "./SettingsLayoutPrimitives";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type {
@@ -163,15 +165,15 @@ export function UserManagementGrid({
               onClick={() => setAuditTarget(m)}
               className="flex items-center gap-3 cursor-pointer group"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 font-heading font-bold text-xs text-brand-navy border border-slate-200 group-hover:bg-brand-navy group-hover:text-white transition-colors">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-background font-heading font-bold text-xs text-brand-navy border border-border group-hover:bg-brand-navy group-hover:text-white transition-colors">
                 {m.displayName.substring(0, 2).toUpperCase()}
               </div>
               <div>
-                <div className="flex items-center gap-1.5 font-heading text-xs font-bold text-slate-900 group-hover:text-brand-navy transition-colors">
+                <div className="flex items-center gap-1.5 font-heading text-xs font-bold text-heading group-hover:text-brand-navy transition-colors">
                   <span>{m.displayName}</span>
-                  <ChevronRight className="h-3 w-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <ChevronRight className="h-3 w-3 text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
-                <span className="font-mono text-[10px] font-semibold text-slate-500">
+                <span className="font-mono text-[10px] font-semibold text-text-secondary">
                   {m.employeeId}
                 </span>
               </div>
@@ -183,8 +185,8 @@ export function UserManagementGrid({
         accessorKey: "email",
         header: "Work Email",
         cell: ({ row }) => (
-          <span className="font-body text-xs text-slate-600">
-            {row.original.email || <span className="text-slate-400">â€”</span>}
+          <span className="font-body text-xs text-text-secondary">
+            {row.original.email || <span className="text-text-secondary">—</span>}
           </span>
         ),
       },
@@ -198,7 +200,7 @@ export function UserManagementGrid({
               {userRoles.map((r) => (
                 <span
                   key={r}
-                  className="rounded-lg bg-slate-100 px-2 py-0.5 font-label text-[10px] font-bold text-slate-700 uppercase tracking-wide border border-slate-200/60"
+                  className="rounded-lg bg-background px-2 py-0.5 font-label text-[10px] font-bold text-text-primary uppercase tracking-wide border border-border/60"
                 >
                   {roleLabel(r)}
                 </span>
@@ -216,14 +218,14 @@ export function UserManagementGrid({
             <div className="flex items-center gap-2">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  m.sessionStatus === "connected" ? "bg-emerald-500" : "bg-slate-300"
+                  m.sessionStatus === "connected" ? "bg-success" : "bg-border"
                 }`}
               />
               <div>
-                <span className="font-mono text-[11px] font-bold text-slate-800 block">
+                <span className="font-mono text-[11px] font-bold text-text-primary block">
                   {m.sessionUuid}
                 </span>
-                <span className="font-body text-[10px] text-slate-400 block">
+                <span className="font-body text-[10px] text-text-secondary block">
                   {m.activeDevice}
                 </span>
               </div>
@@ -241,67 +243,80 @@ export function UserManagementGrid({
         header: "Actions",
         cell: ({ row }) => {
           const member = row.original;
+          // One primary action per row, then the state-specific ones. The old
+          // markup rendered up to five same-weight text buttons in one flat
+          // row and mixed two design systems (audit findings T3 and X1).
           return (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAuditTarget(member)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
-              >
-                Audit Log
-              </button>
-              {canManageAccess && (
-                <button type="button" className="min-h-11 rounded-lg border border-border bg-surface px-3 py-2 font-label text-label text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" onClick={() => setAccessTarget(member)}>Manage Access</button>
-              )}
-              {canManageAccess && member.status === "invited" && (
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              {canManageAccess ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAccessTarget(member)}
+                >
+                  Manage access
+                </Button>
+              ) : null}
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAuditTarget(member)}>
+                Audit log
+              </Button>
+              {canManageAccess && member.status === "invited" ? (
                 <>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     data-testid={`resend-invite-${member.id}`}
                     disabled={resendingId === member.id}
                     onClick={() => handleResendInvite(member)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-brand-navy hover:bg-slate-50 shadow-2xs transition-colors disabled:opacity-50"
                     title="Resend invitation link"
                   >
                     {resendingId === member.id ? (
-                      <Loader2 className="h-3 w-3 animate-spin text-brand-navy" />
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                     ) : (
-                      <Mail className="h-3 w-3 text-brand-navy" />
+                      <Mail className="h-3 w-3" aria-hidden="true" />
                     )}
-                    <span>{resendingId === member.id ? "Sendingâ€¦" : "Resend Invite"}</span>
-                  </button>
-                  <button
+                    {resendingId === member.id ? "Sending…" : "Resend"}
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     data-testid={`cancel-invite-${member.id}`}
                     onClick={() => setCancelTarget(member)}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-label text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
                     title="Cancel pending invitation"
+                    className="text-error hover:bg-error/10"
                   >
-                    <UserX className="h-3 w-3 text-rose-500" />
-                    <span>Cancel Invite</span>
-                  </button>
+                    <UserX className="h-3 w-3" aria-hidden="true" />
+                    Cancel invite
+                  </Button>
                 </>
-              )}
-              {canManageAccess && member.status === "active" && (
-                <button
+              ) : null}
+              {canManageAccess && member.status === "active" ? (
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   data-testid={`suspend-${member.id}`}
                   onClick={() => setSuspendTarget(member)}
-                  className="rounded-lg px-2.5 py-1 font-label text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  className="text-error hover:bg-error/10"
                 >
                   Suspend
-                </button>
-              )}
-              {canManageAccess && member.status === "inactive" && (
-                <button
+                </Button>
+              ) : null}
+              {canManageAccess && member.status === "inactive" ? (
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   data-testid={`reactivate-${member.id}`}
                   onClick={() => handleReactivate(member)}
-                  className="rounded-lg px-2.5 py-1 font-label text-xs font-semibold text-primary hover:bg-blue-50"
+                  className="text-primary hover:bg-primary/10"
                 >
                   Reactivate
-                </button>
-              )}
+                </Button>
+              ) : null}
             </div>
           );
         },
@@ -325,28 +340,35 @@ export function UserManagementGrid({
 
   return (
     <div className="min-w-0 max-w-full space-y-6">
+      {/* Page header, matching General and Security so all three tabs share
+          one heading hierarchy (audit finding X2). */}
+      <SettingsPageHeader
+        title="Team & roles"
+        description="Every account that can sign in, the roles assigned to each, and the exact permissions those roles grant."
+      />
+
       {/* Action Notification Banner */}
       {feedback && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-3 rounded-xl p-3.5 text-xs font-medium border shadow-2xs transition-all ${
+          className={`flex items-center justify-between gap-3 rounded-xl p-3.5 text-xs font-medium border shadow-elevation-1 transition-all ${
             feedback.type === "success"
-              ? "bg-emerald-50 text-emerald-900 border-emerald-200"
-              : "bg-rose-50 text-rose-900 border-rose-200"
+              ? "bg-success/10 text-text-primary border-success/30"
+              : "bg-error/10 text-text-primary border-error/30"
           }`}
         >
           <div className="flex items-center gap-2">
             {feedback.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
             ) : (
-              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+              <AlertCircle className="h-4 w-4 text-error shrink-0" />
             )}
             <span>{feedback.message}</span>
           </div>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="p-1 rounded-lg hover:bg-black/5 text-slate-500 transition-colors"
+            className="p-1 rounded-lg hover:bg-black/5 text-text-secondary transition-colors"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -354,18 +376,18 @@ export function UserManagementGrid({
       )}
 
       {/* Top Header Card */}
-      <section className="min-w-0 max-w-full rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
+      <section className="min-w-0 max-w-full rounded-2xl border border-border bg-surface p-6 shadow-elevation-1 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-heading text-lg font-bold text-slate-900">
-                Team &amp; Dynamic RBAC Directory
+              <h2 className="font-heading text-xl font-semibold leading-7 text-heading">
+                Account directory
               </h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-700">
+              <span className="rounded-full bg-background px-2.5 py-0.5 font-mono text-xs font-bold text-text-primary">
                 {members.length} operators
               </span>
             </div>
-            <p className="mt-0.5 font-body text-xs text-slate-500">
+            <p className="mt-0.5 font-body text-body-sm text-text-secondary">
               Searchable employee accounts directory, configurable role assignment, and effective permissions.
             </p>
           </div>
@@ -376,7 +398,7 @@ export function UserManagementGrid({
               onClick={() => setRolesModalOpen(true)}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 font-label text-label text-text-primary shadow-elevation-1 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <Sliders className="h-4 w-4 text-slate-500" />
+              <Sliders className="h-4 w-4 text-text-secondary" />
               {canManageAccess ? "Manage Roles" : "Role Capability Reference"}
             </button>
             {canManageAccess && <button
@@ -394,14 +416,14 @@ export function UserManagementGrid({
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-[260px] flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-secondary" />
             <input
               type="text"
               data-testid="team-search-input"
               placeholder="Search by Name, Employee ID, Email, or Role..."
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-9 w-full rounded-xl border border-border bg-white pl-9 pr-3 font-body text-xs text-heading shadow-elevation-1 outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             />
           </div>
 
@@ -409,20 +431,21 @@ export function UserManagementGrid({
             data-testid="team-status-filter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+            className="h-9 rounded-xl border border-border bg-white px-3 font-body text-xs text-heading shadow-elevation-1 outline-none focus:border-brand-navy"
           >
-            <option value="all">All Account Statuses</option>
-            <option value="active">active</option>
-            <option value="inactive">inactive</option>
-            <option value="invited">invited</option>
+            {/* Labels, not raw enum values (audit finding T2). */}
+            <option value="all">All account statuses</option>
+            <option value="active">Active</option>
+            <option value="invited">Invited</option>
+            <option value="inactive">Suspended / inactive</option>
           </select>
         </div>
 
         {/* TanStack Data Table */}
-        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-border bg-white shadow-elevation-1">
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
-              <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <tr className="border-b border-border bg-background text-[11px] font-bold uppercase tracking-wider text-text-secondary">
                 {table.getHeaderGroups()[0]?.headers.map((h) => (
                   <th key={h.id} className="py-3 px-3">
                     {flexRender(h.column.columnDef.header, h.getContext())}
@@ -430,16 +453,16 @@ export function UserManagementGrid({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {table.getRowModel().rows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="py-10 text-center text-xs text-slate-500">
+                  <td colSpan={columns.length} className="py-10 text-center text-xs text-text-secondary">
                     No team members match your search.
                   </td>
                 </tr>
               ) : (
                 table.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={row.id} className="hover:bg-background transition-colors">
                     {row.getVisibleCells().map((cell) => (
                       <td key={cell.id} className="py-3 px-3 align-middle">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}

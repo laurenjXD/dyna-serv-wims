@@ -9,6 +9,7 @@ import {
   Search,
 } from "@/components/ui/icons";
 import type { DateHorizon } from "./types";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 interface ReportsHeaderProps {
   horizon: DateHorizon;
@@ -22,12 +23,11 @@ interface ReportsHeaderProps {
   onExportRawData: (format: "csv" | "xlsx") => void;
 }
 
-function formatDateLabel(value: string): string {
+// `value` is the `YYYY-MM-DD` out of a date input: a calendar date, so it is
+// formatted without timezone conversion.
+function formatDateLabel(value: string, format: (v: string) => string): string {
   if (!value) return "Select date";
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString(undefined, { month: "short", day: "2-digit", year: "numeric" });
+  return format(value) || value;
 }
 
 export function ReportsHeader({
@@ -41,6 +41,7 @@ export function ReportsHeader({
   onQuickGeneratePdf,
   onExportRawData,
 }: ReportsHeaderProps) {
+  const { formatCalendarDateMedium } = useFormatSettings();
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [mobileSearch, setMobileSearch] = useState("");
 
@@ -202,7 +203,8 @@ export function ReportsHeader({
 
           {/* Active Date Span Pill */}
           <span className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-700">
-            {formatDateLabel(startDate)} to {formatDateLabel(endDate)}
+            {formatDateLabel(startDate, formatCalendarDateMedium)} to{" "}
+            {formatDateLabel(endDate, formatCalendarDateMedium)}
           </span>
         </div>
 

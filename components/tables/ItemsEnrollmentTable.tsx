@@ -7,6 +7,7 @@ import { Package, Plus, Barcode, Upload } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export function ItemsEnrollmentTable({
   data,
@@ -15,6 +16,7 @@ export function ItemsEnrollmentTable({
   data: ItemListRow[];
   canManage?: boolean;
 }) {
+  const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<ItemListRow, unknown>[]>(() => [
     // 1. Item Code
     {
@@ -106,7 +108,7 @@ export function ItemsEnrollmentTable({
       },
       cell: (info) => (
         <span className="font-mono text-sm text-text-grey font-medium">
-          {new Date(info.getValue() as string | Date).toLocaleDateString()}
+          {formatDate(info.getValue() as string | Date)}
         </span>
       ),
     },
@@ -132,7 +134,7 @@ export function ItemsEnrollmentTable({
         );
       },
     },
-  ], []);
+  ], [formatDate]);
 
   return (
     <DataTable

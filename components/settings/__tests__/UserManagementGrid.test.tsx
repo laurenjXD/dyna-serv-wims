@@ -46,9 +46,9 @@ const members: TeamMember[] = [
     status: "invited",
     roleKeys: ["party_user"],
     partyNames: ["UBoT"],
-    activeDevice: "â€”",
+    activeDevice: "—",
     sessionStatus: "offline",
-    sessionUuid: "â€”",
+    sessionUuid: "—",
     lastSignInAt: null,
   },
 ];
@@ -256,14 +256,14 @@ describe("UserManagementGrid (FR-3.1, Task 21.6/21.8)", () => {
 it("hides invitation and access mutation entry points from a read-only account", () => {
   render(<UserManagementGrid initialMembers={members} parties={[]} inviteUser={noop} suspendUser={noop} reactivateUser={noop} />);
   expect(screen.queryByTestId("open-invite-user")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Manage Access" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Manage access" })).not.toBeInTheDocument();
 });
 
 it("opens a specific account's multi-role access editor for an administrator", async () => {
   const user = userEvent.setup();
   render(<UserManagementGrid canManageAccess initialMembers={members} parties={[]} inviteUser={noop} suspendUser={noop} reactivateUser={noop} />);
   const row = screen.getByText("Jane Staff").closest("tr")!;
-  await user.click(within(row).getByRole("button", { name: "Manage Access" }));
+  await user.click(within(row).getByRole("button", { name: "Manage access" }));
   expect(await screen.findByRole("dialog", { name: "Account access: Jane Staff" })).toBeInTheDocument();
   expect(await screen.findByText("No active roles are available.")).toBeInTheDocument();
 });

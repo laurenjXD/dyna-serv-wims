@@ -3,35 +3,18 @@
 // Server Actions backing `/settings/security` — Network-gated BYOD, 2FA/Auth policies,
 // active session inspection & termination, and immutable whole-system audit trail.
 
+import { cache } from "react";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { eq, desc, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { auditLog, rbacSecurityEvents, systemSettings, userProfiles } from "@/lib/db/schema";
+import { auditLog, systemSettings, userProfiles } from "@/lib/db/schema";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
-import { createServiceRoleClient } from "@/lib/supabase/server";
 import { parseUserAgentDevice } from "@/lib/user-settings/device-parser";
 import { withSettingsTimeout } from "@/lib/user-settings/with-timeout";
 import { securitySettingsSchema } from "@/lib/user-settings/settings-schemas";
-
-export interface SecuritySettingsData {
-  network: {
-    wifiEnforcementEnabled: boolean;
-    allowedIpRanges: string[];
-  };
-  authRules: {
-    passwordMinLength: number;
-    requireSpecialChars: boolean;
-    passwordExpiryDays: number;
-    mfaPolicy: "optional" | "enforced" | "role_gated";
-    shiftQrLoginEnabled: boolean;
-  };
-  sessionConfig: {
-    mobileIdleTimeoutMinutes: number;
-    desktopIdleTimeoutMinutes: number;
-  };
-}
+import { DEFAULT_SECURITY_SETTINGS, type SecuritySettingsData } from "@/lib/user-settings/defaults";
 
 export interface ActiveSessionItem {
   id: string;
@@ -62,31 +45,29 @@ export interface SystemAuditEvent {
   rawDetails: string;
 }
 
-const DEFAULT_SECURITY_SETTINGS: SecuritySettingsData = {
-  network: {
-    // Do not block floor work on a fresh deployment before an administrator
-    // has configured the real warehouse egress ranges. Vercel/mobile traffic
-    // cannot match these example private CIDRs, which otherwise makes every
-    // receiving scan fail with `network_restricted` by default. Once saved in
-    // Security & BYOD Governance, the administrator's policy remains the
-    // authoritative enforcement setting.
-    wifiEnforcementEnabled: false,
-    allowedIpRanges: ["192.168.10.0/24", "10.200.0.0/16", "172.16.50.0/24"],
-  },
-  authRules: {
-    passwordMinLength: 10,
-    requireSpecialChars: true,
-    passwordExpiryDays: 90,
-    mfaPolicy: "role_gated",
-    shiftQrLoginEnabled: true,
-  },
-  sessionConfig: {
-    mobileIdleTimeoutMinutes: 15,
-    desktopIdleTimeoutMinutes: 60,
-  },
-};
-
-let runtimeSecuritySettings = { ...DEFAULT_SECURITY_SETTINGS };
+/**
+ * Request-scoped read of the stored policy.
+ *
+ * This replaces a module-level mutable `runtimeSecuritySettings` singleton
+ * (audit finding S3). On a serverless runtime each instance held its own copy
+ * and a read mutated it as a side effect, so a transient database failure
+ * could serve another request's policy — a silent authorization hazard.
+ * `cache()` dedupes within a single request and nothing survives it; a failed
+ * read now falls back to the documented defaults, never to leftover state.
+ */
+const loadSecuritySettings = cache(async (): Promise<SecuritySettingsData> => {
+  try {
+    const [stored] = await withSettingsTimeout(
+      db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, "security")),
+      [],
+    );
+    const parsed = securitySettingsSchema.safeParse(stored?.value);
+    if (parsed.success) return parsed.data;
+  } catch {
+    // Fall through to the defaults below.
+  }
+  return DEFAULT_SECURITY_SETTINGS;
+});
 
 export async function getSecuritySettings(): Promise<{ ok: true; data: SecuritySettingsData } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
@@ -95,21 +76,7 @@ export async function getSecuritySettings(): Promise<{ ok: true; data: SecurityS
     return { ok: false, error: "Access denied to security settings." };
   }
 
-  try {
-    const [stored] = await withSettingsTimeout(
-      db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, "security")),
-      [],
-    );
-
-    const parsed = securitySettingsSchema.safeParse(stored?.value);
-    if (parsed.success) {
-      runtimeSecuritySettings = parsed.data;
-    }
-  } catch {
-    // fallback to runtime state
-  }
-
-  return { ok: true, data: runtimeSecuritySettings };
+  return { ok: true, data: await loadSecuritySettings() };
 }
 
 export async function saveSecuritySettings(settings: SecuritySettingsData): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -132,8 +99,6 @@ export async function saveSecuritySettings(settings: SecuritySettingsData): Prom
     target: systemSettings.key,
     set: { value: parsed.data, updatedAt: new Date(), updatedBy: permission.context.userId },
   });
-
-  runtimeSecuritySettings = parsed.data;
 
   // Write audit record with full policy snapshot
   try {
@@ -197,19 +162,7 @@ function isIpInCidr(ip: string, cidr: string): boolean {
  * the page-facing getSecuritySettings remains permission-gated.
  */
 export async function getEffectiveSecuritySettings(): Promise<SecuritySettingsData> {
-  try {
-    const [stored] = await withSettingsTimeout(
-      db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, "security")),
-      [],
-    );
-    const parsed = securitySettingsSchema.safeParse(stored?.value);
-    if (parsed.success) {
-      runtimeSecuritySettings = parsed.data;
-    }
-  } catch {
-    // Keep the last validated policy if the settings store is unavailable.
-  }
-  return runtimeSecuritySettings;
+  return loadSecuritySettings();
 }
 
 export async function verifyFloorNetworkAccess(): Promise<{ allowed: boolean; reason?: string }> {
@@ -324,6 +277,51 @@ export async function listActiveSessions(): Promise<{ ok: true; data: ActiveSess
   }
 }
 
+/**
+ * Revokes one specific session.
+ *
+ * The session inspector previously offered only the all-mobile kill switch
+ * (audit finding S4), so disconnecting a single lost or suspicious handset
+ * meant disconnecting the entire floor.
+ */
+export async function terminateSession(
+  sessionId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const resolver = await createPageResolver();
+  const permission = await requirePermission(resolver, "users.read");
+  if (permission.kind !== "authorized") {
+    return { ok: false, error: "Access denied." };
+  }
+
+  // Reject anything that is not a UUID before it reaches the delete.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
+    return { ok: false, error: "That session reference is not valid. Refresh the list and try again." };
+  }
+
+  try {
+    await db.execute(sql`DELETE FROM auth.sessions WHERE id = ${sessionId}::uuid;`);
+
+    await db
+      .insert(auditLog)
+      .values({
+        actorUserId: permission.context.userId,
+        actorRole: permission.context.activeRoleKeys[0] ?? "administrator",
+        action: "session_revoked",
+        entityType: "system_sessions",
+        entityId: permission.context.userId,
+        diffData: { terminatedSessionId: sessionId, event: "single_session_terminated" },
+        correlationId: `SESSION-${Date.now()}`,
+      })
+      .catch(() => {});
+
+    revalidatePath("/settings/security");
+    return { ok: true };
+  } catch (err) {
+    console.error("Failed to terminate session:", err);
+    return { ok: false, error: "That session could not be disconnected. Refresh the list and try again." };
+  }
+}
+
 export async function terminateAllMobileSessions(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "users.read");
@@ -373,12 +371,29 @@ export async function terminateAllMobileSessions(): Promise<{ ok: true; count: n
   }
 }
 
-export async function getSystemAuditEvents(): Promise<{ ok: true; data: SystemAuditEvent[] } | { ok: false; error: string }> {
+/** Hard ceiling on one audit read, so an export cannot pull the whole ledger into memory. */
+const AUDIT_EXPORT_MAX = 5000;
+const AUDIT_PAGE_DEFAULT = 100;
+
+/**
+ * Reads the system audit ledger.
+ *
+ * `limit` exists because the ledger view used to be capped at 100 rows with no
+ * way to see past them, while its export button promised the "Full Audit Log"
+ * and in fact wrote only those same <=100 client-filtered rows (audit findings
+ * S6 and S7). The view now asks for more rows explicitly, and the export path
+ * asks for AUDIT_EXPORT_MAX.
+ */
+export async function getSystemAuditEvents(
+  options: { limit?: number } = {},
+): Promise<{ ok: true; data: SystemAuditEvent[]; total: number; truncated: boolean } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "users.read");
   if (permission.kind !== "authorized") {
     return { ok: false, error: "Access denied." };
   }
+
+  const limit = Math.min(Math.max(1, Math.floor(options.limit ?? AUDIT_PAGE_DEFAULT)), AUDIT_EXPORT_MAX);
 
   let dbEventsList: SystemAuditEvent[] = [];
   try {
@@ -401,7 +416,7 @@ export async function getSystemAuditEvents(): Promise<{ ok: true; data: SystemAu
       .from(auditLog)
       .leftJoin(userProfiles, eq(auditLog.actorUserId, userProfiles.id))
       .orderBy(desc(auditLog.createdAt))
-        .limit(100),
+        .limit(limit),
       [],
     );
 
@@ -457,5 +472,18 @@ export async function getSystemAuditEvents(): Promise<{ ok: true; data: SystemAu
     // Database initial state
   }
 
-  return { ok: true, data: dbEventsList };
+  // Total is reported separately so the view can say "showing N of M" instead
+  // of silently implying the page is the whole ledger.
+  let total = dbEventsList.length;
+  try {
+    const [counted] = await withSettingsTimeout(
+      db.select({ value: sql<number>`count(*)::int` }).from(auditLog),
+      [] as Array<{ value: number }>,
+    );
+    if (counted) total = counted.value;
+  } catch {
+    // Keep the page length as the best known total.
+  }
+
+  return { ok: true, data: dbEventsList, total, truncated: total > dbEventsList.length };
 }

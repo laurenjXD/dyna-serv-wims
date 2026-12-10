@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/icons";
 import type { TeamMember, UserAuditItem } from "@/app/(authenticated)/settings/team/actions";
 import { getUserAuditTrail, revokeUserSession } from "@/app/(authenticated)/settings/team/actions";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 interface UserAuditDrawerProps {
   user: TeamMember | null;
@@ -24,6 +25,7 @@ interface UserAuditDrawerProps {
 }
 
 export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
+  const { formatTime } = useFormatSettings();
   const [auditItems, setAuditItems] = useState<UserAuditItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
@@ -200,7 +202,7 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-heading font-bold text-slate-900">{item.action}</span>
                         <span className="font-mono text-[11px] text-slate-400">
-                          {new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          {formatTime(item.timestamp)}
                         </span>
                       </div>
                       <p className="font-body text-xs text-slate-600">{item.details}</p>

@@ -26,13 +26,22 @@
 // specs/21-user-profile-and-settings/design.md §1.1's updated note.)
 
 import type { OwnProfile } from "@/app/(authenticated)/profile/actions";
+import type { PasswordExpiryStatus } from "@/lib/user-settings/password-expiry";
 import { signOutAction } from "@/app/(authenticated)/actions";
 import { AccountTab } from "./AccountTab";
 import { SecurityTab } from "./SecurityTab";
 import { PreferencesTab } from "./PreferencesTab";
 import { User, ShieldAlert, Sliders, LogOut, Lock, KeyRound } from "@/components/ui/icons";
 
-export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { profile: OwnProfile; mfaRequiredByPolicy?: boolean }) {
+export function ProfileContainer({
+  profile,
+  mfaRequiredByPolicy = false,
+  passwordExpiry,
+}: {
+  profile: OwnProfile;
+  mfaRequiredByPolicy?: boolean;
+  passwordExpiry?: PasswordExpiryStatus;
+}) {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex flex-col gap-1 border-b border-slate-200/80 pb-4">
@@ -91,7 +100,11 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
             </p>
           </div>
         </div>
-        <SecurityTab profile={profile} mfaRequiredByPolicy={mfaRequiredByPolicy} />
+        <SecurityTab
+          profile={profile}
+          mfaRequiredByPolicy={mfaRequiredByPolicy}
+          passwordExpiry={passwordExpiry}
+        />
       </section>
 
       {/* Application Preferences Section */}

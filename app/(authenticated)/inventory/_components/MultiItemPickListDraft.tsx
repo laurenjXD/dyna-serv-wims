@@ -10,6 +10,7 @@ import { DraImportReview, type ReviewedDraImport } from "./DraImportReview";
 import { boxesToPieces, piecesToBoxes } from "@/lib/inventory/quantities";
 import { buildAllocationPlan, orderLotLocationRows, type AllocationPlan } from "@/lib/withdrawal/allocation";
 import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type StockSource = {
   itemId: string;
@@ -126,13 +127,15 @@ function availableBoxesForSource(source: Pick<StockSource, "availableQty" | "spq
   return Math.max(0, Math.floor(piecesToBoxes(source.availableQty, source.spq)));
 }
 
-function formatStockDate(value?: string | null): string | null {
+// Manufacture/expiry/received dates are calendar dates on the lot, so they are
+// formatted without timezone conversion — see lib/user-settings/format.ts.
+function formatStockDate(
+  value: string | null | undefined,
+  format: (v: string | null | undefined) => string,
+): string | null {
   if (!value) return null;
   const dateOnly = value.slice(0, 10);
-  const date = new Date(`${dateOnly}T00:00:00`);
-  return Number.isNaN(date.getTime())
-    ? dateOnly
-    : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return format(dateOnly) || dateOnly;
 }
 
 function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabled, onToggle, onChange }: {
@@ -144,6 +147,7 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
   onToggle: (balanceId: string) => void;
   onChange: (balanceId: string, value: string) => void;
 }) {
+  const { formatCalendarDateMedium, formatDateMedium } = useFormatSettings();
   if (!plan || plan.lots.length === 0) return null;
   const selected = new Map(allocations.map((entry) => [entry.balanceId, entry.boxes]));
   const allocated = allocations.reduce((sum, entry) => sum + (Number(entry.boxes) || 0), 0);
@@ -175,8 +179,8 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
             <h4 className="font-label text-xs font-bold text-brand-navy">
               {plan.strategy} #{rank}
               {plan.strategy === "FIFO"
-                ? ` · Received ${formatStockDate(firstLot.receivedAt.toISOString()) ?? "date not recorded"}`
-                : ` · Expires ${formatStockDate(firstLot.expiryDate?.toISOString() ?? null) ?? "date not recorded"}`}
+                ? ` · Received ${formatDateMedium(firstLot.receivedAt) || "date not recorded"}`
+                : ` · Expires ${formatStockDate(firstLot.expiryDate?.toISOString() ?? null, formatCalendarDateMedium) ?? "date not recorded"}`}
             </h4>
             <div className="mt-2 grid gap-2">
               {lots.map((lot) => {
@@ -526,6 +530,7 @@ export function MultiItemPickListDraft({
   createAction: (formData: FormData) => void;
   overrideAction: (formData: FormData) => void;
 }) {
+  const { formatCalendarDateMedium } = useFormatSettings();
   const organizations = useMemo(() => {
     const unique = new Map<string, string>();
     stock.forEach((row) => {
@@ -1281,8 +1286,8 @@ export function MultiItemPickListDraft({
                       <div><dt className="text-slate-500">Remaining after allocation</dt><dd className="mt-1 font-mono font-bold text-slate-900">{Math.max(0, totalAvailableBoxes - allocatedBoxes)} boxes</dd></div>
                       <div><dt className="text-slate-500">Customer PN</dt><dd className="mt-1"><input value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm text-slate-900 outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" /></dd></div>
                       <div><dt className="text-slate-500">Lot</dt><dd className="mt-1 break-words font-mono text-slate-900">{[...new Set(fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—"}</dd></div>
-                      <div><dt className="text-slate-500">Mfg. Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.manufactureDate) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
-                      <div><dt className="text-slate-500">Expiry Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.expiryDate) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
+                      <div><dt className="text-slate-500">Mfg. Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
+                      <div><dt className="text-slate-500">Expiry Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
                     </dl>
                     {requiresOverride && <p className="text-sm font-medium text-amber-700">{selectedSource ? "This location is outside the recommended FIFO/FEFO source and needs supervisor approval." : "One or more selected locations are outside the recommended FIFO/FEFO source and need supervisor approval."}</p>}
                   </div>
@@ -1518,7 +1523,7 @@ export function MultiItemPickListDraft({
                     <td className="px-4 py-4 align-top">
                       <div className="pt-1.5">
                         <span className="block font-mono text-sm text-slate-600" title="Inherited from the selected inventory lot; correct this on the receiving record.">
-                          {formatStockDate(fifoAllocations[0]?.source.manufactureDate) ?? <span className="text-slate-400">Not recorded</span>}
+                          {formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}
                         </span>
                         <span className="mt-1 block font-body text-[10px] leading-4 text-slate-400">Inherited from lot</span>
                       </div>
@@ -1528,7 +1533,7 @@ export function MultiItemPickListDraft({
                     <td className="px-4 py-4 align-top">
                       <div className="pt-1.5">
                         <span className="block font-mono text-sm text-slate-600" title="Inherited from the selected inventory lot; correct this on the receiving record.">
-                          {formatStockDate(fifoAllocations[0]?.source.expiryDate) ?? <span className="text-slate-400">Not recorded</span>}
+                          {formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}
                         </span>
                         <span className="mt-1 block font-body text-[10px] leading-4 text-slate-400">Inherited from lot</span>
                       </div>

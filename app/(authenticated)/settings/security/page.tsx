@@ -13,22 +13,15 @@ export default async function SettingsSecurityPage() {
     return <ShellStateView state={{ kind: "forbidden" }} />;
   }
 
+  // The page header now lives in SecuritySettingsView, alongside every other
+  // tab's header, so the settings area has one consistent heading hierarchy
+  // (specs/00-steering/settings-page-audit-2026-12-11.md finding X2).
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-heading text-headline-md font-extrabold text-on-surface">
-          Security &amp; BYOD Governance
-        </h1>
-        <p className="font-body text-body-md text-text-grey mt-1">
-          Configure warehouse network isolation, authentication rules, BYOD floor sessions, and immutable system audit ledger.
-        </p>
-      </div>
-
-      <SecuritySettingsView
-        initialSettings={settingsRes.data}
-        initialSessions={sessionsRes.data}
-        initialEvents={eventsRes.data}
-      />
-    </div>
+    <SecuritySettingsView
+      initialSettings={settingsRes.data}
+      initialSessions={sessionsRes.data}
+      initialEvents={eventsRes.data}
+      initialEventTotal={eventsRes.total}
+    />
   );
 }

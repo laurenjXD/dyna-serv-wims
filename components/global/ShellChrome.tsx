@@ -28,6 +28,7 @@ import {
   markNotificationReadAction,
   markAllNotificationsReadAction,
 } from "@/lib/actions/notifications";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const CONNECTIVITY_LABEL: Record<
   ReturnType<typeof useConnectivityStatus>,
@@ -38,17 +39,16 @@ const CONNECTIVITY_LABEL: Record<
   checking: "Checking connection…",
 };
 
-function formatTimeAgo(isoString: string): string {
+// Beyond 24h the notification falls back to an absolute date, which must read
+// in the facility's configured zone like every other date in the app.
+function formatTimeAgo(isoString: string, formatAbsolute: (value: string) => string): string {
   const diffMs = Date.now() - new Date(isoString).getTime();
   const diffMins = Math.floor(diffMs / 60000);
   if (diffMins < 1) return "Just now";
   if (diffMins < 60) return `${diffMins}m ago`;
   const diffHours = Math.floor(diffMins / 60);
   if (diffHours < 24) return `${diffHours}h ago`;
-  return new Date(isoString).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+  return formatAbsolute(isoString);
 }
 
 function initials(name: string | null): string {
@@ -61,6 +61,7 @@ function initials(name: string | null): string {
 
 export function ShellChrome({ children }: { children: ReactNode }) {
   const context = useShellAuthorizationContext();
+  const { formatDateMedium } = useFormatSettings();
   const pathname = usePathname();
   const router = useRouter();
   const { isOpen, toggle, close } = useShellSidebar();
@@ -659,7 +660,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                           </span>
                         )}
                         <span className="font-mono text-[11px] text-text-secondary shrink-0">
-                          {formatTimeAgo(notification.createdAt)}
+                          {formatTimeAgo(notification.createdAt, formatDateMedium)}
                         </span>
                       </div>
                       <p

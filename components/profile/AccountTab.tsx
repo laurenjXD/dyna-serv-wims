@@ -22,8 +22,10 @@ import type { OwnProfile } from "@/app/(authenticated)/profile/actions";
 import { updateProfileDetails, disconnectCurrentDevice } from "@/app/(authenticated)/profile/actions";
 import { EffectivePermissionsModal } from "./EffectivePermissionsModal";
 import { PhoneInputField } from "@/components/global/PhoneInputField";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export function AccountTab({ profile }: { profile: OwnProfile }) {
+  const { formatTime } = useFormatSettings();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [phone, setPhone] = useState(profile.phone);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(profile.avatarUrl);
@@ -358,7 +360,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
                   </p>
                 </div>
                 <span className="font-mono text-[10px] text-slate-400 shrink-0 mt-0.5">
-                  {new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {formatTime(act.timestamp)}
                 </span>
               </div>
             ))}

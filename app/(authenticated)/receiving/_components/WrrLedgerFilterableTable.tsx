@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { FileSpreadsheet, FileText, ArrowRight, Clock, Building2, CheckCircle2 } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const FLOW_LABELS: Record<string, string> = {
   vmi: "VMI",
@@ -14,6 +15,7 @@ const FLOW_LABELS: Record<string, string> = {
 };
 
 export function WrrLedgerFilterableTable({ rows }: { rows: WrrDocumentRow[] }) {
+  const { formatDateMedium, formatTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<WrrDocumentRow, unknown>[]>(() => [
     // 1. WRR Number
     {
@@ -132,11 +134,11 @@ export function WrrLedgerFilterableTable({ rows }: { rows: WrrDocumentRow[] }) {
         return (
           <div>
             <div className="font-mono text-xs font-bold text-slate-800">
-              {d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {formatDateMedium(d)}
             </div>
             <div className="text-[11px] text-text-grey font-mono flex items-center gap-1 mt-0.5">
               <Clock size={10} className="text-text-grey/70" />
-              {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {formatTime(d)}
             </div>
           </div>
         );
@@ -162,7 +164,7 @@ export function WrrLedgerFilterableTable({ rows }: { rows: WrrDocumentRow[] }) {
         );
       },
     },
-  ], []);
+  ], [formatDateMedium, formatTime]);
 
   return (
     <DataTable
