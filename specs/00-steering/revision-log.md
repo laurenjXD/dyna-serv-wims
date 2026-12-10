@@ -2327,3 +2327,44 @@ schema version, customization flag, and timestamps. It will not add
 Root owns the shared schema/RBAC/migration files for this request. The
 database/RLS slice must be independently real-Postgres verified before the
 feature's implementation tasks are marked complete.
+
+## 2026-12-10 — `0076` hosted ownership finding; `0085_expiry_policy_writer_schema_create.sql`; `0072` replay bug found
+
+**Problem.** `0076_material_expiry_policy.sql` (on `custom`, `v1`, `spec/lot-groups-reconciliation`) runs nine `ALTER FUNCTION ... OWNER TO expiry_policy_writer` statements, the first at line 66, but never grants `expiry_policy_writer` `CREATE` on schema `public`. Hosted Supabase's `postgres` is `NOSUPERUSER CREATEROLE BYPASSRLS`, so the Postgres rule "the new owner must hold CREATE on the object's schema" applies there. This is the same failure and fix as `rbac_definer` in `0008` (2026-08-08 entry above).
+
+**Hosted state** (project `dyna-serv-wims`, `umyvanbqxwoebvgcxjep`; read-only catalog queries):
+
+- `0076` was applied. The nine functions are owned by `expiry_policy_writer`, and schema `public` grants `expiry_policy_writer=UC/pg_database_owner`.
+- Hosted follows the `bam` line: `bam`'s `0077`/`0078` objects are present, and `custom`'s `receiving_lot_groups` and `dashboard_configurations` are not.
+- `bam` carries a different committed `0076`. Commit `19ea4e88` (2026-11-10) edited the file in place to add `GRANT CREATE ON SCHEMA public TO expiry_policy_writer`.
+- That `bam` copy is how the ownership transfer succeeded on hosted.
+- Both migration ledgers (`supabase_migrations.schema_migrations` and `drizzle.__drizzle_migrations`) still hold a single non-numeric row, as already recorded in `supabase/replication-inventory-2026-12-07.md`. The row value is an external `.onion` URL and was not followed. It is flagged for the database owner to investigate (see P3); the ledgers cannot be used as a record of what was applied.
+
+**Fix (D5: applied migrations unchanged, sequential numbers).** Added `supabase/migrations/0085_expiry_policy_writer_schema_create.sql`:
+
+- It grants the missing privilege only if the role exists, and running it again changes nothing.
+- On hosted it is a no-op that brings the repo chain's end state in line with hosted.
+- `0076` was not edited.
+- Test: `lib/db/__tests__/expiry-policy-writer-schema-create.integration.test.ts`. It was written RED by `test-writer`, then `database-builder` added `0085`.
+
+**Real-Postgres verification** (`db-migration-verifier`, PG16, superuser `supabase_admin`, `postgres` demoted to `NOSUPERUSER CREATEROLE BYPASSRLS`, chain applied as `postgres`):
+
+- **Repo chain, no shim:** fails at `0072:84` with `must be able to SET ROLE "offline_replay_writer"` (see the open item below).
+- **Repo chain, harness-only `0072` shim:** fails at `0076:66` with `permission denied for schema public`. `0085` cannot help, because `0076` runs first.
+- **Hosted history (`bam`'s `0076`), harness-only `0072` shim:** the full chain through `0085` completes.
+  - Running `0085` a second time succeeds.
+  - All nine functions are owned by `expiry_policy_writer`.
+  - `expiry_policy_writer` holds `CREATE` on `public`, cannot log in, and is not reachable from `authenticated` or `anon`.
+- **Superuser chain:** the integration test passes 4/4.
+- **Role absent:** `0085` is a no-op.
+- None of `0077`, `0084`, `0085` contains an executable `OWNER TO` statement.
+
+**Still open, Product Owner decisions:**
+
+1. **Fresh non-superuser replay of this line's `0076` cannot succeed.** That affects a new Supabase project, a branch, or disaster recovery. Fixing it means one of two things, and both conflict with the standing rules, so neither was done:
+   - bring `custom`'s `0076` text into line with the `bam` copy that hosted actually applied, or
+   - add a pre-`0076` file with a non-sequential prefix such as `00755_`, which conflicts with D5.
+2. **`0072_offline_scan_replay_receipts.sql` has the same class of bug and has NOT been applied on hosted.** Hosted has no `offline_internal` schema and no `offline_replay_writer` role.
+   - `0072` creates the role but never grants it to `postgres`. With an empty `createrole_self_grant` (as on hosted), `ALTER FUNCTION ... OWNER TO offline_replay_writer` at line 84 fails.
+   - Its first hosted apply will fail. Because it is unapplied, a later sequential fix cannot reach it. The fix is either an in-place edit or a pre-`0072` file, which is the Product Owner's call.
+3. **Branch divergence:** `bam` vs `custom` disagree on `0076` text and on what `0077` means. Both must be reconciled in P3 before any `db push`.
