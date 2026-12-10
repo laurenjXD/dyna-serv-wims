@@ -139,11 +139,11 @@ The pick-list form/detail/print view is a read-only snapshot. Its operational li
 | Party code | `parties.code` snapshot | |
 | Delivery to / address | `parties.name`, `address_1`, and `address_2` snapshot | Organization master data; no pick-list entry field |
 | Flow type | `pick_lists.flow_type` | Displayed as: VMI / Trading / Supplies |
-| *Per line:* item code | `pick_list_items.item_code` | Roboto Mono; first/most-prominent column |
+| *Per line:* item code | `pick_list_items.item_code` | mono role; first/most-prominent column |
 | *Per line:* item name | `pick_list_items.item_description` snapshot | |
-| *Per line:* lot number | `pick_list_items.lot_number` | Roboto Mono |
-| *Per line:* location code | `pick_list_items.location_label` | Roboto Mono |
-| *Per line:* qty to pick | `pick_list_items.qty` | Roboto Mono |
+| *Per line:* lot number | `pick_list_items.lot_number` | mono role |
+| *Per line:* location code | `pick_list_items.location_label` | mono role |
+| *Per line:* qty to pick | `pick_list_items.qty` | mono role |
 | *Per line:* UOM | `items.uom` snapshot | |
 | *Per line:* unit CBM | `items.volume_cbm` snapshot | 4 decimal places |
 | *Per line:* SPQ | `pick_list_items.spq` | Master Inventory packaging snapshot |
@@ -168,9 +168,9 @@ The pick-list form/detail/print view is a read-only snapshot. Its operational li
 | Party code | `parties.code` snapshot | |
 | Delivery address | `parties.address_1` + `parties.address_2` snapshot (concatenated) | Shown if applicable (VMI/Trading with delivery) |
 | Flow type | `pick_lists.flow_type` | VMI / Trading / Supplies |
-| *Per line:* item code | `pick_list_items.item_code` snapshot | Roboto Mono |
+| *Per line:* item code | `pick_list_items.item_code` snapshot | mono role |
 | *Per line:* item name | `pick_list_items.item_description` snapshot | |
-| *Per line:* lot number | `pick_list_items.lot_number` | Roboto Mono |
+| *Per line:* lot number | `pick_list_items.lot_number` | mono role |
 | *Per line:* qty dispatched | actual dispatched qty from Stage 2 execution | |
 | *Per line:* UOM | `items.uom` snapshot | |
 | *Per line:* unit price | Trading: `trading_price_snapshots.unit_price`; VMI: `items.selling_price` at generation; Supplies: not shown | |
@@ -204,15 +204,15 @@ A cancelled pick list causes its linked AR to be voided (`status = voided`). A v
 
 - **Paper size:** A4 portrait (210 × 297 mm).
 - **Margins:** 20 mm on all four sides.
-- **Header (every page):** Dyna-Serv logo (left-aligned) + warehouse name and address (right-aligned). `brand-navy` (`#002060`) header background with white text. Epilogue SemiBold labels.
-- **Footer (every page):** "Page n of m" (left) | document number in Roboto Mono (center) | generation timestamp in Asia/Manila time (right). Epilogue SemiBold 9pt.
+- **Header (every page):** Dyna-Serv logo (left-aligned) + warehouse name and address (right-aligned). `brand-navy` (`brand-navy token`) header background with white text. label role SemiBold labels.
+- **Footer (every page):** "Page n of m" (left) | document number in mono role (center) | generation timestamp in Asia/Manila time (right). label role SemiBold 9pt.
 - **Body typefaces** per `ui-ux-design-plan.md §2`:
-  - Fira Sans Bold/SemiBold for section headings and numeric data display.
-  - Outfit Regular for body copy and table cell content.
-  - Epilogue SemiBold for column headers, field labels, and functional labels.
-  - Roboto Mono Regular for item codes, lot numbers, document numbers, and quantity columns.
+  - heading role Bold/SemiBold for section headings and numeric data display.
+  - body role Regular for body copy and table cell content.
+  - label role SemiBold for column headers, field labels, and functional labels.
+  - mono role Regular for item codes, lot numbers, document numbers, and quantity columns.
 - **Document surface:** solid white (`surface-white` `#FFFFFF`) — no translucent or blurred surfaces.
-- **REPRINT watermark:** "REPRINT — [ISO timestamp]" printed in Fira Sans Bold, `status-pending` (`#F59E0B`), overlaid diagonally across the document body at 20% opacity. Present on every page of a reprinted document.
+- **REPRINT watermark:** "REPRINT — [ISO timestamp]" printed in heading role Bold, `status-pending` (`#F59E0B`), overlaid diagonally across the document body at 20% opacity. Present on every page of a reprinted document.
 - No undocumented color tokens. No glassmorphism or backdrop-blur effects.
 
 ### 7.5 Currencies
@@ -329,7 +329,7 @@ The Documents page consumes type-safe query functions that resolve joined metada
    - Validates retry bounds (≤ 3 attempts) and re-executes generation pipeline without altering historical source snapshots.
 
 ### 9.4 Office Visual Standards
-- Adheres strictly to `specs/00-steering/brand-design-system.md` office Level 1 elevation (`bg-surface-white`, border `border-outline-variant/30`, shadow `shadow-elevation-1`).
+- Adheres strictly to `specs/00-steering/ui-ux-design-plan.md` office Level 1 elevation (`bg-surface-white`, border `border-outline-variant/30`, shadow `shadow-elevation-1`).
 - Typography: Headline `font-heading font-extrabold text-headline-xl`, table text `font-body text-body-md`, document numbers/IDs/dates `font-mono text-mono-md`.
 - Status Tokens: `status-available` (green), `status-pending` (amber), `status-held` (red), `status-neutral` (grey).
 - Touch and click targets: Minimum `h-11` (44px) on office controls.

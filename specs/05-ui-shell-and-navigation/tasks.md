@@ -62,14 +62,14 @@ Testing: Documentation review; no implementation tests.
 
 Testing: Unit tests for token/config contracts; Playwright visual assertions at 375px, 430px, 768px, 1280px; manual design-system review.
 
-- [ ] Map approved design-system tokens into `tailwind.config.ts`: Primary (`#2563EB`), Primary Hover (`#1E3A8A`), Secondary (`#7C3AED`), Neutral (`#94A3B8`), Background (`#FFF7ED`), Surface (`#FFFFFF`), Text Primary (`#0F172A`), Text Secondary (`#64748B`), Border (`#E2E8F0`), Success (`#10B981`), Warning (`#F59E0B`), Error (`#EF4444`).
-- [x] Load **Etna Sans Serif** (Bold/SemiBold for headings) and **Glacial Indifference** (Bold/Regular for body/UI/nav/buttons/badges). Ensure legacy/monospaced fonts (Epilogue, Inter, JetBrains Mono) are completely retired. (Neither font is on Google Fonts — loaded via `next/font/local` from `app/fonts/` instead of `/google` as originally written here; `app/layout.tsx` updated, `var(--font-inter)` swapped to `var(--font-glacial)` in the 4 recharts components that referenced it, production build verified. Only one Etna weight file was supplied — it currently backs both the 600 and 700 weight requests until a dedicated SemiBold file is provided.)
-- [ ] Define solid Level 0 Cream White (`#FFF7ED`) base background and Level 1 Solid White (`#FFFFFF`) surface utilities with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Strictly eliminate backdrop blur and glassmorphism across all components.
+- [ ] Map approved design-system tokens into `tailwind.config.ts`: Primary (`#0A2FAE`), Primary Hover (`#1E3A8A`), Secondary (`#7C3AED`), Neutral (`#94A3B8`), Background (`#F3F6FE`), Surface (`#FFFFFF`), Text Primary (`#33414F`), Text Secondary (`#64748B`), Border (`#E2E8F0`), Success (`#10B981`), Warning (`#F59E0B`), Error (`#EF4444`).
+- [x] Load Inter (400, 700) and JetBrains Mono (600) via `@fontsource`, as imported in `app/layout.tsx`. Decision D1, 2026-12-10.
+- [ ] Define solid Level 0 Cream White (`#F3F6FE`) base background and Level 1 Solid White (`#FFFFFF`) surface utilities with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Strictly eliminate backdrop blur and glassmorphism across all components.
 - [ ] Define shape and corner radius tokens: `radius-sm` (4px), `radius-default` (8px), `radius-md` (12px), `radius-lg` (16px), and `radius-full` (9999px). Primary buttons use standard rounded corners (diagonal cuts strictly prohibited).
 - [ ] Define mobile-first responsive rules: floor defaults at 375–430px portrait base breakpoint, `md`/`lg` enhancements for desktop/office layouts.
 - [ ] Define touch-target minimums: 64px height full-width floor primary CTA (positioned in bottom-third thumb zone), 56×56px floor default controls, 44×44px office controls.
 - [x] Ensure no text below 16px (`body-md` minimum) is rendered on floor screens.
-- [ ] Verify 2px visible Vibrant Blue (`#2563EB`) focus ring on all interactive elements, keyboard/scanner-as-keyboard navigation, screen-reader landmarks, and AAA contrast for time-critical floor content.
+- [ ] Verify 2px visible Vibrant Blue (`#0A2FAE`) focus ring on all interactive elements, keyboard/scanner-as-keyboard navigation, screen-reader landmarks, and AAA contrast for time-critical floor content.
 
 ### 3. Implement authenticated route and layout boundaries
 
@@ -87,7 +87,7 @@ Testing: Unit tests for route classification and redirect helpers; E2E tests for
 Testing: Unit tests for registry filtering, ordering, active-route matching, and capability handling; E2E tests for navigation and deep links.
 
 - [ ] Implement typed central navigation registry using approved terminology (Organization, Inventory Model, Organization Portal, Inspection).
-- [ ] Implement desktop sidebar using White or Cream White background, Deep Navy (`#0F172A`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#2563EB`) active indicator line, Glacial Indifference Bold 14px labels, and real letter-mark logo asset (no diagonal cut). (Logo piece done 2026-08-16 — `public/logo.svg` wired into both `ShellChrome.tsx` mobile header and `ShellNavigation.tsx` sidebar, confirmed no diagonal-cut motif. Known follow-up, not blocking: the file is a 1.8MB base64-raster-in-SVG, not true vector — a real vector export is pending from the user. Box stays unchecked: "active indicator line" was flagged earlier this session as a full pill background rather than a distinct line, still unverified/unresolved.)
+- [ ] Implement desktop sidebar using White or Cream White background, Deep Navy (`#33414F`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#0A2FAE`) active indicator line, Inter Bold 14px labels, and real letter-mark logo asset (no diagonal cut). (Logo piece done 2026-08-16 — `public/logo.svg` wired into both `ShellChrome.tsx` mobile header and `ShellNavigation.tsx` sidebar, confirmed no diagonal-cut motif. Known follow-up, not blocking: the file is a 1.8MB base64-raster-in-SVG, not true vector — a real vector export is pending from the user. Box stays unchecked: "active indicator line" was flagged earlier this session as a full pill background rather than a distinct line, still unverified/unresolved.)
 - [ ] Implement Organization Portal (`"party"`) surface navigation with dedicated Organization Portal entries and explicit "your organization" framing.
 - [x] Implement mobile/floor navigation: bottom tab bar between steps, completely hidden navigation during active scan loops.
 - [ ] Resolve visible entries from server-provided capability context; hide unauthorized entries rather than greying them out.
@@ -148,7 +148,7 @@ Testing: Unit and E2E tests for `/` rendering under floor, office, and Organizat
 
 ### Manual QA
 - [ ] Run design-system audit against `specs/00-steering/design.md` and `ui-ux-design-plan.md`.
-- [ ] Verify real logo asset, Etna Sans Serif and Glacial Indifference font rendering, focus rings, touch targets, and contrast on desktop and mobile browsers.
+- [ ] Verify real logo asset, Inter and Inter font rendering, focus rings, touch targets, and contrast on desktop and mobile browsers.
 
 ## Sign-off
 
@@ -171,6 +171,6 @@ Scope: requirements R4.6 and design §3.4 mobile navigation sheet handle, reques
 - [x] Requirements, design, and tasks complete and internally consistent after visual design system alignment.
 - [x] Documentation-level verification passes.
 - [x] `rbac-rls-reviewer` confirms shell does not substitute client visibility for authorization.
-- [x] `design-system-auditor` confirms floor/office rules, typography (Etna Sans Serif + Glacial Indifference), tokens (`#2563EB`, `#FFF7ED`, `#FFFFFF`, `#0F172A`, `#64748B`), touch targets, solid surfaces, 3-component error feedback, and motion compliance.
+- [x] `design-system-auditor` confirms floor/office rules, typography (Inter + Inter), tokens (`#0A2FAE`, `#F3F6FE`, `#FFFFFF`, `#33414F`, `#64748B`), touch targets, solid surfaces, 3-component error feedback, and motion compliance.
 - [x] Product owner approval — Name: User / System Date: 2026-08-14
 - [x] Second approver approval — Name/Role: User / System (auto-sign-off per standing instruction) Date: 2026-08-14

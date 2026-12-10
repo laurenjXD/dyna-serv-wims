@@ -4,31 +4,31 @@
 
 The app URL, legacy API key project refs, and Postgres connection string now resolve to the same Supabase project. This inventory uses read-only PostgreSQL catalog queries through that matched local connection, plus repository files. It does not contain database records, file contents, credentials, or secret values. No live database settings were changed.
 
-The schema snapshot is [schema-export-2026-12-07.sql](./schema-export-2026-12-07.sql). It contains the `public` schema only and no row data. Review it before using it as a migration or applying it to another project.
+The schema snapshot named in earlier drafts (`schema-export-2026-12-07.sql`) is **not in the repository**. It must be regenerated from the source project before it can be reviewed or used. Counts below were re-checked against the live project on 2026-12-10 where marked.
 
 ## Database
 
 | Item | Source status |
 |---|---|
-| Public tables | 62; RLS enabled on all 62, forced on 49 |
+| Public tables | 121 (live 2026-12-10); RLS enabled on all 121, forced on 14 (live 2026-12-10) |
 | Views | 7 views and 1 materialized view |
-| Functions / procedures | 16 |
+| Functions (public schema) | 314 (live 2026-12-10) |
 | Non-internal triggers | 22 |
-| Indexes | 135 |
-| Public RLS policies | 141 |
+| Indexes | 438 (live 2026-12-10) |
+| Public RLS policies | 120 (live 2026-12-10) |
 | Installed extensions | `pg_stat_statements` 1.11, `pgcrypto` 1.3, `plpgsql` 1.0, `supabase_vault` 0.3.1 |
 | Realtime | One publication exists; zero tables are currently published |
 | Cron scheduling | `cron.job` is absent; `pg_cron` and `pg_net` are not installed |
 
 ### Migration history needs reconciliation
 
-The repository contains 86 SQL migration files. The live database has one row in `supabase_migrations.schema_migrations`, but it does not have a normal numeric migration version. The Drizzle migration history table has one row as well. Local migrations `0032` and `0036` define cron-related work, while the live database has no cron schema or job table.
+The repository contains 86 SQL migration files. Four files (`003201_`, `003301_`, `003401_`, `003501_`) have malformed numeric prefixes that collide with `0032`–`0035`; see the system audit. The live database has one row in `supabase_migrations.schema_migrations`, but it does not have a normal numeric migration version. The Drizzle migration history table has one row as well. Local migrations `0032` and `0036` define cron-related work, while the live database has no cron schema or job table.
 
 This means the local migration files cannot yet be treated as a verified record of what was applied to the live database. Compare the live schema with the repository migration history before replaying migrations or applying them to a company project. Do not run `db push` based on this inventory alone.
 
 ## Storage
 
-The source project has 7 private buckets, 16 Storage policies, and zero stored objects across the buckets at inventory time.
+The source project has 7 private buckets, 0 policies on `storage.objects` (live 2026-12-10; the earlier draft counted 16), and zero stored objects.
 
 | Bucket | Public | Max file size | Allowed types | Objects |
 |---|---:|---:|---|---:|
@@ -92,15 +92,15 @@ This is a source-side inventory. “Captured” means the current source value i
 
 | Item | Status |
 |---|---|
-| Tables and columns | Captured in the public schema snapshot |
-| Primary and foreign keys | Captured in the public schema snapshot |
-| Constraints and indexes | Captured in the public schema snapshot |
-| Database views | Captured in the public schema snapshot |
-| SQL functions and RPCs | Captured in the public schema snapshot |
-| Triggers | Captured in the public schema snapshot |
+| Tables and columns | Not in repo: schema snapshot missing; regenerate before use |
+| Primary and foreign keys | Not in repo: schema snapshot missing; regenerate before use |
+| Constraints and indexes | Not in repo: schema snapshot missing; regenerate before use |
+| Database views | Not in repo: schema snapshot missing; regenerate before use |
+| SQL functions and RPCs | Not in repo: schema snapshot missing; regenerate before use |
+| Triggers | Not in repo: schema snapshot missing; regenerate before use |
 | Database extensions | Names and versions captured above; install on target only after migration review |
-| Row-level security policies | 141 public policies are in the snapshot; 16 Storage policies are counted but need a separate definition export/review |
-| Table and function permissions | Present in the snapshot (328 GRANT/REVOKE statements); verify target defaults before applying |
+| Row-level security policies | 120 public policies (live 2026-12-10); 0 Storage policies found on `storage.objects` |
+| Table and function permissions | Not verifiable from the repo: the schema snapshot is missing. Regenerate, then verify target defaults before applying |
 
 ### Authentication — 8 items
 
@@ -121,7 +121,7 @@ This is a source-side inventory. “Captured” means the current source value i
 |---|---|
 | Storage buckets | All 7 source buckets are listed above |
 | Public or private bucket settings | All 7 are private |
-| Storage access policies | 16 policies on `storage.objects`; definitions need separate export/review |
+| Storage access policies | 0 policies on `storage.objects` (live 2026-12-10; the earlier draft counted 16) |
 | File size restrictions | Captured in the bucket table above |
 | Allowed file types | Captured in the bucket table above |
 | Required existing files | Source query found 0 objects |

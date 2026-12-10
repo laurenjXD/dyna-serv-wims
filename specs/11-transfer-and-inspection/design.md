@@ -171,7 +171,7 @@ All three contexts use the same `inspection_cases`, `inspection_evidence`, and `
 - Created when a `transfer_line` is flagged for inspection during an internal location movement.
 - `context_type = 'transfer'`, `source_ref_type = 'transfer_line'`.
 - Daily Aging Inspection is initiated from the Master Inventory dashboard: the user selects an aging candidate from `master_inventory_tracking`, then starts the inspection transfer from that selected lot/location row. No dedicated Quality Control/Aging page is introduced by this spec.
-- Daily Inspection captures start/end/date range, mandatory reason/remarks, and exact split dispositions. `return_to_stock` uses a system-suggested destination `location`; `reject` requires the designated rejects `location`.
+- Aging Inspection captures start/end/date range, mandatory reason/remarks, and exact split dispositions. `return_to_stock` uses a system-suggested destination `location`; `reject` requires the designated rejects `location`.
 - Returned quantity plus rejected quantity must equal inspected quantity before the transfer can complete.
 
 ### 6.2 Context isolation invariants

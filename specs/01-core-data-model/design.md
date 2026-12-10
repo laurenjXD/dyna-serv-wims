@@ -263,7 +263,7 @@ export const itemCategories = pgTable("item_categories", {
 
 export const items = pgTable("items", {
   id: uuid("id").primaryKey().defaultRandom(),
-  code: varchar("code", { length: 100 }).notNull().unique(), // Dyna-Serv Item Code / SKU
+  code: varchar("code", { length: 100 }).notNull().unique(), // Dyna-Serv Item Code
   supplierItemCode: varchar("supplier_item_code", { length: 100 }), // Supplier Item Code
   customerItemCode: varchar("customer_item_code", { length: 100 }), // Customer Item Code
   dsgcItemNumber: varchar("dsgc_item_number", { length: 100 }), // DSGC Item Number
@@ -366,7 +366,7 @@ keeps the same lot/location quantity authority. The two source columns are
 mutually exclusive. This amendment is approved 2026-10-17 with the
 `24-data-migration-and-seeding` feature.
 
-**Lot-level `unit_cost` is a costing/reference snapshot, not a billing record (added 2026-08-20).** `lots.unit_cost` (above) and any place it is surfaced downstream — the receiving/incoming ledger, a lot's detail view, or a per-release document — is a costing/reference snapshot tied to that one physical lot. Per the locked, non-negotiable decision in `specs/00-steering/CLAUDE.md` ("Trading's price on a document is final; VMI's is a per-release reference only — the real VMI bill is always the period average, never a single document's total"): for `flow_type = 'trading'` lots, `unit_cost` is a final, authoritative figure once it appears on a document. For `flow_type = 'vmi'` lots, `unit_cost` (optionally converted USD/PHP via `forex_rates`, below) is a reference/costing figure only, wherever it is displayed — it is **never** the VMI bill of record, no matter how "real-time" or "precise" the per-lot figure looks at receiving or on a release document. The authoritative VMI bill of record is always the period-average CBM-occupancy calculation owned by `12-vmi-billing` design.md §1–§2 (`vmi_cbm_ledger`/`vmi_billing_statements`), never a single lot's or single document's price total. See `12-vmi-billing` design.md §5 for the corresponding cross-reference and its explicit statement that VMI billing does not consume this field.
+**Lot-level `unit_cost` is a costing/reference snapshot, not a billing record (added 2026-08-20).** `lots.unit_cost` (above) and any place it is surfaced downstream — the receiving/incoming ledger, a lot's detail view, or a per-release document — is a costing/reference snapshot tied to that one physical lot. Per the locked, non-negotiable decision in `CLAUDE.md` ("Trading's price on a document is final; VMI's is a per-release reference only — the real VMI bill is always the period average, never a single document's total"): for `flow_type = 'trading'` lots, `unit_cost` is a final, authoritative figure once it appears on a document. For `flow_type = 'vmi'` lots, `unit_cost` (optionally converted USD/PHP via `forex_rates`, below) is a reference/costing figure only, wherever it is displayed — it is **never** the VMI bill of record, no matter how "real-time" or "precise" the per-lot figure looks at receiving or on a release document. The authoritative VMI bill of record is always the period-average CBM-occupancy calculation owned by `12-vmi-billing` design.md §1–§2 (`vmi_cbm_ledger`/`vmi_billing_statements`), never a single lot's or single document's price total. See `12-vmi-billing` design.md §5 for the corresponding cross-reference and its explicit statement that VMI billing does not consume this field.
 
 #### `wrr_documents` & `wrr_items` (`lib/db/schema/wrr.ts`)
 ```typescript
@@ -610,7 +610,7 @@ erDiagram
 2. **WRR Document Print & Barcode Scanning Confirmation Lifecycle**:
    - **Paper WRR Generation**: System generates and prints the official WRR document (with barcode reference `WRR-2026-00001`), which serves as the physical cross-reference sheet for floor receiving staff.
    - **Floor Barcode Scanning**: When pallets arrive at `receiving_bay`, floor staff scan each carton barcode against the printed WRR reference.
-   - **Conditional Item Enrollment Trigger**: If an incoming carton contains a new item/SKU not yet in the master catalog, the system prompts staff to complete a **New Item Enrollment Form** on-the-fly before confirmation.
+   - **Conditional Item Enrollment Trigger**: If an incoming carton contains a new item not yet in the master catalog, the system prompts staff to complete a **New Item Enrollment Form** on-the-fly before confirmation.
    - **Receipt Confirmation & Ledger Write**: Once physical barcode scans match expected quantities, confirming the receipt transitions WRR to `confirmed`:
      - Creates active physical `lots` (`status = 'available'`).
      - Transfers stock from standby staging tables into active inventory balance.
@@ -705,7 +705,7 @@ erDiagram
 
 11. **Party Enrollment Workflow**:
     - Enrolls corporate entities into `parties` capturing `code`, legal `name`, `contact_person`, `email`, `phone`, `tax_id` / TIN, PEZA `address`, and `notes`.
-    - Staff assign one or more multi-role flags in `party_roles`: `[ Vendor | Supplier | Customer | End-Customer | Internal Warehouse ]`.
+    - Staff assign one or more multi-role flags in `party_roles`: `[ Vendor | Supplier | Customer | End-Customer | Internal Supplies ]` (stored as `internal_supplies`; legacy `internal_warehouse` is mapped by migration 0049).
 
 12. **Location Enrollment & Physical Types**:
     - Enrolls physical warehouse storage slots into `locations` capturing `zone`, `rack`, `level`, and `position`.

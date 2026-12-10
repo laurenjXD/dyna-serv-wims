@@ -33,7 +33,7 @@ Across all user-facing settings screens, forms, headers, and modals:
 4. Organization scope binding (`user_party_scopes`): when assigning `party_user`, selecting an Organization (`party_id`) is required.
 
 ### FR-3: Visual Design & 3-Component Error Feedback
-1. Level 0 Cream White (`#FFF7ED`) background, Level 1 Solid White (`#FFFFFF`) cards with `#2563EB` Vibrant Blue accents, and Etna Sans Serif + Glacial Indifference typography.
+1. Level 0 Cream White (`#F3F6FE`) background, Level 1 Solid White (`#FFFFFF`) cards with `#0A2FAE` Vibrant Blue accents, and Inter + Inter typography.
 2. All form validation and server action errors display 3-component error feedback (**What happened**, **Why it failed**, **Next Action / Solution**).
 
 ## 4. Acceptance criteria

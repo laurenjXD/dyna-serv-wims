@@ -210,7 +210,7 @@ The Receiving page (`/receiving`) features 4 primary sub-tabs:
 - [ ] Visual receiving inspection records exact conformant/`on_hold`/`reject` quantities; `on_hold` has mandatory remarks/reason, and `reject` routes to a designated rejects `location` and RTV workflow.
 - [ ] **Added 2026-08-10:** a scanned item whose `flow_type` does not match the WRR's `flow_type` is rejected through the same exception path as any other wrong-item scan.
 - [ ] **Added 2026-08-23:** Receiving sub-tabs (Work Queue, Receive, WRRs, Incoming Ledger) render cleanly, and user-facing UI labels use Organization, Inventory Model, Organization Portal, and Inspection exclusively.
-- [ ] **Added 2026-08-23:** Visual design system tokens (`#2563EB`, `#0F172A`, `#64748B`, `#F3F6FC`, `#FFFFFF`) and DM Sans heading + Glacial Indifference body typography are fully applied on all receiving screens, and the Work Queue's status dropdown (R2b.4) refreshes the server-filtered queue immediately without a separate Apply action.
+- [ ] **Added 2026-08-23:** Visual design system tokens (`#0A2FAE`, `#33414F`, `#64748B`, `#F3F6FE`, `#FFFFFF`) and Inter heading + Inter body typography are fully applied on all receiving screens, and the Work Queue's status dropdown (R2b.4) refreshes the server-filtered queue immediately without a separate Apply action.
 - [ ] **Amended 2026-11-04:** carton placement validation and atomic posting reject invalid/missing non-Missing destinations or a missing indexed placement/attestation without posting inventory; a successful commit posts one balance and transaction per assigned location, one inventory-unit row per non-Missing carton, and no inventory rows for Missing cartons.
 
 ## 5a. Open Questions (originally added 2026-08-10; Item 1 resolved 2026-08-10; Item 2 added 2026-08-20; Item 3 added 2026-08-24, resolved 2026-08-24; Item 4 added 2026-08-24)
@@ -236,7 +236,7 @@ The Receiving page (`/receiving`) features 4 primary sub-tabs:
 ### R2b. Work Queue and floor-screen interaction (added 2026-08-23)
 
 1. All protected receiving actions SHALL use capability grants (`receiving.view`, `receiving.confirm`) per `02-rbac-roles`, consistent with R10's authorization contract.
-2. Floor screens SHALL enforce 64px primary CTAs, 16px minimum font size, zero glassmorphism, and Solid White (`#FFFFFF`) card surfaces on a cool blue-gray (`#F3F6FC`) canvas, per `ui-ux-design-plan.md`.
+2. Floor screens SHALL enforce 64px primary CTAs, 16px minimum font size, zero glassmorphism, and Solid White (`#FFFFFF`) card surfaces on a cool blue-gray (`#F3F6FE`) canvas, per `ui-ux-design-plan.md`.
 3. All error states SHALL display 3-component error feedback (What happened, Why it failed, Next Action / Solution), consistent with R3.3's scan-exception feedback.
 4. The Work Queue's status dropdown SHALL apply its filter immediately when its value changes, while preserving the selected value in the URL for refresh/sharing/pagination; it SHALL NOT require a separate visible Apply button.
 5. Receiving page headers SHALL omit a generic Filter action when contextual filter controls already exist within the active tab.

@@ -100,7 +100,7 @@ Format follows the existing EARS convention used in the feature specs. IDs are `
 
 ## 7. Implementation plan
 
-Follows `implementation-kickoff.md`: one RED → GREEN → VERIFY cycle per slice, tests before code.
+Follows `gantt-mapping.md` and the owning `tasks.md`: one RED → GREEN → VERIFY cycle per slice, tests before code.
 
 | Phase | Slice | RED (failing test first) | GREEN | VERIFY |
 |---|---|---|---|---|
