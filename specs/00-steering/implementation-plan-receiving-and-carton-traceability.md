@@ -141,4 +141,4 @@ In scope:
 
 Deferred until after turnover: partial-pallet breakout and loose-carton moves, inspection sampling (whole-pallet holds only for day one), the Location Map, `carton` scan mode, and the data backfill.
 
-Code status: no code has been changed for this plan yet. Code still requires the owning `tasks.md` to be Approved with both sign-offs (`CLAUDE.md`). The Product Owner sign-off is recorded; the second sign-off (andjhelyn) is pending.
+Code status: no code has been changed for this plan yet. Both sign-offs are now recorded (Product Owner: User; second sign-off: andjhelyn, relayed in chat, 2026-12-10), so code may start under `CLAUDE.md`, one phase at a time, each with RED → GREEN → VERIFY evidence.

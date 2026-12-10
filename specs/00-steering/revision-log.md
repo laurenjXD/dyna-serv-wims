@@ -2286,3 +2286,10 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Second sign-off: **pending**, andjhelyn. Not recorded in this entry.
 - Scope deferred to after turnover: partial-pallet breakout and loose-carton moves, inspection sampling (whole-pallet holds only for day one), Location Map, `carton` scan mode, and the data backfill.
 - Code: none changed yet. Per `CLAUDE.md`, code needs the owning `tasks.md` to be Approved with both sign-offs before it starts.
+
+## 2026-12-10 — Second sign-off: reconciled specs and day-one scope
+
+- Second approver: andjhelyn. Approval relayed by the Product Owner in chat, 2026-12-10.
+- Scope: all reconciled sections in `01`, `07`, `08`, `11`, `18`, `23`, and `25`, and the day-one scope in `00-steering/implementation-plan-receiving-and-carton-traceability.md` §7.
+- Both sign-offs are now recorded. Code may start one phase at a time, each with RED → GREEN → VERIFY evidence.
+- Not yet started: no code has been changed. Phase 0 is complete.
