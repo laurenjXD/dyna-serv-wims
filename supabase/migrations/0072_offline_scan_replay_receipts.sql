@@ -8,6 +8,14 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'offline_replay_writer') THEN
     CREATE ROLE offline_replay_writer NOLOGIN NOINHERIT BYPASSRLS;
   END IF;
+  -- Product Owner-approved in-place fix (2026-12-10; this migration had not
+  -- been applied on hosted). Hosted Supabase's `postgres` is not a superuser
+  -- and createrole_self_grant is empty, so creating the role does not let
+  -- postgres SET ROLE to it; without this membership the OWNER TO statements
+  -- below fail with "must be able to SET ROLE". Same pattern as 0008/0076.
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'postgres') THEN
+    GRANT offline_replay_writer TO postgres;
+  END IF;
 END $$;
 GRANT USAGE, CREATE ON SCHEMA offline_internal TO offline_replay_writer;
 GRANT USAGE ON SCHEMA public, auth, rbac_internal TO offline_replay_writer;

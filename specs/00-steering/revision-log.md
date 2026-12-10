@@ -2376,7 +2376,12 @@ feature's implementation tasks are marked complete.
 **Still open, Product Owner decisions:**
 
 1. ~~Fresh non-superuser replay of `0076`~~ — resolved by the sync above.
-2. **`0072_offline_scan_replay_receipts.sql` has the same class of bug and has NOT been applied on hosted.** Hosted has no `offline_internal` schema and no `offline_replay_writer` role.
-   - `0072` creates the role but never grants it to `postgres`. With an empty `createrole_self_grant` (as on hosted), `ALTER FUNCTION ... OWNER TO offline_replay_writer` at line 84 fails.
-   - Its first hosted apply will fail. Because it is unapplied, a later sequential fix cannot reach it. The fix is either an in-place edit or a pre-`0072` file, which is the Product Owner's call.
+2. ~~`0072` replay bug~~. Resolved the same day by a **Product Owner-approved in-place fix**, since `0072` had not been applied on hosted.
+   - `0072`'s role-creation `DO` block now also runs `GRANT offline_replay_writer TO postgres`, guarded on `postgres` existing. This is the same pattern as `0008` and `0076`.
+   - **Re-verification** (`db-migration-verifier`, PG16, demoted `postgres`, **no harness shim**): all 89 files apply through `0085`.
+     - The three `offline_internal` functions are owned by `offline_replay_writer`.
+     - `offline_replay_writer` cannot log in and is not reachable from `authenticated` or `anon`.
+     - `server-replay.integration.test.ts` passes 7/7 and the expiry test passes 4/4.
+   - Running `0072` a second time stops at its pre-existing plain `CREATE TABLE`, as it did before this fix. The new `GRANT` itself re-runs cleanly.
+   - **`bam` still carries the unfixed `0072`**, and hosted follows `bam`. Hosted must take this branch's `0072` text before applying it.
 3. **Branch divergence:** `bam` vs `custom` disagree on `0076` text and on what `0077` means. Both must be reconciled in P3 before any `db push`.
