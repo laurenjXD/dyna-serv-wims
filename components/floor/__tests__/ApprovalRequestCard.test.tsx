@@ -73,7 +73,7 @@ describe("ApprovalRequestCard decisions", () => {
 describe("ApprovalRequestCard amended states", () => {
   it("own request also shows next action", () => {
     setup({ isOwnRequest: true });
-    expect(screen.getByTestId("approval-next")).toHaveTextContent("Ask another supervisor to review it.");
+    expect(screen.getByTestId("approval-next")).toHaveTextContent("Ask another supervisor.");
   });
 
   it.each([
@@ -117,6 +117,24 @@ describe("ApprovalRequestCard amended states", () => {
     const svg = screen.getByTestId("approval-status").querySelector("svg")!;
     expect(svg.getAttribute("class")).not.toMatch(/lucide-clock/);
     expect(svg.getAttribute("class")).toMatch(/shield/);
+  });
+
+  it("errorIcon passes through to the nested ThreePartError (two values differ)", () => {
+    const err = { what: "a", why: "b", next: "c" };
+    const html = (errorIcon: "wrong" | "offline") => {
+      const { unmount } = setup({ error: err, errorIcon });
+      const alert = screen.getByRole("alert");
+      const h = alert.querySelector("svg")!.innerHTML;
+      expect(alert).toHaveAttribute("data-error-icon", errorIcon);
+      unmount();
+      return h;
+    };
+    expect(html("wrong")).not.toBe(html("offline"));
+  });
+
+  it("dt detail labels use text-text-primary", () => {
+    setup({ details: [{ label: "Line", value: "L3" }] });
+    expect(screen.getByText("Line").className.split(/\s+/)).toContain("text-text-primary");
   });
 
   it("card root carries data-surface=floor", () => {

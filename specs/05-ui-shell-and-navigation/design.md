@@ -124,6 +124,9 @@ The table below lists every authenticated route planned at launch. Each route na
 | --- | --- | --- | --- | --- |
 | `/` | | | ✓ (floor presentation for floor; office presentation for office & Organization Portal) | |
 | `/receiving`, `/receiving/[wrr_id]` | ✓ | | | |
+| `/receiving/[wrr_id]/receive` | ✓ | | | |
+| `/receiving/new`, `/receiving/[wrr_id]/edit`, `/receiving/[wrr_id]/print`, `/pick-lists/[pickListId]/print` | | ✓ | | |
+| `/inventory/pallets/[pallet_id]` | | | ✓ (floor-first layout) | |
 | `/inventory` | | ✓ | | |
 | `/pick-lists/[pickListId]/pick`, `/pick-lists/[pickListId]/dispatch` | ✓ | | | |
 | `/inspection`, `/inspection/[inspection_id]` | | | ✓ (floor-first layout) | |

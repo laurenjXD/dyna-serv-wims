@@ -50,11 +50,11 @@ export function LotGroupCard({
       ) : null}
       <dl className="grid grid-cols-1 gap-2">
         <div className="flex min-w-0 flex-wrap gap-x-2">
-          <dt className="text-body-md text-text-secondary">{floorLabels.destination}</dt>
+          <dt className="text-body-md font-bold text-text-primary">{floorLabels.destination}</dt>
           <dd className="min-w-0 break-words text-body-md text-text-primary">{destination}</dd>
         </div>
         <div className="flex min-w-0 flex-wrap gap-x-2">
-          <dt className="text-body-md text-text-secondary">{floorLabels.counted}</dt>
+          <dt className="text-body-md font-bold text-text-primary">{floorLabels.counted}</dt>
           <dd data-testid="lot-group-blind-count" className="min-w-0 break-words text-body-md text-text-primary">
             {counted
               ? `${blindCount.count}${blindCount.unit ? ` ${blindCount.unit}` : ""}`
@@ -62,7 +62,7 @@ export function LotGroupCard({
           </dd>
         </div>
         <div className="flex min-w-0 flex-wrap gap-x-2">
-          <dt className="text-body-md text-text-secondary">{floorLabels.pallets}</dt>
+          <dt className="text-body-md font-bold text-text-primary">{floorLabels.pallets}</dt>
           <dd data-testid="lot-group-pallets" className="min-w-0 break-words text-body-md text-text-primary">
             {pallets.total !== undefined
               ? `${pallets.scanned} of ${pallets.total} scanned`
@@ -71,13 +71,19 @@ export function LotGroupCard({
         </div>
       </dl>
       {secondaryAction ? (
-        <FloorActionButton variant="secondary" label={secondaryAction.label} onPress={secondaryAction.onPress} />
+        <FloorActionButton
+          variant="secondary"
+          label={secondaryAction.label}
+          onPress={secondaryAction.onPress}
+          testId={`lot-group-secondary-${lotNumber}`}
+        />
       ) : null}
       <FloorActionButton
         variant="primary"
         label={primaryAction.label}
         onPress={primaryAction.onPress}
         disabled={primaryAction.disabled}
+        testId={`lot-group-primary-${lotNumber}`}
       />
     </article>
   );

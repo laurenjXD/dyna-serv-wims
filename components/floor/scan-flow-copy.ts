@@ -52,6 +52,8 @@ export const floorLabels = {
   waitingForSupervisor: "Waiting for a supervisor to decide.",
   alternatePalletRequest: "Alternate pallet request",
   discrepancyDispositionRequest: "Discrepancy disposition request",
+  scanQueuedOffline: "Scan saved on this device. It will sync when you're back online.",
+  keepScanning: "Keep scanning.",
   statusPending: "Pending",
   statusApproved: "Approved",
   statusRejected: "Rejected",
@@ -71,50 +73,47 @@ export const floorErrors = {
   wrongItem: ({ scanned, expected }: { scanned: string; expected: string }): ThreePartCopy => ({
     what: "Wrong item scanned",
     why: `${scanned} is not the item for this line (${expected}).`,
-    next: "Rescan the correct item.",
+    next: "Scan the pallet for this line.",
   }),
-  wrongPallet: ({ scanned, expected }: { scanned: string; expected: string }): ThreePartCopy => ({
+  wrongPallet: ({ scanned }: { scanned: string; expected?: string }): ThreePartCopy => ({
     what: "Wrong pallet scanned",
     why: `Pallet ${scanned} is not the pallet for this stop.`,
-    next: `Scan pallet ${expected}.`,
+    next: "Scan the pallet for this line.",
+  }),
+  wrongPalletAtPosition: ({ scanned }: { scanned: string; expected?: string }): ThreePartCopy => ({
+    what: "Wrong pallet at this position",
+    why: `Pallet ${scanned} is not the pallet for this stop.`,
+    next: "Stop and tell a supervisor.",
   }),
   duplicatePallet: ({ palletId }: { palletId: string }): ThreePartCopy => ({
     what: "Pallet already scanned",
     why: `Pallet ${palletId} was already scanned for this line.`,
-    next: "Scan the next pallet.",
+    next: "Continue to the next pallet.",
   }),
   positionOccupied: ({ position, palletId }: { position: string; palletId: string }): ThreePartCopy => ({
     what: "Position is occupied",
     why: `${position} already holds pallet ${palletId}. A position holds one pallet.`,
-    next: "Scan an empty position.",
+    next: "Choose an empty position.",
   }),
   positionWrongType: ({ position }: { position: string }): ThreePartCopy => ({
     what: "Position can't take this pallet",
-    why: `${position} is not set up for this kind of pallet.`,
-    next: "Scan another position.",
+    why: `${position} is not a storage position for this destination.`,
+    next: "Choose a storage position.",
   }),
-  overQuantity: ({
-    counted,
-    expected,
-    unit,
-  }: {
-    counted: number;
-    expected: number;
-    unit: string;
-  }): ThreePartCopy => ({
-    what: "Count is over the expected quantity",
-    why: `You counted ${counted} ${unit}; ${expected} ${unit} is expected.`,
-    next: "Recount, or record the difference for a supervisor.",
+  overQuantity: (_params?: { counted?: number; expected?: number; unit?: string }): ThreePartCopy => ({
+    what: "Count doesn't match this lot group",
+    why: "The pallets counted don't add up to the lot group total.",
+    next: "Recount the pallet, or send it to a supervisor.",
   }),
   offlineBlocked: ({ action }: { action: string }): ThreePartCopy => ({
     what: `Can't ${action} while offline`,
-    why: "This is only recorded once the server confirms it. Nothing was saved.",
-    next: "Reconnect, then try again.",
+    why: "This needs a connection to be recorded.",
+    next: "Reconnect to confirm.",
   }),
   notConfirmed: ({ action }: { action: string }): ThreePartCopy => ({
     what: `${capitalise(action)} not confirmed`,
     why: "We couldn't confirm it, so don't assume it was recorded.",
-    next: `Check the status, then tap ${capitalise(action)} again only if it isn't recorded.`,
+    next: `Check the receiving status for this line, then tap ${capitalise(action)} again only if it isn't recorded.`,
   }),
   shortfallBlocksDispatch: ({
     item,
@@ -127,12 +126,12 @@ export const floorErrors = {
   }): ThreePartCopy => ({
     what: "Dispatch is blocked",
     why: `${item} is short by ${short} ${unit}. A line can't be dispatched with a shortfall.`,
-    next: "Ask a supervisor to approve an alternate pallet.",
+    next: "Complete the remaining stops.",
   }),
   wrongLine: ({ scanned }: { scanned: string }): ThreePartCopy => ({
     what: "Wrong line scanned",
     why: `${scanned} is not a line on this pick list.`,
-    next: "Scan an item from this pick list.",
+    next: "Scan the pallet for this line.",
   }),
   unapprovedAlternate: ({ palletId }: { palletId: string }): ThreePartCopy => ({
     what: "Alternate pallet not approved",
@@ -142,7 +141,7 @@ export const floorErrors = {
   selfApproval: (): ThreePartCopy => ({
     what: "You can't approve your own request",
     why: "Approvals need a different supervisor.",
-    next: "Ask another supervisor to review it.",
+    next: "Ask another supervisor.",
   }),
   staleApproval: (): ThreePartCopy => ({
     what: "Request is no longer current",
@@ -154,7 +153,7 @@ export const floorErrors = {
 export const floorSuccess = {
   placementConfirmed: ({ palletId, position }: { palletId: string; position: string }): SuccessCopy => ({
     message: `Placement confirmed: pallet ${palletId} is in ${position}.`,
-    next: "Scan the next pallet.",
+    next: "Place the next pallet.",
   }),
   stopConfirmed: ({
     position,
@@ -170,11 +169,11 @@ export const floorSuccess = {
     palletId: string;
   }): SuccessCopy => ({
     message: `Stop ${position} of ${total} confirmed: ${count} ${unit} taken from pallet ${palletId}.`,
-    next: position === total ? "Review the pick list before dispatch." : "Go to the next stop.",
+    next: position === total ? "Go to dispatch." : "Go to the next stop.",
   }),
   dispatchConfirmed: ({ pickList }: { pickList: string }): SuccessCopy => ({
     message: `Dispatch confirmed for ${pickList}.`,
-    next: "Open the acknowledgement receipt.",
+    next: "Print the acknowledgement receipt.",
   }),
   dispatchConfirmedDocumentFailed: ({ pickList }: { pickList: string }): SuccessCopy => ({
     message: `Dispatch confirmed for ${pickList}. The acknowledgement receipt is not ready.`,
@@ -182,19 +181,19 @@ export const floorSuccess = {
   }),
   storeConfirmed: ({ palletId, position }: { palletId: string; position: string }): SuccessCopy => ({
     message: `Stored: pallet ${palletId} is in ${position} and available.`,
-    next: "Scan the next pallet.",
+    next: "Place the next pallet.",
   }),
   approvalRequested: (): SuccessCopy => ({
     message: "Request sent for approval. The line stays open until a supervisor decides.",
-    next: "Continue with the next stop.",
+    next: "Continue other stops.",
   }),
   approvalApproved: ({ palletId }: { palletId: string }): SuccessCopy => ({
     message: `Alternate pallet ${palletId} approved.`,
-    next: `Pick from pallet ${palletId}.`,
+    next: "Continue the pick.",
   }),
   approvalRejected: (): SuccessCopy => ({
     message: "Request rejected. The line stays open.",
-    next: "Ask the picker to use the original pallet.",
+    next: "Pick another stop or ask a supervisor.",
   }),
 };
 

@@ -2326,3 +2326,16 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Not done here (outside the "table and log only" scope), still open under G2:
   - `lib/shell/registry.ts` has no entry for `/receiving/[wrr_id]/receive` (Track A locked file).
   - `05/design.md` §3.3 surface-routing table does not yet list the new routes.
+
+## 2026-12-10 — Floor foundations: Product Owner decisions on shared receiving/picking patterns
+
+Recorded from the Product Owner's answers in conversation. Applies to the shared floor components in `components/floor/` (screen change plan §4) and closes the open items from the G2 entry above. Second sign-off: not separately recorded for these decisions.
+
+- **Route and registry (G2 closed):** pallet detail stays at `/inventory/pallets/[pallet_id]` (Planned). `lib/shell/registry.ts` now has `receiving-receive` (`/receiving/[wrr_id]/receive`, floor, `receiving.scan`) and the registry test fixture lists it. `05/design.md` §3.3 surface table lists the new routes. Scan-loop registration for pallet detail and sample-result routes is done when each route is built, not now.
+- **Status colours:** added floor-use tokens `status-success-strong` (#047857, 5.5:1) and `status-warning-strong` (#92400E, 7:1) to `tailwind.config.ts`; the global `success`/`warning` tokens are unchanged and are not used for floor icons, borders or fills. Status is always icon + text label.
+- **Radius:** inside `[data-surface="floor"]`, `rounded-2xl` is 16px (design plan §9); office and party overrides unchanged. `FloorPrimaryAction` is now `rounded-full` with a visible focus ring.
+- **Copy:** wording follows `screen-state-icon-matrix.md` for every next action. Over-quantity no longer shows the expected count (blind count). Offline copy no longer says "nothing was saved" and does not mention the server; queued scans use a distinct `queued` state with an offline icon. Final wording remains a Product Owner review item.
+- **Pessimistic UI:** `ScanFlowShell` results use `confirmed` and require `serverConfirmed: true`; the scan input is not cleared on submit and shows "Checking …" until a new result arrives.
+- **Approval card:** Approve and Reject are both 56px (queue cards have no single primary action).
+- **Legacy translucency removed:** `ScanDiscrepancyModal` (blur and translucent overlay), and the `surface="floor"` variants of `Alert` and `Card` are now solid. The only non-test consumer of the floor `Card`/`Alert` is the design-system page; check its floor mode visually.
+- Not changed: office `Alert`/`Card` styles, `lib/shell/scan-loop.ts`. Real 375/430px layout, contrast and focus checks still need the Playwright prototypes (gap G4).

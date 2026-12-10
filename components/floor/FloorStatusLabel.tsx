@@ -14,16 +14,16 @@ export interface FloorStatusLabelProps {
 }
 
 const toneBorder: Record<FloorStatusTone, string> = {
-  success: "border-text-secondary",
-  pending: "border-text-secondary",
+  success: "border-status-success-strong",
+  pending: "border-status-warning-strong",
   held: "border-error",
   neutral: "border-text-secondary",
   current: "border-primary",
 };
 
 const toneIconColor: Record<FloorStatusTone, string> = {
-  success: "text-text-primary",
-  pending: "text-text-primary",
+  success: "text-status-success-strong",
+  pending: "text-status-warning-strong",
   held: "text-error",
   neutral: "text-text-primary",
   current: "text-primary",

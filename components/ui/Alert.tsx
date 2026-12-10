@@ -2,6 +2,7 @@ import React from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  XCircle,
   CheckCircle2,
   Info,
   X,
@@ -35,6 +36,7 @@ const variantConfig: Record<
     officeText: string;
     officeTitle: string;
     iconColor: string;
+    floorIconColor: string;
   }
 > = {
   error: {
@@ -44,6 +46,7 @@ const variantConfig: Record<
     officeText: "text-red-700",
     officeTitle: "text-red-900",
     iconColor: "text-error",
+    floorIconColor: "text-error",
   },
   warning: {
     icon: AlertTriangle,
@@ -52,6 +55,7 @@ const variantConfig: Record<
     officeText: "text-amber-800",
     officeTitle: "text-amber-950",
     iconColor: "text-warning",
+    floorIconColor: "text-status-warning-strong",
   },
   success: {
     icon: CheckCircle2,
@@ -60,6 +64,7 @@ const variantConfig: Record<
     officeText: "text-emerald-800",
     officeTitle: "text-emerald-950",
     iconColor: "text-success",
+    floorIconColor: "text-status-success-strong",
   },
   info: {
     icon: Info,
@@ -68,6 +73,7 @@ const variantConfig: Record<
     officeText: "text-blue-800",
     officeTitle: "text-blue-950",
     iconColor: "text-primary",
+    floorIconColor: "text-primary",
   },
 };
 
@@ -84,29 +90,30 @@ export function Alert({
   children,
 }: AlertProps) {
   const config = variantConfig[variant];
-  const Icon = config.icon;
+  const Icon = surface === "floor" && variant === "error" ? XCircle : config.icon;
   const isFloor = surface === "floor";
 
   const surfaceStyles = isFloor
-    ? "bg-white/10 border border-white/20 text-white"
+    ? "bg-surface border-2 border-text-secondary text-text-primary"
     : `${config.officeBg} ${config.officeBorder} border ${config.officeText}`;
 
   return (
     <div
-      role="alert"
-      className={`relative flex items-start gap-3.5 p-4 rounded-xl shadow-2xs ${surfaceStyles} ${className}`}
+      role={isFloor && variant !== "error" ? "status" : "alert"}
+      data-surface={isFloor ? "floor" : undefined}
+      className={`relative flex items-start gap-3.5 p-4 ${isFloor ? "rounded-2xl" : "rounded-xl"} ${surfaceStyles} ${className}`}
     >
       <div className="shrink-0 mt-0.5">
         <Icon
-          className={`w-5 h-5 ${isFloor ? "text-white" : config.iconColor}`}
+          className={`w-5 h-5 ${isFloor ? config.floorIconColor : config.iconColor}`}
           aria-hidden="true"
         />
       </div>
 
       <div className="flex-1 min-w-0">
         <h4
-          className={`font-heading text-sm font-bold tracking-tight ${
-            isFloor ? "text-white" : config.officeTitle
+          className={`font-heading font-bold tracking-tight ${isFloor ? "text-body-md" : "text-sm"} ${
+            isFloor ? "text-text-primary" : config.officeTitle
           }`}
         >
           {title}
@@ -114,8 +121,8 @@ export function Alert({
 
         {(description || children) && (
           <div
-            className={`font-body text-xs mt-1 leading-relaxed ${
-              isFloor ? "text-white/80" : "text-inherit opacity-90"
+            className={`font-body ${isFloor ? "text-body-md" : "text-xs"} mt-1 leading-relaxed ${
+              isFloor ? "text-text-primary" : "text-inherit opacity-90"
             }`}
           >
             {description}
@@ -129,23 +136,23 @@ export function Alert({
             {actionHref ? (
               <a
                 href={actionHref}
-                className={`inline-flex items-center gap-1.5 font-label text-xs font-bold uppercase tracking-wider underline hover:opacity-80 transition-opacity ${
-                  isFloor ? "text-white" : config.officeTitle
+                className={`inline-flex items-center gap-1.5 font-label font-bold uppercase tracking-wider underline ${isFloor ? "min-h-14 text-body-md active:opacity-80 motion-reduce:active:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" : "text-xs hover:opacity-80 transition-opacity"} ${
+                  isFloor ? "text-text-primary" : config.officeTitle
                 }`}
               >
                 {actionLabel}
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight aria-hidden="true" className="w-3.5 h-3.5" />
               </a>
             ) : (
               <button
                 type="button"
                 onClick={onAction}
-                className={`inline-flex items-center gap-1.5 font-label text-xs font-bold uppercase tracking-wider underline hover:opacity-80 transition-opacity ${
-                  isFloor ? "text-white" : config.officeTitle
+                className={`inline-flex items-center gap-1.5 font-label font-bold uppercase tracking-wider underline ${isFloor ? "min-h-14 text-body-md active:opacity-80 motion-reduce:active:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" : "text-xs hover:opacity-80 transition-opacity"} ${
+                  isFloor ? "text-text-primary" : config.officeTitle
                 }`}
               >
                 {actionLabel}
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight aria-hidden="true" className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -158,7 +165,7 @@ export function Alert({
           onClick={onDismiss}
           className={`p-1 rounded-md transition-colors ${
             isFloor
-              ? "text-white/60 hover:text-white hover:bg-white/10"
+              ? "flex min-h-14 min-w-14 items-center justify-center text-text-primary active:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               : "text-text-secondary hover:text-text-primary hover:bg-black/5"
           }`}
           aria-label="Dismiss alert"
