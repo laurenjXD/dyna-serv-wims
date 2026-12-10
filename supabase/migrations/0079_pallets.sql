@@ -253,6 +253,16 @@ BEGIN
     END IF;
   END IF;
 
+  -- Separation of duties: one UPDATE is either a move (location_id) or a
+  -- release/consume/reduce (status, carton_count), never both, so a move
+  -- capability cannot be used to also release or reduce stock in the same write.
+  IF NEW.location_id IS DISTINCT FROM OLD.location_id
+     AND (NEW.status IS DISTINCT FROM OLD.status
+          OR NEW.carton_count IS DISTINCT FROM OLD.carton_count) THEN
+    RAISE EXCEPTION 'a pallet move cannot be combined with a release or carton_count change in one update'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
   IF NEW.location_id IS DISTINCT FROM OLD.location_id THEN
     IF api_role AND NOT (rbac_internal.has_permission('receiving', 'confirm', 'global')
                          OR rbac_internal.has_permission('transfer', 'execute', 'global')
@@ -419,8 +429,8 @@ END $$;
 -- location_zone on pallets is a snapshot taken when a pallet is placed, so the
 -- zone of a location may not change while an ACTIVE pallet is located there
 -- (the one-active-per-storage-position index in 0080 would otherwise apply the wrong rule). Allowed when the
--- location holds no pallet or only released/consumed ones. Deactivation is
--- deliberately not handled here. SECURITY DEFINER: a user editing locations
+-- location holds no pallet or only released/consumed ones. Deactivating a
+-- location is blocked the same way (move the pallets out first). SECURITY DEFINER: a user editing locations
 -- need not be able to read pallets. NOTE: pallets has FORCE RLS, so this guard
 -- only sees pallets when its owner bypasses RLS (postgres on Supabase; set
 -- below). With a plain non-BYPASSRLS owner it would fail OPEN - keep the owner
@@ -440,6 +450,14 @@ BEGIN
     RAISE EXCEPTION 'location zone cannot change while an active pallet is located there'
       USING ERRCODE = 'restrict_violation';
   END IF;
+  IF OLD.is_active AND NOT NEW.is_active
+     AND EXISTS (
+       SELECT 1 FROM public.pallets p
+       WHERE p.location_id = OLD.id AND p.status = 'active'
+     ) THEN
+    RAISE EXCEPTION 'location cannot be deactivated while an active pallet is located there; move the pallets out first'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -448,7 +466,7 @@ $$;
 DROP TRIGGER IF EXISTS locations_zone_change_guard ON public.locations;
 --> statement-breakpoint
 CREATE TRIGGER locations_zone_change_guard
-  BEFORE UPDATE OF zone ON public.locations
+  BEFORE UPDATE OF zone, is_active ON public.locations
   FOR EACH ROW EXECUTE FUNCTION public.locations_zone_change_guard();
 --> statement-breakpoint
 
@@ -467,4 +485,25 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres') THEN
     ALTER FUNCTION public.locations_zone_change_guard() OWNER TO postgres;
   END IF;
+END $$;
+--> statement-breakpoint
+
+-- Deploy-time assertion: the SECURITY DEFINER guards read pallets/locations
+-- under FORCE RLS, so their owner must be a superuser or BYPASSRLS role.
+-- Otherwise the zone/deactivation guard would silently fail open. Fail the
+-- migration instead.
+DO $$
+DECLARE
+  fn text;
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.pallets_placement_guard()', 'public.locations_zone_change_guard()'] LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_proc p
+      JOIN pg_roles r ON r.oid = p.proowner
+      WHERE p.oid = fn::regprocedure AND (r.rolsuper OR r.rolbypassrls)
+    ) THEN
+      RAISE EXCEPTION '% must be owned by a superuser or BYPASSRLS role (found a plain owner); the guard would fail open under FORCE RLS', fn;
+    END IF;
+  END LOOP;
 END $$;
