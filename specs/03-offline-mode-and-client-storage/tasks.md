@@ -178,5 +178,5 @@ Testing: Vitest for the status label text per `SyncStatus` value; Playwright smo
 - [ ] Run `design-system-auditor` against the sync status presentation at 375px and 430px.
 
 ### Sign-off — sync status amendment (2026-12-10)
-- [ ] Product Owner approval — Name/Role: ____________ Date: ____________
-- [ ] Second approver approval — Name/Role: ____________ Date: ____________
+- [x] Product Owner approval — Name/Role: User, 2026-12-10
+- [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)

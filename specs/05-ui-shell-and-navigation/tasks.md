@@ -198,5 +198,5 @@ Testing: Playwright at 375px and 430px for each listed surface; design-system-au
 - [ ] Order the work using `specs/00-steering/per-page-status-2026-12-10.md`.
 
 ### Sign-off — screen fixes amendment (2026-12-10)
-- [ ] Product Owner approval — Name/Role: ____________ Date: ____________
-- [ ] Second approver approval — Name/Role: ____________ Date: ____________
+- [x] Product Owner approval — Name/Role: User, 2026-12-10
+- [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)
