@@ -2279,3 +2279,10 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - New tasks are blocked until their phase starts under `00-steering/implementation-plan-receiving-and-carton-traceability.md`. Checkboxes stay unchecked until RED → GREEN → VERIFY evidence exists.
 - Sign-off: these sections inherit the approvals of their source amendments. Owning `tasks.md` items still need the usual verification before they are checked.
 - Open questions inside the amendments remain open and are listed in each source amendment.
+
+## 2026-12-10 — Product Owner approval of reconciled specs and day-one scope
+
+- Product Owner: User. Approved in conversation, 2026-12-10: all reconciled sections in `01`, `07`, `08`, `11`, `18`, `23`, and `25`, and the day-one scope in `00-steering/implementation-plan-receiving-and-carton-traceability.md` §7.
+- Second sign-off: **pending**, andjhelyn. Not recorded in this entry.
+- Scope deferred to after turnover: partial-pallet breakout and loose-carton moves, inspection sampling (whole-pallet holds only for day one), Location Map, `carton` scan mode, and the data backfill.
+- Code: none changed yet. Per `CLAUDE.md`, code needs the owning `tasks.md` to be Approved with both sign-offs before it starts.

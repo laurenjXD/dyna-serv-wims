@@ -1,6 +1,6 @@
 # Implementation Plan — Receiving, Pallets, Locations, Inspection, and Carton Traceability
 
-Status: **Draft plan. Not a spec.** It sequences work already approved in amendments. It does not change any approved requirement.
+Status: **Approved plan (Product Owner, 2026-12-10). Not a spec.** It sequences work already approved in amendments. It does not change any approved requirement.
 Date: 2026-12-10
 Source amendments (all approved 2026-12-10 unless noted):
 - `00-steering/receiving-lot-groups-and-location-customisation-amendment.md`
@@ -130,3 +130,15 @@ Per `CLAUDE.md`: `spec-writer` → `test-writer` (RED) → builder → verifier 
 ## 6. Definition of done
 
 A phase is done when: its tests pass, its real-Postgres checks pass (for database work), the relevant reviewer has signed off, the owning `tasks.md` items are checked with evidence, and `build-doctor` reports a clean build.
+
+## 7. Day-one scope for Saturday turnover (approved 2026-12-10, Product Owner in conversation)
+
+In scope:
+1. Receiving line loop: per line, lot groups, pallet scan, unwrap if needed, placement, one commit per line.
+2. Pallet labels and reprints.
+3. One pallet per position, enforced by the database, with putaway checks.
+4. Pick by position for whole pallets.
+
+Deferred until after turnover: partial-pallet breakout and loose-carton moves, inspection sampling (whole-pallet holds only for day one), the Location Map, `carton` scan mode, and the data backfill.
+
+Code status: no code has been changed for this plan yet. Code still requires the owning `tasks.md` to be Approved with both sign-offs (`CLAUDE.md`). The Product Owner sign-off is recorded; the second sign-off (andjhelyn) is pending.
