@@ -128,6 +128,8 @@ picked / dispatch_ready
     │
 ```
 
+**Pick-list status values (reconciled 2026-12-10).** `pick_lists.status` is `allocated | picked | dispatched | cancelled`, matching `01`'s `pick_list_status` enum and `10`'s pick-list status set. `cancelled` was added by `supabase/migrations/0076_material_expiry_policy.sql` for expiry recovery only: it is permitted only while an allocated or picked list holds a reserved lot now blocked by expiry, and it releases that list's commitment in the same transaction (`01` design, "Canonical approved additive expiry model"). It is not a manual cancellation feature; manual cancellation remains out of v1 per the "Option C" decision in `revision-log.md`. The diagram above shows the success path only.
+
 Ownership boundaries:
 
 - `08` owns pick-list generation/commit/physical execution state and domain commands.

@@ -48,6 +48,7 @@ export const pickListStatusEnum = pgEnum("pick_list_status", [
   "allocated",
   "picked",
   "dispatched",
+  "cancelled", // added by migration 0076 (expiry recovery only); see "Canonical approved additive expiry model" below
 ]);
 
 export const movementTypeEnum = pgEnum("movement_type", [
