@@ -29,6 +29,13 @@ Format follows the existing EARS convention used in the feature specs. IDs are `
 - **R-LG-7** THE SYSTEM SHALL keep the expected quantity per WRR line as the control total: committed lot groups for a line SHALL sum to the line's received quantity, and any difference SHALL be shown as a shortage or overage before commit.
 - **R-LG-8** Lot identity in inventory SHALL remain `lots.lot_id`. Lot number SHALL NOT be used as a unique key.
 
+### 2.1a Lot groups and pallets (`23`, pallet label amendment)
+
+- **R-LG-16** Each committed lot group SHALL map to one or more pallets, and each pallet SHALL carry exactly one lot number (`23` pallet label amendment, R-PL-3). A lot group split across several pallets keeps the same lot number on every pallet.
+- **R-LG-17** A pallet split after receiving SHALL create child pallets that keep the parent's item and lot number (`23` pallet label amendment, R-PL-4). Child pallets do not create a new lot group or a new `lots` row.
+- **R-LG-18** Pallets SHALL be combined only when item and lot number are identical (`23` pallet label amendment, R-PL-4a). Pallets with different lots SHALL NOT be combined.
+- **R-LG-19** A WRR line with several lot groups SHALL produce several pallets, one per lot group, and SHALL NOT produce a mixed pallet.
+
 ### 2.2 Supplier lot (`22`)
 
 - **R-LG-9** THE Organization Portal thin form SHALL keep the optional `supplier_lot_number`. It SHALL be displayed to staff as informational and SHALL NOT be copied to `lots.lot_number`.
