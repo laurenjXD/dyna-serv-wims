@@ -237,8 +237,8 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 
 > **Unblocked 2026-12-10:** both sign-offs recorded below. Each item still needs its own RED → GREEN → VERIFY evidence before it is checked off. Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
 
-- [ ] Phase 1 (R-LG-5, R-LG-8): migration `0077_receiving_lot_groups.sql` with RLS, backfill, and duplicate-group rejection. RED: duplicate group rejected; backfill keeps one group per legacy line.
-- [ ] Phase 2 (R-LG-2, R-LG-6, R-LG-7): group validation in `commit-validation.ts`.
+- [x] Phase 1 (R-LG-5, R-LG-8): migration `0077_receiving_lot_groups.sql` with RLS, backfill, and duplicate-group rejection. RED: duplicate group rejected; backfill keeps one group per legacy line. Evidence 2026-12-10: RED = suite failed because `0077_receiving_lot_groups.sql` did not exist; GREEN = `lib/db/__tests__/receiving-lot-groups.integration.test.ts` 6/6 pass on disposable PostgreSQL 16 (duplicate group rejected, check constraints, backfill 1 group per scanned legacy line with disposition→destination, `wrr_items.lot_number` nullable, RLS read/insert denial for no-access and party-scoped users and for committed lines).
+- [x] Phase 2 (R-LG-2, R-LG-6, R-LG-7): group validation in `commit-validation.ts`. Evidence 2026-12-10: RED = 14 tests failed (`validateLotGroups is not a function`); GREEN = `lib/receiving/__tests__/lot-group-validation.test.ts` 14/14 pass, `lib/receiving` 103/103. Shortage/overage are reported via `reconcileLotGroups` and do not block commit; Missing groups count as recorded shortage, not received.
 - [ ] Phase 3: commit one lot segment per committed group; Missing creates no inventory; line totals reconcile.
 - [ ] Phase 4 (R-LG-1): WRR create and edit save without a lot number; legacy lines still read.
 - [ ] Phase 8: receiving UI for multiple lot groups per line, with shortage/overage display (Playwright, simulated scanner).

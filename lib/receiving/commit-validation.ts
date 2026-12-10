@@ -143,3 +143,110 @@ export function validateLineCommit(
 
   return { ok: true };
 }
+
+// ---------------------------------------------------------------------------
+// Lot groups (amendment 2026-12-10, R-LG-2, R-LG-3, R-LG-6, R-LG-7)
+//
+// A lot group is a set of cartons on ONE WRR line that share exactly one lot
+// number and one destination. The expected quantity of the line is the
+// control total. Missing groups are the recorded OS&D shortage and create no
+// inventory, so received quantity = storage + inspection. A shortage or
+// overage is reported before commit but does not by itself block it.
+// ---------------------------------------------------------------------------
+
+export const LOT_NUMBER_MAX_LENGTH = 100;
+
+export const LOT_GROUP_DESTINATIONS = ["storage", "inspection", "missing"] as const;
+export type LotGroupDestination = (typeof LOT_GROUP_DESTINATIONS)[number];
+
+export type LotGroupInput = {
+  lotNumber: string;
+  cartonCount: number;
+  /** Base units, same unit as WrrLine.expectedQty. */
+  quantity: number;
+  destination: LotGroupDestination;
+};
+
+export type LotGroupReconciliation = {
+  expectedQty: number;
+  /** Storage + inspection. Missing is not received. */
+  receivedQty: number;
+  missingQty: number;
+  shortageQty: number;
+  overageQty: number;
+  balanced: boolean;
+};
+
+export type LotGroupValidationResult = (
+  | { ok: true }
+  | { ok: false; errors: string[] }
+) & { reconciliation: LotGroupReconciliation };
+
+export function reconcileLotGroups(
+  groups: readonly LotGroupInput[],
+  expectedQty: number,
+): LotGroupReconciliation {
+  let receivedQty = 0;
+  let missingQty = 0;
+  for (const group of groups) {
+    const qty = Number.isFinite(group.quantity) ? group.quantity : 0;
+    if (group.destination === "missing") missingQty += qty;
+    else receivedQty += qty;
+  }
+  const shortageQty = Math.max(0, expectedQty - receivedQty);
+  const overageQty = Math.max(0, receivedQty - expectedQty);
+  return {
+    expectedQty,
+    receivedQty,
+    missingQty,
+    shortageQty,
+    overageQty,
+    balanced: shortageQty === 0 && overageQty === 0,
+  };
+}
+
+export function validateLotGroups(
+  groups: readonly LotGroupInput[],
+  expectedQty: number,
+): LotGroupValidationResult {
+  const errors: string[] = [];
+  const reconciliation = reconcileLotGroups(groups, expectedQty);
+
+  if (groups.length === 0) {
+    errors.push("Add at least one lot group before committing this line");
+  }
+
+  const seen = new Set<string>();
+  groups.forEach((group, index) => {
+    const label = `Lot group ${index + 1}`;
+    const lotNumber = typeof group.lotNumber === "string" ? group.lotNumber.trim() : "";
+
+    if (lotNumber === "") {
+      errors.push(`${label}: lot number is required`);
+    } else if (lotNumber.length > LOT_NUMBER_MAX_LENGTH) {
+      errors.push(`${label}: lot number must be ${LOT_NUMBER_MAX_LENGTH} characters or fewer`);
+    }
+
+    if (!Number.isInteger(group.cartonCount) || group.cartonCount <= 0) {
+      errors.push(`${label}: carton count must be a whole number greater than zero`);
+    }
+    if (!Number.isInteger(group.quantity) || group.quantity <= 0) {
+      errors.push(`${label}: quantity must be a whole number greater than zero`);
+    }
+    if (!LOT_GROUP_DESTINATIONS.includes(group.destination)) {
+      errors.push(`${label}: destination must be storage, inspection, or missing`);
+    }
+
+    if (lotNumber !== "") {
+      const key = `${lotNumber}\u0000${group.destination}`;
+      if (seen.has(key)) {
+        errors.push(
+          `${label}: lot ${lotNumber} for ${group.destination} is entered twice on this line; combine the cartons into one group`,
+        );
+      }
+      seen.add(key);
+    }
+  });
+
+  return errors.length > 0 ? { ok: false, errors, reconciliation } : { ok: true, reconciliation };
+}
