@@ -59,7 +59,7 @@ export function PickListInteractiveChecklist({
           <button
             type="button"
             onClick={markAllChecked}
-            className="inline-flex items-center gap-1 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-1 font-label text-label-xs font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-none"
+            className="inline-flex items-center gap-1 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-1 font-label text-label-xs font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-hidden"
           >
             <CheckSquare size={14} />
             Check All Items
@@ -79,7 +79,7 @@ export function PickListInteractiveChecklist({
               key={item.id}
               className={`flex items-start gap-3.5 rounded-xl border p-4 transition-all ${
                 scanComplete
-                  ? "border-status-available bg-status-available/10 shadow-sm"
+                  ? "border-status-available bg-status-available/10 shadow-xs"
                   : isPhysicallyChecked
                   ? "border-brand-royal-blue/30 bg-brand-royal-blue/5"
                   : "border-outline-variant/30 bg-surface-white hover:bg-surface-light-grey/40"
@@ -90,15 +90,15 @@ export function PickListInteractiveChecklist({
                 <button
                   type="button"
                   onClick={() => toggleCheck(item.id)}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-transform active:scale-95 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
                   aria-label={`Mark ${item.itemCode} as picked`}
                 >
                   {scanComplete ? (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-available text-surface-white shadow-sm">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-available text-surface-white shadow-xs">
                       <CheckCircle2 size={22} className="stroke-[2.5]" />
                     </div>
                   ) : isPhysicallyChecked ? (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-royal-blue text-surface-white shadow-sm">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-royal-blue text-surface-white shadow-xs">
                       <CheckSquare size={22} className="stroke-[2.5]" />
                     </div>
                   ) : (

@@ -60,7 +60,7 @@ export function StopCard({
         isCurrent ? "border-2 border-primary" : "border border-border"
       }`}
     >
-      <p className="break-words font-heading text-headline-sm font-bold text-heading">
+      <p className="wrap-break-word font-heading text-headline-sm font-bold text-heading">
         {`Stop ${position} of ${totalStops}`}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -70,32 +70,32 @@ export function StopCard({
           className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-full border-2 border-text-secondary bg-surface px-3 py-1 font-label text-body-md font-bold text-text-primary"
         >
           <ProofIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 wrap-break-word">
             {proofLevel === "carton" ? floorLabels.proofCarton : floorLabels.proofCount}
           </span>
         </span>
       </div>
-      <p data-testid="stop-card-location" className="break-words font-mono text-mono-lg font-bold text-text-primary">
+      <p data-testid="stop-card-location" className="wrap-break-word font-mono text-mono-lg font-bold text-text-primary">
         {locationLabel}
       </p>
-      <p data-testid="stop-card-item" className="min-w-0 break-words text-body-md text-text-primary">
+      <p data-testid="stop-card-item" className="min-w-0 wrap-break-word text-body-md text-text-primary">
         {itemName}
       </p>
       <dl className="grid grid-cols-1 gap-2">
         <div className="flex min-w-0 flex-wrap gap-x-2">
           <dt className="text-body-md font-bold text-text-primary">{floorLabels.pallet}</dt>
-          <dd data-testid="stop-card-pallet" className="min-w-0 break-words font-mono text-mono-md text-text-primary">
+          <dd data-testid="stop-card-pallet" className="min-w-0 wrap-break-word font-mono text-mono-md text-text-primary">
             {palletId}
           </dd>
         </div>
         <div className="flex min-w-0 flex-wrap gap-x-2">
           <dt className="text-body-md font-bold text-text-primary">{floorLabels.lot}</dt>
-          <dd data-testid="stop-card-lot" className="min-w-0 break-words font-mono text-mono-md text-text-primary">
+          <dd data-testid="stop-card-lot" className="min-w-0 wrap-break-word font-mono text-mono-md text-text-primary">
             {lotNumber}
           </dd>
         </div>
       </dl>
-      <p data-testid="stop-card-take" className="break-words font-heading text-data-display font-bold text-heading">
+      <p data-testid="stop-card-take" className="wrap-break-word font-heading text-data-display font-bold text-heading">
         {`Take ${count}${unit ? ` ${unit}` : ""}`}
       </p>
     </article>

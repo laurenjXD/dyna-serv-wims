@@ -98,7 +98,7 @@ export function InviteUserModal({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             />
             {errors.email && (
               <p role="alert" className="font-body text-body-sm text-brand-red">
@@ -120,7 +120,7 @@ export function InviteUserModal({
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             />
             {errors.displayName && (
               <p role="alert" className="font-body text-body-sm text-brand-red">
@@ -141,7 +141,7 @@ export function InviteUserModal({
               data-testid="invite-role-select"
               value={role}
               onChange={(e) => setRole(e.target.value as InviteUserInput["role"])}
-              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               {SYSTEM_ROLE_OPTIONS.map((option) => (
                 <option key={option.key} value={option.key}>
@@ -166,7 +166,7 @@ export function InviteUserModal({
                 data-testid="invite-party-select"
                 value={partyId}
                 onChange={(e) => setPartyId(e.target.value)}
-                className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+                className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
               >
                 <option value="">Select an organization…</option>
                 {parties.map((party) => (

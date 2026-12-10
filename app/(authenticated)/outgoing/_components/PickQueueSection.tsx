@@ -63,7 +63,7 @@ export function PickQueueSection({
 
       <div className="mt-4 space-y-3">
         {rows.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-surface-white px-6 py-12 text-center shadow-xs">
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-surface-white px-6 py-12 text-center">
             <Icon className="mx-auto text-slate-400" size={32} aria-hidden="true" />
             <p className="mt-3 font-heading text-sm font-bold text-text-primary">{emptyMessage}</p>
           </div>
@@ -71,7 +71,7 @@ export function PickQueueSection({
           rows.map((row) => (
             <article
               key={row.id}
-              className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs transition-all duration-150 hover:border-slate-300 hover:shadow-sm"
+              className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 transition-all duration-150 hover:border-slate-300 hover:shadow-xs"
             >
               <div className="grid items-center gap-4 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
                 <div
@@ -119,14 +119,14 @@ export function PickQueueSection({
                     {!isDispatch && (
                       <Link
                         href="/inventory?tab=pick-lists"
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-white px-3 font-label text-xs font-bold text-on-surface shadow-2xs hover:border-brand-navy hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-white px-3 font-label text-xs font-bold text-on-surface hover:border-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
                       >
                         Create replacement draft
                       </Link>
                     )}
                     <Link
                       href={isDispatch ? `/pick-lists/${row.id}/dispatch` : `/pick-lists/${row.id}/pick`}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-2xs transition-all hover:bg-brand-navy/90 active:scale-98"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white transition-all hover:bg-brand-navy/90 active:scale-98"
                     >
                       <span>{isDispatch ? "Dispatch" : "Review & Approve"}</span>
                       <ArrowRight size={14} aria-hidden="true" />

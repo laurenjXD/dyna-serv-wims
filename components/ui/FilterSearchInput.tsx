@@ -25,13 +25,13 @@ export function FilterSearchInput({ onClear, endAdornment, className = "", value
         {...props}
         type="search"
         value={value}
-        className={`h-12 w-full rounded-xl border border-border bg-surface px-10 ${endAdornment ? "pr-20" : "pr-10"} font-body text-base text-text-primary shadow-none outline-none transition-colors placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/20 ${className}`}
+        className={`h-12 w-full rounded-xl border border-border bg-surface px-10 ${endAdornment ? "pr-20" : "pr-10"} font-body text-base text-text-primary shadow-none outline-hidden transition-colors placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/20 ${className}`}
       />
       {hasValue && onClear && (
         <button
           type="button"
           onClick={onClear}
-          className={`absolute ${endAdornment ? "right-11" : "right-3"} top-1/2 -translate-y-1/2 rounded-full p-1 text-text-secondary transition-colors hover:bg-background hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+          className={`absolute ${endAdornment ? "right-11" : "right-3"} top-1/2 -translate-y-1/2 rounded-full p-1 text-text-secondary transition-colors hover:bg-background hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary`}
           aria-label="Clear search"
         >
           <X size={16} aria-hidden="true" />

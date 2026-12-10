@@ -256,7 +256,7 @@ export default async function DispatchConfirmationPage({
     <div className="flex min-h-screen flex-col bg-surface-white">
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-10 border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-sm">
+      <div className="sticky top-0 z-10 border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-xs">
         <div className="mx-auto w-full max-w-5xl">
           <PageBreadcrumb
             backHref="/outgoing"
@@ -459,7 +459,7 @@ export default async function DispatchConfirmationPage({
                 type="text"
                 name="vehicleRef"
                 autoComplete="off"
-                className="h-14 w-full rounded-xl border border-outline-variant/30 bg-surface-white px-4 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="h-14 w-full rounded-xl border border-outline-variant/30 bg-surface-white px-4 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 placeholder="e.g. TRK-221 / John Smith"
               />
             </div>
@@ -475,7 +475,7 @@ export default async function DispatchConfirmationPage({
                 id="dispatch-notes"
                 name="notes"
                 rows={2}
-                className="w-full resize-none rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="w-full resize-none rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 placeholder="Any handoff notes…"
               />
             </div>
@@ -520,7 +520,7 @@ export default async function DispatchConfirmationPage({
                 <OnlineOnlySubmitButton
                   type="submit"
                   disabled={!scanReady || !allLinesVerified || expiryBlocked}
-                  className="flex h-16 w-full items-center justify-center gap-2 rounded-xl bg-primary font-label text-body-md uppercase tracking-wide text-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
+                  className="flex h-16 w-full items-center justify-center gap-2 rounded-xl bg-primary font-label text-body-md uppercase tracking-wide text-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
                 >
                   <Truck size={24} strokeWidth={2} aria-hidden="true" />
                   {allLinesVerified
@@ -549,7 +549,7 @@ export default async function DispatchConfirmationPage({
           <div className="mx-auto w-full max-w-5xl">
             <Link
               href="/outgoing"
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy font-label text-body-md font-bold text-surface-white transition-colors hover:bg-brand-navy/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy font-label text-body-md font-bold text-surface-white transition-colors hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
             >
               <ArrowLeft size={20} aria-hidden="true" />
               Return to Outgoing

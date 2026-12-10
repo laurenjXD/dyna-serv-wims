@@ -72,7 +72,7 @@ export function DashboardHeader({
                 onClick={() => onDateHorizonChange(preset)}
                 className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 transition-all sm:px-3 ${
                   dateHorizon === preset
-                    ? "bg-brand-navy text-white shadow-sm font-extrabold"
+                    ? "bg-brand-navy text-white shadow-xs font-extrabold"
                     : "text-text-grey hover:text-on-surface hover:bg-surface/60"
                 }`}
               >
@@ -86,7 +86,7 @@ export function DashboardHeader({
             type="button"
             onClick={handleManualSync}
             disabled={isSyncing}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label-xs font-bold text-text-grey hover:text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-none"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label-xs font-bold text-text-grey hover:text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-hidden"
             title="Refresh dashboard data"
           >
             <RefreshCw size={13} className={isSyncing ? "animate-spin text-brand-navy" : ""} />
@@ -98,7 +98,7 @@ export function DashboardHeader({
             type="button"
             onClick={handleReportClick}
             disabled={isGeneratingPdf}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 active:scale-98 focus:outline-none transition-all cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 active:scale-98 focus:outline-hidden transition-all cursor-pointer"
           >
             {isGeneratingPdf ? (
               <>

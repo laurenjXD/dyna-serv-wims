@@ -104,7 +104,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-sm space-y-4">
+    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs space-y-4">
       {/* ── Top Header & Global Toolbar ────────────────────────────────────── */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-slate-100 pb-4">
         <div>
@@ -131,7 +131,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
               onClick={() => setMetricView("pickActivity")}
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition-all ${
                 metricView === "pickActivity"
-                  ? "bg-white text-brand-navy font-bold shadow-2xs"
+                  ? "bg-white text-brand-navy font-bold"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -144,7 +144,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
               onClick={() => setMetricView("inventoryAging")}
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition-all ${
                 metricView === "inventoryAging"
-                  ? "bg-white text-brand-navy font-bold shadow-2xs"
+                  ? "bg-white text-brand-navy font-bold"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -157,7 +157,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
               onClick={() => setMetricView("varianceRate")}
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition-all ${
                 metricView === "varianceRate"
-                  ? "bg-white text-brand-navy font-bold shadow-2xs"
+                  ? "bg-white text-brand-navy font-bold"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -167,11 +167,11 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
           </div>
 
           {/* Month navigator — arrows roll over December/January and update the URL-backed data. */}
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white font-mono text-xs font-bold text-slate-800 shadow-2xs">
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white font-mono text-xs font-bold text-slate-800">
             <button
               type="button"
               onClick={() => selectMonth(shiftMonth(activeMonth, -1))}
-              className="flex h-9 w-9 items-center justify-center rounded-l-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-navy"
+              className="flex h-9 w-9 items-center justify-center rounded-l-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-brand-navy"
               aria-label={`Show ${formatMonth(shiftMonth(activeMonth, -1))} heatmap`}
               title={`Previous month: ${formatMonth(shiftMonth(activeMonth, -1))}`}
             >
@@ -185,7 +185,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
               type="button"
               onClick={() => selectMonth(nextMonth)}
               disabled={!canAdvanceMonth}
-              className="flex h-9 w-9 items-center justify-center rounded-r-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+              className="flex h-9 w-9 items-center justify-center rounded-r-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
               aria-label={canAdvanceMonth ? `Show ${formatMonth(nextMonth)} heatmap` : "Latest available heatmap month"}
               title={canAdvanceMonth ? `Next month: ${formatMonth(nextMonth)}` : "Latest available month"}
             >
@@ -237,7 +237,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
                           type="button"
                           onClick={() => setSelectedAuditRecord(cell.auditRecord)}
                           title={`${cell.binRow} · Day ${cell.day}: ${cell.pickActivityCount} picks, ${cell.inventoryAgingDays}d aging, ${cell.varianceRatePct}% var`}
-                          className={`flex-1 h-8 min-w-[24px] rounded-md font-mono text-[10px] font-bold flex items-center justify-center transition-transform hover:scale-110 active:scale-95 shadow-2xs cursor-pointer ${colorClass}`}
+                          className={`flex-1 h-8 min-w-gutter rounded-md font-mono text-[10px] font-bold flex items-center justify-center transition-transform hover:scale-110 active:scale-95 cursor-pointer ${colorClass}`}
                         >
                           <span className="truncate">{displayVal}</span>
                         </button>
@@ -262,7 +262,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
               onClick={() => setMobileSelectedBin(bin)}
               className={`rounded-xl px-3 py-1.5 font-mono text-xs font-bold shrink-0 transition-all ${
                 mobileSelectedBin === bin
-                  ? "bg-brand-navy text-white shadow-2xs"
+                  ? "bg-brand-navy text-white"
                   : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
             >
@@ -291,7 +291,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
                   key={cell.day}
                   type="button"
                   onClick={() => setSelectedAuditRecord(cell.auditRecord)}
-                  className={`flex flex-col items-center justify-between p-1.5 min-h-[48px] rounded-xl font-mono shadow-2xs active:scale-95 transition-transform ${colorClass}`}
+                  className={`flex flex-col items-center justify-between p-1.5 min-h-[48px] rounded-xl font-mono active:scale-95 transition-transform ${colorClass}`}
                 >
                   <span className="text-[10px] opacity-75 font-semibold">
                     {cell.auditRecord.dayNumber}

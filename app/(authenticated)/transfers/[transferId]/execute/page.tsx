@@ -6,7 +6,7 @@
 //   specs/00-steering/ui-ux-design-plan.md §3 (floor surface rules — mobile-first
 //     base styles, NO glassmorphism, active: press not hover:, one primary action,
 //     primary action in bottom third full-width, 64px minimum touch targets),
-//     §6 (solid bg-surface-white — no backdrop-blur on floor), §1.5 (AAA contrast
+//     §6 (solid bg-surface-white — no backdrop-blur-sm on floor), §1.5 (AAA contrast
 //     for time-critical text), §2 (no text below 16px on floor),
 //     §8 (no backdrop-blur, animation constraints), §9 (card-based list not table)
 //
@@ -181,7 +181,7 @@ export default async function ExecuteTransferPage({
             // on white (#FFFFFF) → >15:1, meets AAA (7:1 floor requirement per
             // ui-ux-design-plan.md §1.5). Left border + icon carry the semantic
             // color signal per §1.3 floor color-blind rule.
-            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-sm"
+            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-xs"
           >
             {/* Icon paired with color per §1.3 floor color-blind rule */}
             <p className="font-heading font-semibold text-headline-md text-on-surface flex items-center gap-2">
@@ -201,7 +201,7 @@ export default async function ExecuteTransferPage({
             // on white (#FFFFFF) → >15:1, meets AAA (7:1 floor requirement per
             // ui-ux-design-plan.md §1.5). The left border + icon carry the
             // color-semantic signal per §1.3 floor color-blind rule.
-            className="mt-4 rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-4 shadow-sm"
+            className="mt-4 rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-4 shadow-xs"
           >
             {/* Icon paired with color per §1.3 floor color-blind rule */}
             <p className="font-heading font-semibold text-headline-md text-on-surface flex items-center gap-2">
@@ -300,13 +300,13 @@ export default async function ExecuteTransferPage({
               step="0.0001"
               placeholder="Enter transferred quantity…"
               // h-14 = 56px — floor secondary input, min floor default per §3
-              className="h-14 w-full rounded border-2 border-surface-white bg-surface-white px-4 font-mono text-mono-lg text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-4 focus:ring-brand-navy"
+              className="h-14 w-full rounded border-2 border-surface-white bg-surface-white px-4 font-mono text-mono-lg text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
             />
             {/* Mark Transferred — 64px (h-16) full-width primary action per §3 */}
             <button
               type="submit"
               // active: press feedback, no hover: (floor screen per §3 §10)
-              className="flex h-16 w-full items-center justify-center rounded bg-primary font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-none focus:ring-4 focus:ring-brand-navy"
+              className="flex h-16 w-full items-center justify-center rounded bg-primary font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
             >
               Mark Transferred
             </button>
@@ -319,7 +319,7 @@ export default async function ExecuteTransferPage({
         <div className="sticky bottom-0 bg-brand-navy px-4 pb-6 pt-4 shadow-elevation-2">
           <Link
             href={`/transfers/${transferId}`}
-            className="flex h-16 w-full items-center justify-center rounded bg-brand-navy border-2 border-surface-white font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-none focus:ring-4 focus:ring-brand-navy"
+            className="flex h-16 w-full items-center justify-center rounded bg-brand-navy border-2 border-surface-white font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
           >
             Return to Transfer
           </Link>

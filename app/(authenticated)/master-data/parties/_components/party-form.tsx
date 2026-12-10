@@ -118,7 +118,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
       state.fieldErrors?.[name]
         ? "border-brand-red"
         : "border-outline-variant/30"
-    } bg-surface-white px-3.5 font-body text-sm leading-5 text-on-surface placeholder:text-status-neutral focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/20`;
+    } bg-surface-white px-3.5 font-body text-sm leading-5 text-on-surface placeholder:text-status-neutral focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -498,14 +498,14 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <Link
           href={cancelHref}
-          className="flex h-10 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+          className="flex h-10 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-10 items-center justify-center rounded-xl bg-primary px-5 font-body text-sm font-semibold text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className="flex h-10 items-center justify-center rounded-xl bg-primary px-5 font-body text-sm font-semibold text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
         >
           {isPending
             ? "Saving…"

@@ -91,7 +91,7 @@ export function LocationCombobox({
             setQuery(selected?.label ?? "");
           }, 200);
         }}
-        className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-none focus:ring-4 focus:ring-brand-navy"
+        className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
         aria-controls={`${id}-suggestions`}
         aria-autocomplete="list"
       />
@@ -111,7 +111,7 @@ export function LocationCombobox({
                   disabled={option.disabled}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose(option)}
-                  className={`w-full px-3 py-3 text-left focus:outline-none ${option.id === selectedValue ? "bg-[#EEF3FF] font-bold" : ""} ${option.disabled ? "cursor-not-allowed bg-surface-light-grey text-text-grey opacity-60" : "hover:bg-surface-light-grey focus:bg-surface-light-grey"}`}
+                  className={`w-full px-3 py-3 text-left focus:outline-hidden ${option.id === selectedValue ? "bg-[#EEF3FF] font-bold" : ""} ${option.disabled ? "cursor-not-allowed bg-surface-light-grey text-text-grey opacity-60" : "hover:bg-surface-light-grey focus:bg-surface-light-grey"}`}
                 >
                   <span className="block font-mono text-body-md text-on-surface">{option.label}</span>
                   {option.detail && <span className="block font-body text-body-sm text-text-grey">{option.detail}</span>}

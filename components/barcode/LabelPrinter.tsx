@@ -174,7 +174,7 @@ export function LabelPrinter({
       <button
         type="button"
         onClick={scheduleThermalPrint}
-        className="thermal-screen-only mt-2 h-12 w-full bg-primary text-surface-white font-label text-body-md font-bold rounded-lg shadow-sm active:scale-[0.97] transition-all focus:outline-none focus:ring-2 focus:ring-brand-navy"
+        className="thermal-screen-only mt-2 h-12 w-full bg-primary text-surface-white font-label text-body-md font-bold rounded-lg shadow-xs active:scale-[0.97] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
       >
         Print 2&quot; × 2&quot; Label
       </button>

@@ -155,7 +155,7 @@ export function WrrLedgerFilterableTable({ rows }: { rows: WrrDocumentRow[] }) {
         return (
           <Link
             href={`/receiving/${row.id}`}
-            className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-3 py-1.5 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-colors shadow-sm"
+            className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-3 py-1.5 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-colors shadow-xs"
           >
             View WRR <ArrowRight size={12} />
           </Link>

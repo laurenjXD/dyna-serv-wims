@@ -130,7 +130,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
               href={href}
               role="tab"
               aria-selected={isActive}
-              className={`flex h-11 items-center border-b-2 px-4 font-label text-label uppercase tracking-[0.05em] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${
+              className={`flex h-11 items-center border-b-2 px-4 font-label text-label uppercase tracking-wider focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
                 isActive
                   ? "border-on-surface text-on-surface"
                   : "border-transparent text-text-grey hover:text-on-surface"
@@ -335,7 +335,7 @@ function LocationViewSwitcher({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="inline-flex rounded-xl border border-outline-variant bg-surface-white p-1 shadow-sm" aria-label="Location view">
+      <div className="inline-flex rounded-xl border border-outline-variant bg-surface-white p-1 shadow-xs" aria-label="Location view">
         <Link href={href("table")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "table" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "table" ? "page" : undefined}>
           Table View
         </Link>

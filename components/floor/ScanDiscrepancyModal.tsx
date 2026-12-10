@@ -195,7 +195,7 @@ export function ScanDiscrepancyModal({
             <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-error" />
             <div className="min-w-0">
               <p className="font-label text-body-md font-bold text-text-primary">What happened</p>
-              <h3 id="discrepancy-modal-title" className="break-words font-heading text-headline-sm font-bold text-text-primary">
+              <h3 id="discrepancy-modal-title" className="wrap-break-word font-heading text-headline-sm font-bold text-text-primary">
                 {details.title}
               </h3>
                           </div>
@@ -204,7 +204,7 @@ export function ScanDiscrepancyModal({
             type="button"
             onClick={dismiss}
             aria-label="Close modal"
-            className="flex min-h-14 min-w-14 shrink-0 items-center justify-center rounded-full text-text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="flex min-h-14 min-w-14 shrink-0 items-center justify-center rounded-full text-text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <X aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -246,7 +246,7 @@ export function ScanDiscrepancyModal({
           {details.canEnroll && (
             <Link
               href="/inventory"
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full border-2 border-primary bg-surface px-4 font-label text-body-md font-bold text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full border-2 border-primary bg-surface px-4 font-label text-body-md font-bold text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               <PlusCircle aria-hidden="true" className="h-5 w-5" />
               Enroll Item
@@ -255,7 +255,7 @@ export function ScanDiscrepancyModal({
 
           <Link
             href="/inventory?tab=stock-view"
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full border-2 border-primary bg-surface px-4 font-label text-body-md font-bold text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full border-2 border-primary bg-surface px-4 font-label text-body-md font-bold text-primary active:bg-background transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <Search aria-hidden="true" className="h-5 w-5" />
             Lookup Stock
@@ -265,7 +265,7 @@ export function ScanDiscrepancyModal({
             ref={primaryRef}
             type="button"
             onClick={dismiss}
-            className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white active:bg-primary-hover transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white active:bg-primary-hover transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <ScanLine aria-hidden="true" className="h-5 w-5" />
             Back to scanning

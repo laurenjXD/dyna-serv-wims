@@ -113,7 +113,7 @@ function AppendixSection({
 }) {
   return (
     <div id={id} className={`mt-6 ${pageBreakBefore ? "print-page-break" : "print-avoid-break"}`}>
-      <h3 className="font-mono text-[9px] leading-3 font-bold text-slate-600 uppercase tracking-[0.1em] mb-2 print:text-black print:mb-1">
+      <h3 className="font-mono text-[9px] leading-3 font-bold text-slate-600 uppercase tracking-widest mb-2 print:text-black print:mb-1">
         {title}
       </h3>
       <div className="border border-slate-300 overflow-x-auto print:overflow-visible print:border-slate-400">
@@ -298,7 +298,7 @@ export function SoaDetailClient({
             <h1 className="text-base leading-5 font-bold text-slate-900">
               Statement of Account &mdash; {soaData.soaNumber}
             </h1>
-            <div className="flex items-center gap-2 bg-surface-white px-2.5 py-1 rounded-full border border-slate-200 shadow-2xs">
+            <div className="flex items-center gap-2 bg-surface-white px-2.5 py-1 rounded-full border border-slate-200">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Status:</span>
               <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold uppercase text-slate-700">
                 {status}
@@ -312,7 +312,7 @@ export function SoaDetailClient({
         <div className="flex items-center gap-3">
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
           >
             <Printer size={14} /> Print SOA
           </button>
@@ -328,7 +328,7 @@ export function SoaDetailClient({
       {/* ════════════════════════════════════════════════════════════════════
           PRINTABLE DOCUMENT
       ═══════════════════════════════════════════════════════════════════ */}
-      <div data-print-document className="bg-white border border-slate-300 p-10 print:p-0 print:border-none shadow-sm print-avoid-break">
+      <div data-print-document className="bg-white border border-slate-300 p-10 print:p-0 print:border-none shadow-xs print-avoid-break">
 
         {/* Master Document Uniform Header */}
         <MasterDocumentHeader
@@ -444,7 +444,7 @@ export function SoaDetailClient({
       <div className="no-print mt-6">
         <button
           onClick={() => setShowAppendix((v) => !v)}
-          className="inline-flex items-center gap-2 rounded border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
+          className="inline-flex items-center gap-2 rounded border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
         >
           <FileText size={14} />
           {showAppendix ? "Hide Detailed Appendix" : "View Detailed Appendix"}

@@ -127,7 +127,7 @@ export function PhoneInputField({
 
   return (
     <div
-      className={`relative flex items-center rounded-xl border border-slate-200 bg-white transition-all shadow-2xs focus-within:border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/10 ${
+      className={`relative flex items-center rounded-xl border border-slate-200 bg-white transition-all focus-within:border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/10 ${
         disabled ? "bg-slate-50 opacity-70 cursor-not-allowed" : ""
       } ${className}`}
     >
@@ -173,7 +173,7 @@ export function PhoneInputField({
           readOnly={readOnly}
           aria-label={ariaLabel || "Contact phone number"}
           data-testid={testId || "contact-phone-input"}
-          className={`h-10 w-full bg-transparent px-3 font-body text-sm text-slate-900 placeholder:text-slate-400 outline-none disabled:cursor-not-allowed ${inputClassName}`}
+          className={`h-10 w-full bg-transparent px-3 font-body text-sm text-slate-900 placeholder:text-slate-400 outline-hidden disabled:cursor-not-allowed ${inputClassName}`}
         />
       </div>
     </div>

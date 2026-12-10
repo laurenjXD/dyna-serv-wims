@@ -25,7 +25,7 @@ export function DocumentsHeader({ totalCount, activeTabLabel }: DocumentsHeaderP
       </div>
 
       <div className="flex items-center self-start sm:self-auto shrink-0">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant/30 bg-surface-white px-3 py-1 font-label text-xs font-semibold text-on-surface shadow-2xs">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant/30 bg-surface-white px-3 py-1 font-label text-xs font-semibold text-on-surface">
           <span className="h-2 w-2 rounded-full bg-status-available animate-pulse" />
           <span className="font-mono font-bold">{totalCount.toLocaleString()}</span> {activeTabLabel} records
         </span>

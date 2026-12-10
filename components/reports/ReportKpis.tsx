@@ -38,7 +38,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
       {/* ─────────────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-2.5 lg:hidden">
         {/* Card 1: Unbilled VMI Storage */}
-        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-3.5 shadow-sm backdrop-blur-md">
+        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-3.5 shadow-xs backdrop-blur-md">
           <div className="flex items-center justify-between">
             <span className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">
               Accrued Storage
@@ -54,7 +54,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
         </div>
 
         {/* Card 2: Trading Realized Margin */}
-        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-3.5 shadow-sm backdrop-blur-md">
+        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-3.5 shadow-xs backdrop-blur-md">
           <div className="flex items-center justify-between">
             <span className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">
               Realized Margin
@@ -70,7 +70,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
         </div>
 
         {/* Card 3: Total Consignor Occupancy */}
-        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-3.5 shadow-sm backdrop-blur-md">
+        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-3.5 shadow-xs backdrop-blur-md">
           <div className="flex items-center justify-between">
             <span className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">
               Consignor Space
@@ -86,7 +86,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
         </div>
 
         {/* Card 4: Reports Archive */}
-        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-3.5 shadow-sm backdrop-blur-md">
+        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-3.5 shadow-xs backdrop-blur-md">
           <div className="flex items-center justify-between">
             <span className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">
               Active Lots
@@ -107,7 +107,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
       {/* ─────────────────────────────────────────────────────────────────── */}
       <div className="hidden lg:grid grid-cols-4 gap-4">
         {/* ── CARD 1: Total Inventory Valuation Report Summary ──────────────── */}
-        <div className="relative min-h-[190px] min-w-0 overflow-hidden rounded-2xl border border-black/5 bg-white/80 p-4 shadow-sm backdrop-blur-md transition-all hover:shadow-md dark:border-white/10 dark:bg-zinc-900/80 flex flex-col justify-between">
+        <div className="relative min-h-[190px] min-w-0 overflow-hidden rounded-2xl border border-black/5 bg-white/80 p-4 shadow-xs backdrop-blur-md transition-all hover:shadow-md dark:border-white/10 dark:bg-zinc-900/80 flex flex-col justify-between">
           <div>
             <div className="flex min-w-0 items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
@@ -115,7 +115,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
                   Total Inventory Valuation
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
-                  <h2 className="min-w-0 break-words font-mono text-2xl font-black text-brand-navy tracking-tight sm:text-3xl">
+                  <h2 className="min-w-0 wrap-break-word font-mono text-2xl font-black text-brand-navy tracking-tight sm:text-3xl">
                     ${valuation.toLocaleString()}
                   </h2>
                 </div>
@@ -129,7 +129,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
         </div>
 
         {/* ── CARD 2: Floor Execution & Queue Summary ───────────────────────── */}
-        <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-black/5 bg-white/80 p-4 shadow-sm backdrop-blur-md transition-all hover:shadow-md dark:border-white/10 dark:bg-zinc-900/80 flex flex-col justify-between">
+        <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-black/5 bg-white/80 p-4 shadow-xs backdrop-blur-md transition-all hover:shadow-md dark:border-white/10 dark:bg-zinc-900/80 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">
@@ -149,7 +149,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
                   <PackageCheck size={15} className="text-blue-600 group-hover:scale-110 transition-transform shrink-0" />
                   <span>Pending Inbound WRRs</span>
                 </div>
-                <span className="font-mono font-bold text-brand-navy bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs">
+                <span className="font-mono font-bold text-brand-navy bg-white px-2 py-0.5 rounded-md border border-slate-200">
                   Active Queues
                 </span>
               </Link>
@@ -162,7 +162,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
                   <ClipboardList size={15} className="text-indigo-600 group-hover:scale-110 transition-transform shrink-0" />
                   <span>Active Pick Run Sheets</span>
                 </div>
-                <span className="font-mono font-bold text-indigo-900 bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs">
+                <span className="font-mono font-bold text-indigo-900 bg-white px-2 py-0.5 rounded-md border border-slate-200">
                   Dispatched
                 </span>
               </Link>
@@ -171,7 +171,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
         </div>
 
         {/* ── CARD 3: Inventory Reorder & Risk Summary ──────────────────────── */}
-        <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-black/5 bg-white/80 p-4 shadow-sm backdrop-blur-md transition-all hover:shadow-md dark:border-white/10 dark:bg-zinc-900/80 flex flex-col justify-between">
+        <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-black/5 bg-white/80 p-4 shadow-xs backdrop-blur-md transition-all hover:shadow-md dark:border-white/10 dark:bg-zinc-900/80 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">
@@ -192,7 +192,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
                   <AlertTriangle size={14} className="text-amber-600 shrink-0" />
                   <span>Stock Below Safety Level</span>
                 </div>
-                <span className="font-mono font-bold text-amber-900 bg-white px-2 py-0.5 rounded-md border border-amber-200 shadow-2xs">
+                <span className="font-mono font-bold text-amber-900 bg-white px-2 py-0.5 rounded-md border border-amber-200">
                   Safety Margin
                 </span>
               </Link>
@@ -202,7 +202,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
                   <Lock size={14} className="text-rose-600 shrink-0" />
                   <span>Quarantined / Held Lots</span>
                 </div>
-                <span className="font-mono font-bold text-rose-900 bg-white px-2 py-0.5 rounded-md border border-rose-200 shadow-2xs">
+                <span className="font-mono font-bold text-rose-900 bg-white px-2 py-0.5 rounded-md border border-rose-200">
                   QC Gate
                 </span>
               </div>
@@ -211,7 +211,7 @@ export function ReportKpis({ kpis }: ReportKpisProps) {
         </div>
 
         {/* ── CARD 4: Settlement & Billing Summary ──────────────────────────── */}
-        <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-black/5 bg-white/80 p-4 shadow-sm backdrop-blur-md transition-all hover:shadow-md dark:border-white/10 dark:bg-zinc-900/80 flex flex-col justify-between">
+        <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-black/5 bg-white/80 p-4 shadow-xs backdrop-blur-md transition-all hover:shadow-md dark:border-white/10 dark:bg-zinc-900/80 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">

@@ -228,7 +228,7 @@ export function ItemSearchCombobox({
               href={`/master-data/items/new${inputValue.trim() ? `?code=${encodeURIComponent(inputValue.trim())}` : ""}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex min-w-0 items-center justify-between gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-2 font-label text-label-xs font-bold text-brand-navy shadow-sm transition-colors hover:bg-brand-navy hover:text-surface-white"
+              className="group flex min-w-0 items-center justify-between gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-2 font-label text-label-xs font-bold text-brand-navy shadow-xs transition-colors hover:bg-brand-navy hover:text-surface-white"
             >
               <div className="flex min-w-0 items-center gap-1.5">
                 <PlusCircle className="h-4 w-4 text-brand-royal-blue group-hover:text-surface-white" />

@@ -52,7 +52,7 @@ function NavCard({ href, icon, label, description, locked }: NavCardProps) {
       <div className="flex h-44 flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-6 opacity-60 shadow-elevation-1">
         <div className="text-text-grey">{icon}</div>
         <div>
-          <p className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+          <p className="font-label text-label uppercase tracking-wider text-text-grey">
             {label}
           </p>
           <p className="mt-1 font-body text-body-sm text-text-grey">
@@ -66,11 +66,11 @@ function NavCard({ href, icon, label, description, locked }: NavCardProps) {
   return (
     <Link
       href={href}
-      className="flex h-44 flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-1 motion-safe:transition-shadow motion-safe:duration-150 hover:shadow-elevation-2 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+      className="flex h-44 flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-1 motion-safe:transition-shadow motion-safe:duration-150 hover:shadow-elevation-2 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
     >
       <div className="text-brand-navy">{icon}</div>
       <div>
-        <p className="font-label text-label uppercase tracking-[0.05em] text-brand-navy">
+        <p className="font-label text-label uppercase tracking-wider text-brand-navy">
           {label}
         </p>
         <p className="mt-1 font-body text-body-sm text-text-grey">

@@ -54,7 +54,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
         {canManage && (
           <Link
             href={`/master-data/items/${itemId}/edit`}
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
           >
             Edit
           </Link>

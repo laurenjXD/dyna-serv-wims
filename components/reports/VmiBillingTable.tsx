@@ -161,7 +161,7 @@ export function VmiBillingTable({
               <button
                 type="button"
                 onClick={() => onAuditDwellTime(item)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-surface-white px-2.5 py-1 font-label text-xs font-semibold text-brand-navy hover:bg-blue-50/60 hover:border-blue-200 transition-colors shadow-2xs cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-surface-white px-2.5 py-1 font-label text-xs font-semibold text-brand-navy hover:bg-blue-50/60 hover:border-blue-200 transition-colors cursor-pointer"
                 title={`Open itemized day-by-day CBM & dwell audit for ${item.clientName}`}
               >
                 <Clock size={12} className="text-brand-navy/70" />
@@ -169,7 +169,7 @@ export function VmiBillingTable({
               </button>
               <Link
                 href={`/billing-pricing/soa/${item.id || item.clientCode}?partyId=${item.id}`}
-                className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-2.5 py-1 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors shadow-2xs"
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-2.5 py-1 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors"
                 title={`View canonical Statement of Account (SOA) for ${item.clientName}`}
               >
                 <FileText size={12} />
@@ -214,7 +214,7 @@ export function VmiBillingTable({
   });
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+    <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs space-y-4">
       {/* ── Table Header & Controls ────────────────────────────────────────── */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-border pb-4">
         <div>
@@ -241,7 +241,7 @@ export function VmiBillingTable({
               placeholder="Search VMI Client..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-9 w-full rounded-xl border border-border bg-surface pl-9 pr-3 font-body text-xs text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
+              className="h-9 w-full rounded-xl border border-border bg-surface pl-9 pr-3 font-body text-xs text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-hidden"
             />
           </div>
 

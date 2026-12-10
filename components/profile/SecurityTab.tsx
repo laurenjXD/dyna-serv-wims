@@ -66,7 +66,7 @@ function ChangePasswordForm() {
               setStatus("idle");
             }}
             placeholder="Enter new password"
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
           />
         </div>
 
@@ -88,7 +88,7 @@ function ChangePasswordForm() {
               setStatus("idle");
             }}
             placeholder="Confirm new password"
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
           />
         </div>
       </div>
@@ -111,7 +111,7 @@ function ChangePasswordForm() {
           type="submit"
           disabled={status === "saving"}
           data-testid="save-password"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
         >
           <KeyRound className="h-4 w-4" />
           {status === "saving" ? "Updating..." : "Update Password"}
@@ -238,7 +238,7 @@ function MfaSection({ mfaRequiredByPolicy }: { mfaRequiredByPolicy: boolean }) {
           onClick={handleEnroll}
           disabled={enrolling}
           data-testid="mfa-enroll"
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 font-label text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors disabled:opacity-60"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-60"
         >
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
           {enrolling ? "Starting..." : "Set Up Two-Factor Authentication"}
@@ -251,7 +251,7 @@ function MfaSection({ mfaRequiredByPolicy }: { mfaRequiredByPolicy: boolean }) {
             <QrCode className="h-4 w-4 text-brand-navy" />
             Scan QR Code in Authenticator App
           </div>
-          <div className="p-2 bg-white rounded-lg border border-slate-200 inline-block shadow-2xs">
+          <div className="p-2 bg-white rounded-lg border border-slate-200 inline-block">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qrCode} alt="Scan with your authenticator app" className="h-36 w-36" />
           </div>
@@ -270,13 +270,13 @@ function MfaSection({ mfaRequiredByPolicy }: { mfaRequiredByPolicy: boolean }) {
               placeholder="000000"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm tracking-widest text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm tracking-widest text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
           <button
             type="submit"
             data-testid="mfa-verify"
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors"
           >
             <Check className="h-4 w-4" />
             Verify and Enable

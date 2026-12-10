@@ -63,7 +63,7 @@ export function ApprovalRequestCard({
       data-surface="floor"
       className="flex w-full min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-4 shadow-elevation-2"
     >
-      <h3 className="break-words font-heading text-headline-sm font-semibold text-heading">
+      <h3 className="wrap-break-word font-heading text-headline-sm font-semibold text-heading">
         {kind === "alternate_pallet"
           ? floorLabels.alternatePalletRequest
           : floorLabels.discrepancyDispositionRequest}
@@ -71,8 +71,8 @@ export function ApprovalRequestCard({
       <div>
         <FloorStatusLabel tone={mapped.tone} label={mapped.label} icon={mapped.icon} testId="approval-status" />
       </div>
-      <p className="break-words text-body-md text-text-primary">{summary}</p>
-      <p className="break-words text-body-md text-text-primary">
+      <p className="wrap-break-word text-body-md text-text-primary">{summary}</p>
+      <p className="wrap-break-word text-body-md text-text-primary">
         {`${floorLabels.requestedBy} ${requestedBy}, `}
         <time dateTime={requestedAt}>{formattedRequestedAt}</time>
       </p>
@@ -81,7 +81,7 @@ export function ApprovalRequestCard({
           {details.map((detail) => (
             <div key={detail.label} className="flex min-w-0 flex-wrap gap-x-2">
               <dt className="text-body-md font-bold text-text-primary">{detail.label}</dt>
-              <dd className="min-w-0 break-words text-body-md text-text-primary">{detail.value}</dd>
+              <dd className="min-w-0 wrap-break-word text-body-md text-text-primary">{detail.value}</dd>
             </div>
           ))}
         </dl>
@@ -90,9 +90,9 @@ export function ApprovalRequestCard({
         <div data-testid="approval-own-request" className="flex flex-col gap-1">
           <p className="flex items-start gap-2 text-body-md font-bold text-text-primary">
             <Ban aria-hidden="true" className="h-5 w-5 shrink-0 text-error" />
-            <span className="min-w-0 break-words">{floorLabels.ownRequest}</span>
+            <span className="min-w-0 wrap-break-word">{floorLabels.ownRequest}</span>
           </p>
-          <p data-testid="approval-next" className="break-words text-body-md text-text-primary">
+          <p data-testid="approval-next" className="wrap-break-word text-body-md text-text-primary">
             {floorErrors.selfApproval().next}
           </p>
         </div>
@@ -103,11 +103,11 @@ export function ApprovalRequestCard({
           className="flex items-start gap-2 text-body-md font-bold text-text-primary"
         >
           <ShieldCheck aria-hidden="true" className="h-5 w-5 shrink-0 text-status-warning-strong" />
-          <span className="min-w-0 break-words">{floorLabels.waitingForSupervisor}</span>
+          <span className="min-w-0 wrap-break-word">{floorLabels.waitingForSupervisor}</span>
         </p>
       ) : null}
       {!pending ? (
-        <p data-testid="approval-next" className="break-words text-body-md text-text-primary">
+        <p data-testid="approval-next" className="wrap-break-word text-body-md text-text-primary">
           {status === "approved"
             ? floorLabels.nextApproved
             : status === "rejected"

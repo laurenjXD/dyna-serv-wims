@@ -185,7 +185,7 @@ export function LogisticsRateMatrixTable() {
   return (
     <div className="space-y-6">
       {/* ── Forex Integration Header ────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-brand-navy/20 bg-gradient-to-r from-[#F0F4FF] via-white to-white p-5 shadow-sm">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-brand-navy/20 bg-linear-to-r from-[#F0F4FF] via-white to-white p-5 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="font-heading text-title-md font-bold text-brand-navy flex items-center gap-2">
@@ -206,7 +206,7 @@ export function LogisticsRateMatrixTable() {
         </div>
 
         {/* Live BSP Exchange Rate Controller */}
-        <div className="flex flex-wrap items-center gap-3 bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-3 bg-white px-4 py-2.5 rounded-xl border border-slate-200">
           <div className="flex items-center gap-2">
             <span className="font-label text-xs font-bold text-brand-navy">1 USD =</span>
             <div className="relative">
@@ -216,7 +216,7 @@ export function LogisticsRateMatrixTable() {
                 step="0.0001"
                 value={fxRate}
                 onChange={(e) => setFxRate(parseFloat(e.target.value) || 0)}
-                className="w-24 rounded-lg border border-slate-200 bg-slate-50 pl-6 pr-2 py-1 font-mono text-xs font-bold text-brand-navy focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+                className="w-24 rounded-lg border border-slate-200 bg-slate-50 pl-6 pr-2 py-1 font-mono text-xs font-bold text-brand-navy focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
                 aria-label="USD to PHP exchange rate"
               />
             </div>
@@ -226,7 +226,7 @@ export function LogisticsRateMatrixTable() {
             type="button"
             disabled={isSyncingFx}
             onClick={handleSyncLiveBspRate}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white shadow-2xs hover:bg-brand-navy/90 disabled:opacity-50 transition-colors"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-navy/90 disabled:opacity-50 transition-colors"
           >
             <RefreshCw size={13} className={isSyncingFx ? "animate-spin" : ""} />
             <span>{isSyncingFx ? "Syncing..." : "Sync BSP Live"}</span>
@@ -235,7 +235,7 @@ export function LogisticsRateMatrixTable() {
       </div>
 
       {/* ── Rate Card Table ──────────────────────────────────────────────── */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">
         <div className="border-b border-slate-100 bg-slate-50/70 p-4 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
           <div>
             <h4 className="font-heading font-bold text-sm text-brand-navy">
@@ -253,7 +253,7 @@ export function LogisticsRateMatrixTable() {
                 setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE");
                 setPageIndex(0);
               }}
-              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 font-body text-xs text-slate-800 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 font-body text-xs text-slate-800 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
             >
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active Only</option>
@@ -269,7 +269,7 @@ export function LogisticsRateMatrixTable() {
                 setPageIndex(0);
               }}
               placeholder="Filter destination…"
-              className="h-8 w-44 rounded-lg border border-slate-200 bg-white px-2.5 font-body text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+              className="h-8 w-44 rounded-lg border border-slate-200 bg-white px-2.5 font-body text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
             />
 
             {/* Add Destination Button */}
@@ -279,7 +279,7 @@ export function LogisticsRateMatrixTable() {
                 setAddError(null);
                 setIsAddModalOpen(true);
               }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white shadow-2xs hover:bg-brand-navy/90 transition-colors"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors"
             >
               <Plus size={13} />
               <span>Add Destination / Plant</span>
@@ -401,7 +401,7 @@ export function LogisticsRateMatrixTable() {
                           <button
                             type="button"
                             onClick={() => saveEdit(entry.destination)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-2.5 py-1 font-label text-xs font-bold text-white hover:bg-brand-navy/90 shadow-2xs"
+                            className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-2.5 py-1 font-label text-xs font-bold text-white hover:bg-brand-navy/90"
                           >
                             <Check size={12} /> Save
                           </button>
@@ -517,25 +517,25 @@ export function LogisticsRateMatrixTable() {
 
       {/* ── Operational Specification Card ──────────────────────────────── */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-surface-white p-4 shadow-2xs">
+        <div className="rounded-xl border border-slate-200 bg-surface-white p-4">
           <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">4-Wheeler Van / L300</p>
           <p className="mt-1 font-mono text-sm font-bold text-slate-900">1.5 – 2.0 Metric Tons</p>
           <p className="mt-0.5 text-[11px] font-body text-text-grey">Urgent single-box / small pallet drops</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-surface-white p-4 shadow-2xs">
+        <div className="rounded-xl border border-slate-200 bg-surface-white p-4">
           <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">6-Wheeler Medium Truck</p>
           <p className="mt-1 font-mono text-sm font-bold text-slate-900">4.0 – 5.0 Metric Tons</p>
           <p className="mt-0.5 text-[11px] font-body text-text-grey">Standard medium-volume delivery runs</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-surface-white p-4 shadow-2xs">
+        <div className="rounded-xl border border-slate-200 bg-surface-white p-4">
           <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">6-Wheeler Forward</p>
           <p className="mt-1 font-mono text-sm font-bold text-slate-900">7.0 – 8.0 Metric Tons</p>
           <p className="mt-0.5 text-[11px] font-body text-text-grey">Extended wheelbase / heavy FG pallets</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-surface-white p-4 shadow-2xs">
+        <div className="rounded-xl border border-slate-200 bg-surface-white p-4">
           <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">10-Wheeler Forward</p>
           <p className="mt-1 font-mono text-sm font-bold text-slate-900">12.0 – 15.0 Metric Tons</p>
           <p className="mt-0.5 text-[11px] font-body text-text-grey">Bulky scrap, reject reels &amp; Clark long-haul</p>
@@ -544,7 +544,7 @@ export function LogisticsRateMatrixTable() {
 
       {/* ── Add Destination / Plant Modal ────────────────────────────────── */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
@@ -579,7 +579,7 @@ export function LogisticsRateMatrixTable() {
                   placeholder="e.g. UPI — Subic Assembly Branch"
                   value={newPlantName}
                   onChange={(e) => setNewPlantName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-body text-slate-900 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-body text-slate-900 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
                 />
               </div>
 
@@ -590,7 +590,7 @@ export function LogisticsRateMatrixTable() {
                 <select
                   value={newDefaultVehicle}
                   onChange={(e) => setNewDefaultVehicle(e.target.value as VehicleType)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-body text-slate-900 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-body text-slate-900 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
                 >
                   {VEHICLE_TYPES.map((vt) => (
                     <option key={vt} value={vt}>
@@ -615,7 +615,7 @@ export function LogisticsRateMatrixTable() {
                       min="0"
                       value={newRates["4-Wheeler"]}
                       onChange={(e) => setNewRates({ ...newRates, "4-Wheeler": parseFloat(e.target.value) || 0 })}
-                      className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                      className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                     />
                   </div>
                   <div>
@@ -628,7 +628,7 @@ export function LogisticsRateMatrixTable() {
                       min="0"
                       value={newRates["6-Wheeler"]}
                       onChange={(e) => setNewRates({ ...newRates, "6-Wheeler": parseFloat(e.target.value) || 0 })}
-                      className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                      className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                     />
                   </div>
                   <div>
@@ -641,7 +641,7 @@ export function LogisticsRateMatrixTable() {
                       min="0"
                       value={newRates["6-Wheeler Forward"]}
                       onChange={(e) => setNewRates({ ...newRates, "6-Wheeler Forward": parseFloat(e.target.value) || 0 })}
-                      className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                      className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                     />
                   </div>
                   <div>
@@ -654,7 +654,7 @@ export function LogisticsRateMatrixTable() {
                       min="0"
                       value={newRates["10-Wheeler Forward"]}
                       onChange={(e) => setNewRates({ ...newRates, "10-Wheeler Forward": parseFloat(e.target.value) || 0 })}
-                      className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                      className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                     />
                   </div>
                 </div>
@@ -670,7 +670,7 @@ export function LogisticsRateMatrixTable() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white shadow-2xs hover:bg-brand-navy/90 transition-colors"
+                  className="rounded-lg bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors"
                 >
                   Save Destination
                 </button>
@@ -682,7 +682,7 @@ export function LogisticsRateMatrixTable() {
 
       {/* ── Delete Confirmation Dialog ───────────────────────────────────── */}
       {deletingDest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-150">
             <div className="flex items-center gap-3 text-rose-600 mb-3">
               <AlertTriangle size={24} />
@@ -707,7 +707,7 @@ export function LogisticsRateMatrixTable() {
               <button
                 type="button"
                 onClick={() => handleDeleteDestination(deletingDest)}
-                className="rounded-lg bg-rose-600 px-4 py-2 font-label text-xs font-bold text-white shadow-2xs hover:bg-rose-700 transition-colors"
+                className="rounded-lg bg-rose-600 px-4 py-2 font-label text-xs font-bold text-white hover:bg-rose-700 transition-colors"
               >
                 Delete Entry
               </button>

@@ -8,12 +8,15 @@ import { ScanFlowShell } from "@/components/floor/ScanFlowShell";
 import { assertFloorRules } from "./floor-rules";
 
 describe("status-*-strong tokens", () => {
-  const config = readFileSync(path.resolve(__dirname, "../../../tailwind.config.ts"), "utf8");
-  it("tailwind.config.ts defines status-success-strong #047857", () => {
-    expect(config).toMatch(/"status-success-strong"\s*:\s*"#047857"/i);
+  // Tailwind v4 slice (BoardUI amendment C2, approved 2026-12-11): the design
+  // tokens moved from `tailwind.config.ts` into the CSS-first `@theme` block
+  // in `app/globals.css`. The values themselves are unchanged.
+  const theme = readFileSync(path.resolve(__dirname, "../../../app/globals.css"), "utf8");
+  it("the @theme block defines status-success-strong #047857", () => {
+    expect(theme).toMatch(/--color-status-success-strong\s*:\s*#047857/i);
   });
-  it("tailwind.config.ts defines status-warning-strong #92400E", () => {
-    expect(config).toMatch(/"status-warning-strong"\s*:\s*"#92400E"/i);
+  it("the @theme block defines status-warning-strong #92400E", () => {
+    expect(theme).toMatch(/--color-status-warning-strong\s*:\s*#92400E/i);
   });
 });
 

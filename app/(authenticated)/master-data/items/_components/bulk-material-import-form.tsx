@@ -15,7 +15,7 @@ export function BulkMaterialImportForm({ organizations }: { organizations: Suppl
 
       <div>
         <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">Material-origin organization <span className="text-brand-red">*</span></label>
-        <select id="partyId" name="partyId" required defaultValue="" className="mt-1 block min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy">
+        <select id="partyId" name="partyId" required defaultValue="" className="mt-1 block min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy">
           <option value="">Select an organization…</option>
           {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.code} — {organization.name} ({organization.relationship === "vmi_customer" ? "VMI Customer" : "Trading Supplier"})</option>)}
         </select>

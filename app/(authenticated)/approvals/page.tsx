@@ -311,12 +311,12 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
         </div>
 
         {/* View Tabs */}
-        <div className="flex items-center gap-1 rounded-xl border border-outline-variant/30 bg-surface-white p-1 shadow-2xs">
+        <div className="flex items-center gap-1 rounded-xl border border-outline-variant/30 bg-surface-white p-1">
           <Link
             href={`/approvals${typeFilter ? `?type=${typeFilter}` : ""}`}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 font-label text-label font-bold transition-all ${
               !showDeleted
-                ? "bg-brand-navy text-surface-white shadow-xs"
+                ? "bg-brand-navy text-surface-white"
                 : "text-text-grey hover:text-on-surface hover:bg-surface-light-grey"
             }`}
           >
@@ -337,7 +337,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
             href={`/approvals?tab=deleted${typeFilter ? `&type=${typeFilter}` : ""}`}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 font-label text-label font-bold transition-all ${
               showDeleted
-                ? "bg-brand-navy text-surface-white shadow-xs"
+                ? "bg-brand-navy text-surface-white"
                 : "text-text-grey hover:text-on-surface hover:bg-surface-light-grey"
             }`}
           >

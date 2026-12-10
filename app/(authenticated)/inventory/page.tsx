@@ -156,7 +156,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
                 href={href}
                 role="tab"
                 aria-selected={isActive}
-                className={`flex h-12 shrink-0 items-center border-b-2 px-1 font-label text-label font-semibold tracking-[0.03em] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${isActive
+                className={`flex h-12 shrink-0 items-center border-b-2 px-1 font-label text-label font-semibold tracking-[0.03em] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${isActive
                     ? "border-on-surface text-on-surface"
                     : "border-transparent text-text-grey hover:text-on-surface"
                   }`}
@@ -170,7 +170,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
           <div className="flex items-center pb-2">
             <Link
               href="/inventory/export"
-              className="inline-flex h-11 items-center gap-2 rounded bg-on-surface px-4 font-label text-label font-semibold text-surface-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="inline-flex h-11 items-center gap-2 rounded bg-on-surface px-4 font-label text-label font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               <Download size={16} aria-hidden="true" />
               Export Excel
@@ -424,12 +424,12 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
   return (
     <div className="mt-6 space-y-6">
       {/* Segmented View Switcher */}
-      <div className="flex items-center gap-1.5 rounded-2xl border border-outline-variant/30 bg-surface-white p-1.5 shadow-sm w-fit" aria-label="Pick list views">
+      <div className="flex items-center gap-1.5 rounded-2xl border border-outline-variant/30 bg-surface-white p-1.5 shadow-xs w-fit" aria-label="Pick list views">
         <Link
           href="/inventory?tab=pick-lists"
           className={`flex items-center gap-2 rounded-xl px-4 py-2 font-label text-label font-bold transition-all ${
             !isDeleted
-              ? "bg-brand-navy text-surface-white shadow-sm"
+              ? "bg-brand-navy text-surface-white shadow-xs"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
           }`}
         >
@@ -444,7 +444,7 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
           href="/inventory?tab=pick-lists&pickListView=deleted"
           className={`flex items-center gap-2 rounded-xl px-4 py-2 font-label text-label font-bold transition-all ${
             isDeleted
-              ? "bg-brand-navy text-surface-white shadow-sm"
+              ? "bg-brand-navy text-surface-white shadow-xs"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
           }`}
         >
@@ -460,10 +460,10 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
             <AutoDismissNotice>
               <section
                 role="status"
-                className="rounded-xl border border-status-available/40 bg-status-available/5 p-3 shadow-sm"
+                className="rounded-xl border border-status-available/40 bg-status-available/5 p-3 shadow-xs"
               >
                 <div className="flex items-start gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-status-available text-surface-white shadow-sm">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-status-available text-surface-white shadow-xs">
                     <Check size={16} strokeWidth={3} />
                   </div>
                   <div className="flex-1">
@@ -476,14 +476,14 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <Link
                         href={`/pick-lists/${createdPickListId}/print`}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-white px-3 font-label text-label-sm font-bold text-on-surface shadow-sm hover:bg-surface-light-grey"
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-white px-3 font-label text-label-sm font-bold text-on-surface shadow-xs hover:bg-surface-light-grey"
                       >
                         <FileText size={14} />
                         <span>View PDF</span>
                       </Link>
                       <Link
                         href={`/pick-lists/${createdPickListId}/pick`}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 font-label text-label-sm font-bold text-surface-white shadow-sm hover:bg-primary/90 active:scale-[0.98] transition-all"
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 font-label text-label-sm font-bold text-surface-white shadow-xs hover:bg-primary/90 active:scale-[0.98] transition-all"
                       >
                         <ShieldCheck size={14} />
                         <span>Review &amp; Approve</span>
@@ -575,7 +575,7 @@ async function InspectionTabSection() {
         {canRequestTransfer && (
           <Link
             href="/transfers/new"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-label font-bold text-white shadow-sm hover:bg-brand-navy/90 active:scale-[0.98] transition-all"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-label font-bold text-white shadow-xs hover:bg-brand-navy/90 active:scale-[0.98] transition-all"
           >
             <ArrowLeftRight size={16} />
             <span>+ New Transfer Request</span>

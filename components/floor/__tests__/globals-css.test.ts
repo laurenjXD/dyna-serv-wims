@@ -38,4 +38,39 @@ describe("app/globals.css floor radius override", () => {
     expect(ruleFor('[data-surface="office"] [class*="backdrop-blur"]')).toBeDefined();
     expect(css).not.toMatch(/\[data-surface="(office|party)"\][^{}]*\.rounded-2xl/);
   });
+
+  // Tailwind v4 renames: the flat-surface and no-gradient guards must follow
+  // the utilities the v4 codemod rewrote across the app, or they silently
+  // stop suppressing the thing they were written to suppress.
+  it("the flat-surface rule also covers the v4 shadow names", () => {
+    for (const surface of ["office", "party"]) {
+      for (const cls of [".shadow-2xs", ".shadow-xs"]) {
+        expect(
+          ruleFor(`[data-surface="${surface}"] ${cls}`),
+          `${surface} ${cls} is not suppressed`,
+        ).toMatch(/box-shadow:\s*none/);
+      }
+    }
+  });
+
+  // Lightning CSS minifies CSS on the Tailwind v4 build path, and it drops an
+  // unprefixed `backdrop-filter` that is followed by a hand-written
+  // `-webkit-backdrop-filter` — which would silently make the no-glass guard
+  // WebKit-only. Written unprefixed, it emits both prefixes itself.
+  it("the no-glass rule declares backdrop-filter unprefixed only", () => {
+    const rule = ruleFor('[data-surface="office"] [class*="backdrop-blur"]');
+    expect(rule).toMatch(/(^|[;\s])backdrop-filter:\s*none\s*!important/);
+    expect(rule).not.toMatch(/-webkit-backdrop-filter/);
+  });
+
+  it("the no-gradient rule also covers the v4 gradient names", () => {
+    for (const surface of ["office", "party"]) {
+      for (const needle of ["bg-linear", "bg-radial", "bg-conic"]) {
+        expect(
+          ruleFor(`[data-surface="${surface}"] [class*="${needle}"]`),
+          `${surface} ${needle} is not suppressed`,
+        ).toMatch(/background-image:\s*none/);
+      }
+    }
+  });
 });

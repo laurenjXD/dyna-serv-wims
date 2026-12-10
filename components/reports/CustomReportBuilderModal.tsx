@@ -201,7 +201,7 @@ export function CustomReportBuilderModal({
         {/* ── Studio Header Bar ───────────────────────────────────────── */}
         <div className="modal-header-bar flex items-center justify-between border-b border-outline-variant/30 bg-surface px-6 py-3.5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white">
               <Sparkles size={20} />
             </div>
             <div>
@@ -250,7 +250,7 @@ export function CustomReportBuilderModal({
                   type="text"
                   value={reportTitle}
                   onChange={(e) => setReportTitle(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-heading text-xs font-bold text-brand-navy shadow-2xs focus:border-brand-navy focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-heading text-xs font-bold text-brand-navy focus:border-brand-navy focus:outline-hidden"
                 />
               </div>
 
@@ -262,7 +262,7 @@ export function CustomReportBuilderModal({
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ReportCategory)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                   >
                     <option value="Financial">Financial</option>
                     <option value="Inventory">Inventory</option>
@@ -278,7 +278,7 @@ export function CustomReportBuilderModal({
                   <select
                     value={horizon}
                     onChange={(e) => setHorizon(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                   >
                     <option value="Last 7 Days">Last 7 Days</option>
                     <option value="Last 30 Days">Last 30 Days</option>
@@ -295,7 +295,7 @@ export function CustomReportBuilderModal({
                 <select
                   value={facilityZone}
                   onChange={(e) => setFacilityZone(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                 >
                   <option value="All active locations">All active locations</option>
                 </select>
@@ -333,7 +333,7 @@ export function CustomReportBuilderModal({
                       onClick={() => toggleMetric(metric)}
                       className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition-all ${
                         isChecked
-                          ? "border-blue-600 bg-blue-50/80 font-bold text-brand-navy shadow-2xs"
+                          ? "border-blue-600 bg-blue-50/80 font-bold text-brand-navy"
                           : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/60"
                       }`}
                     >
@@ -379,7 +379,7 @@ export function CustomReportBuilderModal({
                       onClick={() => setSelectedDimension(dim)}
                       className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition-all ${
                         selectedDimension === dim
-                          ? "border-indigo-600 bg-indigo-50/80 font-bold text-indigo-950 shadow-2xs"
+                          ? "border-indigo-600 bg-indigo-50/80 font-bold text-indigo-950"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100/60"
                       }`}
                     >
@@ -408,7 +408,7 @@ export function CustomReportBuilderModal({
                        onClick={() => setChartType(ct.id as "bar" | "line" | "none")}
                       className={`rounded-xl border py-1.5 text-center text-xs font-bold transition-all ${
                         chartType === ct.id
-                          ? "border-brand-navy bg-brand-navy text-white shadow-2xs"
+                          ? "border-brand-navy bg-brand-navy text-white"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                       }`}
                     >
@@ -448,7 +448,7 @@ export function CustomReportBuilderModal({
           {/* ── Right Panel: Live Document Canvas ────────────────────────── */}
           <div className="flex-1 min-w-0 bg-slate-200/80 p-4 sm:p-6 overflow-y-auto flex flex-col items-center">
             {/* Canvas Toolbar */}
-            <div className="builder-toolbar mb-4 flex w-full max-w-[850px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-300 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur-md">
+            <div className="builder-toolbar mb-4 flex w-full max-w-[850px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-300 bg-white/95 px-4 py-2.5 shadow-xs backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <span className="font-label text-xs font-bold text-brand-navy">Preview Zoom:</span>
                 <button
@@ -485,7 +485,7 @@ export function CustomReportBuilderModal({
                 <button
                   type="button"
                   onClick={handleDownloadCsv}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   <Download size={13} className="text-emerald-700" />
                   <span>Export CSV</span>
@@ -494,7 +494,7 @@ export function CustomReportBuilderModal({
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors shadow-2xs"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors"
                 >
                   <Printer size={13} />
                   <span>Print / PDF Document</span>
@@ -503,7 +503,7 @@ export function CustomReportBuilderModal({
                 <button
                   type="button"
                   onClick={handleSaveAndArchive}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 font-label text-xs font-bold text-white hover:bg-emerald-800 transition-colors shadow-2xs"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 font-label text-xs font-bold text-white hover:bg-emerald-800 transition-colors"
                 >
                   <CheckCircle2 size={13} />
                   <span>Save &amp; Archive Report</span>

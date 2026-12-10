@@ -203,13 +203,13 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
       role="dialog"
       aria-modal="true"
       aria-labelledby="item-modal-title"
-      className="fixed inset-0 z-50 flex min-w-0 items-center justify-center overflow-x-hidden bg-brand-navy/60 p-2 sm:p-5 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex min-w-0 items-center justify-center overflow-x-hidden bg-brand-navy/60 p-2 sm:p-5 backdrop-blur-xs animate-in fade-in duration-200"
     >
-      <div className="flex h-[min(90dvh,900px)] w-full min-w-0 max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-2xl [&_*]:!text-[11px]">
+      <div className="flex h-[min(90dvh,900px)] w-full min-w-0 max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-2xl **:text-[11px]!">
         {/* ── Modal Header ── */}
         <div className="flex min-w-0 items-center justify-between gap-2 border-b border-slate-200 bg-[#F8FAFF] px-3 py-3 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs">
               <Package size={22} />
             </div>
             <div className="min-w-0">
@@ -249,7 +249,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+            className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
           >
             <X size={20} />
           </button>
@@ -313,11 +313,11 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
               {activeTab === "specs" && (
                 <div className="space-y-6">
                   {/* Identifiers Grid */}
-                  <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-sm space-y-4 sm:p-5">
+                  <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs space-y-4 sm:p-5">
                     <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-2">
                       <Barcode size={15} /> Master Identifiers & Hierarchy
                     </h3>
-                    <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))] gap-3 text-xs sm:gap-4 md:grid-cols-4 [&>*]:min-w-0 [&_p]:break-words">
+                    <div className="grid min-w-0 grid-cols-2 gap-3 text-xs sm:gap-4 md:grid-cols-4 *:min-w-0 [&_p]:wrap-break-word">
                       <div>
                         <span className="text-text-grey font-medium">Dyna-Serv Item Code</span>
                         <p className="font-mono font-bold text-slate-900 mt-0.5">{itemDetail?.code || groupedItem.itemCode}</p>
@@ -366,11 +366,11 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                   </div>
 
                   {/* Packaging & Volumetric Dimensions */}
-                  <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-sm space-y-4 sm:p-5">
+                  <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs space-y-4 sm:p-5">
                     <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-2">
                       <Package size={15} /> Packaging, Dimensions & Weight
                     </h3>
-                    <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))] gap-3 text-xs sm:gap-4 md:grid-cols-4 [&>*]:min-w-0 [&_p]:break-words">
+                    <div className="grid min-w-0 grid-cols-2 gap-3 text-xs sm:gap-4 md:grid-cols-4 *:min-w-0 [&_p]:wrap-break-word">
                       <div>
                         <span className="text-text-grey font-medium">Enrolled Unit of Measure (UOM)</span>
                         <p className="font-mono font-bold text-brand-navy mt-0.5 uppercase">{uom}</p>
@@ -419,7 +419,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                   </div>
 
                   {/* Pricing, Valuation & Rate Structure */}
-                  <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/30 p-5 shadow-sm space-y-4">
+                  <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/30 p-5 shadow-xs space-y-4">
                     <div className="flex items-center justify-between border-b border-emerald-200/60 pb-3">
                       <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-2">
                         <Tag size={15} className="text-emerald-700" /> Reference Pricing & Inventory Valuation
@@ -432,7 +432,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                     {/* Pricing KPI Grid */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
                       {/* Buying Price (Unit) */}
-                      <div className="rounded-xl border border-slate-200/80 bg-surface-white p-3.5 shadow-sm">
+                      <div className="rounded-xl border border-slate-200/80 bg-surface-white p-3.5 shadow-xs">
                         <span className="text-[11px] font-medium text-text-grey block">Buying Price (per {uom})</span>
                         <p className="font-mono text-lg font-bold text-slate-900 mt-1">
                           {unitBuyingPrice !== null ? `${currency} ${unitBuyingPrice.toFixed(4)}` : "—"}
@@ -445,7 +445,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       </div>
 
                       {/* Selling Price (Unit) */}
-                      <div className="rounded-xl border border-slate-200/80 bg-surface-white p-3.5 shadow-sm">
+                      <div className="rounded-xl border border-slate-200/80 bg-surface-white p-3.5 shadow-xs">
                         <span className="text-[11px] font-medium text-text-grey block">Selling Price (per {uom})</span>
                         <p className="font-mono text-lg font-bold text-brand-navy mt-1">
                           {unitSellingPrice !== null ? `${currency} ${unitSellingPrice.toFixed(4)}` : "—"}
@@ -458,7 +458,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       </div>
 
                       {/* Gross Margin % */}
-                      <div className="rounded-xl border border-slate-200/80 bg-surface-white p-3.5 shadow-sm">
+                      <div className="rounded-xl border border-slate-200/80 bg-surface-white p-3.5 shadow-xs">
                         <span className="text-[11px] font-medium text-text-grey block">Est. Margin / Markup</span>
                         <p className="font-mono text-lg font-bold text-emerald-700 mt-1">
                           {marginPercent !== null ? `+${marginPercent}%` : "—"}
@@ -469,7 +469,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       </div>
 
                       {/* Total On-Hand Stock Valuation */}
-                      <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 shadow-sm">
+                      <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 shadow-xs">
                         <span className="text-[11px] font-bold text-emerald-900 block">Total Stock Valuation</span>
                         <p className="font-mono text-lg font-bold text-emerald-950 mt-1">
                           {totalStockCostValuation !== null
@@ -486,7 +486,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                   </div>
 
                   {/* Valuation & Inventory Rules */}
-                  <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-sm space-y-4">
+                  <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs space-y-4">
                     <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-2">
                       <Tag size={15} /> Thresholds, Flow Classification & Metadata
                     </h3>
@@ -543,7 +543,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                 <div className="space-y-6">
                   {/* Stock Position KPI Cards */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <div className="rounded-2xl border border-blue-200/80 bg-blue-50/60 p-3.5 shadow-sm">
+                    <div className="rounded-2xl border border-blue-200/80 bg-blue-50/60 p-3.5 shadow-xs">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900 block truncate">Current Net Balance</span>
                       <p className="font-mono text-xl font-bold text-brand-navy mt-1">
                         {totalUnits.toLocaleString()}{" "}
@@ -553,7 +553,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                         {totalBoxes.toLocaleString()} boxes (SPQ: {effectiveSpq})
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 shadow-sm">
+                    <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 shadow-xs">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900 block truncate">Stock Valuation</span>
                       <p className="font-mono text-xl font-bold text-emerald-900 mt-1 truncate" title={totalStockCostValuation ? `${currency} ${totalStockCostValuation.toFixed(2)}` : "—"}>
                         {totalStockCostValuation !== null
@@ -563,14 +563,14 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                           : "—"}
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-3.5 shadow-sm">
+                    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-3.5 shadow-xs">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 block truncate">Occupied Space</span>
                       <p className="font-mono text-xl font-bold text-slate-900 mt-1">
                         {Number(groupedItem.cbmOccupied || 0).toFixed(3)}{" "}
                         <span className="text-xs font-normal text-text-grey">CBM</span>
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-3.5 shadow-sm">
+                    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-3.5 shadow-xs">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 block truncate">Active Lots</span>
                       <p className="font-mono text-xl font-bold text-brand-navy mt-1">
                         {groupedItem.lots.length}{" "}
@@ -580,7 +580,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                   </div>
 
                   {/* Active Lots Table */}
-                  <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-sm space-y-4">
+                  <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs space-y-4">
                     <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center justify-between">
                       <span className="flex items-center gap-2">
                         <Layers size={15} /> Active Storage Lots & QR Codes
@@ -669,18 +669,18 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
               {activeTab === "movements" && (
                 <div className="space-y-5">
                   {/* Filter & Search Toolbar */}
-                  <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-sm space-y-3">
+                  <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-xs space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       {/* Left: Date Filter & Presets */}
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1.5 bg-surface-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs shadow-sm">
+                        <div className="flex items-center gap-1.5 bg-surface-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs shadow-xs">
                           <CalendarDays size={14} className="text-brand-navy shrink-0" />
                           <input
                             type="date"
                             value={movementDateFilter}
                             onChange={(e) => setMovementDateFilter(e.target.value)}
                             aria-label="Filter by specific date"
-                            className="bg-transparent font-mono text-xs text-slate-800 focus:outline-none"
+                            className="bg-transparent font-mono text-xs text-slate-800 focus:outline-hidden"
                           />
                           {movementDateFilter && (
                             <button
@@ -700,7 +700,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                             onClick={() => setMovementDateFilter("")}
                             className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                               !movementDateFilter
-                                ? "bg-brand-navy text-surface-white shadow-sm"
+                                ? "bg-brand-navy text-surface-white shadow-xs"
                                 : "bg-surface-white text-slate-600 border border-slate-200 hover:bg-slate-100"
                             }`}
                           >
@@ -714,7 +714,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                             }}
                             className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                               movementDateFilter === new Date().toLocaleDateString("en-CA")
-                                ? "bg-brand-navy text-surface-white shadow-sm"
+                                ? "bg-brand-navy text-surface-white shadow-xs"
                                 : "bg-surface-white text-slate-600 border border-slate-200 hover:bg-slate-100"
                             }`}
                           >
@@ -732,17 +732,17 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                             value={movementSearch}
                             onChange={(e) => setMovementSearch(e.target.value)}
                             placeholder="Search lot, doc #, operator..."
-                            className="h-8 w-48 rounded-xl border border-slate-200 bg-surface-white pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                            className="h-8 w-48 rounded-xl border border-slate-200 bg-surface-white pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                           />
                         </div>
 
-                        <div className="flex rounded-xl border border-slate-200 bg-surface-white p-0.5 shadow-sm">
+                        <div className="flex rounded-xl border border-slate-200 bg-surface-white p-0.5 shadow-xs">
                           <button
                             type="button"
                             onClick={() => setIsDailyTrailGrouped(true)}
                             className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
                               isDailyTrailGrouped
-                                ? "bg-brand-navy text-surface-white shadow-sm"
+                                ? "bg-brand-navy text-surface-white shadow-xs"
                                 : "text-slate-600 hover:text-slate-900"
                             }`}
                           >
@@ -753,7 +753,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                             onClick={() => setIsDailyTrailGrouped(false)}
                             className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
                               !isDailyTrailGrouped
-                                ? "bg-brand-navy text-surface-white shadow-sm"
+                                ? "bg-brand-navy text-surface-white shadow-xs"
                                 : "text-slate-600 hover:text-slate-900"
                             }`}
                           >
@@ -780,7 +780,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                           onClick={() => setMovementTypeFilter(tab.id as typeof movementTypeFilter)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
                             movementTypeFilter === tab.id
-                              ? "bg-brand-navy text-surface-white shadow-sm"
+                              ? "bg-brand-navy text-surface-white shadow-xs"
                               : "bg-surface-white text-slate-600 border border-slate-200 hover:bg-slate-100"
                           }`}
                         >
@@ -792,7 +792,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                   {/* Summary Metric Cards for Filtered Range */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 shadow-sm">
+                    <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 shadow-xs">
                       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-900">
                         <span>Received (Inbound)</span>
                         <ArrowDownRight size={16} className="text-emerald-700" />
@@ -805,7 +805,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-3.5 shadow-sm">
+                    <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-3.5 shadow-xs">
                       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-rose-900">
                         <span>Dispatched (Outbound)</span>
                         <ArrowUpRight size={16} className="text-rose-700" />
@@ -818,7 +818,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3.5 shadow-sm">
+                    <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3.5 shadow-xs">
                       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-blue-900">
                         <span>Net Range Delta</span>
                         <TrendingUp size={16} className="text-brand-navy" />
@@ -831,7 +831,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-purple-200/80 bg-purple-50/70 p-3.5 shadow-sm">
+                    <div className="rounded-2xl border border-purple-200/80 bg-purple-50/70 p-3.5 shadow-xs">
                       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-purple-900">
                         <span>Pack SPQ Factor</span>
                         <Package size={16} className="text-purple-700" />
@@ -847,7 +847,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                   {/* Daily Trail Sections or Flat Table */}
                   {filteredMovements.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200 bg-surface-white p-12 text-center text-text-grey italic shadow-sm">
+                    <div className="rounded-2xl border border-slate-200 bg-surface-white p-12 text-center text-text-grey italic shadow-xs">
                       No inventory movements match the selected date or filter criteria.
                     </div>
                   ) : isDailyTrailGrouped ? (
@@ -861,7 +861,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                         return (
                           <div
                             key={group.date}
-                            className="rounded-2xl border border-slate-200/90 bg-surface-white overflow-hidden shadow-sm"
+                            className="rounded-2xl border border-slate-200/90 bg-surface-white overflow-hidden shadow-xs"
                           >
                             {/* Day Header Banner */}
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[#F8FAFF] px-4 py-2.5">
@@ -1060,7 +1060,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                     </div>
                   ) : (
                     /* Flat Table View */
-                    <div className="rounded-2xl border border-slate-200/90 bg-surface-white overflow-hidden shadow-sm">
+                    <div className="rounded-2xl border border-slate-200/90 bg-surface-white overflow-hidden shadow-xs">
                       <div className="overflow-x-auto">
                         <table className="w-full border-collapse text-left text-xs">
                           <thead>
@@ -1216,7 +1216,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-brand-navy px-5 py-2 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="rounded-xl bg-brand-navy px-5 py-2 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-xs focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Close
           </button>

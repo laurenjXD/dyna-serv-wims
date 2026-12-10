@@ -141,7 +141,7 @@ export default async function TransferDetailPage({
           <li>
             <Link
               href="/transfers"
-              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               Transfer Queue
             </Link>
@@ -243,7 +243,7 @@ export default async function TransferDetailPage({
               <form action={handleStartTransfer}>
                 <button
                   type="submit"
-                  className="flex h-11 items-center justify-center rounded bg-primary px-4 font-label text-label text-surface-white hover:bg-primary-hover motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="flex h-11 items-center justify-center rounded bg-primary px-4 font-label text-label text-surface-white hover:bg-primary-hover motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   Start Transfer
                 </button>
@@ -255,7 +255,7 @@ export default async function TransferDetailPage({
                 {/* Execute Transfer — links to floor execution interface */}
                 <Link
                   href={`/transfers/${transferId}/execute`}
-                  className="inline-flex h-11 items-center justify-center rounded bg-primary px-4 font-label text-label text-surface-white hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="inline-flex h-11 items-center justify-center rounded bg-primary px-4 font-label text-label text-surface-white hover:bg-primary-hover focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   Execute Transfer
                 </Link>
@@ -263,7 +263,7 @@ export default async function TransferDetailPage({
                 {/* Open Inspection — links to the inspect interface */}
                 <Link
                   href={`/transfers/${transferId}/inspect`}
-                  className="inline-flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="inline-flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   Open Inspection
                 </Link>
@@ -272,7 +272,7 @@ export default async function TransferDetailPage({
                 <form action={handleCancelTransfer}>
                   <button
                     type="submit"
-                    className="flex h-11 items-center justify-center rounded bg-status-held px-4 font-label text-label text-surface-white hover:opacity-90 motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                    className="flex h-11 items-center justify-center rounded bg-status-held px-4 font-label text-label text-surface-white hover:opacity-90 motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   >
                     Cancel Transfer
                   </button>
@@ -302,19 +302,19 @@ export default async function TransferDetailPage({
               <thead>
                 <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
                   {/* Epilogue SemiBold uppercase headers per §9 tables */}
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Lot ID
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Item ID
                   </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                     Qty Requested
                   </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                     Qty Transferred
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Status
                   </th>
                 </tr>

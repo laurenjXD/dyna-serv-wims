@@ -67,7 +67,7 @@ export function DeliveryConformanceChart({
 
           <Link
             href="/outgoing?tab=ledger"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-semibold text-brand-navy hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-semibold text-brand-navy hover:bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <span>Outgoing Ledger</span>
             <ExternalLink size={13} />

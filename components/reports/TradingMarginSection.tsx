@@ -129,7 +129,7 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
       {/* ── Desktop & Mobile Container ────────────────────────────────────────── */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* ── Left Column: Revenue, COGS & Realized Margin % ComposedChart ───── */}
-        <div className="xl:col-span-7 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-sm flex flex-col justify-between">
+        <div className="xl:col-span-7 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-100 dark:border-zinc-800 pb-4">
               <div>
@@ -275,7 +275,7 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
         </div>
 
         {/* ── Right Column: Trading Product Line Margin Breakdown Table ──────── */}
-        <div className="xl:col-span-5 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-sm flex flex-col justify-between">
+        <div className="xl:col-span-5 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-center border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>

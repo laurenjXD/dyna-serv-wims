@@ -95,7 +95,7 @@ export function TabTrigger({
   let triggerStyles = "";
   if (context.variant === "pills") {
     triggerStyles = isActive
-      ? "bg-white text-text-primary shadow-xs font-bold"
+      ? "bg-white text-text-primary font-bold"
       : "text-text-secondary hover:text-text-primary font-medium hover:bg-white/50";
   } else if (context.variant === "underline") {
     triggerStyles = isActive
@@ -114,7 +114,7 @@ export function TabTrigger({
       aria-selected={isActive}
       disabled={disabled}
       onClick={() => context.setActiveTab(value)}
-      className={`inline-flex items-center gap-2 text-xs sm:text-sm transition-all duration-150 rounded-lg px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 select-none ${triggerStyles} ${className}`}
+      className={`inline-flex items-center gap-2 text-xs sm:text-sm transition-all duration-150 rounded-lg px-3 py-1.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 select-none ${triggerStyles} ${className}`}
     >
       {icon && <span className="shrink-0">{icon}</span>}
       <span>{children}</span>

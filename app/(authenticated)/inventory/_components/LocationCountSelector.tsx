@@ -98,7 +98,7 @@ export function LocationCountSelector({
               }}
               onBlur={() => window.setTimeout(() => setSearchFocused(false), 150)}
               placeholder="Search location code or zone"
-              className="mt-2 h-12 w-full rounded-xl border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/20"
+              className="mt-2 h-12 w-full rounded-xl border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/20"
             />
             {searchFocused && suggestions.length > 0 && (
               <div
@@ -120,7 +120,7 @@ export function LocationCountSelector({
                       setQuery(location.label ?? location.id);
                       setSearchFocused(false);
                     }}
-                    className="flex w-full items-start justify-between gap-4 rounded-lg px-3 py-3 text-left hover:bg-surface-low focus:bg-surface-low focus:outline-none"
+                    className="flex w-full items-start justify-between gap-4 rounded-lg px-3 py-3 text-left hover:bg-surface-low focus:bg-surface-low focus:outline-hidden"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-mono text-body-sm font-bold text-on-surface">

@@ -73,7 +73,7 @@ export function SoaStatusSelect({
         onChange={handleChange}
         disabled={disabled}
         aria-label="SOA Status"
-        className={`appearance-none cursor-pointer rounded-full border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed ${sizeClasses} ${styleClasses}`}
+        className={`appearance-none cursor-pointer rounded-full border transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed ${sizeClasses} ${styleClasses}`}
       >
         {SOA_STATUSES.map((st) => (
           <option key={st} value={st} className="bg-white text-slate-900 font-normal">

@@ -29,7 +29,7 @@ export function BulkLotQrPrintButton({ labels }: { labels: MigratedLotQrLabel[] 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-blue px-6 font-label text-label font-bold text-white hover:bg-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-blue"
+        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-blue px-6 font-label text-label font-bold text-white hover:bg-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-blue"
       >
         <Printer size={18} aria-hidden="true" />
         Print all lot QRs ({labels.length})
@@ -145,14 +145,14 @@ export function BulkLotQrPrintButton({ labels }: { labels: MigratedLotQrLabel[] 
                   {labels.length} unique labels. Each QR resolves to its existing inventory lot.
                 </p>
               </div>
-              <button type="button" onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded border border-outline-variant text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-blue" aria-label="Close">
+              <button type="button" onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded border border-outline-variant text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-blue" aria-label="Close">
                 <X size={18} aria-hidden="true" />
               </button>
             </div>
 
             <div id="bulk-lot-qr-sheet" className="grid grid-cols-2 gap-4 overflow-y-auto py-4 print:block print:overflow-visible print:py-0">
               {labels.map((label) => (
-                <div key={label.lotId} className="bulk-lot-qr-card flex min-h-[210px] flex-col items-center justify-between rounded-xl border border-outline-variant/60 bg-surface-white p-3 text-center shadow-xs print:min-h-0">
+                <div key={label.lotId} className="bulk-lot-qr-card flex min-h-[210px] flex-col items-center justify-between rounded-xl border border-outline-variant/60 bg-surface-white p-3 text-center print:min-h-0">
                   <div className="bulk-lot-qr-header w-full border-b border-black pb-0.5 text-left font-mono text-[8px] font-black uppercase tracking-wider text-black">
                     <div className="flex items-center justify-between"><span>DYNA-SERV</span><span>WIMS LOT</span></div>
                     <div className="mt-0.5 truncate text-[9.5px]">{label.itemCode}</div>
@@ -169,7 +169,7 @@ export function BulkLotQrPrintButton({ labels }: { labels: MigratedLotQrLabel[] 
             </div>
 
             <div className="flex gap-2 border-t border-outline-variant pt-4 print:hidden">
-              <button type="button" onClick={handlePrint} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-white focus:outline-none focus:ring-2 focus:ring-brand-blue">
+              <button type="button" onClick={handlePrint} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-white focus:outline-hidden focus:ring-2 focus:ring-brand-blue">
                 <Printer size={18} aria-hidden="true" /> Print {labels.length} lot labels
               </button>
               <button type="button" onClick={() => setOpen(false)} className="min-h-12 rounded border border-outline-variant px-5 font-label text-label font-bold text-on-surface">Close</button>

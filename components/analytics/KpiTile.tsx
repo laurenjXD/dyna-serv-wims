@@ -55,7 +55,7 @@ export function KpiTile({ label, value, trend, icon, accent, linkTo }: KpiTilePr
     <Link
       href={linkTo}
       aria-label={ariaLabel}
-      className={`${tileClass} focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy`}
+      className={`${tileClass} focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy`}
     >
       {inner}
     </Link>

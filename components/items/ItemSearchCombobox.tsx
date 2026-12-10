@@ -88,7 +88,7 @@ export function ItemSearchCombobox({
           }}
           onBlur={() => window.setTimeout(() => setIsOpen(false), 200)}
           placeholder={placeholder}
-          className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white pl-10 pr-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:bg-surface-light-grey"
+          className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white pl-10 pr-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:bg-surface-light-grey"
           aria-controls={`${id}-suggestions`}
           aria-autocomplete="list"
         />
@@ -109,7 +109,7 @@ export function ItemSearchCombobox({
                 aria-selected={item.id === selectedValue}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(item)}
-                className={`w-full px-4 py-2.5 text-left transition-colors focus:outline-none ${
+                className={`w-full px-4 py-2.5 text-left transition-colors focus:outline-hidden ${
                   item.id === selectedValue
                     ? "bg-accent-indigo-50/70 font-semibold"
                     : "hover:bg-surface-light-grey focus:bg-surface-light-grey"

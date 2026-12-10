@@ -76,7 +76,7 @@ export function GeneratePickListForm({ itemCode, itemId, defaultSupplierPartyId,
         <button
           type="button"
           onClick={() => setShowDraModal(true)}
-          className="inline-flex h-11 items-center gap-1.5 rounded border border-outline-variant/50 bg-surface-white px-3 font-label text-label-sm text-brand-navy hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+          className="inline-flex h-11 items-center gap-1.5 rounded border border-outline-variant/50 bg-surface-white px-3 font-label text-label-sm text-brand-navy hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           <FileSpreadsheet className="h-4 w-4" />
           Import DRA (Excel/PDF)
@@ -85,7 +85,7 @@ export function GeneratePickListForm({ itemCode, itemId, defaultSupplierPartyId,
         <button
           type="submit"
           disabled={!payload || pending}
-          className="inline-flex h-11 items-center gap-2 rounded bg-brand-red px-4 font-label text-label text-surface-white enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+          className="inline-flex h-11 items-center gap-2 rounded bg-brand-red px-4 font-label text-label text-surface-white enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           {pending ? "Creating…" : "Generate Pick List"}
         </button>

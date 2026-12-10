@@ -259,7 +259,7 @@ function MiniNavLink({
         data-active={isActive ? "true" : "false"}
         className={`group relative mx-auto flex h-11 w-11 items-center justify-center rounded-full
           motion-safe:transition-all motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]
-          focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80
+          focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/80
           ${isActive
             ? "bg-white/20 text-white ring-2 ring-white/60 shadow-[0_4px_14px_rgba(0,0,0,0.18)] scale-105"
             : "text-white/75 hover:text-white hover:bg-white/10 hover:scale-105 active:scale-95"}`}
@@ -273,7 +273,7 @@ function MiniNavLink({
         {entry.id === "approvals" && pendingApprovalCount > 0 && (
           <span
             data-testid="approval-count-badge"
-            className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-[#0b4d94] bg-red-500 text-[10px] font-bold text-white shadow-sm"
+            className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-[#0b4d94] bg-red-500 text-[10px] font-bold text-white shadow-xs"
           >
             {pendingApprovalCount > 9 ? "9+" : pendingApprovalCount}
           </span>
@@ -354,7 +354,7 @@ function NavLink({
         className={`group relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1
           font-label tracking-normal transition-[transform,color,background-color] duration-200 ease-out
           active:scale-[0.94] active:opacity-75 hover:bg-primary/5
-          focus:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none
+          focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none
           ${isActive ? "bg-primary/10 text-primary" : "text-text-secondary"}`}
       >
         <Icon size={19} className="shrink-0 transition-transform duration-200 ease-out group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
@@ -387,19 +387,19 @@ function NavLink({
       className={`group relative flex ${compact ? "min-h-10 gap-2.5 rounded-full px-2.5 py-1" : "h-12 gap-3 rounded-full px-3"} items-center font-label font-semibold
         ${floorText ? "text-mono-md" : "text-label"}
         motion-safe:transition-all motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]
-        focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1
+        focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1
         ${isActive
-          ? "bg-white text-[#0b4d94] shadow-[0_4px_14px_rgba(0,0,0,0.15)] bg-primary/[0.08] before:bg-primary scale-[1.01]"
-          : "text-white/90 hover:translate-x-1 hover:bg-white/10 hover:text-white hover:bg-primary/[0.05] hover:shadow-sm"}`}
+          ? "bg-white text-[#0b4d94] shadow-[0_4px_14px_rgba(0,0,0,0.15)] bg-primary/8 before:bg-primary scale-[1.01]"
+          : "text-white/90 hover:translate-x-1 hover:bg-white/10 hover:text-white hover:bg-primary/5 hover:shadow-xs"}`}
     >
       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full motion-safe:transition-all motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isActive ? "bg-blue-100/90 text-primary text-[#0b4d94]" : "bg-white/15 text-white group-hover:bg-white/25"}`}>
         <Icon size={18} strokeWidth={2.4} aria-hidden="true" className="motion-safe:transition-transform motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110" />
       </span>
-      <span className={`min-w-0 flex-1 break-words leading-tight motion-safe:transition-opacity motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${floorText ? "text-mono-md" : "text-label"} ${isActive ? "text-[#0b4d94] font-bold" : "text-white/90 font-semibold"}`}>{label}</span>
+      <span className={`min-w-0 flex-1 wrap-break-word leading-tight motion-safe:transition-opacity motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${floorText ? "text-mono-md" : "text-label"} ${isActive ? "text-[#0b4d94] font-bold" : "text-white/90 font-semibold"}`}>{label}</span>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {shortcutNumber && !compact && (
           <kbd
-            className={`pointer-events-none inline-flex rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none shadow-sm transition-all ${
+            className={`pointer-events-none inline-flex rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none shadow-xs transition-all ${
               isActive
                 ? "border border-blue-200/80 bg-blue-50 text-[#0b4d94] opacity-100"
                 : "border border-white/20 bg-white/15 text-white/90 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -411,7 +411,7 @@ function NavLink({
         {entry.id === "approvals" && pendingApprovalCount > 0 && (
           <span
             data-testid="approval-count-badge"
-            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1.5 font-mono text-mono-sm font-bold leading-none text-white shadow-sm"
+            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1.5 font-mono text-mono-sm font-bold leading-none text-white shadow-xs"
           >
             {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
           </span>
@@ -663,7 +663,7 @@ export function ShellNavigation({
               onClick={() => setMoreOpen(true)}
               aria-expanded={isMoreOpen}
               aria-label="More navigation options"
-              className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 font-label tracking-normal text-text-secondary transition-[transform,color,background-color] duration-200 ease-out hover:bg-primary/5 hover:text-primary active:scale-[0.94] active:opacity-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+              className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 font-label tracking-normal text-text-secondary transition-[transform,color,background-color] duration-200 ease-out hover:bg-primary/5 hover:text-primary active:scale-[0.94] active:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
             >
               <Menu size={19} className="shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
               <span className="w-full truncate text-center font-label text-[11px] font-semibold leading-none tracking-[-0.01em]">More</span>
@@ -691,7 +691,7 @@ export function ShellNavigation({
         data-testid="desktop-sidebar"
         aria-label="Primary navigation"
         aria-hidden={false}
-        className={`print:hidden hidden flex-col overflow-hidden border-r border-brand-navy bg-brand-navy transition-[width] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-[76px] lg:z-40 lg:flex ${
+        className={`print:hidden hidden flex-col overflow-hidden border-r border-brand-navy bg-brand-navy transition-[width] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-[76px] lg:z-40 lg:flex ${
           desktopOpen ? "lg:w-[272px]" : "lg:w-[72px]"
         }`}
       >
@@ -705,7 +705,7 @@ export function ShellNavigation({
         </a>
 
         {/* Navigation Section List */}
-        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] scrollbar-thin scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 ${desktopOpen ? "px-3" : "px-1.5"}`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 transition-all ease-[cubic-bezier(0.16,1,0.3,1)] scrollbar-thin scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 ${desktopOpen ? "px-3" : "px-1.5"}`}>
           <GroupedSections
             sections={sections}
             activeId={activeId}
@@ -718,10 +718,10 @@ export function ShellNavigation({
         </div>
 
         {/* User Footer Card */}
-        <div className={`border-t border-white/10 bg-black/10 transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${desktopOpen ? "p-3" : "p-2 text-center"}`}>
-          <div className={`flex items-center transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${desktopOpen ? "gap-3 rounded-2xl border border-white/15 bg-white/10 p-3" : "justify-center p-1"}`}>
+        <div className={`border-t border-white/10 bg-black/10 transition-all ease-[cubic-bezier(0.16,1,0.3,1)] ${desktopOpen ? "p-3" : "p-2 text-center"}`}>
+          <div className={`flex items-center transition-all ease-[cubic-bezier(0.16,1,0.3,1)] ${desktopOpen ? "gap-3 rounded-2xl border border-white/15 bg-white/10 p-3" : "justify-center p-1"}`}>
             <span
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#3b5998]/80 font-heading text-sm font-bold text-white border border-white/30 shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105"
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#3b5998]/80 font-heading text-sm font-bold text-white border border-white/30 shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105"
               title={`${displayName ?? "admin"} (${roleLabel})`}
             >
               {initials(displayName)}
@@ -834,7 +834,7 @@ function MoreOverlay({
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex h-[100dvh] flex-col justify-end animate-in fade-in duration-200 motion-reduce:animate-none"
+      className="fixed inset-0 z-50 flex h-dvh flex-col justify-end animate-in fade-in duration-200 motion-reduce:animate-none"
       role="dialog"
       aria-modal="true"
       aria-label="Navigation menu"
@@ -865,7 +865,7 @@ function MoreOverlay({
           aria-valuenow={snapHeight}
           aria-valuetext={`${snapHeight}% of screen height`}
           title="Drag up to expand, down to shrink or close. Use arrow keys to resize."
-          className="flex min-h-14 w-full shrink-0 touch-none select-none items-center justify-center cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+          className="flex min-h-14 w-full shrink-0 touch-none select-none items-center justify-center cursor-grab active:cursor-grabbing focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
           onPointerDown={startDrag}
           onPointerMove={(event) => {
             if (dragRef.current?.pointerId === event.pointerId) setDragHeight(heightAtPointer(event.clientY));
@@ -891,7 +891,7 @@ function MoreOverlay({
         {/* Header with User Profile & Close Button */}
         <div className="flex items-center justify-between border-b border-white/15 bg-black/10 px-5 py-3.5 shrink-0">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 font-label text-label font-bold text-white border border-white/30 shadow-sm">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 font-label text-label font-bold text-white border border-white/30 shadow-xs">
               {initials(displayName)}
             </span>
             <div className="min-w-0">
@@ -907,7 +907,7 @@ function MoreOverlay({
             type="button"
             aria-label="Close navigation menu"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 transition-all"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 hover:bg-white/15 hover:text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white active:scale-95 transition-all"
           >
             <X size={20} aria-hidden="true" />
           </button>

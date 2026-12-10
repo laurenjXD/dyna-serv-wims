@@ -62,7 +62,7 @@ export function DashboardOmniSearch() {
         <button
           type="submit"
           disabled={isVerifying || !value.trim()}
-          className="inline-flex h-12 shrink-0 items-center rounded-xl bg-primary px-5 font-label text-label font-bold text-white shadow-none transition-colors hover:bg-primary-hover active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-12 shrink-0 items-center rounded-xl bg-primary px-5 font-label text-label font-bold text-white shadow-none transition-colors hover:bg-primary-hover active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isVerifying ? "Checking..." : "Search"}
         </button>
@@ -85,7 +85,7 @@ export function DashboardOmniSearch() {
               setResult(null);
               setIsCameraOpen(true);
             }}
-            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-white shadow-elevation-3 ring-4 ring-surface focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 sm:hidden"
+            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-white shadow-elevation-3 ring-4 ring-surface focus:outline-hidden focus-visible:ring-4 focus-visible:ring-primary/30 sm:hidden"
           >
             <ScanLine size={27} strokeWidth={2.25} aria-hidden="true" />
           </button>
@@ -98,7 +98,7 @@ export function DashboardOmniSearch() {
                     <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-secondary">Mobile scanner</p>
                     <h2 id="mobile-dashboard-scan-title" className="font-heading text-lg font-bold text-text-primary">Scan an item</h2>
                   </div>
-                  <button type="button" onClick={() => setIsCameraOpen(false)} aria-label="Close scanner" className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <button type="button" onClick={() => setIsCameraOpen(false)} aria-label="Close scanner" className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
                     <X size={21} aria-hidden="true" />
                   </button>
                 </div>
@@ -121,7 +121,7 @@ export function DashboardOmniSearch() {
                   <button
                     type="submit"
                     disabled={isVerifying || !value.trim()}
-                    className="inline-flex h-12 shrink-0 items-center justify-center rounded-xl bg-primary px-4 font-label text-label font-bold text-white transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-12 shrink-0 items-center justify-center rounded-xl bg-primary px-4 font-label text-label font-bold text-white transition-colors hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isVerifying ? "Checking..." : "Search"}
                   </button>

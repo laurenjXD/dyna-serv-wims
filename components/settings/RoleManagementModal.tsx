@@ -13,8 +13,8 @@ import {
 
 export const scopeLabel = (scope: string) => scope === "global" ? "Warehouse-wide" : "Assigned Organizations";
 const grantKey = (grant: { permissionId: string; scopeKind: string }) => `${grant.permissionId}:${grant.scopeKind}`;
-const button = "min-h-11 rounded-lg border border-border px-4 py-2 font-label text-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50";
-const input = "min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:bg-background";
+const button = "min-h-11 rounded-lg border border-border px-4 py-2 font-label text-label focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50";
+const input = "min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:bg-background";
 
 // A small office dialog shared by the two access editors. Focus is contained,
 // Escape closes it outside a pending mutation, and closing restores focus.
@@ -55,7 +55,7 @@ export function AccessDialog({ title, onClose, busy = false, children }: { title
   }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/60 p-4 sm:p-6">
-      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy} className="max-h-full w-full max-w-4xl overflow-y-auto rounded-xl border border-border bg-surface shadow-elevation-2 outline-none">
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy} className="max-h-full w-full max-w-4xl overflow-y-auto rounded-xl border border-border bg-surface shadow-elevation-2 outline-hidden">
         <div className="flex items-center justify-between gap-4 border-b border-border p-4 sm:px-6">
           <h2 id={titleId} className="font-heading text-headline-sm text-heading">{title}</h2>
           <button type="button" className={`${button} flex min-w-11 items-center justify-center px-2`} aria-label="Close access editor" onClick={onClose} disabled={busy}><X className="h-5 w-5" /></button>
@@ -90,7 +90,7 @@ export function RoleManagementModal({ isOpen, onClose, roles, canManageAccess = 
       <div className="space-y-3">
         <h3 className="font-heading text-body-md text-heading">Role catalog</h3>
         {canManageAccess && <button className={`${button} w-full bg-brand-navy text-white`} type="button" disabled={busy} onClick={() => setSelectedId("__new__")}>Create role</button>}
-        <div className="space-y-2">{roles.map((role) => <button key={role.id} type="button" disabled={busy} aria-pressed={!creating && selected?.id === role.id} onClick={() => setSelectedId(role.id)} className={`${button} w-full text-left ${!creating && selected?.id === role.id ? "bg-background text-heading" : "bg-surface text-text-primary"}`}><span className="block break-words">{role.name}</span><span className="block font-body text-body-sm text-text-secondary">{role.isSystem ? "Protected system role" : "Custom role"}{!role.isActive ? " · Inactive" : ""}</span></button>)}</div>
+        <div className="space-y-2">{roles.map((role) => <button key={role.id} type="button" disabled={busy} aria-pressed={!creating && selected?.id === role.id} onClick={() => setSelectedId(role.id)} className={`${button} w-full text-left ${!creating && selected?.id === role.id ? "bg-background text-heading" : "bg-surface text-text-primary"}`}><span className="block wrap-break-word">{role.name}</span><span className="block font-body text-body-sm text-text-secondary">{role.isSystem ? "Protected system role" : "Custom role"}{!role.isActive ? " · Inactive" : ""}</span></button>)}</div>
       </div>
       <div className="min-w-0 md:col-span-2">
         {!selected && !creating ? <p className="font-body text-body-sm text-text-secondary">No roles are available.</p> : <RoleEditor key={creating ? "__new__" : selected?.id} role={creating ? null : selected} canManageAccess={canManageAccess} onBusy={setBusy} onSaved={() => { onSaved?.(); onClose(); }} />}

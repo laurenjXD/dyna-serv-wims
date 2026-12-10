@@ -170,7 +170,7 @@ export function TemplateCardGrid({
                       onClick={() => handleFormatChange(tpl.id, fmt)}
                       className={`px-2 py-0.5 rounded-md transition-all ${
                         activeFormat === fmt
-                          ? "bg-white text-brand-navy shadow-2xs font-black"
+                          ? "bg-white text-brand-navy font-black"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -192,7 +192,7 @@ export function TemplateCardGrid({
                   <button
                     type="button"
                     onClick={() => onRunTemplate(tpl, activeFormat)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3 font-label text-xs font-bold text-white shadow-2xs hover:bg-brand-navy/90 active:scale-95 transition-all"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-navy/90 active:scale-95 transition-all"
                   >
                     <Play size={12} fill="white" />
                     <span>Run</span>
@@ -213,7 +213,7 @@ export function TemplateCardGrid({
             return (
               <div
                 key={tpl.id}
-                className="min-w-[280px] snap-start rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between"
+                className="min-w-[280px] snap-start rounded-2xl border border-slate-200 bg-white p-4 shadow-xs flex flex-col justify-between"
               >
                 <div>
                   <div className="flex justify-between items-center">
@@ -259,7 +259,7 @@ export function TemplateCardGrid({
                     <button
                       type="button"
                       onClick={() => onRunTemplate(tpl, activeFormat)}
-                      className="flex min-h-[40px] items-center gap-1 rounded-xl bg-brand-navy px-3 font-label text-xs font-bold text-white shadow-2xs"
+                      className="flex min-h-[40px] items-center gap-1 rounded-xl bg-brand-navy px-3 font-label text-xs font-bold text-white"
                     >
                       <Play size={12} fill="white" />
                       <span>Run</span>

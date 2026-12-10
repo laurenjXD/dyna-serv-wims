@@ -36,7 +36,7 @@ export function LotQrViewer({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${compact ? "mt-2 h-8 px-2 text-xs" : "mt-4 h-11 px-3 font-label text-label"} inline-flex w-full items-center justify-center rounded border border-brand-navy/30 bg-surface-white font-bold text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy`}
+        className={`${compact ? "mt-2 h-8 px-2 text-xs" : "mt-4 h-11 px-3 font-label text-label"} inline-flex w-full items-center justify-center rounded border border-brand-navy/30 bg-surface-white font-bold text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy`}
       >
         View QR
       </button>
@@ -142,7 +142,7 @@ export function LotQrViewer({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close QR code"
-                className="grid size-11 place-items-center rounded border border-outline-variant text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="grid size-11 place-items-center rounded border border-outline-variant text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 ×
               </button>
@@ -186,7 +186,7 @@ export function LotQrViewer({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex h-11 flex-1 items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-surface-white active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="flex h-11 flex-1 items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-surface-white active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <span>&#128424;</span>
                 <span>Print 2&quot; × 2&quot; Label</span>
@@ -194,7 +194,7 @@ export function LotQrViewer({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="flex h-11 items-center justify-center rounded border border-outline-variant bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="flex h-11 items-center justify-center rounded border border-outline-variant bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 Close
               </button>

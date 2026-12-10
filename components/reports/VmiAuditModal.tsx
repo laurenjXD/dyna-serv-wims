@@ -65,7 +65,7 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 animate-in fade-in duration-200">
       <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8FAFC] px-6 py-4">
@@ -142,7 +142,7 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
           <h4 className="border-b border-slate-200 pb-2 font-label text-xs font-bold text-brand-navy">Day-by-Day CBM Ledger · Current Month</h4>
 
           {/* Content Views */}
-            <div className="overflow-x-auto rounded-xl border border-slate-200 shadow-2xs">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -183,7 +183,7 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
           <button
             type="button"
             onClick={handleExportAuditCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 font-label text-xs font-bold text-brand-navy shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 font-label text-xs font-bold text-brand-navy hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <Download size={13} />
             <span>Export Audit Ledger (.CSV)</span>
@@ -191,7 +191,7 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white shadow-2xs hover:bg-brand-navy/90 transition-colors cursor-pointer"
+            className="rounded-lg bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors cursor-pointer"
           >
             Close Audit
           </button>
