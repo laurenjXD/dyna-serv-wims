@@ -31,6 +31,18 @@ const resolver: RequestAuthorizationResolver = {
   getContext: async () => ({ kind: "authorized", context }),
 };
 
+// Stage 1 reserves existing inventory_units rows (one per carton) that receiving
+// creates. Seed one available carton per unit of stock so reservations have cartons
+// to lock. With spq = 1 (the items default used here), cartons equal quantity.
+async function seedCartons(
+  sql: Sql,
+  args: { lotId: string; locationId: string; wrrItemId: string; count: number; prefix: string },
+) {
+  await sql`INSERT INTO inventory_units (unit_id, carton_id, unit_index, wrr_item_id, lot_id, location_id, status)
+    SELECT gen_random_uuid(), ${args.prefix} || '-' || g, g, ${args.wrrItemId}, ${args.lotId}, ${args.locationId}, 'available'
+    FROM generate_series(1, ${args.count}) AS g`;
+}
+
 describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres", () => {
   let sql: Sql;
   let partyId: string;
@@ -123,6 +135,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     lotId = lot.id as string;
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotId}, ${locationId}, 20, 20, 0)`;
+    await seedCartons(sql, { lotId, locationId, wrrItemId: wrrItem.id as string, count: 20, prefix: "CTN-LOT-01" });
   });
 
   it("reserves without decrementing, then dispatches once with the committed scan evidence", async () => {
@@ -200,8 +213,10 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
 
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotA.id}, ${locationId}, 15, 15, 0)`;
+    await seedCartons(sql, { lotId: lotA.id as string, locationId, wrrItemId: wrrItemA.id as string, count: 15, prefix: "CTN-LOT-A" });
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotB.id}, ${locationId}, 15, 15, 0)`;
+    await seedCartons(sql, { lotId: lotB.id as string, locationId, wrrItemId: wrrItemB.id as string, count: 15, prefix: "CTN-LOT-B" });
 
     const committed = await commitWithdrawal(resolver, {
       partyId,
