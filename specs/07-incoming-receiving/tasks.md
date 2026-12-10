@@ -232,3 +232,13 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
 - [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
 - [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Amendment 2026-12-10 — Receiving lot groups and customisable locations
+
+> **Blocked:** code for these items may not start until the amendment's second sign-off is recorded and this file is Approved with both sign-offs (`CLAUDE.md`). Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+
+- [ ] Phase 1 (R-LG-5, R-LG-8): migration `0077_receiving_lot_groups.sql` with RLS, backfill, and duplicate-group rejection. RED: duplicate group rejected; backfill keeps one group per legacy line.
+- [ ] Phase 2 (R-LG-2, R-LG-6, R-LG-7): group validation in `commit-validation.ts`.
+- [ ] Phase 3: commit one lot segment per committed group; Missing creates no inventory; line totals reconcile.
+- [ ] Phase 4 (R-LG-1): WRR create and edit save without a lot number; legacy lines still read.
+- [ ] Phase 8: receiving UI for multiple lot groups per line, with shortage/overage display (Playwright, simulated scanner).

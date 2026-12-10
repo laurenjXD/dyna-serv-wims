@@ -34,3 +34,9 @@ Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 ### 7. Visual Design & Error System Audit
 - [ ] Verify 100% adherence to Organization Portal terminology, `#0A2FAE` Vibrant Blue primary color, Inter + Inter typography, and zero glassmorphism.
 - [ ] Verify 3-component error structure on all error boundaries.
+
+## Amendment 2026-12-10 — Receiving lot groups and customisable locations
+
+> **Blocked:** code for these items may not start until the amendment's second sign-off is recorded and this file is Approved with both sign-offs (`CLAUDE.md`). Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+
+- [ ] R-LG-9: supplier lot kept on the thin form as "Supplier lot (reference only)"; never copied to `lots.lot_number`.

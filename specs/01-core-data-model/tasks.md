@@ -188,3 +188,10 @@ Status: Approved
 - [x] Record the representative carton QR and preserve carton lifecycle history for each carton transitioned with the line confirmation and final dispatch.
 - [x] Product Owner approval — Lauren, 2026-11-04.
 - [x] Second approver approval — System standing approval convention, 2026-11-04.
+
+## Amendment 2026-12-10 — Receiving lot groups and customisable locations
+
+> **Blocked:** code for these items may not start until the amendment's second sign-off is recorded and this file is Approved with both sign-offs (`CLAUDE.md`). Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+
+- [ ] Schema for Phase 1: `receiving_lot_groups` table, `wrr_items.lot_number` nullable.
+- [ ] Schema for Phase 5: location zone check relaxed to label and capacity rules; `pick_sequence`; optional length/width/height.

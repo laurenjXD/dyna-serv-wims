@@ -1,6 +1,6 @@
 # Amendment — Receiving Lot Groups and Customisable Locations
 
-Status: **Draft — pending Product Owner review and second sign-off. Not yet reconciled into `01`, `06`, `07`, or `22`.**
+Status: **Approved by Product Owner, 2026-12-10 (recorded in chat). Second sign-off: [pending — named approver required by repo convention]. Implementation not started; code is blocked until the owning `tasks.md` items are Approved with both sign-offs.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `01-core-data-model`, `06-party-and-item-enrollment`, `07-incoming-receiving`, `22-parties-portal`, `00-steering/structure.md` (glossary), `00-steering/per page specs.md` §8
 
@@ -126,7 +126,16 @@ Testing layers follow `testing.md`: Vitest for logic, real-Postgres for RLS, mig
 - **Lot number reuse:** the same lot number across WRRs is allowed by D1 and R-LG-4. Any report or search that assumes lot number is unique will show wrong totals.
 - **Free-text labels:** typos become permanent identifiers. Mitigation: case-insensitive uniqueness, preview before bulk commit, and an edit path for labels.
 
-## 9. Open questions
+## 9. Open questions — decisions recorded 2026-12-10
+
+Product Owner approved the amendment and asked for the recommended defaults. Each default below is the recorded decision; change any of them through a new revision-log entry.
+
+1. **Measurements:** `max_cbm_capacity` is required; optional `length_cm`, `width_cm`, `height_cm` are included (§3.2 step 4 applies).
+2. **Inspection case:** one inspection case per lot group, so each lot's inspection is traceable on its own.
+3. **Lot number format:** free text after trimming, 1–100 characters, no prefix or format rule.
+4. **Committed WRRs:** existing lot numbers remain as history only. Corrections go through a controlled amendment, not an edit.
+
+### Original questions (for reference)
 
 1. **"Measurements":** confirm this means `max_cbm_capacity` only, or also length, width, and height (§3.2 step 4 assumes they are optional).
 2. **Inspection case per group or per line (§6)?**

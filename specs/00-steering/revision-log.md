@@ -2216,3 +2216,13 @@ Recorded from the Product Owner's answers to `system-audit-and-implementation-pl
 - **U1 UI dependency:** Radix UI approved for dialog focus behaviour. To be installed with the modal slice.
 - **U2 Components:** own components plus Recharts; no full admin template.
 - **U3 Chart motion:** short, reduced-motion-aware animation on office dashboards; none on floor screens.
+
+---
+
+## 2026-12-10 — Receiving lot groups and customisable locations: Product Owner approval
+
+The Product Owner approved the amendment `receiving-lot-groups-and-location-customisation-amendment.md` (decisions D1–D5, R-LG-1 to R-LG-15) and the recommended defaults for its §9 questions: measurements optional; one inspection case per lot group; free-text lot numbers; committed WRR lot numbers kept as history only.
+
+- Approval is recorded here from the Product Owner's chat approval. **The second sign-off is still open** and needs its named approver before any owning `tasks.md` item can be Approved.
+- Amendment tasks were added to `07`, `06`, `01`, `22`, and `08` as blocked items. No application code was written.
+- Per-page audit added: `specs/00-steering/per-page-status-2026-12-10.md`. None of its fixes are implemented yet.
