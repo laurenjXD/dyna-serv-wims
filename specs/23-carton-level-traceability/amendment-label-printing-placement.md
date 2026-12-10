@@ -23,8 +23,9 @@ Say where each label is printed, who can print it, when in the workflow it happe
 |---|---|---|---|---|---|---|
 | L1 | **Pallet label** (Pallet ID + item + lot + count) | Immediately after a lot group is committed at receiving | `/receiving/[wrr_id]/receive`, in the committed lot group card | Floor | `receiving.confirm` | Prints one label per pallet created by the group (R-LG-16). Shows a "Print pallet labels" secondary action. |
 | L2 | **Pallet label reprint** | Any time a pallet label is damaged or lost | `/receiving` → **WRRs** tab (existing item-barcode print/reprint location, `05` §Route Alignment), and pallet detail on `/inventory` | Floor or Office | `receiving.view` | Watermarked as reprint. Same Pallet ID. |
-| L3 | **Child pallet label** (after a split) | Immediately after the split is confirmed | `/inventory`, pallet detail → **Split** | Office or Floor | `inventory.adjust` *(confirm capability key with `02`)* | One label per child pallet. Parent label is not reprinted. |
+| L3 | **Child pallet label** (after a split) | Immediately after the split is confirmed | `/receiving/[wrr_id]/receive` → **Unwrap and split** (at receiving); `/inventory`, pallet detail → **Split** (later splits) | Office or Floor | `inventory.adjust` *(confirm capability key with `02`)* | One label per child pallet. Parent label is not reprinted. |
 | L4 | **Carton box label** (breakout for pick, withdrawal, or inspection sample) | When a box is taken out of a sealed pallet, before the line or case is confirmed | `/outgoing` To Dispatch line detail → **Break out** (pick); `/inventory` inspection case → **Sample** (inspection) | Floor | `dispatch.execute` (pick) or the inspection capability (`11`) | Breakout event is recorded in the same step. A label is printed only for a box that was actually broken out. |
+| L4a | **Loose carton label** (a carton separated from its pallet with no child pallet) | Before the carton is moved or placed | `/receiving/[wrr_id]/receive` → **Unwrap** (at receiving); breakout step (`/outgoing`, `/inventory`) | Floor | `receiving.confirm` (receiving) or `dispatch.execute` (breakout) | One label per loose carton. Every later move of that carton scans its label first. |
 | L5 | **Carton label reprint** | Damaged or lost carton label | `/inventory`, carton/pallet detail | Floor or Office | `inventory.view` | Watermarked as reprint. Same Carton ID. |
 | L6 | **Migration carton labels (bulk)** | After a migration carton count is confirmed (`24` amendment) | `/master-data` migration review surface (owned by `24`) | Office | `migration.*` *(confirm with `24`)* | One print job for all confirmed carton QRs (`24` QR contracts). Lot QR printing stays unchanged. |
 | L7 | **Lot label (aggregate)** | Unchanged from `24` and `18` today | Enrollment / lot detail | Office | existing lot-label capability | Not part of this amendment. Listed for completeness. |
@@ -45,6 +46,7 @@ Documents stay where they are and are not labels: WRR print at `/receiving/[wrr_
 - **R-LP-4** The machine payload SHALL be the ID only. Item, lot, count, and owner text are rendered from the database at print time (`23` R9, `18`).
 - **R-LP-5** Print failures SHALL NOT roll back the committed event. The label can be reprinted (L2 or L5), and the screen SHALL show a recoverable message ("Label did not print. The pallet is recorded. Reprint from WRRs.").
 - **R-LP-6** The label printing screen SHALL NOT be a separate page in the floor flow. It is a secondary action on the screen that owns the event.
+- **R-LP-7** A loose carton SHALL have its carton label printed and applied before the carton is placed on a pallet or in a location. A loose carton with no label SHALL NOT be moved.
 
 ## 6. Open decisions for Product Owner
 

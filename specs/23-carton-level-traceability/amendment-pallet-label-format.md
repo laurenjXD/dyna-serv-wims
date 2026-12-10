@@ -58,6 +58,9 @@ Not allowed on the label: unit price, buy/sell price, billing values, or any dat
 - **R-PL-4b** A lot number is not a unique identifier. The same lot number can appear on several pallets, lines, or WRRs (`receiving-lot-groups…` R-LG-4). Reports and allocation use `lot_id`, never the lot number.
 - **R-PL-5** Cartons on a pallet keep their own Carton IDs in the database (`inventory_units`). A sealed pallet's cartons are identified by pallet ID and position until breakout (`23` amendment, sealed-unit rule).
 - **R-PL-6** The vendor's own pallet label (if any) is recorded as `external_reference` text on the pallet. It is read-only evidence and is never used as the system's Pallet ID.
+- **R-PL-7** Unwrapped cartons at receiving SHALL be grouped into child pallets, each with its own Pallet ID, by destination. A group of one or more cartons with one destination is one child pallet.
+- **R-PL-8** A loose carton that is not placed on a child pallet SHALL carry its own carton label (`amendment-label-printing-placement.md`, L4a) before it is moved. Its location is recorded against its Carton ID.
+- **R-PL-9** A carton move SHALL be two scans: the carton label, then the destination (a pallet ID, or a location label). Both scans SHALL be recorded with the move. A destination that does not match the carton's item and lot SHALL be rejected.
 
 ## 6. No GS1
 

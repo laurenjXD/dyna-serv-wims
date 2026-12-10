@@ -61,6 +61,8 @@ This matches common third-party logistics practice for general goods, where the 
 - **R-SP-8** Carton counts SHALL be reconciled through `26` cycle counts. A pallet count difference found at count SHALL create a discrepancy, not a silent correction.
 - **R-SP-9** Each item SHALL carry a scan mode: `pallet` (default) or `carton`. Items set to `carton` keep per-carton scanning at receiving and putaway, and their carton labels are printed under §4 of `18`. Which items are set to `carton` is a Product Owner decision (§7 Q3).
 - **R-SP-10** Carton count entry at receiving SHALL be a blind count. The expected count SHALL NOT be displayed before the operator submits the entry. The system SHALL then show any difference from the expected count and from the lot group total.
+- **R-SP-11** Unwrapping at receiving SHALL re-verify the pallet count. The child pallet counts SHALL sum to the parent pallet's count (R-SP-3), and any difference SHALL create a discrepancy (R-SP-8).
+- **R-SP-12** A loose carton move SHALL follow the two-scan rule in `amendment-pallet-label-format.md` R-PL-9. Pallet-level scanning (R-SP-1, R-SP-5) does not apply to loose cartons.
 
 ## 5. What this does not change
 
