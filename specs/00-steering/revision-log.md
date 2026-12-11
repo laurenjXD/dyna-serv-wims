@@ -1,5 +1,108 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## `04` amendment drafted: `branding-assets` storage bucket for the facility logo (2026-12-11)
+
+The remaining "Logo in Supabase Storage" item in
+`settings-page-audit-2026-12-11.md` §5.4 is addressed at the infrastructure
+level. `04-services-and-infrastructure/design.md` §10.1 is a closed four-bucket
+plan and a feature may not invent a bucket inline, so the amendment appended as
+§10.5 describes a fifth bucket, **`branding-assets`**, holding the facility logo
+and any future brand mark used on generated documents and screen headers. The
+§10.1 and §10.2 tables are amended in place. Branding assets are recorded as a
+sixth category that is explicitly **not** a tracked document type and is linked
+to no source record — the logo belongs to the `general` `system_settings` key —
+which is why none of the four existing buckets fit. The object path is
+`branding/general/{asset_uuid}/{sanitized-filename}`, whose second segment is
+the settings key rather than a resource UUID, and a new `asset_uuid` per upload
+makes objects immutable, so the amendment states the cleanup expectation
+(delete the previous object on successful replacement). Proposed constraints: a
+1 MB cap and a PNG/JPEG allowlist, with SVG excluded as a script vector that
+`pdf-lib` cannot embed anyway.
+
+**The access mode is a pending Product Owner decision, not a drafted
+conclusion.** Every existing bucket is private; the recommendation is **public
+read, authenticated write**, because a private bucket means minting a
+short-lived signed URL on every document render and PDF generation, and a
+logo's signed URL expiring mid-print is a failure mode with no security
+benefit. The alternative — private with ≤ 60-minute signed URLs per §10.2 — is
+stated with its costs. This would be the project's **first public bucket** and
+**conflicts with §10.1's existing sentence "Protected content never moves to a
+public bucket for convenience"** unless that sentence is read as applying to
+*protected* content only; the amendment narrows it by emphasis, but the
+substantive choice is the Product Owner's and must be made knowingly.
+
+**Backward compatibility is a hard requirement.** Existing base64 `data:` URL
+logos must keep rendering. `printTemplate.logoUrl` stays one string field and
+gains a third accepted shape with a documented resolution order — storage
+object → legacy `data:` URL → `public/` asset path → built-in default — with no
+forced data migration; an existing data-URL logo is rewritten to a storage
+object only when an administrator next uploads or saves. The two PDF routes
+(`app/api/dashboard/inventory-pdf/route.ts`,
+`app/api/pick-lists/[pickListId]/receipt/route.ts`) today `readFile` the value
+from `public/` and so cannot render a data-URL logo at all, falling back
+silently; that pre-existing gap must be closed by the same change.
+
+**The settings-write capability is unresolved.** `saveGeneralSettings` gates on
+`users.read` — a read capability authorizing a write. The bucket's
+`storage.objects` policies must not silently copy that incoherence into an
+enforcement boundary. The correct capability (a `settings`-scoped write
+capability, or an existing administrative one) must be settled and confirmed in
+the RBAC/RLS review; no capability key is proposed here as settled.
+
+This entry records a drafted specification amendment only. Its sign-off lines
+are blank, `04/tasks.md` Status is unchanged, and no migration file, bucket,
+upload action, or RLS policy has been written.
+
+## `01` amendment drafted: write-time `audit_log` classification (2026-12-11)
+
+Finding **S9** of `settings-page-audit-2026-12-11.md` §5.4 is addressed at the
+schema level. The Security audit ledger currently derives each row's module and
+severity by substring-matching the stored entity and action strings, ending in a
+catch-all that files any unrecognised action under "Security & BYOD" / "info"
+without signalling that classification did not happen. The amendment appended to
+`01-core-data-model/design.md` replaces that derivation with stored
+classification: two `NOT NULL` enum columns on `audit_log` — `audit_module`
+(`floor_stock`, `financial_billing`, `rbac_admin`, `security_byod`,
+`system_config`, `unclassified`) and `audit_severity` (`info`, `warning`,
+`critical`) — plus a new `audit_action_catalog` reference table seeded with all
+21 current action names, a `BEFORE INSERT` trigger `audit_log_classify()` that
+fills the columns from the catalog and writes `unclassified`/`info` on a catalog
+miss, and a typed `lib/audit/record.ts` helper that makes an unregistered action
+a compile error. Both enforcement paths are required: nine of the 21 producers
+are SQL inside migration-defined functions and triggers, unreachable from any
+TypeScript helper, while only the helper gives compile-time safety for the
+twelve TypeScript sites.
+
+**`system_config` is a proposal, not a decision.** It is a sixth module value
+recommended because `general_settings_updated` and `security_policy_updated` fit
+none of the four existing labels, and cramming them into `rbac_admin` or
+`security_byod` would reproduce S9's mis-filing in a new place. It changes what
+the ledger's module filter offers users and therefore **needs Product Owner
+confirmation**; if rejected, those two actions must be assigned by explicit
+decision rather than defaulted.
+
+**Recorded exception to audit immutability.** `audit_log` has no UPDATE policy,
+no UPDATE grant, and no immutability trigger — immutability rests entirely on the
+absence of a policy under FORCE ROW LEVEL SECURITY, which means a plain backfill
+`UPDATE` affects zero rows silently. The one-time migration `UPDATE` that
+classifies existing rows is a deliberate, recorded exception to that contract: it
+adds classification only, alters no existing column, must run with
+`SET LOCAL row_security = off` so an unprivileged role errors instead of updating
+nothing, and must assert its affected row count against the expected count and
+raise on mismatch. No equivalent UPDATE path is granted to any runtime role
+before, during, or after the migration.
+
+Four catalog assignments are flagged as judgment calls needing sign-off rather
+than silent acceptance: `auth_password_changed` (`info` vs `warning` — a
+credential change, but routine self-service), `dynamic_role_saved` (`warning` vs
+`critical` — editing a role's permission set can escalate privilege for every
+holder), `scan_mode_changed` (`info` vs `warning` — it alters floor proof
+requirements), and the `system_config` module itself.
+
+This entry records a drafted specification amendment only. Its sign-off lines are
+blank, `01/tasks.md` Status is unchanged, and no migration file, trigger, helper
+module, or read-path change has been written.
+
 ## Specification cleanup — stock-count handoff, stale plans, and mockup labels (2026-12-03)
 
 Audited standalone specification artifacts against the current runtime and
