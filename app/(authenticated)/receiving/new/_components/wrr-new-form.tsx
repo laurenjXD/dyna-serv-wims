@@ -46,7 +46,7 @@ function CreateWrrSubmitButton({ offline, disabled }: { offline: boolean; disabl
     <button
       type="submit"
       disabled={disabled || offline || pending}
-      className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-navy px-7 font-label text-label font-bold text-surface-white shadow-sm hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-navy px-7 font-label text-label font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
     >
       {offline ? "Reconnect to create WRR" : pending ? "Creating WRR…" : "Create Staged WRR"}
     </button>
@@ -98,10 +98,10 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
       <input type="hidden" name="id" value={wrrId} />
 
       {/* ── Top Option: Fast Intake via Auto-Parse CIPL (Excel / PDF) ── */}
-      <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
             <div>
@@ -122,7 +122,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-label font-bold text-surface-white shadow-sm hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-label font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               <FileSpreadsheet className="h-4 w-4" />
               Auto-Parse Excel / PDF CIPL
@@ -173,7 +173,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
       )}
 
       {/* Header section — clean card container */}
-      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 className="font-heading text-title-md font-bold text-on-surface">
@@ -225,7 +225,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
                   setFlowType("");
                   setIsVendorOpen(true);
                 }}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-surface-white pl-9 pr-9 font-body text-body-md text-on-surface disabled:cursor-not-allowed disabled:bg-surface-light-grey focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-surface-white pl-9 pr-9 font-body text-body-md text-on-surface disabled:cursor-not-allowed disabled:bg-surface-light-grey focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
               />
               <ChevronDown
                 className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-grey transition-transform ${isVendorOpen ? "rotate-180" : ""}`}
@@ -247,7 +247,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
                           setFlowType("");
                         }
                       }}
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left font-body text-body-sm text-on-surface hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left font-body text-body-sm text-on-surface hover:bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                     >
                       <div className="min-w-0">
                         <span className="font-mono font-bold text-brand-navy">{party.code}</span>
@@ -267,7 +267,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
                       href={`/master-data/parties/new${vendorSearch.trim() ? `?code=${encodeURIComponent(vendorSearch.trim())}` : ""}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group flex min-w-0 items-center justify-between gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-2 font-label text-label-xs font-bold text-brand-navy shadow-sm transition-colors hover:bg-brand-navy hover:text-surface-white"
+                      className="group flex min-w-0 items-center justify-between gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-2 font-label text-label-xs font-bold text-brand-navy shadow-xs transition-colors hover:bg-brand-navy hover:text-surface-white"
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
                         <PlusCircle className="h-4 w-4 shrink-0 text-brand-royal-blue group-hover:text-surface-white" />
@@ -328,7 +328,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
               name="commercialInvoiceNo"
               type="text"
               placeholder="CIPL / commercial invoice reference"
-              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -345,7 +345,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
               name="ipNumber"
               type="text"
               placeholder="Import permit number"
-              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -362,14 +362,14 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
               name="mawbMblNumber"
               type="text"
               placeholder="Master Air Waybill / Bill of Lading number"
-              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
         </div>
       </div>
 
       {/* Incoming Shipment Details section — clean matching card container */}
-      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-sm space-y-4">
+      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-xs space-y-4">
         <div className="border-b border-slate-100 pb-3">
           <h2 className="font-heading text-title-md font-bold text-on-surface">
             Incoming Shipment Details
@@ -394,7 +394,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
         <CreateWrrSubmitButton offline={offline} disabled={vendorParties.length === 0} />
         <Link
           href="/receiving"
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-6 font-label text-label text-slate-700 hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-6 font-label text-label text-slate-700 hover:bg-slate-50 transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           Cancel
         </Link>

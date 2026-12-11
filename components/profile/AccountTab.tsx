@@ -22,8 +22,10 @@ import type { OwnProfile } from "@/app/(authenticated)/profile/actions";
 import { updateProfileDetails, disconnectCurrentDevice } from "@/app/(authenticated)/profile/actions";
 import { EffectivePermissionsModal } from "./EffectivePermissionsModal";
 import { PhoneInputField } from "@/components/global/PhoneInputField";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export function AccountTab({ profile }: { profile: OwnProfile }) {
+  const { formatTime } = useFormatSettings();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [phone, setPhone] = useState(profile.phone);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(profile.avatarUrl);
@@ -82,7 +84,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-slate-100">
           {/* Avatar Upload / Capture */}
           <div className="relative group shrink-0">
-            <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-700 shadow-sm">
+            <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-700 shadow-xs">
               {avatarPreview ? (
                 <img src={avatarPreview} alt={displayName} className="h-full w-full object-cover" />
               ) : (
@@ -135,7 +137,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
               data-testid="display-name-input"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             />
           </div>
 
@@ -149,7 +151,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
               readOnly
               disabled
               value={profile.employeeId}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-600 shadow-2xs cursor-not-allowed"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-600 cursor-not-allowed"
             />
           </div>
 
@@ -164,7 +166,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
               readOnly
               disabled
               value={profile.email ?? "—"}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-body text-xs text-slate-600 shadow-2xs cursor-not-allowed"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-body text-xs text-slate-600 cursor-not-allowed"
             />
           </div>
 
@@ -206,7 +208,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
             type="submit"
             data-testid="save-display-name"
             disabled={isSaving}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Save Identity Changes"}
           </button>
@@ -228,7 +230,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
           <button
             type="button"
             onClick={() => setPermissionsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-label text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-label text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
             <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
             View Effective Permissions
@@ -239,7 +241,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
           {profile.roles.map((role) => (
             <span
               key={role.key}
-              className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 font-label text-xs font-bold border shadow-2xs ${role.color || "bg-white text-slate-800 border-slate-200"}`}
+              className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 font-label text-xs font-bold border ${role.color || "bg-white text-slate-800 border-slate-200"}`}
             >
               <span className="h-2 w-2 rounded-full bg-current" />
               {role.name}
@@ -249,7 +251,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
       </section>
 
       {/* ── 3. BYOD Device & Active Session Card ───────────────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h4 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -264,7 +266,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
             type="button"
             onClick={handleDisconnect}
             disabled={isDisconnecting}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors"
           >
             <LogOut className="h-3.5 w-3.5" />
             {isDisconnecting ? "Disconnecting..." : "Disconnect Device"}
@@ -318,7 +320,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
       </section>
 
       {/* ── 4. My Personal Activity Log (Self-Service Audit) ────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h4 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -358,7 +360,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
                   </p>
                 </div>
                 <span className="font-mono text-[10px] text-slate-400 shrink-0 mt-0.5">
-                  {new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {formatTime(act.timestamp)}
                 </span>
               </div>
             ))}

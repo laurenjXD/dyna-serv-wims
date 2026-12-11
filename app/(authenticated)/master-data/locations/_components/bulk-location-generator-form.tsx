@@ -94,7 +94,7 @@ export function BulkLocationGeneratorForm({
       state.fieldErrors?.[name]
         ? "border-brand-red"
         : "border-outline-variant/30"
-    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy`;
+    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy`;
 
   if (state.result) {
     const { created, skippedDuplicates } = state.result;
@@ -132,7 +132,7 @@ export function BulkLocationGeneratorForm({
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Link
             href={cancelHref}
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+            className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
           >
             Back to Locations
           </Link>
@@ -179,7 +179,7 @@ export function BulkLocationGeneratorForm({
             id="locationType"
             name="locationType"
             defaultValue="storage"
-            className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             {LOCATION_TYPES.map(({ value, label }) => (
               <option key={value} value={value}>
@@ -347,14 +347,14 @@ export function BulkLocationGeneratorForm({
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
         >
           {isPending ? "Generating…" : "Generate Locations"}
         </button>
@@ -379,7 +379,7 @@ function CreatedLocationsTable({ created }: { created: Array<{ id: string; label
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Label
               </th>
             </tr>

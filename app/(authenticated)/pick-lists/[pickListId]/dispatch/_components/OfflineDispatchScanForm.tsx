@@ -109,7 +109,7 @@ export function OfflineDispatchScanForm({
           autoFocus
           autoComplete="off"
           placeholder="Scan carton, item, or lot QR..."
-          className="h-14 min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-white px-4 font-mono text-body-md text-on-surface outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+          className="h-14 min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-white px-4 font-mono text-body-md text-on-surface outline-hidden focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
         />
         <button type="submit" className="inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-brand-navy px-6 font-label text-body-md font-bold text-surface-white transition-colors hover:bg-brand-navy/90 active:scale-[0.99]">
           <ScanLine size={18} aria-hidden="true" />

@@ -93,7 +93,7 @@ export default async function LocationDetailPage({
               <li>
                 <Link
                   href="/enrollment?tab=locations"
-                  className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   Locations
                 </Link>
@@ -114,14 +114,14 @@ export default async function LocationDetailPage({
         {canManage && (
           <Link
             href={`/master-data/locations/${locationId}/edit`}
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
           >
             Edit
           </Link>
         )}
         <Link
           href={location.label ? `/enrollment?tab=locations&view=map&label=${encodeURIComponent(location.label)}` : "/enrollment?tab=locations"}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded border border-outline-variant bg-surface-white px-4 font-label text-label text-brand-navy hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded border border-outline-variant bg-surface-white px-4 font-label text-label text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           <MapPinned size={16} aria-hidden="true" />
           View on map
@@ -253,10 +253,10 @@ export default async function LocationDetailPage({
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">Item</th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">Lot</th>
-                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">Pieces / Boxes</th>
-                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">CBM</th>
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">Item</th>
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">Lot</th>
+                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">Pieces / Boxes</th>
+                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">CBM</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant/30">
@@ -310,19 +310,19 @@ export default async function LocationDetailPage({
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Direction
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Reference
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Type
                   </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                     Qty
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Timestamp
                   </th>
                 </tr>

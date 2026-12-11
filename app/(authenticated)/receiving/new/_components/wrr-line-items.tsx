@@ -245,7 +245,7 @@ export function WrrLineItems({
         return (
           <div
             key={index}
-            className="rounded-2xl border border-slate-200/80 bg-[#FAFAFA] p-5 shadow-sm space-y-4"
+            className="rounded-2xl border border-slate-200/80 bg-[#FAFAFA] p-5 shadow-xs space-y-4"
           >
             {/* Line Card Header */}
             <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
@@ -266,7 +266,7 @@ export function WrrLineItems({
                 <button
                   type="button"
                   onClick={() => removeLine(index)}
-                  className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors focus:outline-hidden focus:ring-2 focus:ring-rose-500"
                 >
                   Remove Line
                 </button>
@@ -327,7 +327,7 @@ export function WrrLineItems({
                   value={line.customerItemCode}
                   onChange={(e) => updateLine(index, "customerItemCode", e.target.value)}
                   placeholder="Customer SKU / reference"
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
             </div>
@@ -374,7 +374,7 @@ export function WrrLineItems({
                   onChange={(e) => updateLine(index, "remarks", e.target.value)}
                   type="text"
                   placeholder="Optional receiving or CIPL note"
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
             </div>
@@ -500,7 +500,7 @@ export function WrrLineItems({
                     disabled={Boolean(line.itemId) || isImported}
                     value={line.uom}
                     onChange={(e) => updateLine(index, "uom", e.target.value)}
-                    className={`h-11 w-full appearance-none rounded-lg border border-slate-200 px-3 pr-10 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/20 ${
+                    className={`h-11 w-full appearance-none rounded-lg border border-slate-200 px-3 pr-10 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20 ${
                       line.itemId || isImported ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"
                     }`}
                   >
@@ -528,7 +528,7 @@ export function WrrLineItems({
       <button
         type="button"
         onClick={addLine}
-        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-5 font-label text-label font-bold text-brand-navy hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy shadow-sm"
+        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-5 font-label text-label font-bold text-brand-navy hover:bg-slate-50 transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy shadow-xs"
       >
         + Add Another Line
       </button>

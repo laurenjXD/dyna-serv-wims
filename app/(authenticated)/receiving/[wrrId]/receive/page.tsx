@@ -9,7 +9,7 @@
 //   specs/00-steering/ui-ux-design-plan.md §3 (floor surface rules — mobile-first
 //     base styles, NO glassmorphism, active: press not hover:, one primary action,
 //     primary action in bottom third full-width, 64px minimum touch targets),
-//     §6 (solid bg-surface-white — no backdrop-blur on floor), §5 (AAA contrast),
+//     §6 (solid bg-surface-white — no backdrop-blur-sm on floor), §5 (AAA contrast),
 //     §2 (no text below 16px on floor), §8 (no backdrop-blur, animation constraints)
 //
 // Surface: FLOOR. Designed at 375px viewport first. No glassmorphism.
@@ -401,7 +401,7 @@ export default async function ReceiveFloorPage({
             </p>
             <Link
               href={`/receiving/${wrrId}`}
-              className="mt-6 flex h-16 w-full items-center justify-center rounded bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-none focus:ring-4 focus:ring-brand-navy"
+              className="mt-6 flex h-16 w-full items-center justify-center rounded bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
             >
               Back to WRR
             </Link>
@@ -417,7 +417,7 @@ export default async function ReceiveFloorPage({
     // ui-ux-design-plan.md §4: floor screens use 16px page padding.
     <div className="flex min-h-screen flex-col bg-[#F3F6FC]">
       {/* Top bar — compact, floor-appropriate */}
-      <div className="border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-sm">
+      <div className="border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-xs">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
           <PageBreadcrumb
             backHref={`/receiving/${wrrId}`}
@@ -486,7 +486,7 @@ export default async function ReceiveFloorPage({
                   </p>
                   <button
                     type="submit"
-                    className="flex min-h-16 w-full items-center justify-center rounded bg-primary px-5 py-3 font-heading text-body-lg font-bold text-surface-white focus:outline-none focus:ring-4 focus:ring-brand-navy motion-safe:active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-100"
+                    className="flex min-h-16 w-full items-center justify-center rounded bg-primary px-5 py-3 font-heading text-body-lg font-bold text-surface-white focus:outline-hidden focus:ring-4 focus:ring-brand-navy motion-safe:active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-100"
                   >
                     Start receiving
                   </button>
@@ -512,7 +512,7 @@ export default async function ReceiveFloorPage({
             aria-live="assertive"
             // White background with status-available left border — AAA contrast
             // (near-black on white >15:1). Icon carries the semantic green signal.
-            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-sm"
+            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-xs"
           >
             <p className="font-heading font-semibold text-headline-md text-on-surface flex items-center gap-2">
               <CheckCircle2 className="text-status-available" size={22} /> Scan recorded
@@ -539,7 +539,7 @@ export default async function ReceiveFloorPage({
           <div
             role="status"
             aria-live="assertive"
-            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-sm"
+            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-xs"
           >
             <p className="font-heading font-semibold text-headline-md text-on-surface flex items-center gap-2">
               <CheckCircle2 className="text-status-available" size={22} /> Line committed
@@ -554,7 +554,7 @@ export default async function ReceiveFloorPage({
           <div
             role="alert"
             aria-live="assertive"
-            className="mt-4 rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-4 shadow-sm"
+            className="mt-4 rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-4 shadow-xs"
           >
             <p className="font-heading font-semibold text-headline-md text-on-surface flex items-center gap-2">
               <AlertCircle className="text-status-held" size={22} /> Could not complete line
@@ -673,7 +673,7 @@ export default async function ReceiveFloorPage({
           <form action={handleCloseShortage}>
             <button
               type="submit"
-              className="inline-flex h-11 items-center justify-center rounded-lg border border-status-held/40 bg-surface-white px-4 font-label text-label font-bold text-status-held hover:bg-status-held/10 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex h-11 items-center justify-center rounded-lg border border-status-held/40 bg-surface-white px-4 font-label text-label font-bold text-status-held hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               Finalize WRR with Shortage
             </button>
@@ -733,10 +733,10 @@ export default async function ReceiveFloorPage({
                   } : undefined}
                 />
 
-                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 bg-surface-white/95 p-4 backdrop-blur border-t border-outline-variant/30 sm:static sm:mx-0 sm:mb-0 sm:p-0 sm:border-0 sm:bg-transparent">
+                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 bg-surface-white/95 p-4 backdrop-blur-sm border-t border-outline-variant/30 sm:static sm:mx-0 sm:mb-0 sm:p-0 sm:border-0 sm:bg-transparent">
                   <OnlineOnlySubmitButton
                     type="submit"
-                    className="flex h-16 w-full items-center justify-center rounded-xl bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-none focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"
+                    className="flex h-16 w-full items-center justify-center rounded-xl bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"
                   >
                     Confirm carton placement
                   </OnlineOnlySubmitButton>

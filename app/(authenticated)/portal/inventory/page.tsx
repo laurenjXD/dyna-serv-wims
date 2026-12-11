@@ -100,7 +100,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
 
         <a
           href={`/api/portal/inventory/export${filters.location || filters.category ? `?${new URLSearchParams(filters).toString()}` : ""}`}
-          className="flex h-11 items-center gap-2 rounded bg-brand-navy px-4 font-label text-label text-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] hover:opacity-90"
+          className="flex h-11 items-center gap-2 rounded bg-brand-navy px-4 font-label text-label text-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] hover:opacity-90"
         >
           <Download size={16} aria-hidden="true" />
           Export CSV
@@ -122,7 +122,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
               id="location-filter"
               name="location"
               defaultValue={filters.location ?? ""}
-              className="h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">All locations</option>
               {[...new Set(rows.map((row) => row.location))].sort().map((location) => (
@@ -141,7 +141,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
               id="category-filter"
               name="category"
               defaultValue={filters.category ?? ""}
-              className="h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">All categories</option>
               {[...new Set(rows.map((row) => row.categoryName).filter((value): value is string => Boolean(value)))].sort().map((category) => (
@@ -151,7 +151,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
           </div>
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] hover:opacity-90"
+            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] hover:opacity-90"
           >
             Apply
           </button>

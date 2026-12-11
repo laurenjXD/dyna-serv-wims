@@ -14,6 +14,7 @@ import {
 import type { VmiContractTermsRow } from "@/lib/db/queries/vmi-contracts";
 import { VmiContractTermsModal } from "../vmi/contracts/_components/VmiContractTermsModal";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type Option = { id: string; name: string; code: string };
 
@@ -35,6 +36,7 @@ type SortField =
 type SortDirection = "asc" | "desc";
 
 export function VmiContractTermsTable({ rows, parties }: Props) {
+  const { formatDate } = useFormatSettings();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -122,7 +124,7 @@ export function VmiContractTermsTable({ rows, parties }: Props) {
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
-          className="inline-flex h-11 items-center gap-2 rounded bg-primary px-4 font-label text-label font-bold text-surface-white hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-brand-navy"
+          className="inline-flex h-11 items-center gap-2 rounded bg-primary px-4 font-label text-label font-bold text-surface-white hover:bg-primary-hover focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           <Plus size={18} />
           Manage Contracts &amp; Rate Cards
@@ -146,7 +148,7 @@ export function VmiContractTermsTable({ rows, parties }: Props) {
               setPageIndex(0);
             }}
             placeholder="Search by organization code, name, timing…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
           {searchQuery && (
             <button
@@ -173,7 +175,7 @@ export function VmiContractTermsTable({ rows, parties }: Props) {
                 setStatusFilter(e.target.value);
                 setPageIndex(0);
               }}
-              className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-none cursor-pointer"
+              className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-hidden cursor-pointer"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active Only</option>
@@ -335,8 +337,8 @@ export function VmiContractTermsTable({ rows, parties }: Props) {
                         )}
                       </td>
                       <td className="px-4 py-3 font-mono text-mono-md text-text-grey">
-                        {new Date(row.effectiveFrom).toLocaleDateString()}
-                        {row.effectiveTo ? ` — ${new Date(row.effectiveTo).toLocaleDateString()}` : " — Present"}
+                        {formatDate(row.effectiveFrom)}
+                        {row.effectiveTo ? ` — ${formatDate(row.effectiveTo)}` : " — Present"}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">

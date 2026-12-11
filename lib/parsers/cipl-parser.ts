@@ -32,6 +32,148 @@ export interface CiplParseResult {
   warnings: string[];
 }
 
+// Excel's day-zero. Serial 1 is 1900-01-01, and the format carries Lotus
+// 1-2-3's non-existent 1900-02-29, so the epoch is 1899-12-30.
+const EXCEL_EPOCH_UTC = Date.UTC(1899, 11, 30);
+// Serial for 9999-12-31 — anything beyond is not a date this system accepts.
+const EXCEL_MAX_SERIAL = 2958465;
+
+const pad = (value: number): string => String(value).padStart(2, "0");
+
+/**
+ * Normalizes a manufacture/expiry cell to `YYYY-MM-DD`.
+ *
+ * Date cells arrive as a raw Excel serial number (see the read options in
+ * parseCiplExcel), which previously reached the WRR form as a digit string
+ * such as "46239" and was then evaluated by the expiry policy as if it were a
+ * date. A `Date` is also accepted, for a caller that supplies one directly.
+ *
+ * Anything else is passed through as trimmed text for operator review, since a
+ * CIPL may legitimately carry a free-form date the operator must correct.
+ */
+function isoDateFrom(value: unknown): string | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+
+  if (value instanceof Date || (typeof value === "object" && typeof (value as Date).getTime === "function")) {
+    const date = value as Date;
+    if (Number.isNaN(date.getTime())) return undefined;
+    // SheetJS builds these in local time, so local components are the date the
+    // worksheet displays; toISOString() would shift it a day either way.
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  if (typeof value === "number" && Number.isFinite(value) && value > 0 && value <= EXCEL_MAX_SERIAL) {
+    const date = new Date(EXCEL_EPOCH_UTC + Math.round(value) * 86_400_000);
+    return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+  }
+
+  return String(value).trim() || undefined;
+}
+
+export type CiplColumn =
+  | "lineNo" | "itemCode" | "customerItemCode" | "description" | "lotNumber"
+  | "mfgDate" | "expiryDate" | "cbm" | "spq" | "noOfPackages" | "expectedQty"
+  | "uom" | "disposition" | "remarks";
+
+/**
+ * Resolves one header label to the field it supplies. Order is precedence:
+ * the first test that matches wins, so narrower labels are tested before the
+ * broader ones that would otherwise swallow them.
+ */
+function columnFor(label: string): CiplColumn | undefined {
+  const val = label.toLowerCase().replace(/\s+/g, " ").trim();
+  if (!val) return undefined;
+
+  // Line/index columns first, so an index headed "Item" cannot claim the
+  // item-code slot ahead of the real part-number column beside it.
+  if (["item", "item no", "item no.", "no", "no.", "#", "sr", "sr no", "s/n", "sl", "sl no", "line", "line no", "seq"].includes(val)) return "lineNo";
+
+  if (
+    val.includes("description") || val.includes("item name") || val.includes("product name") ||
+    val.includes("desc") || val.includes("goods desc") || val.includes("material desc") ||
+    val === "spec" || val.includes("specification") || val.includes("device name")
+  ) return "description";
+
+  if (
+    val.includes("customer item") || val.includes("cust item") || val.includes("cust p/n") ||
+    val.includes("cust pn") || val.includes("customer pn") || val.includes("client item") ||
+    val.includes("customer part") || val.includes("buyer item") || val.includes("buyer part") ||
+    val.includes("drawing no") || val.includes("oem part") || val.includes("cust part #") ||
+    val.includes("cust part no")
+  ) return "customerItemCode";
+
+  if (
+    val.includes("item code") || val.includes("sku") || val.includes("ubot") ||
+    val.includes("dsgc item") || val.includes("supplier item") || val.includes("part no") ||
+    val.includes("part number") || val.includes("part #") || val.includes("material code") ||
+    val.includes("material no") || val === "material" || val.includes("product code") ||
+    val.includes("catalog no") || val.includes("cat #") ||
+    (val.includes("p/n") && !val.includes("cust")) ||
+    (val.includes("pn") && !val.includes("cust") && !val.includes("desc"))
+  ) return "itemCode";
+
+  if (
+    val.includes("shipping lot") || val.includes("lot no") || val.includes("lot number") ||
+    val.includes("lot #") || val.includes("batch no") || val.includes("batch number") ||
+    val.includes("batch #") || val.includes("lot") || val.includes("batch") ||
+    val.includes("date code") || val === "d/c"
+  ) return "lotNumber";
+
+  if (
+    val.includes("mfd") || val.includes("mfg date") || val.includes("mfg") ||
+    val.includes("manufacture") || val.includes("production date") || val.includes("date of mfg")
+  ) return "mfgDate";
+
+  if (val.includes("expiry") || val.includes("exp date") || val.includes("expiration") || val.includes("shelf life")) return "expiryDate";
+
+  if (val.includes("cbm") || val.includes("unit cbm") || val.includes("total cbm") || val.includes("volume") || val.includes("m3")) return "cbm";
+
+  // Pack size before carton count, exactly as lib/parsers/dra-parser.ts orders
+  // them. Several pack-size headers ("PCS/CTN", "Units/CTN", "Standard Pkg")
+  // contain a carton-count substring, so the broader test must not get first
+  // refusal — it would record a pack size as a number of cartons and leave SPQ
+  // unmapped, which also blocks the total-units derivation below.
+  if (
+    val.includes("spq") || val.includes("pcs/ctn") || val.includes("pcs per ctn") ||
+    val.includes("pcs/carton") || val.includes("pcs per carton") || val.includes("pcs per box") ||
+    val.includes("pcs/box") || val.includes("qty/box") || val.includes("units/ctn") ||
+    val.includes("standard pkg") || val.includes("std pkg") || val.includes("standard package")
+  ) return "spq";
+
+  if (
+    val.includes("no. of packages") || val.includes("total packages") || val.includes("package count") ||
+    val.includes("box count") || val.includes("boxes") || val.includes("carton count") ||
+    val.includes("cartons") || val.includes("ctn") || val.includes("ctns") ||
+    val.includes("no of ctn") || val.includes("no. of pkg") || val.includes("pkgs") ||
+    val.includes("package") || val.includes("pkg")
+  ) return "noOfPackages";
+
+  if (
+    val.includes("total qty") || val.includes("expected qty") || val.includes("expected") ||
+    val.includes("received qty") || val.includes("received") || val.includes("ship qty") ||
+    val.includes("shipped qty") || val.includes("order qty") || val.includes("ordered qty") ||
+    val.includes("delivery qty") || val.includes("billing qty") || val.includes("bal qty") ||
+    val.includes("balance qty") || val === "qty" || val === "quantity" || val.includes("quantity") ||
+    val.includes("amount (pcs)") || val.includes("total pcs") || val === "pcs"
+  ) return "expectedQty";
+
+  if (val.includes("uom") || val.includes("unit of measure") || val === "unit" || val.includes("measurement") || val.includes("base unit")) return "uom";
+
+  if (val.includes("disp") || val.includes("disposition") || val === "status" || val.includes("route")) return "disposition";
+
+  if (val.includes("remark") || val.includes("note") || val.includes("comment")) return "remarks";
+
+  return undefined;
+}
+
+/**
+ * True when a unit of measure names a shipping container rather than a base
+ * unit, which means a quantity carried alongside it counts cartons, not pieces.
+ */
+export function isCartonUom(uom: string | undefined): boolean {
+  return /^(?:box(?:es)?|ctns?|cartons?|pkgs?|packages?|plt|pallets?)$/i.test((uom ?? "").trim());
+}
+
 /**
  * Parses Commercial Invoice & Packing List (CIPL) files in Excel (.xlsx, .xls, .csv) or PDF (.pdf) format.
  */
@@ -65,6 +207,11 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
   };
 
   try {
+    // Deliberately NOT `cellDates: true`. SheetJS builds those Date objects by
+    // subtracting the host timezone offset and rounding, so on a UTC+8 host a
+    // cell showing 2026-08-05 comes back as 2026-08-04T15:59:17Z — a silent
+    // one-day shift for every warehouse outside UTC. The raw serial is exact,
+    // so dates are converted from it in isoDateFrom() instead.
     const workbook = XLSX.read(buffer, { type: "buffer" });
     if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
       result.ok = false;
@@ -100,9 +247,6 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
     // Scan top 30 rows for metadata (Invoice #, Date, Vendor) and find column headers
     for (let r = 0; r < Math.min(rawRows.length, 30); r++) {
       const row = rawRows[r] || [];
-      const rowStr = row.map((c) => String(c ?? "").trim()).join(" ");
-      const rowLower = rowStr.toLowerCase();
-
       // Extract Invoice Reference
       if (!result.header.ciplReference) {
         for (let c = 0; c < row.length; c++) {
@@ -157,185 +301,35 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
         }
       }
 
-      // Check if this row or combined next row can serve as column headers
+      // Check if this row or combined next row can serve as column headers.
+      // A blank row is never one: it would otherwise borrow the labels from the
+      // row below through the combined label and win the scan on an earlier
+      // index, leaving the real header row to be read as a data row.
+      if (!row.some((cell) => String(cell ?? "").trim() !== "")) continue;
+
       const nextRow = rawRows[r + 1] || [];
       const candidateColMap: Record<string, number> = {};
 
       for (let c = 0; c < Math.max(row.length, nextRow.length); c++) {
         const topVal = String(row[c] ?? "").trim().toLowerCase();
         const subVal = String(nextRow[c] ?? "").trim().toLowerCase();
-        const combined = `${topVal} ${subVal}`.trim();
-        const val = combined.length > 0 ? combined : topVal;
-
-        if (
-          val.includes("description") ||
-          val.includes("item name") ||
-          val.includes("product name") ||
-          val.includes("desc") ||
-          val.includes("goods desc") ||
-          val.includes("material desc") ||
-          val === "spec" ||
-          val.includes("specification") ||
-          val.includes("device name")
-        ) {
-          if (candidateColMap["description"] === undefined) candidateColMap["description"] = c;
-        } else if (
-          val.includes("customer item") ||
-          val.includes("cust item") ||
-          val.includes("cust p/n") ||
-          val.includes("cust pn") ||
-          val.includes("customer pn") ||
-          val.includes("client item") ||
-          val.includes("customer part") ||
-          val.includes("buyer item") ||
-          val.includes("buyer part") ||
-          val.includes("drawing no") ||
-          val.includes("oem part") ||
-          val.includes("cust part #") ||
-          val.includes("cust part no")
-        ) {
-          if (candidateColMap["customerItemCode"] === undefined) candidateColMap["customerItemCode"] = c;
-        } else if (
-          val.includes("item code") ||
-          val.includes("sku") ||
-          val === "item" ||
-          val.includes("ubot") ||
-          val.includes("dsgc item") ||
-          val.includes("supplier item") ||
-          val.includes("part no") ||
-          val.includes("part number") ||
-          val.includes("part #") ||
-          val.includes("material code") ||
-          val.includes("material no") ||
-          val === "material" ||
-          val.includes("product code") ||
-          val.includes("catalog no") ||
-          val.includes("cat #") ||
-          (val.includes("p/n") && !val.includes("cust")) ||
-          (val.includes("pn") && !val.includes("cust") && !val.includes("desc"))
-        ) {
-          if (candidateColMap["itemCode"] === undefined) candidateColMap["itemCode"] = c;
-        } else if (
-          val.includes("shipping lot") ||
-          val.includes("lot no") ||
-          val.includes("lot number") ||
-          val.includes("lot #") ||
-          val.includes("batch no") ||
-          val.includes("batch number") ||
-          val.includes("batch #") ||
-          val.includes("lot") ||
-          val.includes("batch") ||
-          val.includes("date code") ||
-          val === "d/c"
-        ) {
-          if (candidateColMap["lotNumber"] === undefined) candidateColMap["lotNumber"] = c;
-        } else if (
-          val.includes("mfd") ||
-          val.includes("mfg date") ||
-          val.includes("mfg") ||
-          val.includes("manufacture") ||
-          val.includes("production date") ||
-          val.includes("date of mfg")
-        ) {
-          if (candidateColMap["mfgDate"] === undefined) candidateColMap["mfgDate"] = c;
-        } else if (
-          val.includes("expiry") ||
-          val.includes("exp date") ||
-          val.includes("expiration") ||
-          val.includes("shelf life")
-        ) {
-          if (candidateColMap["expiryDate"] === undefined) candidateColMap["expiryDate"] = c;
-        } else if (
-          val.includes("cbm") ||
-          val.includes("unit cbm") ||
-          val.includes("total cbm") ||
-          val.includes("volume") ||
-          val.includes("m3")
-        ) {
-          if (candidateColMap["cbm"] === undefined) candidateColMap["cbm"] = c;
-        } else if (
-          val.includes("no. of packages") ||
-          val.includes("total packages") ||
-          val.includes("package count") ||
-          val.includes("box count") ||
-          val.includes("boxes") ||
-          val.includes("carton count") ||
-          val.includes("cartons") ||
-          val.includes("ctn") ||
-          val.includes("ctns") ||
-          val.includes("no of ctn") ||
-          val.includes("no. of pkg") ||
-          val.includes("pkgs") ||
-          val.includes("package") ||
-          val.includes("pkg")
-        ) {
-          if (candidateColMap["noOfPackages"] === undefined) candidateColMap["noOfPackages"] = c;
-        } else if (
-          val.includes("spq") ||
-          val.includes("pcs/ctn") ||
-          val.includes("pcs per ctn") ||
-          val.includes("pcs/carton") ||
-          val.includes("pcs per carton") ||
-          val.includes("pcs per box") ||
-          val.includes("pcs/box") ||
-          val.includes("qty/box") ||
-          val.includes("units/ctn") ||
-          val.includes("standard pkg") ||
-          val.includes("std pkg") ||
-          val.includes("standard package")
-        ) {
-          if (candidateColMap["spq"] === undefined) candidateColMap["spq"] = c;
-        } else if (
-          val.includes("total qty") ||
-          val.includes("expected qty") ||
-          val.includes("expected") ||
-          val.includes("received qty") ||
-          val.includes("received") ||
-          val.includes("ship qty") ||
-          val.includes("shipped qty") ||
-          val.includes("order qty") ||
-          val.includes("ordered qty") ||
-          val.includes("delivery qty") ||
-          val.includes("billing qty") ||
-          val.includes("bal qty") ||
-          val.includes("balance qty") ||
-          val === "qty" ||
-          val === "quantity" ||
-          val.includes("quantity") ||
-          val.includes("amount (pcs)") ||
-          val.includes("total pcs") ||
-          val === "pcs"
-        ) {
-          if (candidateColMap["expectedQty"] === undefined) candidateColMap["expectedQty"] = c;
-        } else if (
-          val.includes("uom") ||
-          val.includes("unit of measure") ||
-          val === "unit" ||
-          val.includes("measurement") ||
-          val.includes("base unit")
-        ) {
-          if (candidateColMap["uom"] === undefined) candidateColMap["uom"] = c;
-        } else if (
-          val.includes("disp") ||
-          val.includes("disposition") ||
-          val === "status" ||
-          val.includes("route")
-        ) {
-          if (candidateColMap["disposition"] === undefined) candidateColMap["disposition"] = c;
-        } else if (
-          val.includes("remark") ||
-          val.includes("note") ||
-          val.includes("comment")
-        ) {
-          if (candidateColMap["remarks"] === undefined) candidateColMap["remarks"] = c;
-        }
+        // A header may be split across two rows ("UBoT" above "P/N"), so the
+        // combined label is tried as a fallback. The top cell is tried first
+        // because a combined label defeats every exact-match synonym: a
+        // single-row header followed straight by data used to join "Item" to
+        // the first data value and leave the column unmapped.
+        const field = columnFor(topVal) ?? columnFor(`${topVal} ${subVal}`.trim());
+        if (field && candidateColMap[field] === undefined) candidateColMap[field] = c;
       }
 
-      // Check if candidate header has both item indicator and quantity indicator
+      // Check if candidate header has both item indicator and quantity indicator.
+      // A line-number column counts, because a table whose only code column is
+      // headed "Item" is promoted below.
       const hasItem =
         candidateColMap["itemCode"] !== undefined ||
         candidateColMap["customerItemCode"] !== undefined ||
-        candidateColMap["description"] !== undefined;
+        candidateColMap["description"] !== undefined ||
+        candidateColMap["lineNo"] !== undefined;
       const hasQty =
         candidateColMap["expectedQty"] !== undefined ||
         candidateColMap["noOfPackages"] !== undefined;
@@ -348,16 +342,28 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       }
     }
 
-    if (bestHeaderRowIndex !== -1) {
-      headerRowIndex = bestHeaderRowIndex;
-      Object.assign(colMap, bestColMap);
-    } else {
-      headerRowIndex = 0;
-      colMap["itemCode"] = 1;
-      colMap["expectedQty"] = 6;
-      colMap["uom"] = 7;
-      result.warnings.push("Could not unambiguously identify table headers; using default column positions.");
+    if (bestHeaderRowIndex === -1) {
+      // Unknown headers never fall back to fixed column positions — the same
+      // rule specs/08…/design.md §3.2 states for the DRA import. Guessing
+      // positions presents arbitrary columns of an unrecognized spreadsheet to
+      // the operator as item codes and quantities.
+      result.warnings.push(
+        "The line item table could not be identified in this file. Upload a CIPL whose table has column headers such as Item Code and Quantity, or enter the expected lines manually.",
+      );
+      return result;
     }
+
+    headerRowIndex = bestHeaderRowIndex;
+    Object.assign(colMap, bestColMap);
+
+    // An index column only stands in for the item code when the table has no
+    // real code column. The production CIPL heads its line numbers "Item" and
+    // its supplier codes "UBoT P/N"; reading the index as the item code put
+    // "1", "2", "3" in front of the operator as extracted part numbers.
+    if (colMap["itemCode"] === undefined && colMap["lineNo"] !== undefined) {
+      colMap["itemCode"] = colMap["lineNo"];
+    }
+    delete colMap["lineNo"];
 
     // Process data rows
     const startRow = headerRowIndex + 1;
@@ -397,17 +403,23 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       const spq = spqRaw !== undefined && spqRaw !== null && spqRaw !== "" ? Number(spqRaw) : undefined;
       const cbm = cbmRaw !== undefined && cbmRaw !== null && cbmRaw !== "" ? Number(cbmRaw) : undefined;
 
+      const lotNumber = colMap["lotNumber"] !== undefined && row[colMap["lotNumber"]] ? String(row[colMap["lotNumber"]]).trim() : undefined;
+      // No default unit of measure. "BOX" used to be assumed for every row with
+      // no UOM column, which made a plain piece count look like a carton count
+      // to everything downstream.
+      const rawUom = colMap["uom"] !== undefined && row[colMap["uom"]] ? String(row[colMap["uom"]]).trim().toUpperCase() : "";
+      const uom = rawUom === "PALLET" || rawUom === "PLT" ? "BOX" : rawUom || undefined;
+
       // Compute total units when both the source package count and SPQ are known.
       // A package count without SPQ is not a reliable unit quantity, so leave the
       // field unresolved for operator review instead of silently treating cartons
-      // as units.
-      if ((!expectedQty || isNaN(expectedQty)) && packageCount && spq && !isNaN(packageCount) && !isNaN(spq)) {
+      // as units. An explicit carton UOM means the document counts cartons, so
+      // the derived base-unit total must not be filed under it either — the same
+      // guard lib/parsers/dra-parser.ts applies.
+      if ((!expectedQty || isNaN(expectedQty)) && !isCartonUom(uom) && packageCount && spq && !isNaN(packageCount) && !isNaN(spq)) {
         expectedQty = packageCount * spq;
       }
 
-      const lotNumber = colMap["lotNumber"] !== undefined && row[colMap["lotNumber"]] ? String(row[colMap["lotNumber"]]).trim() : undefined;
-      const rawUom = colMap["uom"] !== undefined && row[colMap["uom"]] ? String(row[colMap["uom"]]).trim().toUpperCase() : "BOX";
-      const uom = (rawUom === "PALLET" || rawUom === "PLT") ? "BOX" : rawUom;
       const remarks = colMap["remarks"] !== undefined && row[colMap["remarks"]] ? String(row[colMap["remarks"]]).trim() : undefined;
       const description = descRaw ? String(descRaw).trim() : undefined;
 
@@ -419,25 +431,8 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
         }
       }
 
-      let mfgDate: string | undefined;
-      if (colMap["mfgDate"] !== undefined && row[colMap["mfgDate"]]) {
-        const d = row[colMap["mfgDate"]];
-        if (d && typeof d === "object" && "toISOString" in d) {
-          mfgDate = (d as Date).toISOString().slice(0, 10);
-        } else {
-          mfgDate = String(d).trim();
-        }
-      }
-
-      let expiryDate: string | undefined;
-      if (colMap["expiryDate"] !== undefined && row[colMap["expiryDate"]]) {
-        const d = row[colMap["expiryDate"]];
-        if (d && typeof d === "object" && "toISOString" in d) {
-          expiryDate = (d as Date).toISOString().slice(0, 10);
-        } else {
-          expiryDate = String(d).trim();
-        }
-      }
+      const mfgDate = colMap["mfgDate"] !== undefined ? isoDateFrom(row[colMap["mfgDate"]]) : undefined;
+      const expiryDate = colMap["expiryDate"] !== undefined ? isoDateFrom(row[colMap["expiryDate"]]) : undefined;
 
       if (itemCode || custItemCodeRaw || (expectedQty && expectedQty > 0)) {
         result.rows.push({
@@ -480,12 +475,23 @@ async function parseCiplPdf(buffer: Buffer, fileName: string): Promise<CiplParse
     warnings: [],
   };
 
+  // pdf-parse v2 exports the `PDFParse` class only — it has no callable
+  // default export. The parser owns a worker that must be released on both
+  // the success and the failure path, same contract as lib/parsers/dra-parser.ts.
+  let parser: { destroy(): Promise<void> } | undefined;
+
   try {
-    const pdfParseMod = await import("pdf-parse");
-    const pdfParse = (pdfParseMod as unknown as { default?: (b: Buffer) => Promise<{ text: string }> }).default || (pdfParseMod as unknown as (b: Buffer) => Promise<{ text: string }>);
-    const pdfData = await pdfParse(buffer);
-    const text: string = pdfData.text || "";
-    const lines = text.split("\n").map((l: string) => l.trim()).filter(Boolean);
+    const { PDFParse } = await import("pdf-parse");
+    const pdf = new PDFParse({ data: new Uint8Array(buffer) });
+    parser = pdf;
+    const { text } = await pdf.getText({ cellSeparator: "\t", pageJoiner: "\n" });
+
+    if (!text || !text.trim()) {
+      result.warnings.push("This PDF has no readable text and may be a scanned image. Upload the original Excel/CSV CIPL or a searchable text PDF, or enter the expected lines manually.");
+      return result;
+    }
+
+    const lines = text.split(/\r?\n/).map((l: string) => l.trim()).filter(Boolean);
 
     const invMatch = text.match(/(?:Invoice|CIPL|Ref)\s*(?:No|#|Num|Reference)?\s*[:.-]?\s*([A-Z0-9_-]{3,30})/i);
     if (invMatch) {
@@ -510,8 +516,8 @@ async function parseCiplPdf(buffer: Buffer, fileName: string): Promise<CiplParse
         const potentialItem = match[1];
         const potentialLot = match[2];
         const qtyStr = match[3];
-        const rawUom = (match[4] || "BOX").toUpperCase();
-        const uom = (rawUom === "PALLET" || rawUom === "PLT") ? "BOX" : rawUom;
+        const rawUom = (match[4] ?? "").toUpperCase();
+        const uom = rawUom === "PALLET" || rawUom === "PLT" ? "BOX" : rawUom || undefined;
 
         if (/^(total|page|inv|date|ref|no|qty|uom)$/i.test(potentialItem)) continue;
 
@@ -530,11 +536,14 @@ async function parseCiplPdf(buffer: Buffer, fileName: string): Promise<CiplParse
 
     if (result.rows.length === 0) {
       result.warnings.push("PDF text extracted successfully, but no table rows matched the line item layout. You can enter expected lines manually or verify the file layout.");
+    } else {
+      result.warnings.push("Review every PDF item and quantity against the document before applying the import.");
     }
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
+  } catch {
     result.ok = false;
-    result.errors.push(`Failed to parse PDF file: ${errorMsg}`);
+    result.errors.push("The CIPL PDF could not be read. Upload an unlocked searchable PDF or the original Excel/CSV document.");
+  } finally {
+    if (parser) await parser.destroy().catch(() => undefined);
   }
 
   return result;

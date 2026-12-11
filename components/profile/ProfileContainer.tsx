@@ -26,13 +26,22 @@
 // specs/21-user-profile-and-settings/design.md §1.1's updated note.)
 
 import type { OwnProfile } from "@/app/(authenticated)/profile/actions";
+import type { PasswordExpiryStatus } from "@/lib/user-settings/password-expiry";
 import { signOutAction } from "@/app/(authenticated)/actions";
 import { AccountTab } from "./AccountTab";
 import { SecurityTab } from "./SecurityTab";
 import { PreferencesTab } from "./PreferencesTab";
 import { User, ShieldAlert, Sliders, LogOut, Lock, KeyRound } from "@/components/ui/icons";
 
-export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { profile: OwnProfile; mfaRequiredByPolicy?: boolean }) {
+export function ProfileContainer({
+  profile,
+  mfaRequiredByPolicy = false,
+  passwordExpiry,
+}: {
+  profile: OwnProfile;
+  mfaRequiredByPolicy?: boolean;
+  passwordExpiry?: PasswordExpiryStatus;
+}) {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex flex-col gap-1 border-b border-slate-200/80 pb-4">
@@ -48,10 +57,10 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
       <section
         data-testid="profile-section-account"
         aria-labelledby="profile-section-account-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6"
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6"
       >
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
             <User className="h-5 w-5" />
           </div>
           <div>
@@ -73,10 +82,10 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
       <section
         data-testid="profile-section-security"
         aria-labelledby="profile-section-security-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6"
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6"
       >
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white">
             <Lock className="h-5 w-5" />
           </div>
           <div>
@@ -91,17 +100,21 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
             </p>
           </div>
         </div>
-        <SecurityTab profile={profile} mfaRequiredByPolicy={mfaRequiredByPolicy} />
+        <SecurityTab
+          profile={profile}
+          mfaRequiredByPolicy={mfaRequiredByPolicy}
+          passwordExpiry={passwordExpiry}
+        />
       </section>
 
       {/* Application Preferences Section */}
       <section
         data-testid="profile-section-preferences"
         aria-labelledby="profile-section-preferences-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6"
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6"
       >
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-600 text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-600 text-white">
             <Sliders className="h-5 w-5" />
           </div>
           <div>
@@ -123,11 +136,11 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
       <section
         data-testid="profile-section-sign-out"
         aria-labelledby="profile-section-sign-out-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4"
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-4"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
               <LogOut className="h-5 w-5" />
             </div>
             <div>
@@ -145,7 +158,7 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
           <form action={signOutAction}>
             <button
               type="submit"
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 font-label text-xs font-bold text-rose-700 shadow-2xs hover:bg-rose-100 transition-colors"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors"
             >
               <LogOut className="h-4 w-4" />
               Sign Out

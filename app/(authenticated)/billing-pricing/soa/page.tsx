@@ -112,7 +112,7 @@ export default async function SoaIndexPage({ searchParams }: PageProps) {
         </div>
 
         {/* Period Selector */}
-        <div className="flex items-center gap-3 bg-surface-white border border-border-light rounded-lg p-2 shadow-sm">
+        <div className="flex items-center gap-3 bg-surface-white border border-border-light rounded-lg p-2 shadow-xs">
           <Calendar size={18} className="text-text-grey ml-1" />
           <div className="flex items-center gap-2">
             <span className="text-body-xs font-semibold text-text-grey">Period:</span>

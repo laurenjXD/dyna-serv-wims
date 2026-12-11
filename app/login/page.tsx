@@ -216,7 +216,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={Boolean(error) || undefined}
-              className="h-12 rounded-lg border border-slate-300 bg-surface-white px-3.5 font-body text-base text-on-surface outline-none transition focus:border-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy/20"
+              className="h-12 rounded-lg border border-slate-300 bg-surface-white px-3.5 font-body text-base text-on-surface outline-hidden transition focus:border-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy/20"
             />
           </div>
 
@@ -236,13 +236,13 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={Boolean(error) || undefined}
-                className="h-12 w-full rounded-lg border border-slate-300 bg-surface-white px-3.5 pr-12 font-body text-base text-on-surface outline-none transition focus:border-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy/20"
+                className="h-12 w-full rounded-lg border border-slate-300 bg-surface-white px-3.5 pr-12 font-body text-base text-on-surface outline-hidden transition focus:border-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy/20"
               />
               <button
                 type="button"
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((visible) => !visible)}
-                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-on-surface/60 hover:text-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-on-surface/60 hover:text-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
               >
                 {showPassword ? <ArchEyeOffIcon size={18} /> : <ArchEyeIcon size={18} />}
               </button>
@@ -252,7 +252,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={pending}
-            className="mt-1 flex h-12 min-h-12 w-full items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-sm font-semibold uppercase tracking-[0.08em] text-surface-white transition hover:bg-brand-royal-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-1 flex h-12 min-h-12 w-full items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-sm font-semibold uppercase tracking-[0.08em] text-surface-white transition hover:bg-brand-royal-blue focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? "Signing in…" : "Sign in"}
           </button>

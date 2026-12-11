@@ -13,10 +13,10 @@ import { AuthenticatedShellBoundary } from "@/components/global/AuthenticatedShe
 import { ShellChrome } from "@/components/global/ShellChrome";
 import { UserPreferencesProvider } from "@/lib/user-settings/preferences";
 import { createPageResolver } from "@/lib/auth/page-resolver";
-import { getEffectiveGeneralSettings } from "@/app/(authenticated)/settings/general/actions";
 import { ScannerSettingsProvider } from "@/components/barcode/ScannerSettingsProvider";
+import { FormatSettingsProvider } from "@/components/global/FormatSettingsProvider";
 import { SessionIdleGuard } from "@/components/global/SessionIdleGuard";
-import { getEffectiveSecuritySettings } from "@/app/(authenticated)/settings/security/actions";
+import { getShellSettings } from "@/lib/user-settings/shell-settings";
 import { PageRoot } from "@/components/ui/Page";
 import { MobileTableEnhancer } from "@/components/ui/MobileTableEnhancer";
 import { OfflineRuntime } from "@/lib/offline/provider";
@@ -33,17 +33,21 @@ export default async function AuthenticatedLayout({
   // handles any boundary edge cases on the client without throwing render-breaking
   // Server Component redirect exceptions.
   const resolver = await createPageResolver();
-  const generalSettings = await getEffectiveGeneralSettings();
-  const securitySettings = await getEffectiveSecuritySettings();
+  // One narrow, request-cached query for everything the shell needs, instead
+  // of two full settings-row reads per navigation (audit findings X7, G9).
+  const shellSettings = await getShellSettings();
   const initialResolution = await resolver.getContext();
 
   return (
     <UserPreferencesProvider>
-      <ScannerSettingsProvider settings={generalSettings.scanner}>
+      <ScannerSettingsProvider settings={shellSettings.scanner}>
+        <FormatSettingsProvider
+          preferences={shellSettings.format}
+        >
         <MobileTableEnhancer />
         <SessionIdleGuard
-          mobileIdleTimeoutMinutes={securitySettings.sessionConfig.mobileIdleTimeoutMinutes}
-          desktopIdleTimeoutMinutes={securitySettings.sessionConfig.desktopIdleTimeoutMinutes}
+          mobileIdleTimeoutMinutes={shellSettings.sessionConfig.mobileIdleTimeoutMinutes}
+          desktopIdleTimeoutMinutes={shellSettings.sessionConfig.desktopIdleTimeoutMinutes}
         >
           <AuthenticatedShellBoundary initialResolution={initialResolution}>
             <OfflineRuntime
@@ -55,6 +59,7 @@ export default async function AuthenticatedLayout({
             </OfflineRuntime>
           </AuthenticatedShellBoundary>
         </SessionIdleGuard>
+        </FormatSettingsProvider>
       </ScannerSettingsProvider>
     </UserPreferencesProvider>
   );

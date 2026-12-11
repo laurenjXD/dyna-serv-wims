@@ -239,16 +239,16 @@ export function DataTable<TData>({
     <div className={`space-y-3 ${className}`}>
       {/* ── Bento-Box Header Toolbar (Soft Cream Theme + Glassmorphism) ── */}
       {shouldRenderHeader && (
-        <div className="rounded-2xl border border-slate-200/80 bg-[#F9F9F6] p-3.5 shadow-sm space-y-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-[#F9F9F6] p-3.5 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Title & Metadata */}
             <div className="flex items-center gap-3">
               {icon ? (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs shrink-0">
                   {icon}
                 </div>
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs shrink-0">
                   <Database size={16} />
                 </div>
               )}
@@ -269,7 +269,7 @@ export function DataTable<TData>({
                   value={globalFilter ?? ""}
                   onChange={(e) => setGlobalFilter(e.target.value)}
                   placeholder="Quick search records…"
-                  className="h-8 w-full rounded-xl border border-slate-200 bg-surface-white pl-8 pr-7 text-xs text-on-surface placeholder:text-text-grey shadow-sm focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+                  className="h-8 w-full rounded-xl border border-slate-200 bg-surface-white pl-8 pr-7 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
                 />
                 {globalFilter && (
                   <button
@@ -288,7 +288,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
-                className="md:hidden inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-2.5 text-xs font-bold text-slate-800 shadow-sm"
+                className="md:hidden inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-2.5 text-xs font-bold text-slate-800 shadow-xs"
               >
                 <SlidersHorizontal size={13} />
                 Filters {columnFilters.length > 0 && `(${columnFilters.length})`}
@@ -300,7 +300,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={toggleGrouping}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-all shadow-sm ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-all shadow-xs ${
                   isGrouped
                     ? "bg-brand-navy border-brand-navy text-surface-white"
                     : "bg-surface-white border-slate-200 text-slate-800 hover:bg-slate-50"
@@ -319,7 +319,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="inline-flex h-8 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-sm"
+                className="inline-flex h-8 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
               >
                 <RotateCcw size={11} /> Reset ({columnFilters.length + (globalFilter ? 1 : 0)})
               </button>
@@ -375,7 +375,7 @@ export function DataTable<TData>({
     )}
 
       {/* ── Desktop Data-Dense Table (lg:block) ────────────────────────── */}
-      <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-surface-white shadow-sm">
+      <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">
         <div className="overflow-x-auto rounded-2xl">
           <table className="w-full border-collapse text-left text-sm">
             {/* Header with Sorting & Google Sheets-Style Filter Popovers */}

@@ -93,7 +93,7 @@ export default function DesignSystemPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-inherit/20">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="p-2 rounded-xl bg-primary text-white shadow-sm">
+              <span className="p-2 rounded-xl bg-primary text-white shadow-xs">
                 <Sparkles className="w-5 h-5" />
               </span>
               <h1 className="font-heading text-headline-lg font-bold tracking-tight">
@@ -114,7 +114,7 @@ export default function DesignSystemPage() {
               onClick={() => setSurfaceMode("office")}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 !isFloor
-                  ? "bg-white text-primary shadow-xs"
+                  ? "bg-white text-primary"
                   : "text-white/80 hover:text-white"
               }`}
             >
@@ -125,7 +125,7 @@ export default function DesignSystemPage() {
               onClick={() => setSurfaceMode("floor")}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 isFloor
-                  ? "bg-primary text-white shadow-xs"
+                  ? "bg-primary text-white"
                   : "text-slate-700 hover:text-slate-900"
               }`}
             >
@@ -161,7 +161,7 @@ export default function DesignSystemPage() {
                 key={color.name}
                 className={`p-3.5 rounded-xl flex flex-col justify-between border ${
                   color.border ? "border-slate-300" : "border-transparent"
-                } ${color.bg} ${color.text} shadow-xs`}
+                } ${color.bg} ${color.text}`}
               >
                 <div>
                   <div className="font-heading font-bold text-sm">{color.name}</div>

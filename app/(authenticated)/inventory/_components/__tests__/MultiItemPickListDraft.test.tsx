@@ -1,9 +1,19 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseDraDocumentAction } from "../../_actions";
 import { MultiItemPickListDraft } from "../MultiItemPickListDraft";
+
+// Perishable fixtures use 2026 expiry dates. The expiry gate reads the wall clock,
+// so pin it before every fixture expiry; otherwise expired stock is filtered out.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-01-15T00:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 vi.mock("../../_actions", () => ({
   parseDraDocumentAction: vi.fn(),

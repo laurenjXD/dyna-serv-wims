@@ -42,6 +42,8 @@ export interface OwnProfile {
   avatarUrl: string | null;
   status: string;
   lastSignInAt: string | null;
+  /** ISO timestamp of the last application password change; null if never recorded (migration 0083). */
+  passwordChangedAt: string | null;
   roles: Array<{ key: string; name: string; color?: string }>;
   effectivePermissions: PermissionCapability[];
   session: {
@@ -69,6 +71,7 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
       id: userProfiles.id,
       displayName: userProfiles.displayName,
       status: userProfiles.status,
+      passwordChangedAt: userProfiles.passwordChangedAt,
     })
     .from(userProfiles)
     .where(eq(userProfiles.id, data.user.id))
@@ -252,6 +255,7 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
     avatarUrl,
     status: profile?.status ?? "active",
     lastSignInAt: data.user.last_sign_in_at ?? null,
+    passwordChangedAt: profile?.passwordChangedAt?.toISOString() ?? null,
     roles: activeRoles,
     effectivePermissions,
     session: {
@@ -409,6 +413,21 @@ export async function changePassword(input: {
   }
 
   if (user) {
+    // Start (or restart) this account's expiry clock. Migration 0083 added the
+    // column precisely so the Settings > Security "Password Expiry Interval"
+    // policy has something truthful to measure against; without this write the
+    // policy stays unenforceable.
+    try {
+      await db
+        .update(userProfiles)
+        .set({ passwordChangedAt: new Date() })
+        .where(eq(userProfiles.id, user.id));
+    } catch {
+      // A failed clock update must not fail a password change the auth
+      // provider already accepted — the credential is live either way.
+      console.error("[profile] password_changed_at update failed");
+    }
+
     try {
       await db.insert(auditLog).values({
         actorUserId: user.id,

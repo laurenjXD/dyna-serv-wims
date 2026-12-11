@@ -115,12 +115,12 @@ export function OpeningStockImportModal({
   const invalidCount = rows.filter((r) => !r.isValid).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border border-white/80 bg-[#FDFDFD] shadow-2xl overflow-hidden">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-[#F9F9F6] p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs">
               <PackagePlus size={20} />
             </div>
             <div>
@@ -154,7 +154,7 @@ export function OpeningStockImportModal({
             <button
               type="button"
               onClick={downloadCsvTemplate}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-1.5 font-bold text-brand-navy shadow-sm hover:bg-blue-50 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-1.5 font-bold text-brand-navy shadow-xs hover:bg-blue-50 transition-colors"
             >
               <Download size={14} /> Download Template (.CSV)
             </button>
@@ -316,7 +316,7 @@ export function OpeningStockImportModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
           >
             Cancel
           </button>

@@ -81,7 +81,7 @@ export function TransferLineItems({
               <button
                 type="button"
                 onClick={() => removeLine(index)}
-                className="inline-flex h-11 items-center rounded bg-status-held px-3 font-label text-label text-surface-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="inline-flex h-11 items-center rounded bg-status-held px-3 font-label text-label text-surface-white hover:opacity-90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 Remove
               </button>
@@ -110,13 +110,13 @@ export function TransferLineItems({
                   value={line.lotId}
                   onChange={(e) => updateLine(index, "lotId", e.target.value)}
                   placeholder="Scan or enter lot number"
-                  className="h-11 min-w-0 flex-1 rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="h-11 min-w-0 flex-1 rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
                 <button
                   type="button"
                   onClick={() => setScanTarget({ index, field: "lotId" })}
                   aria-label={`Scan lot for line ${index + 1}`}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-light-grey text-brand-navy hover:bg-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-light-grey text-brand-navy hover:bg-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   <Camera size={19} />
                 </button>
@@ -144,13 +144,13 @@ export function TransferLineItems({
                   value={line.itemId}
                   onChange={(e) => updateLine(index, "itemId", e.target.value)}
                   placeholder="Scan barcode or enter item code"
-                  className="h-11 min-w-0 flex-1 rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="h-11 min-w-0 flex-1 rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
                 <button
                   type="button"
                   onClick={() => setScanTarget({ index, field: "itemId" })}
                   aria-label={`Scan item for line ${index + 1}`}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-light-grey text-brand-navy hover:bg-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-light-grey text-brand-navy hover:bg-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   <Camera size={19} />
                 </button>
@@ -181,7 +181,7 @@ export function TransferLineItems({
                   updateLine(index, "qtyRequested", e.target.value)
                 }
                 placeholder="0"
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               />
             </div>
           </div>
@@ -192,7 +192,7 @@ export function TransferLineItems({
       <button
         type="button"
         onClick={addLine}
-        className="inline-flex h-11 items-center justify-center rounded border-2 border-outline-variant px-4 font-label text-label text-brand-navy hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy"
+        className="inline-flex h-11 items-center justify-center rounded border-2 border-outline-variant px-4 font-label text-label text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
       >
         + Add Line
       </button>
@@ -213,7 +213,7 @@ export function TransferLineItems({
                 type="button"
                 onClick={() => setScanTarget(null)}
                 aria-label="Close scanner"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface-light-grey text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface-light-grey text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <X size={20} />
               </button>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, X, Check, Sparkles } from "@/components/ui/icons";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 import type { CiplParseResult } from "@/lib/parsers/cipl-parser";
+import { isCartonUom } from "@/lib/parsers/cipl-parser";
 import { matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import { uploadAndParseCiplDocument } from "@/lib/actions/receiving";
 
@@ -14,11 +15,69 @@ export interface ImportedCiplLine {
   lotNumber: string;
   mfgDate: string;
   expiryDate: string;
+  /** Always a base-unit total, resolved from the reviewed quantity and unit. */
   expectedQty: string;
+  /** Cartons, when the reviewed quantity resolves to a whole carton count. */
+  packageCount?: string;
   unitCbm?: string;
   uom: string;
   remarks: string;
   disposition: "store" | "inspect";
+}
+
+type QuantityUnit = "boxes" | "units";
+
+interface EditedRow {
+  itemId: string;
+  itemCodeDisplay: string;
+  customerItemCode: string;
+  description: string;
+  lotNumber: string;
+  mfgDate: string;
+  expiryDate: string;
+  /** The quantity as written on the document, counted in `quantityUnit`. */
+  quantity: string;
+  quantityUnit: QuantityUnit;
+  spq: string;
+  unitCbm: string;
+  uom: string;
+  remarks: string;
+  disposition: "store" | "inspect";
+  /** Set when the document's own quantity, carton count and SPQ disagree. */
+  documentConflict: string | null;
+  matchScore: number;
+  matchReason: string;
+  matchConfidence: "high" | "medium" | "low" | "none";
+  suggestedItems: { id: string; code: string; name: string; score: number; reason: string }[];
+}
+
+/**
+ * Resolves a reviewed row to the base-unit total the WRR stores, plus the
+ * carton count where the quantity divides evenly.
+ *
+ * A CIPL quantity column may count cartons or base units and the document's
+ * UOM is the only hint, so the unit is an explicit operator choice here rather
+ * than an assumption — the WRR line stores total units, and getting this wrong
+ * silently receives a carton count as a piece count.
+ */
+function resolveQuantity(row: Pick<EditedRow, "quantity" | "quantityUnit" | "spq">): {
+  totalUnits?: number;
+  cartons?: number;
+} {
+  const quantity = Number(row.quantity);
+  const spq = Number(row.spq);
+  const spqIsUsable = Number.isInteger(spq) && spq > 0;
+
+  if (!Number.isInteger(quantity) || quantity <= 0) return {};
+
+  if (row.quantityUnit === "boxes") {
+    return spqIsUsable ? { totalUnits: quantity * spq, cartons: quantity } : {};
+  }
+
+  return {
+    totalUnits: quantity,
+    cartons: spqIsUsable && quantity % spq === 0 ? quantity / spq : undefined,
+  };
 }
 
 interface CiPlImportModalProps {
@@ -32,7 +91,6 @@ interface CiPlImportModalProps {
 }
 
 export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlImportModalProps) {
-  const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [parseResult, setParseResult] = useState<CiplParseResult | null>(null);
@@ -47,29 +105,9 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
     ipNumber: "",
     mawbMbl: "",
   });
-  const [editedRows, setEditedRows] = useState<
-    {
-      itemId: string;
-      itemCodeDisplay: string;
-      customerItemCode: string;
-      description: string;
-      lotNumber: string;
-      mfgDate: string;
-      expiryDate: string;
-      expectedQty: string;
-      unitCbm: string;
-      uom: string;
-      remarks: string;
-      disposition: "store" | "inspect";
-      matchScore: number;
-      matchReason: string;
-      matchConfidence: "high" | "medium" | "low" | "none";
-      suggestedItems: { id: string; code: string; name: string; score: number; reason: string }[];
-    }[]
-  >([]);
+  const [editedRows, setEditedRows] = useState<EditedRow[]>([]);
 
   async function handleFileSelect(selectedFile: File) {
-    setFile(selectedFile);
     setLoading(true);
     setError(null);
 
@@ -108,6 +146,24 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
       // High or medium confidence matches auto-populate
       const autoPopulate = Boolean(matchedItem && (matchRes.confidenceLevel === "high" || matchRes.confidenceLevel === "medium"));
 
+      // A carton UOM means the document's quantity column counts cartons.
+      // Where the document gave only a carton count, that is the quantity.
+      const cartonUom = isCartonUom(row.uom);
+      const quantityUnit: QuantityUnit =
+        cartonUom || (row.expectedQty === undefined && row.packageCount !== undefined) ? "boxes" : "units";
+      const documentQuantity = row.expectedQty ?? row.packageCount;
+
+      // The enrolled pack size is authoritative once an item is known; the
+      // document's own SPQ only fills the gap for an unresolved row.
+      const spq = autoPopulate && matchedItem ? matchedItem.spq : row.spq;
+      const documentConflict =
+        row.spq !== undefined && matchedItem && autoPopulate && row.spq !== matchedItem.spq
+          ? `Document SPQ ${row.spq} differs from the enrolled ${matchedItem.spq}.`
+          : !cartonUom && row.expectedQty !== undefined && row.packageCount !== undefined && row.spq !== undefined
+              && row.expectedQty !== row.packageCount * row.spq
+            ? `Document quantity ${row.expectedQty} is not ${row.packageCount} × ${row.spq}.`
+            : null;
+
       return {
         itemId: autoPopulate && matchedItem ? matchedItem.id : "",
         itemCodeDisplay: row.itemCode || (matchedItem ? matchedItem.code : ""),
@@ -116,11 +172,14 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
         lotNumber: row.lotNumber || "",
         mfgDate: row.mfgDate || "",
         expiryDate: row.expiryDate || "",
-        expectedQty: row.expectedQty ? String(row.expectedQty) : "",
+        quantity: documentQuantity !== undefined ? String(documentQuantity) : "",
+        quantityUnit,
+        spq: spq !== undefined ? String(spq) : "",
         unitCbm: row.cbm ? String(row.cbm) : (matchedItem ? matchedItem.volumeCbm : "0.001"),
-        uom: row.uom || (matchedItem ? matchedItem.uom : "BOX"),
+        uom: row.uom || (matchedItem ? matchedItem.uom : ""),
         remarks: row.remarks || "",
         disposition: row.disposition || "store",
+        documentConflict,
         matchScore: best ? best.score : 0,
         matchReason: best ? best.matchReason : "No catalog match found",
         matchConfidence: matchRes.confidenceLevel,
@@ -149,7 +208,10 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
           description: item ? item.name : copy[index].description,
           customerItemCode: copy[index].customerItemCode || (item ? item.customerItemCode ?? "" : ""),
           unitCbm: item ? item.volumeCbm : copy[index].unitCbm,
-          uom: copy[index].uom || (item ? item.uom : "BOX"),
+          uom: copy[index].uom || (item ? item.uom : ""),
+          // The enrolled pack size is authoritative — selecting an item adopts
+          // it, so a boxes quantity resolves against the SPQ receiving will use.
+          spq: item ? String(item.spq) : copy[index].spq,
           matchConfidence: value ? "high" : "none",
           matchScore: value ? 100 : 0,
           matchReason: value ? "Manually selected by operator" : "Unmapped",
@@ -161,8 +223,12 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
     });
   }
 
+  const mappedRows = editedRows.filter((r) => Boolean(r.itemId));
+  const unresolvedRows = mappedRows.filter((r) => resolveQuantity(r).totalUnits === undefined);
+  const canApply = mappedRows.length > 0 && unresolvedRows.length === 0;
+
   function handleApply() {
-    if (!parseResult) return;
+    if (!parseResult || !canApply) return;
     onApply(
       {
         ...parseResult.header,
@@ -171,25 +237,29 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
         ipNumber: editedHeader.ipNumber || parseResult.header.ipNumber,
         mawbMbl: editedHeader.mawbMbl || parseResult.header.mawbMbl,
       },
-      editedRows.map((r) => ({
-        itemId: r.itemId,
-        customerItemCode: r.customerItemCode,
-        description: r.description,
-        lotNumber: r.lotNumber,
-        mfgDate: r.mfgDate,
-        expiryDate: r.expiryDate,
-        expectedQty: r.expectedQty,
-        unitCbm: r.unitCbm,
-        uom: r.uom,
-        remarks: r.remarks,
-        disposition: r.disposition,
-      }))
+      editedRows.map((r) => {
+        const { totalUnits, cartons } = resolveQuantity(r);
+        return {
+          itemId: r.itemId,
+          customerItemCode: r.customerItemCode,
+          description: r.description,
+          lotNumber: r.lotNumber,
+          mfgDate: r.mfgDate,
+          expiryDate: r.expiryDate,
+          expectedQty: totalUnits !== undefined ? String(totalUnits) : "",
+          packageCount: cartons !== undefined ? String(cartons) : undefined,
+          unitCbm: r.unitCbm,
+          uom: r.uom,
+          remarks: r.remarks,
+          disposition: r.disposition,
+        };
+      })
     );
     onClose();
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div className="flex max-h-[92vh] w-full max-w-6xl flex-col rounded-xl bg-surface-white shadow-elevation-3">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-outline-variant/30 px-6 py-4">
@@ -290,6 +360,12 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                 </div>
               )}
 
+              {unresolvedRows.length > 0 && (
+                <div role="status" className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 font-body text-body-xs text-amber-800">
+                  {unresolvedRows.length} mapped line(s) have no resolved quantity yet. Set the quantity, how it is counted, and the units per carton on each, then apply the lines.
+                </div>
+              )}
+
               {/* Table preview */}
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -298,7 +374,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-outline-variant/40 max-h-[50vh]">
                   <table className="w-full text-left border-collapse text-body-xs min-w-[900px]">
-                    <thead className="sticky top-0 bg-surface-variant/80 backdrop-blur z-10">
+                    <thead className="sticky top-0 bg-surface-variant/80 backdrop-blur-sm z-10">
                       <tr className="border-b border-outline-variant/40 font-label text-label-xs text-text-grey">
                         <th className="p-2.5">Status</th>
                         <th className="p-2.5 min-w-[200px]">Item Code (Master Data)</th>
@@ -306,7 +382,10 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                         <th className="p-2.5 min-w-[180px]">Item Description</th>
                         <th className="p-2.5 min-w-[100px]">MFD</th>
                         <th className="p-2.5 min-w-[80px]">Unit CBM</th>
-                        <th className="p-2.5 min-w-[85px] text-right">Expected Qty</th>
+                        <th className="p-2.5 min-w-[85px] text-right">Qty on Doc</th>
+                        <th className="p-2.5 min-w-[90px]">Counted In</th>
+                        <th className="p-2.5 min-w-[70px] text-right">SPQ</th>
+                        <th className="p-2.5 min-w-[130px] text-right">Resolves To</th>
                         <th className="p-2.5 min-w-[65px]">UOM</th>
                         <th className="p-2.5 min-w-[90px]">Disposition</th>
                       </tr>
@@ -349,11 +428,17 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                                   )}
                                 </div>
                               )}
+                              {row.documentConflict && (
+                                <p className="mt-1 max-w-[170px] whitespace-normal font-body text-[10px] text-amber-700">
+                                  {row.documentConflict} Check the quantity before applying.
+                                </p>
+                              )}
                             </td>
                             <td className="p-2.5">
                               <select
                                 value={row.itemId}
                                 onChange={(e) => handleRowChange(idx, "itemId", e.target.value)}
+                                aria-label={`Master item for row ${idx + 1}`}
                                 className={`w-full rounded border px-2 py-1 font-body text-body-xs ${
                                   !isMapped
                                     ? "border-amber-400 bg-amber-50/50 text-amber-900 font-semibold"
@@ -418,10 +503,59 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                             <td className="p-2.5 text-right">
                               <input
                                 type="number"
-                                value={row.expectedQty}
-                                onChange={(e) => handleRowChange(idx, "expectedQty", e.target.value)}
+                                min="1"
+                                step="1"
+                                value={row.quantity}
+                                onChange={(e) => handleRowChange(idx, "quantity", e.target.value)}
+                                aria-label={`Quantity on document for row ${idx + 1}`}
                                 className="w-20 rounded border border-outline-variant/50 px-2 py-1 font-mono text-body-xs text-right"
                               />
+                            </td>
+                            <td className="p-2.5">
+                              <select
+                                value={row.quantityUnit}
+                                onChange={(e) => handleRowChange(idx, "quantityUnit", e.target.value)}
+                                aria-label={`Quantity unit for row ${idx + 1}`}
+                                className="w-full rounded border border-outline-variant/50 bg-surface-white px-2 py-1 text-[11px]"
+                              >
+                                <option value="units">Base units</option>
+                                <option value="boxes">Cartons</option>
+                              </select>
+                            </td>
+                            <td className="p-2.5 text-right">
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={row.spq}
+                                onChange={(e) => handleRowChange(idx, "spq", e.target.value)}
+                                aria-label={`Units per carton for row ${idx + 1}`}
+                                className="w-16 rounded border border-outline-variant/50 px-2 py-1 font-mono text-[11px] text-right"
+                              />
+                            </td>
+                            <td className="p-2.5 text-right">
+                              {(() => {
+                                const { totalUnits, cartons } = resolveQuantity(row);
+                                if (totalUnits === undefined) {
+                                  return (
+                                    <span className="font-body text-[11px] text-amber-700">
+                                      {row.quantityUnit === "boxes"
+                                        ? "Enter a carton quantity and SPQ"
+                                        : "Enter a whole base-unit quantity"}
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <div className="flex flex-col items-end">
+                                    <span className="font-mono text-body-xs font-semibold text-on-surface">
+                                      {totalUnits.toLocaleString()} units
+                                    </span>
+                                    <span className="font-mono text-[10px] text-text-grey">
+                                      {cartons !== undefined ? `${cartons.toLocaleString()} cartons` : "Not a whole carton count"}
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="p-2.5">
                               <input
@@ -435,6 +569,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                               <select
                                 value={row.disposition}
                                 onChange={(e) => handleRowChange(idx, "disposition", e.target.value)}
+                                aria-label={`Disposition for row ${idx + 1}`}
                                 className="rounded border border-outline-variant/50 px-2 py-1 text-[11px]"
                               >
                                 <option value="store">Store</option>
@@ -467,7 +602,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
               </button>
               <button
                 onClick={handleApply}
-                disabled={editedRows.filter((r) => Boolean(r.itemId)).length === 0}
+                disabled={!canApply}
                 className="inline-flex items-center gap-2 rounded-lg bg-brand-navy px-5 py-2 font-label text-label-sm text-surface-white hover:opacity-90 disabled:opacity-50"
               >
                 <Check className="h-4 w-4" />

@@ -85,7 +85,7 @@ export function DashboardHeader({
                 onClick={() => onDateHorizonChange(preset)}
                 className={`flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg px-2 transition-all sm:px-3 ${
                   dateHorizon === preset
-                    ? "bg-brand-navy text-white shadow-sm font-extrabold"
+                    ? "bg-brand-navy text-white shadow-xs font-extrabold"
                     : "text-text-grey hover:text-on-surface hover:bg-surface/60"
                 }`}
               >
@@ -99,7 +99,7 @@ export function DashboardHeader({
             type="button"
             onClick={handleManualSync}
             disabled={isSyncing}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-surface px-3 font-label text-label-xs font-bold text-text-grey transition-colors hover:bg-surface-light-grey hover:text-on-surface focus:outline-none"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-surface px-3 font-label text-label-xs font-bold text-text-grey transition-colors hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden"
             title="Refresh dashboard data"
           >
             <RefreshCw size={13} className={isSyncing ? "animate-spin text-brand-navy" : ""} />
@@ -110,7 +110,7 @@ export function DashboardHeader({
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-navy bg-surface px-3.5 font-label text-label-xs font-bold text-brand-navy transition-colors hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-navy bg-surface px-3.5 font-label text-label-xs font-bold text-brand-navy transition-colors hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               <Settings2 size={13} aria-hidden="true" />
               <span>Edit Dashboard</span>
@@ -122,7 +122,7 @@ export function DashboardHeader({
             type="button"
             onClick={handleReportClick}
             disabled={isGeneratingPdf}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-sm transition-all hover:bg-brand-navy/90 active:scale-98 focus:outline-none cursor-pointer"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-xs transition-all hover:bg-brand-navy/90 active:scale-98 focus:outline-hidden cursor-pointer"
           >
             {isGeneratingPdf ? (
               <>

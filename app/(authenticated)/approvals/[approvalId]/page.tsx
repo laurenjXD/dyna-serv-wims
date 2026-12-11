@@ -342,7 +342,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             <div className="mt-2 flex items-center gap-2">
               {/* Status badge — radius-full, §1.3 semantic colors */}
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${STATUS_CLASSES[status] ?? ""}`}
+                className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[status] ?? ""}`}
               >
                 {STATUS_LABELS[status] ?? status.toUpperCase()}
               </span>
@@ -510,7 +510,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
         </h2>
         <div className="mt-3 flex flex-wrap items-start gap-3">
           {/* Category chip — Epilogue SemiBold uppercase, neutral color by default */}
-          <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-label text-label text-status-neutral uppercase tracking-[0.05em]">
+          <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-label text-label text-status-neutral uppercase tracking-wider">
             {REASON_CATEGORY_LABELS[request.reason] ?? request.reason}
           </span>
           {/* Optional reason note from snapshot */}
@@ -543,7 +543,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               shared 08 allocation engine (lib/db/queries/inventory.ts), never
               a duplicate implementation. */}
           <div className="rounded-xl border border-outline-variant/30 p-4">
-            <h3 className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+            <h3 className="font-label text-label uppercase tracking-wider text-text-grey">
               System {systemRecommendationStrategy ?? "FIFO"} Order
             </h3>
             <p className="mt-2 font-body text-body-sm text-text-grey">
@@ -585,7 +585,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
           {/* Override request */}
           <div className="rounded-xl border border-status-pending/40 bg-status-pending/5 p-4">
-            <h3 className="font-label text-label uppercase tracking-[0.05em] text-status-pending">
+            <h3 className="font-label text-label uppercase tracking-wider text-status-pending">
               Override Request
             </h3>
             {snapshot ? (
@@ -650,7 +650,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               {/* Approve — primary CTA: brand-red h-11 px-6 per task spec */}
               <button
                 type="submit"
-                className="flex h-11 items-center justify-center rounded-xl bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
+                className="flex h-11 items-center justify-center rounded-xl bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
               >
                 Approve
               </button>
@@ -682,7 +682,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   name="reason_category"
                   required
                   defaultValue=""
-                  className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   <option value="" disabled>
                     Select a reason…
@@ -711,14 +711,14 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   name="reason_note"
                   rows={2}
                   placeholder="Any additional context for the requester…"
-                  className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
 
               {/* Reject — outline secondary button per task spec */}
               <button
                 type="submit"
-                className="flex h-11 items-center justify-center rounded-xl border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
+                className="flex h-11 items-center justify-center rounded-xl border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
               >
                 Reject
               </button>
@@ -782,7 +782,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${
                       dec.outcome === "approved"
                         ? "bg-status-available/10 text-status-available"
                         : "bg-status-held/10 text-status-held"

@@ -14,6 +14,7 @@ import {
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { FilterSelect } from "@/components/ui/FilterSelect";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const STATUS_CLASSES: Record<string, string> = {
   allocated: "bg-status-pending/15 text-status-pending",
@@ -46,7 +47,7 @@ function PickListAction({
     <div className="flex flex-wrap justify-end gap-2">
       <Link
         href={`/pick-lists/${row.id}/print`}
-        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface shadow-sm hover:bg-surface-light-grey hover:border-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface shadow-xs hover:bg-surface-light-grey hover:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
       >
         <FileText size={14} aria-hidden="true" />
         PDF
@@ -55,7 +56,7 @@ function PickListAction({
         <>
           <Link
             href={`/pick-lists/${row.id}/pick`}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           >
             Review &amp; Approve
             <ArrowRight size={14} aria-hidden="true" />
@@ -65,7 +66,7 @@ function PickListAction({
       {row.status === "picked" && (
         <Link
           href={`/pick-lists/${row.id}/dispatch`}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           Dispatch
           <ArrowRight size={14} aria-hidden="true" />
@@ -98,6 +99,7 @@ export function PickListsFilterableTable({
   isDeleted,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
+  const { formatDate } = useFormatSettings();
   const [selectedFlow, setSelectedFlow] = useState<string>("all");
   const [sortField, setSortField] = useState<SortField>("createdAt");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
@@ -176,7 +178,7 @@ export function PickListsFilterableTable({
               setPageIndex(0);
             }}
             placeholder="Search by pick list #, organization, flow, status…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
           {searchQuery && (
             <button
@@ -269,7 +271,7 @@ export function PickListsFilterableTable({
                     </div>
                     <div>
                       <dt className="font-label text-label uppercase tracking-wide text-text-grey">Created</dt>
-                      <dd className="mt-1 text-on-surface">{row.createdAt.toLocaleDateString()}</dd>
+                      <dd className="mt-1 text-on-surface">{formatDate(row.createdAt)}</dd>
                     </div>
                   </dl>
                   <PickListAction row={row} canExecute={canExecute} deleted={isDeleted} />

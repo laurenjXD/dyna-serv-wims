@@ -10,6 +10,7 @@ import { DraImportReview, type ReviewedDraImport } from "./DraImportReview";
 import { boxesToPieces, piecesToBoxes } from "@/lib/inventory/quantities";
 import { buildAllocationPlan, orderLotLocationRows, type AllocationPlan } from "@/lib/withdrawal/allocation";
 import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type StockSource = {
   itemId: string;
@@ -126,13 +127,15 @@ function availableBoxesForSource(source: Pick<StockSource, "availableQty" | "spq
   return Math.max(0, Math.floor(piecesToBoxes(source.availableQty, source.spq)));
 }
 
-function formatStockDate(value?: string | null): string | null {
+// Manufacture/expiry/received dates are calendar dates on the lot, so they are
+// formatted without timezone conversion — see lib/user-settings/format.ts.
+function formatStockDate(
+  value: string | null | undefined,
+  format: (v: string | null | undefined) => string,
+): string | null {
   if (!value) return null;
   const dateOnly = value.slice(0, 10);
-  const date = new Date(`${dateOnly}T00:00:00`);
-  return Number.isNaN(date.getTime())
-    ? dateOnly
-    : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return format(dateOnly) || dateOnly;
 }
 
 function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabled, onToggle, onChange }: {
@@ -144,6 +147,7 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
   onToggle: (balanceId: string) => void;
   onChange: (balanceId: string, value: string) => void;
 }) {
+  const { formatCalendarDateMedium, formatDateMedium } = useFormatSettings();
   if (!plan || plan.lots.length === 0) return null;
   const selected = new Map(allocations.map((entry) => [entry.balanceId, entry.boxes]));
   const allocated = allocations.reduce((sum, entry) => sum + (Number(entry.boxes) || 0), 0);
@@ -175,8 +179,8 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
             <h4 className="font-label text-xs font-bold text-brand-navy">
               {plan.strategy} #{rank}
               {plan.strategy === "FIFO"
-                ? ` · Received ${formatStockDate(firstLot.receivedAt.toISOString()) ?? "date not recorded"}`
-                : ` · Expires ${formatStockDate(firstLot.expiryDate?.toISOString() ?? null) ?? "date not recorded"}`}
+                ? ` · Received ${formatDateMedium(firstLot.receivedAt) || "date not recorded"}`
+                : ` · Expires ${formatStockDate(firstLot.expiryDate?.toISOString() ?? null, formatCalendarDateMedium) ?? "date not recorded"}`}
             </h4>
             <div className="mt-2 grid gap-2">
               {lots.map((lot) => {
@@ -201,7 +205,7 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
                               <span><span className="block font-semibold">{source.locationLabel}</span><span className="text-slate-500">{availableBoxes} boxes available</span></span>
                             </label>
                             {isSelected && <label className="flex items-center gap-1 text-xs text-slate-500">
-                              <input aria-label={`Boxes from ${source.locationLabel}`} type="number" min="0" max={maximum} step="1" value={boxes} onChange={(event) => onChange(source.balanceId, event.target.value)} disabled={disabled} className="h-11 w-20 rounded-lg border border-brand-navy/30 bg-white px-2 text-right font-mono text-sm font-semibold text-slate-900 outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" />
+                              <input aria-label={`Boxes from ${source.locationLabel}`} type="number" min="0" max={maximum} step="1" value={boxes} onChange={(event) => onChange(source.balanceId, event.target.value)} disabled={disabled} className="h-11 w-20 rounded-lg border border-brand-navy/30 bg-white px-2 text-right font-mono text-sm font-semibold text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" />
                               boxes
                             </label>}
                           </div>
@@ -321,7 +325,7 @@ function PickListItemSearch({
             if (!isOpen && !disabled) setIsOpen(true);
           }}
           placeholder={disabled ? "Complete organization and recipient first" : "Type item code, description, or customer code…"}
-          className={`h-10 w-full rounded-xl border pl-9 pr-9 font-body text-sm text-slate-900 shadow-2xs outline-none transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 ${
+          className={`h-10 w-full rounded-xl border pl-9 pr-9 font-body text-sm text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 ${
             disabled ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"
           }`}
         />
@@ -337,7 +341,7 @@ function PickListItemSearch({
       {isOpen && !disabled && menuPosition && typeof document !== "undefined" && createPortal(
         <div
           ref={menuRef}
-          className="fixed z-[100] max-h-80 min-w-0 max-w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+          className="fixed z-100 max-h-80 min-w-0 max-w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
           style={menuPosition}
         >
           <div className="border-b border-slate-100 bg-[#F0F4FF] px-3 py-2">
@@ -526,6 +530,7 @@ export function MultiItemPickListDraft({
   createAction: (formData: FormData) => void;
   overrideAction: (formData: FormData) => void;
 }) {
+  const { formatCalendarDateMedium } = useFormatSettings();
   const organizations = useMemo(() => {
     const unique = new Map<string, string>();
     stock.forEach((row) => {
@@ -929,7 +934,7 @@ export function MultiItemPickListDraft({
         initialOrganizationId={organizationId} initialFlowType={flowType} initialCustomerPartyId={customerPartyId} initialEndCustomerPartyId={endCustomerPartyId}
         onApply={applyDraImport} onCancel={() => setDraFile(null)} />}
       {/* Pick List Draft Builder Section */}
-      <section className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-4 sm:p-5">
+      <section className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4 space-y-4 sm:p-5">
         {/* Header with Integrated Compact DRA Import */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
@@ -945,7 +950,7 @@ export function MultiItemPickListDraft({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-label text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-navy transition-colors">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-label text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-navy transition-colors">
               <Upload className="h-3.5 w-3.5 text-slate-500" />
               Import DRA (Excel/PDF)
               <input
@@ -1010,7 +1015,7 @@ export function MultiItemPickListDraft({
             <select
               value={organizationId}
               onChange={(event) => handleOrganization(event.target.value)}
-              className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             >
               <option value="">Select organization…</option>
               {organizations.map((organization) => (
@@ -1071,7 +1076,7 @@ export function MultiItemPickListDraft({
                 disabled={!customerPartyId || flowType !== "vmi"}
                 required={flowType === "vmi"}
                 aria-invalid={flowType === "vmi" && !endCustomerPartyId}
-                className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
+                className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
               >
                 <option value="">Select end customer...</option>
                 {endCustomers.map((party) => (
@@ -1100,7 +1105,7 @@ export function MultiItemPickListDraft({
                 }}
                 required={flowType !== "supplies"}
                 disabled={flowType === "supplies"}
-                className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
+                className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
               >
                 <option value="">Select customer…</option>
                 {flowType === "supplies" && (
@@ -1145,7 +1150,7 @@ export function MultiItemPickListDraft({
                   key={line.id}
                   title={item ? itemCodeFor(item, flowType) : "Select an item"}
                   subtitle={item?.itemName || "Item line requires selection"}
-                  badge={<button type="button" onClick={() => removeLine(line.id)} className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy" aria-label="Remove line"><Trash2 size={18} aria-hidden="true" /></button>}
+                  badge={<button type="button" onClick={() => removeLine(line.id)} className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy" aria-label="Remove line"><Trash2 size={18} aria-hidden="true" /></button>}
                 >
                   <div className="mt-3 grid min-w-0 gap-3">
                     <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
@@ -1171,7 +1176,7 @@ export function MultiItemPickListDraft({
                     <div className="grid grid-cols-2 gap-3">
                       <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                         Qty (Boxes)
-                        <input value={line.boxes} onChange={(event) => handleBoxesChange(line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !item} className="h-11 min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-base text-slate-900 outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" placeholder="0" />
+                        <input value={line.boxes} onChange={(event) => handleBoxesChange(line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !item} className="h-11 min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" placeholder="0" />
                       </label>
                       <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                         Qty (Units)
@@ -1189,7 +1194,7 @@ export function MultiItemPickListDraft({
                             type="button"
                             onClick={() => handleManualSplitToggle(line.id)}
                             disabled={!canEditLines}
-                            className="inline-flex min-h-11 items-center rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy underline-offset-2 hover:bg-white hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
+                            className="inline-flex min-h-11 items-center rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy underline-offset-2 hover:bg-white hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
                           >
                             {line.manualSplit ? "Use fixed location" : "Split quantities manually"}
                           </button>
@@ -1211,7 +1216,7 @@ export function MultiItemPickListDraft({
                               onClick={() => toggleAllocationDetails(line.id)}
                               aria-expanded={openAllocationLineIds.has(line.id)}
                               aria-controls={`allocation-editor-mobile-${line.id}`}
-                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy hover:bg-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
                             >
                               {openAllocationLineIds.has(line.id) ? "Hide details" : "Edit allocation"}
                               <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${openAllocationLineIds.has(line.id) ? "rotate-180" : ""}`} />
@@ -1228,10 +1233,10 @@ export function MultiItemPickListDraft({
                         </div>
                       )}
                       {openAllocationLineIds.has(line.id) && (
-                        <div id={`allocation-editor-mobile-${line.id}`} className="grid gap-2 rounded-xl border border-brand-navy/15 bg-brand-navy/[0.03] p-3 font-normal">
+                        <div id={`allocation-editor-mobile-${line.id}`} className="grid gap-2 rounded-xl border border-brand-navy/15 bg-brand-navy/3 p-3 font-normal">
                           {!line.manualSplit ? (
                             <>
-                              <select aria-label="Automatic source strategy" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50">
+                              <select aria-label="Automatic source strategy" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50">
                                 <option value="">Select a fixed location</option>
                                 {item?.sources.map((source) => {
                                   const lotRank = allocationPlan?.lots.find((lot) => lot.lotId === source.lotId)?.rank;
@@ -1279,10 +1284,10 @@ export function MultiItemPickListDraft({
                     <dl className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 font-body text-sm">
                       <div><dt className="text-slate-500">SPQ</dt><dd className="mt-1 font-mono font-bold text-slate-900">{item?.spq ?? "—"}</dd></div>
                       <div><dt className="text-slate-500">Remaining after allocation</dt><dd className="mt-1 font-mono font-bold text-slate-900">{Math.max(0, totalAvailableBoxes - allocatedBoxes)} boxes</dd></div>
-                      <div><dt className="text-slate-500">Customer PN</dt><dd className="mt-1"><input value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm text-slate-900 outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" /></dd></div>
-                      <div><dt className="text-slate-500">Lot</dt><dd className="mt-1 break-words font-mono text-slate-900">{[...new Set(fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—"}</dd></div>
-                      <div><dt className="text-slate-500">Mfg. Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.manufactureDate) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
-                      <div><dt className="text-slate-500">Expiry Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.expiryDate) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
+                      <div><dt className="text-slate-500">Customer PN</dt><dd className="mt-1"><input value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" /></dd></div>
+                      <div><dt className="text-slate-500">Lot</dt><dd className="mt-1 wrap-break-word font-mono text-slate-900">{[...new Set(fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—"}</dd></div>
+                      <div><dt className="text-slate-500">Mfg. Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
+                      <div><dt className="text-slate-500">Expiry Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
                     </dl>
                     {requiresOverride && <p className="text-sm font-medium text-amber-700">{selectedSource ? "This location is outside the recommended FIFO/FEFO source and needs supervisor approval." : "One or more selected locations are outside the recommended FIFO/FEFO source and need supervisor approval."}</p>}
                   </div>
@@ -1293,7 +1298,7 @@ export function MultiItemPickListDraft({
         </div>
 
         {/* Pick List Table: desktop */}
-        <div className="hidden min-w-0 max-w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+        <div className="hidden min-w-0 max-w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
           <table aria-label="Pick list lines" className="w-full min-w-[1860px] table-fixed border-collapse text-left">
             <caption className="sr-only">Pick list lines and selected inventory sources</caption>
             <colgroup>
@@ -1377,7 +1382,7 @@ export function MultiItemPickListDraft({
                         min="1"
                         step="1"
                         disabled={!canEditLines || !item}
-                        className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-sm font-semibold text-slate-900 shadow-2xs outline-none transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
+                        className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-sm font-semibold text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
                         placeholder="0"
                         title="Quantity in complete boxes"
                       />
@@ -1393,7 +1398,7 @@ export function MultiItemPickListDraft({
                     {/* LOCATION */}
                     <td className="px-4 py-4 align-top">
                       <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <p className="font-label text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
+                        <p className="font-label text-[10px] font-bold uppercase tracking-widest text-slate-500">
                           Location allocation
                         </p>
                         {item && (
@@ -1401,7 +1406,7 @@ export function MultiItemPickListDraft({
                             type="button"
                             onClick={() => handleManualSplitToggle(line.id)}
                             disabled={!canEditLines}
-                            className="inline-flex min-h-11 items-center rounded-lg px-2 font-label text-[10px] font-bold text-brand-navy underline-offset-2 hover:bg-slate-50 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
+                            className="inline-flex min-h-11 items-center rounded-lg px-2 font-label text-[10px] font-bold text-brand-navy underline-offset-2 hover:bg-slate-50 hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
                           >
                             {line.manualSplit ? "Use fixed location" : "Split quantities manually"}
                           </button>
@@ -1423,7 +1428,7 @@ export function MultiItemPickListDraft({
                               onClick={() => toggleAllocationDetails(line.id)}
                               aria-expanded={openAllocationLineIds.has(line.id)}
                               aria-controls={`allocation-editor-desktop-${line.id}`}
-                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy hover:bg-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
                             >
                               {openAllocationLineIds.has(line.id) ? "Hide details" : "Edit allocation"}
                               <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${openAllocationLineIds.has(line.id) ? "rotate-180" : ""}`} />
@@ -1440,10 +1445,10 @@ export function MultiItemPickListDraft({
                         </div>
                       )}
                       {openAllocationLineIds.has(line.id) && (
-                        <div id={`allocation-editor-desktop-${line.id}`} className="grid gap-2 rounded-xl border border-brand-navy/15 bg-brand-navy/[0.03] p-2.5">
+                        <div id={`allocation-editor-desktop-${line.id}`} className="grid gap-2 rounded-xl border border-brand-navy/15 bg-brand-navy/3 p-2.5">
                           {!line.manualSplit ? (
                             <>
-                              <select aria-label="Automatic source strategy" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="mb-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-none transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50">
+                              <select aria-label="Automatic source strategy" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="mb-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50">
                                 <option value="">Select a fixed location</option>
                                 {item?.sources.map((source) => {
                                   const lotRank = allocationPlan?.lots.find((lot) => lot.lotId === source.lotId)?.rank;
@@ -1497,7 +1502,7 @@ export function MultiItemPickListDraft({
 
                     {/* CUST PN */}
                     <td className="px-4 py-4 align-top">
-                      <input value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} title="Customer part number snapshot" className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-700 outline-none transition-colors placeholder:text-slate-400 focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" />
+                      <input value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} title="Customer part number snapshot" className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-700 outline-hidden transition-colors placeholder:text-slate-400 focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" />
                     </td>
 
                     {/* ITEM DESCRIPTION */}
@@ -1518,7 +1523,7 @@ export function MultiItemPickListDraft({
                     <td className="px-4 py-4 align-top">
                       <div className="pt-1.5">
                         <span className="block font-mono text-sm text-slate-600" title="Inherited from the selected inventory lot; correct this on the receiving record.">
-                          {formatStockDate(fifoAllocations[0]?.source.manufactureDate) ?? <span className="text-slate-400">Not recorded</span>}
+                          {formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}
                         </span>
                         <span className="mt-1 block font-body text-[10px] leading-4 text-slate-400">Inherited from lot</span>
                       </div>
@@ -1528,7 +1533,7 @@ export function MultiItemPickListDraft({
                     <td className="px-4 py-4 align-top">
                       <div className="pt-1.5">
                         <span className="block font-mono text-sm text-slate-600" title="Inherited from the selected inventory lot; correct this on the receiving record.">
-                          {formatStockDate(fifoAllocations[0]?.source.expiryDate) ?? <span className="text-slate-400">Not recorded</span>}
+                          {formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}
                         </span>
                         <span className="mt-1 block font-body text-[10px] leading-4 text-slate-400">Inherited from lot</span>
                       </div>
@@ -1539,7 +1544,7 @@ export function MultiItemPickListDraft({
                       <button
                         type="button"
                         onClick={() => removeLine(line.id)}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
                         aria-label="Remove line"
                       >
                         <Trash2 size={16} aria-hidden="true" />
@@ -1557,7 +1562,7 @@ export function MultiItemPickListDraft({
             type="button"
             disabled={!canEditLines}
             onClick={addLine}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 font-label text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white transition-colors"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white transition-colors"
           >
             <PackagePlus size={16} aria-hidden="true" />
             Add item line
@@ -1573,7 +1578,7 @@ export function MultiItemPickListDraft({
                     value={overrideReason}
                     onChange={(event) => setOverrideReason(event.target.value)}
                     placeholder="Optional reason for choosing this location"
-                    className="mt-2 h-10 w-full rounded-lg border border-amber-300 bg-white px-3 font-body text-xs text-slate-900 outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+                    className="mt-2 h-10 w-full rounded-lg border border-amber-300 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
                   />
                 )}
               </div>
@@ -1583,7 +1588,7 @@ export function MultiItemPickListDraft({
                 <PendingActionButton
                   pendingLabel="Sending…"
                   disabled={!overrideRequest}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-amber-600 px-5 font-label text-xs font-bold text-white shadow-sm hover:bg-amber-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-amber-600 px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-amber-700 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
                 >
                   Request Approval
                   <ChevronRight size={16} aria-hidden="true" />
@@ -1599,7 +1604,7 @@ export function MultiItemPickListDraft({
               <PendingActionButton
                 pendingLabel="Creating…"
                 disabled={!request}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/95 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/95 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
               >
                 Generate Pick List
                 <ChevronRight size={16} aria-hidden="true" />

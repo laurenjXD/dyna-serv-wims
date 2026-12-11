@@ -22,6 +22,7 @@ import {
   Activity,
 } from "@/components/ui/icons";
 import { WorkflowState } from "@/components/ui/WorkflowState";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import type { DashboardConfiguration } from "@/lib/dashboard/config";
 import { CustomizableDashboard } from "./CustomizableDashboard";
 
@@ -60,6 +61,7 @@ export function OperationsDashboard({
   canCustomizeDashboard = false,
 }: OperationsDashboardProps) {
   const router = useRouter();
+  const { formatTime } = useFormatSettings();
   const [dateHorizon, setDateHorizon] = useState<DateHorizon>("30D MTD");
   const [reportSuccessMessage, setReportSuccessMessage] = useState<string | null>(null);
   const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
@@ -164,7 +166,7 @@ export function OperationsDashboard({
 
       {/* Report Generation Notification Toast */}
       {reportSuccessMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-sm animate-in fade-in slide-in-from-top-2">
+        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-xs animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
             <span>{reportSuccessMessage}</span>
@@ -181,7 +183,7 @@ export function OperationsDashboard({
 
       {/* Error Message Toast */}
       {reportErrorMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 shadow-sm animate-in fade-in slide-in-from-top-2">
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 shadow-xs animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center gap-2">
             <AlertCircle size={16} className="text-rose-600 shrink-0" />
             <span>{reportErrorMessage}</span>
@@ -239,14 +241,14 @@ export function OperationsDashboard({
         <FlowMovementChart initialData={flowData} />
 
         {/* Segmented Toggle Card: [ Delivery OTIF ] | [ Capacity Donut ] */}
-        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-4 shadow-sm backdrop-blur-md">
+        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-4 shadow-xs backdrop-blur-md">
           <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 font-label text-xs font-bold mb-4">
             <button
               type="button"
               onClick={() => setMobilePerfTab("otif")}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all ${
                 mobilePerfTab === "otif"
-                  ? "bg-white text-brand-navy shadow-2xs font-extrabold"
+                  ? "bg-white text-brand-navy font-extrabold"
                   : "text-slate-600"
               }`}
             >
@@ -259,7 +261,7 @@ export function OperationsDashboard({
               onClick={() => setMobilePerfTab("occupancy")}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all ${
                 mobilePerfTab === "occupancy"
-                  ? "bg-white text-brand-navy shadow-2xs font-extrabold"
+                  ? "bg-white text-brand-navy font-extrabold"
                   : "text-slate-600"
               }`}
             >
@@ -286,7 +288,7 @@ export function OperationsDashboard({
             {recentActivity.map((activity) => (
               <li key={activity.id} className="flex min-w-0 items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <span className="min-w-0 font-body text-body-sm text-on-surface">{activity.description}</span>
-                {activity.timestamp && <time dateTime={activity.timestamp} className="shrink-0 font-mono text-label-xs text-text-grey">{new Date(activity.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}
+                {activity.timestamp && <time dateTime={activity.timestamp} className="shrink-0 font-mono text-label-xs text-text-grey">{formatTime(activity.timestamp)}</time>}
               </li>
             ))}
           </ol>

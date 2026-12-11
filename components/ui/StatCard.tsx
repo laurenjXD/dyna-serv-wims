@@ -60,7 +60,7 @@ export function StatCard({
 
         {icon && (
           <div
-            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
+            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
               isFloor ? "bg-white/15 text-white border border-white/20" : iconVariantStyles[variant]
             }`}
           >

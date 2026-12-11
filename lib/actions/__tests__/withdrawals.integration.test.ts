@@ -7,6 +7,7 @@ import path from "node:path";
 import postgres, { type Sql } from "postgres";
 import type { AuthorizationContext, RequestAuthorizationResolver } from "@/lib/rbac/session";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
+import { truncateForTests } from "@/lib/db/__tests__/helpers/real-postgres";
 
 const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "";
 const hasLiveDb = connectionString.length > 0;
@@ -31,6 +32,18 @@ const resolver: RequestAuthorizationResolver = {
   getContext: async () => ({ kind: "authorized", context }),
 };
 
+// Stage 1 reserves existing inventory_units rows (one per carton) that receiving
+// creates. Seed one available carton per unit of stock so reservations have cartons
+// to lock. With spq = 1 (the items default used here), cartons equal quantity.
+async function seedCartons(
+  sql: Sql,
+  args: { lotId: string; locationId: string; wrrItemId: string; count: number; prefix: string },
+) {
+  await sql`INSERT INTO inventory_units (unit_id, carton_id, unit_index, wrr_item_id, lot_id, location_id, status)
+    SELECT gen_random_uuid(), ${args.prefix} || '-' || g, g, ${args.wrrItemId}, ${args.lotId}, ${args.locationId}, 'available'
+    FROM generate_series(1, ${args.count}) AS g`;
+}
+
 describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres", () => {
   let sql: Sql;
   let partyId: string;
@@ -45,6 +58,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     await sql.unsafe("DROP SCHEMA IF EXISTS public CASCADE");
     await sql.unsafe("DROP SCHEMA IF EXISTS auth CASCADE");
     await sql.unsafe("DROP SCHEMA IF EXISTS rbac_internal CASCADE");
+    await sql.unsafe("DROP SCHEMA IF EXISTS offline_internal CASCADE");
     await sql.unsafe("CREATE SCHEMA public");
     await sql.unsafe("CREATE SCHEMA auth");
     await sql.unsafe(`CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
@@ -92,9 +106,9 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   }
 
   beforeEach(async () => {
-    await sql.unsafe(`TRUNCATE TABLE inventory_transactions, inventory_commitment_lines,
+    await truncateForTests(sql, `inventory_transactions, inventory_commitment_lines,
       inventory_commitments, pick_list_items, pick_lists, lot_location_balances, lots,
-      wrr_items, wrr_documents, items, locations, parties RESTART IDENTITY CASCADE`);
+      wrr_items, wrr_documents, items, locations, parties`);
     const [party] = await sql`INSERT INTO parties (code, name) VALUES ('CUST-01', 'Customer One') RETURNING id`;
     partyId = party.id as string;
     await sql`INSERT INTO party_roles (party_id, role) VALUES (${partyId}, 'customer')`;
@@ -122,6 +136,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     lotId = lot.id as string;
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotId}, ${locationId}, 20, 20, 0)`;
+    await seedCartons(sql, { lotId, locationId, wrrItemId: wrrItem.id as string, count: 20, prefix: "CTN-LOT-01" });
   });
 
   it("reserves without decrementing, then dispatches once with the committed scan evidence", async () => {
@@ -199,8 +214,10 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
 
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotA.id}, ${locationId}, 15, 15, 0)`;
+    await seedCartons(sql, { lotId: lotA.id as string, locationId, wrrItemId: wrrItemA.id as string, count: 15, prefix: "CTN-LOT-A" });
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotB.id}, ${locationId}, 15, 15, 0)`;
+    await seedCartons(sql, { lotId: lotB.id as string, locationId, wrrItemId: wrrItemB.id as string, count: 15, prefix: "CTN-LOT-B" });
 
     const committed = await commitWithdrawal(resolver, {
       partyId,

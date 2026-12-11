@@ -213,7 +213,9 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 
 Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
 
-- [ ] Migration `0083`: add `items.scan_mode` (default `pallet`) and `parties.proof_requirement` (default `count`) with check constraints. Real-Postgres: existing rows unchanged; invalid values rejected.
+Sign-offs: Product Owner — User, 2026-12-10 (in conversation); second sign-off — andjhelyn, 2026-12-10 (confirmed by the Product Owner in conversation). See `00-steering/revision-log.md`.
+
+- [ ] Migration (renumbered from `0083` to `0086_item_scan_mode_and_party_proof_requirement.sql` on 2026-12-11: `0083`–`0085` are taken by other branches, now merged): add `items.scan_mode` (default `pallet`) and `parties.proof_requirement` (default `count`) with check constraints. Real-Postgres: existing rows unchanged; invalid values rejected.
 - [ ] Add `pick_list_items.proof_level` and `receiving_lot_groups.scan_mode` snapshot columns. Real-Postgres: values set at commitment and not changed by later edits.
 - [ ] RLS checks: update rights for `scan_mode` and `proof_requirement` follow `items.manage` and `parties.manage`. `rbac-rls-reviewer` review before sign-off.
 - [ ] Audit: a change to either field writes an `audit_log` row.

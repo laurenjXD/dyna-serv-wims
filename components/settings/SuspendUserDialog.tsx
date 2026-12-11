@@ -67,7 +67,7 @@ export function SuspendUserDialog({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
-            className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+            className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           />
 
           {error && (

@@ -16,7 +16,7 @@ export function FilterDateInput({ label, className = "", ...props }: FilterDateI
           {...props}
           type="date"
           aria-label={props["aria-label"] ?? label}
-          className="h-10 w-full min-w-0 !rounded-none !border-0 !bg-transparent !px-0 !shadow-none font-body text-base font-semibold leading-5 text-text-primary outline-none focus:!border-0 focus:!ring-0 disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-10 w-full min-w-0 rounded-none! border-0! bg-transparent! px-0! shadow-none! font-body text-base font-semibold leading-5 text-text-primary outline-hidden focus:border-0! focus:ring-0! disabled:cursor-not-allowed disabled:opacity-60"
         />
       </span>
     </label>

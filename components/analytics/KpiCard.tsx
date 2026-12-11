@@ -38,12 +38,12 @@ export function KpiCard({ label, value, trend, icon, statusColor, linkTo }: KpiC
       <div className={`font-heading text-data-display font-semibold ${statusColor ? valueClass[statusColor] : "text-on-surface"}`}>
         {value}
       </div>
-      <div className="mt-2 font-label text-label font-semibold uppercase tracking-[0.05em] text-text-grey">{label}</div>
+      <div className="mt-2 font-label text-label font-semibold uppercase tracking-wider text-text-grey">{label}</div>
       <div className={`mt-4 flex items-center gap-2 font-label text-body-sm font-semibold ${trendClass(trend.direction)}`}>
         <span aria-hidden="true" className="text-body-lg">{trendSymbol(trend.direction)}</span>
         <span>{trend.pct}% {trend.direction === "flat" ? "no change" : trend.direction === "up" ? "increase" : "decrease"}</span>
       </div>
     </div>
   );
-  return linkTo ? <Link href={linkTo} className="block focus:outline-none">{content}</Link> : content;
+  return linkTo ? <Link href={linkTo} className="block focus:outline-hidden">{content}</Link> : content;
 }

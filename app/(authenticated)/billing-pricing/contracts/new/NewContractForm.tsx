@@ -78,7 +78,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
   return (
     <form onSubmit={handleSubmit} className="space-y-6 rounded-card bg-surface-white border border-border-light p-6 shadow-card">
       {errorMessage && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-body-sm text-red-900 shadow-sm">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-body-sm text-red-900 shadow-xs">
           <div className="flex items-start gap-2.5">
             <AlertCircle className="shrink-0 mt-0.5 text-red-600" size={18} />
             <div className="space-y-1">

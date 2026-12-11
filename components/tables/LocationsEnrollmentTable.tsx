@@ -130,7 +130,7 @@ export function LocationsEnrollmentTable({
                 href={`/enrollment?tab=locations&view=map&label=${encodeURIComponent(loc.label)}`}
                 aria-label={`Locate ${loc.label} on map`}
                 title="Locate on map"
-                className="inline-flex items-center gap-1 rounded bg-blue-50 px-2.5 py-1 text-xs font-bold text-brand-navy transition-colors shadow-sm hover:bg-brand-navy hover:text-white"
+                className="inline-flex items-center gap-1 rounded bg-blue-50 px-2.5 py-1 text-xs font-bold text-brand-navy transition-colors shadow-xs hover:bg-brand-navy hover:text-white"
               >
                 <MapPinned size={13} aria-hidden="true" />
                 Map
@@ -138,7 +138,7 @@ export function LocationsEnrollmentTable({
             )}
             <Link
               href={`/master-data/locations/${loc.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-sm"
+              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-xs"
             >
               View
             </Link>
@@ -179,13 +179,13 @@ export function LocationsEnrollmentTable({
             <>
               <Link
                 href="/master-data/locations/bulk"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition-all shadow-sm"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition-all shadow-xs"
               >
                 <Layers size={14} /> Bulk Generate
               </Link>
               <Link
                 href="/master-data/locations/new"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-sm"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
               >
                 <Plus size={14} /> New Location
               </Link>

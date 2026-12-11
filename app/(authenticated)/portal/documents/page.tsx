@@ -124,7 +124,7 @@ export default async function PortalDocumentsPage({
           href="/portal/documents?tab=pick-lists"
           role="tab"
           aria-selected={activeTab === "pick-lists"}
-          className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap px-0 font-label text-[11px] font-semibold leading-none sm:text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-none focus:ring-2 focus:ring-brand-navy ${
+          className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap px-0 font-label text-[11px] font-semibold leading-none sm:text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-hidden focus:ring-2 focus:ring-brand-navy ${
             activeTab === "pick-lists"
               ? "border-b-2 border-on-surface text-on-surface"
               : "text-text-grey hover:text-on-surface"
@@ -136,7 +136,7 @@ export default async function PortalDocumentsPage({
           href="/portal/documents?tab=acknowledgement-receipts"
           role="tab"
           aria-selected={activeTab === "ar"}
-          className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap px-0 font-label text-[11px] font-semibold leading-none sm:text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-none focus:ring-2 focus:ring-brand-navy ${
+          className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap px-0 font-label text-[11px] font-semibold leading-none sm:text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-hidden focus:ring-2 focus:ring-brand-navy ${
             activeTab === "ar"
               ? "border-b-2 border-on-surface text-on-surface"
               : "text-text-grey hover:text-on-surface"

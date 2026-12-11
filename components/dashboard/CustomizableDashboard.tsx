@@ -110,7 +110,7 @@ function MetricWidget({ title, value, detail, href }: { title: string; value: st
       <p className="mt-2 font-body text-body-sm text-text-grey">{detail}</p>
     </div>
   );
-  return href ? <Link href={href} className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">{content}</Link> : content;
+  return href ? <Link href={href} className="block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">{content}</Link> : content;
 }
 
 function WidgetContent({
@@ -317,7 +317,7 @@ export function CustomizableDashboard({
   return <div className="space-y-5">
     {showTitle && <div className="flex flex-wrap items-start justify-between gap-4">
       <div><h1 className="font-heading text-2xl font-bold text-brand-navy">{isEditing ? <input aria-label="Dashboard title" className="rounded border border-border bg-surface-white px-2 py-1" value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} /> : configuration.title}</h1>{isEditing ? <textarea aria-label="Dashboard description" className="mt-2 w-full max-w-xl rounded border border-border bg-surface-white px-2 py-1 font-body text-body-sm" value={draft.description ?? ""} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value || null }))} placeholder="Optional description" rows={2} /> : configuration.description && <p className="mt-1 font-body text-body-sm text-text-grey">{configuration.description}</p>}</div>
-      {showEditButton && canCustomize && !isEditing && <button type="button" onClick={() => { setMessage(null); setEditing(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 font-label text-label font-bold uppercase tracking-wide text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"><Settings2 size={17} aria-hidden="true" />Edit Dashboard</button>}
+      {showEditButton && canCustomize && !isEditing && <button type="button" onClick={() => { setMessage(null); setEditing(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 font-label text-label font-bold uppercase tracking-wide text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"><Settings2 size={17} aria-hidden="true" />Edit Dashboard</button>}
     </div>}
 
     {isEditing && !showTitle && <div className="rounded-xl border border-brand-navy/20 bg-surface-white p-3 shadow-elevation-1"><label htmlFor="dashboard-title-editor" className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Dashboard title</label><input id="dashboard-title-editor" aria-label="Dashboard title" className="mt-1 block w-full rounded border border-border bg-surface-white px-2 py-1 font-heading text-lg font-bold text-brand-navy" value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} /></div>}

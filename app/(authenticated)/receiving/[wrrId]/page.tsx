@@ -251,9 +251,9 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
           {wrr.status === "staged_pending_arrival" && (
             <>
               <form action={handleStartReceiving}>
-                <button type="submit" className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-none focus:ring-2 focus:ring-brand-navy">Start Receiving</button>
+                <button type="submit" className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy">Start Receiving</button>
               </form>
-              <Link href={`/receiving/${wrrId}/edit`} className="inline-flex h-11 items-center justify-center rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy">Edit WRR</Link>
+              <Link href={`/receiving/${wrrId}/edit`} className="inline-flex h-11 items-center justify-center rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy">Edit WRR</Link>
             </>
           )}
 
@@ -263,7 +263,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
             // detail page does not offer a whole-WRR commit action.
             <Link
               href={`/receiving/${wrrId}/receive`}
-              className="inline-flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               Scan / Receive Items
             </Link>
@@ -272,7 +272,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
           {wrr.status === "confirmed" && (
             <Link
               href={`/receiving/${wrrId}/print`}
-              className="inline-flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               Print Receipt
             </Link>
@@ -281,7 +281,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
           <Link
             href={`/receiving/${wrrId}/pre-alert`}
             target="_blank"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded border border-brand-navy/40 bg-surface-white px-4 font-label text-label font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded border border-brand-navy/40 bg-surface-white px-4 font-label text-label font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           >
             Export Pre-Alert (PDF)
           </Link>
@@ -291,7 +291,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
           )}
           {(wrr.status === "staged_pending_arrival" || wrr.status === "receiving_in_progress") && (
             <form action={handleCancelWrr}>
-              <button type="submit" className="inline-flex h-11 items-center justify-center rounded border border-status-held px-4 font-label text-label text-status-held hover:bg-status-held/10 focus:outline-none focus:ring-2 focus:ring-brand-navy">Cancel WRR</button>
+              <button type="submit" className="inline-flex h-11 items-center justify-center rounded border border-status-held px-4 font-label text-label text-status-held hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy">Cancel WRR</button>
             </form>
           )}
         </div>
@@ -299,7 +299,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
 
       {/* Inbound Inspection Alert Banner */}
       {totalInspectionCartons > 0 && (
-        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-amber-300/80 bg-gradient-to-r from-amber-50 to-[#FFFDF5] p-5 shadow-elevation-1">
+        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-amber-300/80 bg-linear-to-r from-amber-50 to-[#FFFDF5] p-5 shadow-elevation-1">
           <div className="flex items-start gap-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-800">
               <FlaskConical className="h-5 w-5" />
@@ -321,7 +321,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
 
           <Link
             href="/inventory?tab=inspection"
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2.5 font-label text-label font-bold text-white shadow-sm hover:bg-amber-700 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2.5 font-label text-label font-bold text-white shadow-xs hover:bg-amber-700 transition-colors focus:outline-hidden focus:ring-2 focus:ring-amber-500"
           >
             <span>Open Inspection Queue</span>
             <ChevronRight size={16} />
@@ -472,29 +472,29 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                         Lot Number
                       </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                         Item Code & SPQ
                       </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                         Customer Code
                       </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                         Mfg. Date
                       </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">Expiry Date</th>
-                        <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">Expiry Date</th>
+                        <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                         Expected Qty (Units)
                       </th>
-                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                         Received Qty (Units)
                       </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                         Remarks
                       </th>
-                      <th className="px-4 py-3 text-center font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                      <th className="px-4 py-3 text-center font-label text-label uppercase tracking-wider text-text-grey">
                         Labels
                       </th>
                     </tr>

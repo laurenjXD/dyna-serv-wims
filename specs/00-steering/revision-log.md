@@ -246,8 +246,7 @@ Merged `origin/fix-it-felix` changes including multi-item draft pick list builde
 
 ## Product Owner decision on the `fix-it-felix` batch-vs-per-unit contradiction: batch putaway model adopted, per-unit model retired (2026-08-24)
 
-**Resolves the immediately-following entry ("`fix-it-felix` branch merge into `v1` reconciled... genuine contradiction flagged, not silently picked," same date).** That entry deliberately left `07-incoming-receiving`'s batch-vs-per-unit receiving-commit contradiction open, preserving both the already-implemented, real-Postgres-verified per-unit model (2026-08-20/21) and the `fix-it-felix` branch's proposed batch putaway model side by side, flagged rather than decided. The application code on this branch has since been reconciled — `lib/actions/receiving.ts`'s prior unresolved `<<<<<<< HEAD`/`>>>>>>> origin/fix-it-felix` merge-conflict markers have been resolved in favor of the batch model, and the Product Owner has now made the explicit call this spec set was waiting on: **the batch putaway model is authoritative; the per-unit model is retired.**
-
+**Resolves the immediately-following entry ("`fix-it-felix` branch merge into `v1` reconciled... genuine contradiction flagged, not silently picked," same date).** That entry deliberately left `07-incoming-receiving`'s batch-vs-per-unit receiving-commit contradiction open, preserving both the already-implemented, real-Postgres-verified per-unit model (2026-08-20/21) and the `fix-it-felix` branch's proposed batch putaway model side by side, flagged rather than decided. The application code on this branch has since been reconciled — `lib/actions/receiving.ts`'s prior unresolved `
 **What shipped in code** (read directly to ground this entry, not inferred): `commitWrrLine` (`lib/actions/receiving.ts`) is now the single commit function for both `store` and `inspect` WRR-line dispositions — `commitStoreUnit`, `commitInspectLine`, and the per-unit idempotency-key mechanism no longer exist. It accepts either a single `locationId` (whole line to one place) or a batch placement (`allocations`: explicit per-location quantities, or `unitLocationIds`: one location per physical box, index-aligned with the line's `expectedQty`, grouped server-side into `allocations`). A batch placement requires `presenceAttested === true`; the assigned total must equal `expectedQty` exactly. A successful commit posts, in one transaction: one lot, one `wrr_item_putaway_allocations` row per allocation (`store` disposition only; migration `0032_wrr_item_putaway_allocations.sql`, confirmed migrated and live — not merely proposed, as the prior entry's snapshot had it), one `lot_location_balances` row per allocation, one durable `inventory_units` row per physical box (deterministic id via `deriveWrrUnitId`, `lib/barcode/wrr-unit.ts` — for both dispositions, not `store` only), and one `inventory_transactions` row per allocation. `recordScan` was reverted to its simpler pre-2026-08-20 behavior: it unconditionally increments `wrr_items.scanned_qty` for every disposition again, since the store-disposition skip introduced 2026-08-20 (to make per-unit commits the sole writer of that column) no longer has a reason to exist. The floor UI (`app/(authenticated)/receiving/[wrrId]/receive/page.tsx`, `PutawayLocationSelector.tsx`) was replaced wholesale with `fix-it-felix`'s batch UI: a "Put all N boxes in [location]" single-location quick action, a collapsible "Split or adjust individual boxes" per-box assignment, a placement summary with current/projected CBM and stored contents, a required presence-attestation checkbox, and one primary "Store all N boxes" command; the individual-label scan path remains available as a secondary recovery option.
 
 **Why `08-outgoing-withdrawal-and-two-stage-commitment` R3.3's exact-box dispatch guarantee still holds under the batch model, resolving the prior entry's central concern**: `inventory_units` is populated from each physical box's actually-assigned location at the line's single batch commit, using an identity derived deterministically from `(wrr_item_id, box_index)` — not from an unverified freehand slot number. A box's assigned location is a real value the operator entered against a real candidate-location list (backed by real remaining-CBM capacity), not an assertion divorced from the placement UI. This is weaker than the per-unit model's guarantee that every box's *barcode* was individually re-scanned at placement time, but the Product Owner's decision accepts that trade-off in favor of batch placement's lower floor-operator friction — this entry records that trade-off explicitly rather than silently treating the two guarantees as equivalent.
@@ -270,8 +269,7 @@ Merged `origin/fix-it-felix` changes including multi-item draft pick list builde
 
 **One region is a genuine, substantive contradiction and was flagged rather than resolved unilaterally, per instruction.** `fix-it-felix`'s branch also carried forward a "batch putaway allocation" proposal (one accepted label scan opens N numbered allocation slots that are *not* individually re-scanned, committed via a single per-line "Store All"/"Hold All", staged in a `wrr_item_putaway_allocations` table) — itself still labeled "pending reapproval" in its own text, and never actually migrated or implemented (`0033`-`0040`'s real migration chain and every `lib/db/schema/*.ts` file were checked; no such table exists). This is not a wording difference from the per-unit model: the 2026-08-20 per-unit amendment was a *dated, Product-Owner-directed reversal* of exactly this batch/per-line behavior (see the 2026-08-20 "`07` store/hold sequence narrowed to per-unit" entry below), subsequently implemented and real-Postgres-verified (2026-08-21 entry below). Batch allocation's un-scanned slot numbering also undermines the exact-box guarantee `08` R3.3 now depends on, since a location assigned to slot N without scanning that physical box is an assertion, not a verified fact. Resolved by preserving the full original proposal text verbatim (requirements.md R2a, design.md §9.0's blockquote, tasks.md Task 6's four sub-items), explicitly labeled as flagged/unresolved/not-authoritative, with a new open item recording the contradiction and requiring an explicit Product Owner decision (requirements.md §5a Item 3, design.md §12's new checkbox) — retire the proposal in favor of the already-implemented per-unit model, or reopen it with an explanation of how it would preserve `08` R3.3's guarantee. Neither `Status` header was changed; both remain `Approved`, consistent with this log's established pattern of treating same-spec-owner amendments and flagged-but-undecided open items as not requiring a fresh sign-off (see, e.g., the 2026-08-20 per-unit entry's own §6.4 treatment of its own unresolved item).
 
-**Important limitation surfaced while doing this, outside this pass's scope**: `git status`/a repo-wide search for conflict markers showed eight *code* files still carrying live, unresolved `<<<<<<< HEAD`/`>>>>>>> origin/fix-it-felix` markers — `lib/actions/receiving.ts`, `lib/actions/withdrawals.ts`, `lib/db/queries/withdrawals.ts`, `lib/actions/__tests__/withdrawals.test.ts`, `components/global/ShellChrome.tsx`, `components/barcode/WRRUnitLabelGenerator.tsx`, `app/(authenticated)/receiving/[wrrId]/receive/page.tsx`, and `app/(authenticated)/receiving/[wrrId]/receive/_components/PutawayLocationSelector.tsx`. `lib/actions/receiving.ts` in particular still contains both the per-unit (`commitStoreUnit`) and batch (`isBatch`/`wrrItemPutawayAllocations`) commit code paths side by side, unreconciled — the code does not currently compile and is not a reliable source of "what actually landed" for anything beyond confirming `inventory_units` genuinely exists as a schema/import (which it does). This spec-documentation pass did not touch any of those files — resolving application code is outside a documentation-only pass's scope, and the same batch-vs-per-unit contradiction flagged above in the specs applies to the code, so it should not be resolved by silently picking a side there either. Whoever picks up the code-level merge should read this entry and the flagged spec items first.
-
+**Important limitation surfaced while doing this, outside this pass's scope**: `git status`/a repo-wide search for conflict markers showed eight *code* files still carrying live, unresolved `
 **Files touched**: `specs/07-incoming-receiving/requirements.md`, `design.md`, `tasks.md` (all three, conflict markers removed, `Approved` unchanged). `specs/00-steering/revision-log.md` (this entry). No code file was touched.
 
 ## `billing/trading` branch merged into `v1`: full VMI billing + Trading pricing backend, migration renumbering, and a substantive `dispatchPickList` reconciliation (2026-08-22)
@@ -2314,6 +2312,119 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Closes gap G1 in the screen change plan.
 - Second sign-off: not separately recorded for this change.
 
+## 2026-12-10 — Gap G2: `05` route table extended for receiving and picking screens
+
+- Source: `screen-change-plan-receiving-picking.md` §2, §3, §5 (gap G2). Documentation only; no approved requirement text changed, no existing route-table row changed or removed.
+- Added to `05-ui-shell-and-navigation/design.md` §3.2 (six rows):
+  - `/receiving/new` (office, `receiving.confirm`) and `/receiving/[wrr_id]/edit` (office, `receiving.confirm`): plan O3. Both routes already exist in `app/`; the table now lists them.
+  - `/receiving/[wrr_id]/receive` (floor, `receiving.scan`; placement commit also requires `receiving.confirm`): plan F1 and F2 (receive loop and putaway step on one route). Matches the guard in the existing page and the entry already in `lib/shell/scan-loop.ts`.
+  - `/receiving/[wrr_id]/print` (office, `receiving.view`) and `/pick-lists/[pickListId]/print` (office, `pick_list.read`): plan O12 (WRR print shows lot groups; pick list shows stops). Owned by `10`.
+  - `/inventory/pallets/[pallet_id]` (shared, `pick_list.read`, **Planned**): plan F5 and O5 pallet detail. **The plan names no path; this one is proposed** and needs Product Owner or Track A confirmation before the route is built.
+- Plan items that need no new row: F3 and F4 (`/pick-lists/[pickListId]/pick` and `/dispatch`), O1/O2/O4 (`/receiving`, `/receiving/[wrr_id]`), O6/O11/F6 (`/inventory` tabs; `?tab=inspection` is a query, not a route), O7 (`/approvals`), O12 (`/documents`). O8–O10 (locations, items, parties) and O13 (Location Map) live on `/enrollment` (`?tab=locations&view=map` for the map per `25`); the `/master-data/*` rows in the table are the older paths that redirect there. That drift predates this change and is left as is.
+- Not done here (outside the "table and log only" scope), still open under G2:
+  - `lib/shell/registry.ts` has no entry for `/receiving/[wrr_id]/receive` (Track A locked file).
+  - `05/design.md` §3.3 surface-routing table does not yet list the new routes.
+
+## 2026-12-10 — Floor foundations: Product Owner decisions on shared receiving/picking patterns
+
+Recorded from the Product Owner's answers in conversation. Applies to the shared floor components in `components/floor/` (screen change plan §4) and closes the open items from the G2 entry above. Second sign-off: not separately recorded for these decisions.
+
+- **Route and registry (G2 closed):** pallet detail stays at `/inventory/pallets/[pallet_id]` (Planned). `lib/shell/registry.ts` now has `receiving-receive` (`/receiving/[wrr_id]/receive`, floor, `receiving.scan`) and the registry test fixture lists it. `05/design.md` §3.3 surface table lists the new routes. Scan-loop registration for pallet detail and sample-result routes is done when each route is built, not now.
+- **Status colours:** added floor-use tokens `status-success-strong` (#047857, 5.5:1) and `status-warning-strong` (#92400E, 7:1) to `tailwind.config.ts`; the global `success`/`warning` tokens are unchanged and are not used for floor icons, borders or fills. Status is always icon + text label.
+- **Radius:** inside `[data-surface="floor"]`, `rounded-2xl` is 16px (design plan §9); office and party overrides unchanged. `FloorPrimaryAction` is now `rounded-full` with a visible focus ring.
+- **Copy:** wording follows `screen-state-icon-matrix.md` for every next action. Over-quantity no longer shows the expected count (blind count). Offline copy no longer says "nothing was saved" and does not mention the server; queued scans use a distinct `queued` state with an offline icon. Final wording remains a Product Owner review item.
+- **Pessimistic UI:** `ScanFlowShell` results use `confirmed` and require `serverConfirmed: true`; the scan input is not cleared on submit and shows "Checking …" until a new result arrives.
+- **Approval card:** Approve and Reject are both 56px (queue cards have no single primary action).
+- **Legacy translucency removed:** `ScanDiscrepancyModal` (blur and translucent overlay), and the `surface="floor"` variants of `Alert` and `Card` are now solid. The only non-test consumer of the floor `Card`/`Alert` is the design-system page; check its floor mode visually.
+- Not changed: office `Alert`/`Card` styles, `lib/shell/scan-loop.ts`. Real 375/430px layout, contrast and focus checks still need the Playwright prototypes (gap G4).
+
+## 2026-12-10 — F1 receive screen: build order and G4 waiver (Product Owner, in conversation)
+
+- Build order for F1 (`/receiving/[wrr_id]/receive`): backend first (pallet schema, lot-group commit, placement confirmation, unwrap and split, each with RED → GREEN → VERIFY), then the F1 UI.
+- Gap G4 (floor prototype at 375px and 430px reviewed with a warehouse user before build) is **waived for F1 only**. F1 is verified instead by a scanner-simulated Playwright test at 375px and 430px and by `design-system-auditor`. F3 keeps its G4 gate.
+- Second sign-off: not separately recorded for this decision.
+
+## 2026-12-10 — Phase 1a schema: pallets, one pallet per position, free location labels (Product Owner decisions, in conversation)
+
+- **Numbering:** `0079_pallets.sql` and `0080_one_pallet_per_position.sql` (swapped from the earlier plan, because the one-pallet index needs the pallets table). `0078_location_free_label_and_pick_sequence.sql` unchanged. `01` design and the implementation plan updated to match.
+- **Position link:** `pallets.location_id`. One active pallet per **storage** position; receiving and hold zones may hold several pallets.
+- **Status values:** `active`, `released`, `consumed`. Add inspection states when inspection is built.
+- **Owner link:** pallets carry `lot_id` (required) and `wrr_item_id` (optional) so party-scoped reads and the label's owner/WRR fields can be served later. Read access stays global until the portal needs it.
+- **Write access:** per-transition, existing capability keys only (placement and split: `receiving.confirm`; location moves also `transfers.execute` or `inspection.perform`; release, consume and count decrease: `pick_list.execute` or `dispatch.execute`). Pallets cannot be deleted; Pallet IDs are never reused and are unique ignoring case and surrounding spaces. A live pallet's ID, item, lot and parent never change.
+- **Review:** an RLS review and an independent real-Postgres verification found and closed three blockers in the first draft (identity rewritable, delete allowing ID reuse, unconstrained insert). Pallet ID format remains proposed and is not enforced in the database yet.
+- Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-11 — BoardUI adoption: decisions C1–C5 (all approved)
+
+**Status: C1–C5 approved on 2026-12-11 by Lauren (Product Owner) and Andj (Second approver), in conversation. C4 remains limited to free-tier components until the component licence text is recorded here.** Per `boardui-adoption-amendment.md`, no BoardUI source may be copied, no `boardui` CLI run, and no Tailwind change made until this entry is completed and the amendment is `Approved` with both sign-offs. Recommendations come from the amendment (§4) and its probe findings (§7, §9); all were accepted as written.
+
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| C1 | Reverse `implementation-brief-2026-12-10.md` WP11/U2 ("own components plus Recharts; no admin template") so the dashboard, tables and navigation shell use BoardUI? | Yes, for dashboard, tables and nav shell only. Charts stay on Recharts unless BoardUI charts are verified. | **Approved as recommended.** |
+| C2 | Approve a Tailwind v3.4 → v4 migration as its own slice before any BoardUI component is copied? (`globals` uses `@import "tailwindcss"`; most of the kit depends on it.) | Approve as a separate slice with its own tests, full build and visual check. Alternative: stay on v3 and port only components verified to work there (for example `button`). | **Approved as recommended:** Tailwind v4 as its own slice. |
+| C3 | Dialog/accessibility primitive: React Aria or Radix? Not both. | React Aria (matches BoardUI). If chosen, the "Use Radix Dialog" line in brief WP9 and `shared-ui-board-components-amendment.md` §4.1 is superseded. | **Approved: React Aria.** |
+| C4 | Licence and tier. Which components are free, are Pro components permitted, and does the licence allow copying source into this private repo? | Free-tier only until the component licence text is supplied. The registry JSON has no licence field; the MIT claim covers the CLI package, not component source. | **Approved: free tier only** until the component licence text is supplied and recorded here. |
+| C5 | Owner and update policy for copied BoardUI source. | Name an owner. Pin the registry version at copy time, record it in the file header, and review upstream changes manually. | **Approved.** Owner of copied BoardUI source: jaime.t.quidit.jr (the requesting user, per git identity; confirm full name). |
+
+**Conditions that still apply**
+- Official repository: confirmed in conversation as `BoardUI/boardui`; `mertcanesmergul/boardui` (declared by the npm CLI package) is the original open-source author. The official docs URL and the component licence text are still unverified.
+- Hard rules carried into every slice: never run `npx boardui init` (it overwrites `AGENTS.md`/`CLAUDE.md` and `globals.css`); run any CLI only with `BOARDUI_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1`; floor rules in `ui-ux-design-plan.md` §3 override BoardUI defaults.
+
+**Product Owner sign-off:** Lauren — 2026-12-11 (in conversation)
+**Second approver sign-off:** Andj — 2026-12-11 (in conversation)
+
+## 2026-12-11 — CIPL import: audit, defect correction, and design reconciliation (`07`)
+
+**No new decision was made and no approval status changed.** This entry records a
+documentation reconciliation to a decision the Product Owner already took on
+2026-08-28, plus the defects found and fixed while reconciling it.
+
+**The contradiction.** On 2026-08-28 structured CIPL parsing was adopted for WRR
+pre-receiving staging, recorded as a resolved item in `07`'s implementation gate
+and specified in `07/requirements.md` R1a. That amendment stated `design.md` §5 had
+been updated. It had not. `design.md` §5 continued to read "The CIPL file is an
+external reference... not machine-parsed in v1. Structured CIPL parsing is not in
+scope" while `lib/parsers/cipl-parser.ts` and `CiPlImportModal.tsx` were built and
+routed against it. The approved requirement, the approved design and the shipped
+code disagreed with each other for three and a half months.
+
+**What was audited.** Both document-import pipelines, at the user's request: CIPL
+into the WRR form, and DRA into the Master Inventory Pick Lists tab. Full findings
+in `specs/00-steering/import-pipeline-audit-2026-12-11.md`. The DRA pipeline
+(`08` design.md §3.2, implemented 2026-11-04) held up; its contract is what the
+CIPL fixes were measured against. The CIPL pipeline carried eight defects, two of
+them blockers:
+
+- **No authorization check.** `uploadAndParseCiplDocument` is an export of a
+  `"use server"` module and ran without `requirePermission` or a session, while
+  interpolating a browser-generated WRR id into the private bucket's object path
+  and writing with `upsert: true`.
+- **PDF import could never work.** The parser called the v1 `pdf-parse` signature
+  against the installed v2 package, which has no callable default export.
+- Excel dates read as serial numbers and passed to the expiry policy as `"46239"`.
+- Pack-size columns (`PCS/CTN`, `Standard Pkg`) captured as carton counts.
+- Unknown headers falling back to fixed column positions 1/6/7.
+- Carton quantities loaded as base-unit totals, violating R1a item 2.
+- The parsed carton count discarded between the modal and the line form.
+- A two-row-header rule that made every exact-match column synonym unreachable.
+
+**What changed.** All eight are fixed, with 52 unit tests; the full unit suite,
+typecheck, lint and production build pass. `design.md` §5's superseded sentence is
+replaced and the implemented contract is recorded as a new §5.1b, written to the
+same shape as `08` §3.2. `07/tasks.md`'s implementation item is updated to the
+actual state and **deliberately left unchecked**: four lower-severity findings
+remain open (no `wrr_documents.cipl_file_url` link for the stored object, no
+`audit_log` entry, MIME-versus-extension validation mismatch, and auto-population
+at medium match confidence), and no browser or UAT verification has been run.
+
+**Process note.** The 2026-08-28 entry asserted a design edit that was never made.
+A spec amendment that names the section it updates should be checked against that
+section before the item is marked resolved.
+
+**Sign-off:** not required and not recorded — reconciling documentation to the
+already-approved 2026-08-28 decision. Checking off the `tasks.md` implementation
+item, and any decision on the four open findings, remain the Product Owner's.
+
 ## Pending cross-track request: personal dashboard configuration (2026-12-10)
 
 The approved `27-dashboard-customization` feature needs one new
@@ -2327,3 +2438,96 @@ schema version, customization flag, and timestamps. It will not add
 Root owns the shared schema/RBAC/migration files for this request. The
 database/RLS slice must be independently real-Postgres verified before the
 feature's implementation tasks are marked complete.
+
+## 2026-12-10 — `0076` hosted ownership finding; `0085_expiry_policy_writer_schema_create.sql`; `0072` replay bug found
+
+**Problem.** `0076_material_expiry_policy.sql` (on `custom`, `v1`, `spec/lot-groups-reconciliation`) runs nine `ALTER FUNCTION ... OWNER TO expiry_policy_writer` statements, the first at line 66, but never grants `expiry_policy_writer` `CREATE` on schema `public`. Hosted Supabase's `postgres` is `NOSUPERUSER CREATEROLE BYPASSRLS`, so the Postgres rule "the new owner must hold CREATE on the object's schema" applies there. This is the same failure and fix as `rbac_definer` in `0008` (2026-08-08 entry above).
+
+**Hosted state** (project `dyna-serv-wims`, `umyvanbqxwoebvgcxjep`; read-only catalog queries):
+
+- `0076` was applied. The nine functions are owned by `expiry_policy_writer`, and schema `public` grants `expiry_policy_writer=UC/pg_database_owner`.
+- Hosted follows the `bam` line: `bam`'s `0077`/`0078` objects are present, and `custom`'s `receiving_lot_groups` and `dashboard_configurations` are not.
+- `bam` carries a different committed `0076`. Commit `19ea4e88` (2026-11-10) edited the file in place to add `GRANT CREATE ON SCHEMA public TO expiry_policy_writer`.
+- That `bam` copy is how the ownership transfer succeeded on hosted.
+- Both migration ledgers (`supabase_migrations.schema_migrations` and `drizzle.__drizzle_migrations`) still hold a single non-numeric row, as already recorded in `supabase/replication-inventory-2026-12-07.md`. The row value is an external `.onion` URL and was not followed. It is flagged for the database owner to investigate (see P3); the ledgers cannot be used as a record of what was applied.
+
+**Fix (D5: applied migrations unchanged, sequential numbers).** Added `supabase/migrations/0085_expiry_policy_writer_schema_create.sql`:
+
+- It grants the missing privilege only if the role exists, and running it again changes nothing.
+- On hosted it is a no-op that brings the repo chain's end state in line with hosted.
+- `0076` was not edited.
+- Test: `lib/db/__tests__/expiry-policy-writer-schema-create.integration.test.ts`. It was written RED by `test-writer`, then `database-builder` added `0085`.
+
+**Real-Postgres verification** (`db-migration-verifier`, PG16, superuser `supabase_admin`, `postgres` demoted to `NOSUPERUSER CREATEROLE BYPASSRLS`, chain applied as `postgres`):
+
+- **Repo chain, no shim:** fails at `0072:84` with `must be able to SET ROLE "offline_replay_writer"` (see the open item below).
+- **Repo chain, harness-only `0072` shim:** fails at `0076:66` with `permission denied for schema public`. `0085` cannot help, because `0076` runs first.
+- **Hosted history (`bam`'s `0076`), harness-only `0072` shim:** the full chain through `0085` completes.
+  - Running `0085` a second time succeeds.
+  - All nine functions are owned by `expiry_policy_writer`.
+  - `expiry_policy_writer` holds `CREATE` on `public`, cannot log in, and is not reachable from `authenticated` or `anon`.
+- **Superuser chain:** the integration test passes 4/4.
+- **Role absent:** `0085` is a no-op.
+- None of `0077`, `0084`, `0085` contains an executable `OWNER TO` statement.
+
+**Product Owner decision (2026-12-10, same day): sync `custom`'s `0076` to the `bam` copy hosted applied.**
+
+- `supabase/migrations/0076_material_expiry_policy.sql` on this line is now byte-identical to `origin/bam`'s copy. That copy adds `GRANT CREATE ON SCHEMA public TO expiry_policy_writer` (line 22), before all nine `OWNER TO` statements.
+- This is a deliberate, PO-approved exception to "never edit a committed migration". The repo text now matches what hosted actually ran, so D5's "leave applied migrations unchanged" is honoured against the applied version.
+- `0085` stays as an idempotent safety net for databases that ran the earlier `custom` text. Only its header comment changed.
+
+**Re-verification** (`db-migration-verifier`, PG16, demoted `postgres`, repo chain as committed):
+
+- **With the harness-only `0072` shim:** all 89 files apply through `0085`, and running `0085` again succeeds.
+  - All nine functions are owned by `expiry_policy_writer`.
+  - `expiry_policy_writer` holds `CREATE` on `public`, cannot log in, and is not reachable from `authenticated` or `anon`.
+- **Without the shim:** the chain stops only at `0072:84`.
+- **Integration test:** 4/4 pass.
+
+**Still open, Product Owner decisions:**
+
+1. ~~Fresh non-superuser replay of `0076`~~ — resolved by the sync above.
+2. ~~`0072` replay bug~~. Resolved the same day by a **Product Owner-approved in-place fix**, since `0072` had not been applied on hosted.
+   - `0072`'s role-creation `DO` block now also runs `GRANT offline_replay_writer TO postgres`, guarded on `postgres` existing. This is the same pattern as `0008` and `0076`.
+   - **Re-verification** (`db-migration-verifier`, PG16, demoted `postgres`, **no harness shim**): all 89 files apply through `0085`.
+     - The three `offline_internal` functions are owned by `offline_replay_writer`.
+     - `offline_replay_writer` cannot log in and is not reachable from `authenticated` or `anon`.
+     - `server-replay.integration.test.ts` passes 7/7 and the expiry test passes 4/4.
+   - Running `0072` a second time stops at its pre-existing plain `CREATE TABLE`, as it did before this fix. The new `GRANT` itself re-runs cleanly.
+   - **`bam` still carries the unfixed `0072`**, and hosted follows `bam`. Hosted must take this branch's `0072` text before applying it.
+3. **Branch divergence:** `bam` vs `custom` disagree on `0076` text and on what `0077` means. Both must be reconciled in P3 before any `db push`.
+
+## 2026-12-10 — Second sign-off: item scan mode and customer proof requirement
+
+- Second approver: andjhelyn. Confirmed by the Product Owner in conversation, 2026-12-10.
+- Scope: the `01-core-data-model` section "Reconciled schema — item scan mode and customer proof requirement" and its tasks (migration `0083`: `items.scan_mode`, `parties.proof_requirement`, `pick_list_items.proof_level`, `receiving_lot_groups.scan_mode`). Supersedes "Second sign-off: not separately recorded" in the entry above for this change only.
+- Not covered: the partial-pick proof level and short-count decisions (D-PK1, D-PK2) entry, whose second sign-off is still not separately recorded.
+- Both sign-offs are now recorded for `0083`. Each task still needs its real-Postgres evidence before it is checked.
+
+## 2026-12-10 — Decisions: inspection quantity held, pallet capability keys, combine and split records (Product Owner, in conversation)
+
+The Product Owner directed "best industry practice" for three items left open during Phase 1 (`implementation-plan-receiving-and-carton-traceability.md`):
+
+- **Inspection quantity held (`23` inspection amendment R-IN-2; §4 Q4).** Each inspection case stores the quantity it holds in base units, plus the carton count, fixed when the case opens. Outcome quantities (released, rejected) may never exceed the quantity held. Stored-stock cases are one per lot segment (the drafted default in §4 Q4, now confirmed). Legacy cases opened before this change keep a NULL quantity; new cases require it.
+- **Capability keys for splits, combines and breakouts (`23` label placement amendment §6 Q4).** Each operation gets its own permission (least privilege, separation of duties): `pallets.split`, `pallets.combine`, `cartons.breakout`. They are seeded to every role that holds `receiving.confirm` today, so current access is unchanged. Custom roles can be narrowed through dynamic RBAC (`02` FR-7.10/7.11). Breakout for inspection sampling is also granted to roles holding `inspection.perform`. Label reprint and migration-printing keys stay open.
+- **Combine and split records (`23` pallet label amendment R-PL-4, R-PL-4a).** The database enforces at commit, with deferred constraint triggers, that a pallet retired as `combined` has exactly one combine record naming its target, that every combine target has at least two sources, and that a pallet retired as `split` has at least one child pallet. A retirement without its records rolls the whole transaction back.
+- Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-11 — Phase 1 merge: parallel builds reconciled; decisions on held quantity and capability keys
+
+- **Merge.** `v1` fast-forwarded to include `phase-1-carton-identity-inspection-cases` (`0081_carton_identity_pallet_link_and_breakout.sql`, `0082_inspection_cases_per_lot_group.sql`). With `0078`–`0080` already on `v1`, these are the canonical Phase 1 migrations. A second, parallel build of the same items (uncommitted in another session) is discarded. Its review findings are checked against the canonical migrations and any gap becomes a new follow-up migration.
+- **Scan mode and proof requirement:** this migration was planned as `0083` and is renumbered to `0086`, because `0083`–`0085` were taken on other branches. Final order, all three merged into `v1` on 2026-12-11: `0083_user_profiles_password_changed_at.sql` (`boardui-docs`), `0084_dashboard_configurations.sql` (`custom`), `0085_expiry_policy_writer_schema_create.sql` (`claude/modest-brahmagupta-h3bswe`), then `0086_item_scan_mode_and_party_proof_requirement.sql`. The second sign-off recorded above for this change is unchanged.
+- **Inspection quantity held (Product Owner, in conversation):** add the columns now and require them later. The held-quantity columns and their rules (positive, both-or-neither, within the lot group, fixed once set) are added without requiring a value. A later migration makes them required, after the receiving and transfer code that opens cases sets them. Nothing that runs today breaks.
+- **Capability keys `pallets.split`, `pallets.combine`, `cartons.breakout`:** second sign-off by andjhelyn, confirmed by the Product Owner in conversation, 2026-12-11. Where these keys or the 2026-12-10 combine and split rules assume pallet statuses (`split`, `combined`) that the canonical Phase 1a model (`active`, `released`, `consumed`) does not have, the Phase 1a model governs. They are applied to the transitions it actually has.
+
+## 2026-12-11 — Phase 2/3 receiving line loop backend: open questions resolved (Product Owner: "go ahead with your recommended answers")
+
+- **Pallet ID issuing:** the server issues `DSGC-PLT-YYYYMMDD-NNNNNN` from a database sequence **when a pallet is counted** (scan time), not only at commit, because the line loop and the label need an ID as soon as a pallet exists. Clients may not supply IDs in this format; vendor or pre-printed labels go in `external_reference`. Phase 4 label printing reads this ID; it does not issue a new one.
+- **Splits across destinations:** a child pallet stays in its parent's lot group (the pallets guard requires the same lot). A carton that goes to a different destination is counted as its own pallet in the other lot group, not split off. No guard change.
+- **Unwrap count mismatch:** a split whose children plus remainder do not equal the original count is refused and writes nothing; the operator recounts. Discrepancies are recorded at line level on commit, not per split.
+- **Over-quantity:** rejected at scan time, with a next action (recount or ask a supervisor). Supervisor disposition of an over-count stays with the existing disposition flow.
+- **Undeclared shortage:** a counted shortage not declared as a Missing group commits like a declared one: presence attestation is required and a `receiving_discrepancies` row is written. A line where every counted pallet is Missing commits as an OS&D shortage with no stock.
+- **Carton scan mode (R-SP-9):** every item uses pallet mode until the Product Owner lists the carton-mode items (still open).
+- **Not built, still open:** loose cartons in a position (R-PP-9), blocked-line handling. An unplaceable line stays open (R-RL-10).
+- **Staged scans on a cancelled WRR:** cannot be discarded by the counter; they are left as history. Accepted.
+- Second sign-off: not separately recorded for these decisions.

@@ -151,7 +151,7 @@ export function DocumentPreviewModal({
                       onClick={() => setActiveTab("primary")}
                       className={`rounded-lg px-2.5 py-1 transition-all ${
                         activeTab === "primary"
-                          ? "bg-brand-navy text-white shadow-sm"
+                          ? "bg-brand-navy text-white shadow-xs"
                           : "text-brand-navy hover:bg-brand-navy/10"
                       }`}
                     >
@@ -162,7 +162,7 @@ export function DocumentPreviewModal({
                       onClick={() => setActiveTab("secondary")}
                       className={`rounded-lg px-2.5 py-1 transition-all ${
                         activeTab === "secondary"
-                          ? "bg-brand-navy text-white shadow-sm"
+                          ? "bg-brand-navy text-white shadow-xs"
                           : "text-brand-navy hover:bg-brand-navy/10"
                       }`}
                     >
@@ -179,7 +179,7 @@ export function DocumentPreviewModal({
                       onClick={() => setActiveTab("primary")}
                       className={`rounded-lg px-2.5 py-1 transition-all ${
                         activeTab === "primary"
-                          ? "bg-brand-navy text-white shadow-sm"
+                          ? "bg-brand-navy text-white shadow-xs"
                           : "text-brand-navy hover:bg-brand-navy/10"
                       }`}
                     >
@@ -190,7 +190,7 @@ export function DocumentPreviewModal({
                       onClick={() => setActiveTab("secondary")}
                       className={`rounded-lg px-2.5 py-1 transition-all ${
                         activeTab === "secondary"
-                          ? "bg-brand-navy text-white shadow-sm"
+                          ? "bg-brand-navy text-white shadow-xs"
                           : "text-brand-navy hover:bg-brand-navy/10"
                       }`}
                     >
@@ -236,7 +236,7 @@ export function DocumentPreviewModal({
               <button
                 type="button"
                 onClick={() => onReprint(doc)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-status-pending/40 bg-status-pending/10 px-3 font-label text-label font-bold text-status-pending hover:bg-status-pending/20 focus:outline-none focus:ring-2 focus:ring-status-pending transition-colors"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-status-pending/40 bg-status-pending/10 px-3 font-label text-label font-bold text-status-pending hover:bg-status-pending/20 focus:outline-hidden focus:ring-2 focus:ring-status-pending transition-colors"
               >
                 <RotateCw size={15} />
                 Reprint
@@ -258,7 +258,7 @@ export function DocumentPreviewModal({
                     : `Could not copy the link for ${activeNumber}. Open the document and copy its address instead.`);
                 }
               }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
               title="Copy Link"
             >
               Share
@@ -267,7 +267,7 @@ export function DocumentPreviewModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Printer size={15} />
               Print
@@ -279,7 +279,7 @@ export function DocumentPreviewModal({
                 download
                 target={activeDownloadUrl.startsWith("http") ? "_blank" : undefined}
                 rel={activeDownloadUrl.startsWith("http") ? "noopener noreferrer" : undefined}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
               >
                 <Download size={15} />
                 Download
@@ -289,7 +289,7 @@ export function DocumentPreviewModal({
             <button
               type="button"
               onClick={onClose}
-              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               aria-label="Close preview modal"
             >
               <X size={18} />
@@ -381,7 +381,7 @@ export function DocumentPreviewModal({
             <button
               type="button"
               onClick={() => setShowMetadata(!showMetadata)}
-              className="flex w-full items-center justify-between px-4 py-3 font-label text-label text-on-surface focus:outline-none"
+              className="flex w-full items-center justify-between px-4 py-3 font-label text-label text-on-surface focus:outline-hidden"
             >
               <span className="flex items-center gap-2 font-bold">
                 <ShieldCheck size={18} className="text-brand-navy" />

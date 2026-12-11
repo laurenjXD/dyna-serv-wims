@@ -8,6 +8,7 @@ import { DataTable } from "@/components/tables/DataTable";
 import { LotQrViewer } from "./LotQrViewer";
 import { OpeningStockImportModal } from "./OpeningStockImportModal";
 import { ItemDetailModal } from "./ItemDetailModal";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export type AggregatedLot = {
   lotId: string;
@@ -54,6 +55,7 @@ export type GroupedItem = {
 };
 
 export function StockViewFilterableRegister({ items }: { items: GroupedItem[] }) {
+  const { formatCalendarDate } = useFormatSettings();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [selectedItemForView, setSelectedItemForView] = useState<GroupedItem | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -150,7 +152,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
           <button
             type="button"
             onClick={() => setExpandedItemId(isExpanded ? null : item.itemId)}
-            className={`group inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all shadow-sm ${
+            className={`group inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all shadow-xs ${
               isExpanded
                 ? "border-brand-navy bg-brand-navy text-surface-white"
                 : "border-slate-200 bg-surface-white text-brand-navy hover:bg-slate-50 hover:border-brand-navy/40"
@@ -360,7 +362,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
           <button
             type="button"
             onClick={() => setSelectedItemForView(item)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-navy px-3 py-1.5 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-sm"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-navy px-3 py-1.5 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-xs"
           >
             <Eye size={13} /> View
           </button>
@@ -384,7 +386,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-sm shrink-0"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-xs shrink-0"
           >
             <PackagePlus size={14} /> Import Opening Stock
           </button>
@@ -403,7 +405,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
               </div>
               <div className="flex flex-wrap items-start gap-2">
                 {item.lots.map((lot) => (
-                  <details key={lot.lotId} className="group w-full max-w-[280px] rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
+                  <details key={lot.lotId} className="group w-full max-w-[280px] rounded-lg border border-slate-200 bg-white p-2 shadow-xs">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                       <span className="flex min-w-0 items-center gap-1.5 font-mono text-sm font-bold text-slate-900">
                         <ChevronDown size={14} className="shrink-0 text-text-grey transition-transform group-open:rotate-180" />
@@ -470,7 +472,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                 <button
                   type="button"
                   onClick={() => setSelectedItemForView(item)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 text-xs font-bold text-surface-white shadow-sm hover:bg-brand-navy/90 active:scale-[0.98] transition-all shrink-0"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 text-xs font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 active:scale-[0.98] transition-all shrink-0"
                 >
                   <Eye size={13} /> View
                 </button>
@@ -504,7 +506,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                     <strong>{item.boxesOnHand.toLocaleString()}</strong> boxes · SPQ: {item.spq.toLocaleString()} {item.uom || "PCS"}/box
                   </p>
                 </div>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-brand-navy border border-blue-100 shadow-sm">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-brand-navy border border-blue-100 shadow-xs">
                   <Package size={20} />
                 </div>
               </div>
@@ -517,7 +519,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                 <button
                   type="button"
                   onClick={() => setExpandedItemId(isLotsExpanded ? null : item.itemId)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-all shadow-sm ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-all shadow-xs ${
                     isLotsExpanded
                       ? "border-brand-navy bg-brand-navy text-surface-white"
                       : "border-slate-200 bg-surface-white text-brand-navy hover:bg-slate-50"
@@ -565,8 +567,8 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-text-grey font-mono">
-                        <span>Manufactured: {lot.manufactureDate ? new Date(lot.manufactureDate).toLocaleDateString() : "Not dated"}</span>
-                        <span>Expires: {lot.expiryDate ? new Date(lot.expiryDate).toLocaleDateString() : "Not dated"}</span>
+                        <span>Manufactured: {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "Not dated"}</span>
+                        <span>Expires: {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "Not dated"}</span>
                       </div>
                       <div className="pt-2 border-t border-slate-200/60 flex justify-end">
                         <LotQrViewer

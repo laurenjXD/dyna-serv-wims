@@ -56,8 +56,11 @@ describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).toContain("CameraScanBridge");
     expect(source).toContain("selectPickUnit");
     expect(source).toContain("Scan QR for dispatch");
-    expect(source).toContain("Scan item or lot QR");
-    expect(source).toContain("matching unfinished line is counted automatically");
+    // Current approved design (specs/08 §Dispatch; screen plan F4): one matching
+    // QR verifies one committed location line. Repeated shared-QR counting was
+    // superseded by per-line verification, so the copy asserts the per-line rule.
+    expect(source).toContain("Scan one matching QR for each committed location line");
+    expect(source).toContain("Each scan confirms that line&apos;s full box quantity");
     expect(source).not.toContain('name="pickListItemId"');
     expect(source).toContain("Confirm Dispatch");
   });
@@ -65,7 +68,8 @@ describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/
   it("keeps allocated approval out of the dispatch surface", () => {
     const source = pageSource();
     expect(source).toContain('const scanReady = pickList.status === "picked";');
-    expect(source).toContain("const allBoxesScanned = scanReady && items.length > 0 && !activeItem;");
+    // Renamed from allBoxesScanned: dispatch is gated on every committed line being verified.
+    expect(source).toContain("const allLinesVerified = scanReady && items.length > 0 && remainingLineCount === 0;");
     expect(source).toContain('if (pickList.status === "allocated")');
     expect(source).toContain('redirect(`/pick-lists/${pickListId}/pick`)');
     expect(source).not.toContain("Line Items Locked After Reservation");

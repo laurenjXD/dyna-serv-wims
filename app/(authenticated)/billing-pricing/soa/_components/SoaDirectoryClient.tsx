@@ -101,7 +101,7 @@ export function SoaDirectoryClient({
                     <tr key={p.id} className="hover:bg-surface-background/40 transition-colors">
                       <td className="py-3.5 px-4 font-semibold text-brand-navy">
                         <div className="flex items-center gap-2">
-                          <Building2 size={16} className="text-text-grey flex-shrink-0" />
+                          <Building2 size={16} className="text-text-grey shrink-0" />
                           <span>{p.name}</span>
                         </div>
                       </td>

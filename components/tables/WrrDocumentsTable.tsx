@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { FileText } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const FLOW_LABELS: Record<string, string> = {
   vmi: "VMI",
@@ -27,6 +28,7 @@ export function WrrDocumentsTable({
   data: WrrDocumentRow[];
   canCreate?: boolean;
 }) {
+  const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<WrrDocumentRow, unknown>[]>(() => [
     // 1. WRR NUMBER
     {
@@ -141,12 +143,12 @@ export function WrrDocumentsTable({
         const d = new Date(val as string | Date);
         return (
           <span className="font-mono text-slate-700 text-sm font-medium">
-            {d.toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })}
+            {formatDate(d)}
           </span>
         );
       },
     },
-  ], []);
+  ], [formatDate]);
 
   return (
     <DataTable
