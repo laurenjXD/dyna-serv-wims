@@ -273,8 +273,13 @@ Four findings surfaced while drafting that are worth recording on their own:
   with the actor's own id and `actorRole: "user"`. This is S9's defect reached from the other
   direction: a classification column fixes derivation, but it cannot rescue a producer that
   misnames its own event. The `01` amendment seeds a 22nd action,
-  `admin_password_reset_initiated` (`security_byod` / `warning`), carried in the parity test as a
-  named, self-expiring exception until `resendInvite` is corrected.
+  `admin_password_reset_initiated` (`security_byod` / `warning`). **`resendInvite` was corrected on
+  2026-12-12**, so that action now has a producer and the parity test's named exception expired as
+  it was designed to. A separate defect was found in the same call and deliberately left: the audit
+  insert ends in `.catch(() => {})`, so a failed write leaves a completed credential reset with no
+  record. The same pattern is on the audit writes at `team/actions.ts:725`,
+  `security/actions.ts:320` and `:368`, so it wants one consistent decision rather than a local
+  fix — it is on the package's found-not-fixed list.
 
 - **The S9 backfill has a silent-failure mode.** `audit_log` has no UPDATE policy, no UPDATE grant
   and no immutability trigger — immutability rests entirely on policy absence under

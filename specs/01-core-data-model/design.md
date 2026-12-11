@@ -1067,7 +1067,7 @@ A recorded failure or denial is **never** `info`. The heuristic being replaced m
 | `user_reactivated` | `rbac_admin` | `info` | SQL `0071` (shared `CASE` site) |
 | `user_suspended` | `rbac_admin` | `critical` | SQL `0071` (shared `CASE` site) |
 | `auth_password_changed` | `security_byod` | `info` | TS `profile/actions.ts:432` (self-service only — see §F.2) |
-| `admin_password_reset_initiated` | `security_byod` | `warning` | **Does not exist yet** — see §F.2 |
+| `admin_password_reset_initiated` | `security_byod` | `warning` | TS `settings/team/actions.ts:716` — see §F.2 |
 | `session_revoked` | `security_byod` | `warning` | TS `settings/security/actions.ts:305` |
 | `emergency_killswitch_executed` | `security_byod` | `critical` | TS `settings/security/actions.ts:351` |
 | `general_settings_updated` | `system_config` | `info` | TS `settings/general/actions.ts:83` |
@@ -1101,9 +1101,13 @@ The administrator path is `resendInvite` in `app/(authenticated)/settings/team/a
 
 This is the same defect class S9 exists to close, reached from the other direction: S9 is a correct action name landing in the wrong module because classification was guessed at read time, and this is a *wrong action name* that no classification scheme can rescue, because the catalog can only ever be as truthful as the string the producer writes. A classification column fixes derivation; it cannot fix a producer that misnames its own event.
 
-The amendment therefore seeds a 22nd action, **`admin_password_reset_initiated`** (`security_byod` / `warning`), which no producer writes yet, and records the required code change: `resendInvite` must branch its audit row on the same `email_confirmed_at` condition it already branches its email behaviour on — `invite_resent` when it genuinely re-sends an invitation, `admin_password_reset_initiated` when it resets a confirmed account's credential. Until that change lands, the seeded row is inert and the parity test must treat it as a known, named exception rather than a hole.
+The amendment therefore seeds a 22nd action, **`admin_password_reset_initiated`** (`security_byod` / `warning`).
 
-This is implementation work and is **not** performed by this amendment.
+**Resolved 2026-12-12: the producer now exists.** `resendInvite` derives `isCredentialReset` from `email_confirmed_at` once and uses it for both the Supabase and Resend branches, writing `action: isCredentialReset ? "admin_password_reset_initiated" : "invite_resent"` (`settings/team/actions.ts:716`) with `credentialReset` in `diffData`. Covered by `app/(authenticated)/settings/team/__tests__/resend-invite-audit.test.ts`, confirmed to fail against the pre-fix action name and pass after it.
+
+Two consequences for the rest of this amendment. The parity test's named exception for this row (§L) **is no longer required and must not be carried** — it was written to self-expire on exactly this event, and keeping it now would convert a temporary, visible gap into a permanent hole in the one test that guarantees the catalog has no holes. And the severity is unchanged: only the action name moved, because the classification columns do not exist until this amendment is signed off.
+
+The naming fix is therefore done; the classification of the action it produces still waits on sign-off like everything else here.
 
 ### G. Backfill, and a recorded exception to audit immutability
 
@@ -1152,7 +1156,7 @@ This amendment adds no user action, so no new action needs tiering. Audit writes
 
 Per `00-steering/testing.md`:
 
-- **Unit (Vitest)** — a parity test asserting that the `AUDIT_ACTIONS` TypeScript map and the seeded SQL catalog are identical **in both directions** (no TS entry missing from the seed, no seed row missing from TS), and additionally asserting that **no seeded catalog row carries `unclassified`**, so a hole cannot ship inside the seed itself. `admin_password_reset_initiated` (§F.2) is seeded but has no producer until `resendInvite` is corrected, so the test carries it as a **named, asserted exception** — a single explicit allowlist entry that must be removed when the producer lands. A general "producerless rows are fine" escape hatch would defeat the test; naming the one row keeps the gap visible and self-expiring.
+- **Unit (Vitest)** — a parity test asserting that the `AUDIT_ACTIONS` TypeScript map and the seeded SQL catalog are identical **in both directions** (no TS entry missing from the seed, no seed row missing from TS), and additionally asserting that **no seeded catalog row carries `unclassified`**, so a hole cannot ship inside the seed itself. No exceptions, and deliberately no mechanism for one. An earlier draft of this amendment carried a named allowlist entry for `admin_password_reset_initiated`, which was seeded before its producer existed; `resendInvite` was corrected on 2026-12-12 (§F.2) and the exception expired as designed, so the test asserts full parity with nothing excused. A general "producerless rows are fine" escape hatch must not be added in its place — it would defeat the only check that guarantees the catalog has no holes.
 - **Integration against real Postgres** — four cases: (1) a row inserted with NULL classification is filled from the catalog by `audit_log_classify()`; (2) an action absent from the catalog lands in `unclassified` / `info`; (3) the backfill's row-count assertion aborts the migration on a deliberately induced mismatch; (4) no runtime role gains an UPDATE path to `audit_log` — attempted UPDATE by `authenticated` and by each application role still affects zero rows or is refused, after the migration as before it.
 - **E2E (Playwright)** — the ledger's module filter offers Unclassified and returns the unregistered-action row; a two-character search term shows the validation message and does not run a query.
 - **Manual QA** — not required.
