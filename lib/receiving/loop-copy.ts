@@ -40,6 +40,7 @@ export type LoopErrorCode =
   | "idempotency_key_required"
   | "idempotency_key_conflict"
   | "lot_groups_invalid"
+  | "lot_group_counts_mismatch"
   | "expiry_blocks_storage"
   | "expiry_acknowledgement_required"
   | "expiry_policy_unavailable"
@@ -231,6 +232,11 @@ export const LOOP_COPY: Record<LoopErrorCode, Copy> = {
     what: "The line was not confirmed.",
     why: "A lot group is not valid.",
     next: "Check each lot group's lot number, count, and destination.",
+  },
+  lot_group_counts_mismatch: {
+    what: "The line was not confirmed.",
+    why: "The carton count on a lot group does not match the pallets counted in it.",
+    next: "Refresh the line and review each lot group, then confirm again. If it still differs, ask a supervisor.",
   },
   expiry_blocks_storage: {
     what: "The line was not confirmed.",

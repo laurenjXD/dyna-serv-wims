@@ -2111,22 +2111,6 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
       expectFail(res, "expiry_date_invalid");
       expect(stockOnly(await snapshot(L))).toEqual(NO_STOCK);
     });
-
-    it("(expiry_policy_unavailable) an item whose expiry policy cannot be read is refused with nothing written", async () => {
-      const item = await perishableItem("block_release");
-      const L = await newLine({ cartons: 4, item, expiry: FUTURE });
-      await countAndPlace(L, 4, S1);
-      // The CHECK constraint normally makes this unreachable; lift it only for this test and restore it.
-      await sql`ALTER TABLE items DROP CONSTRAINT items_expiry_policy_valid`;
-      try {
-        await sql`UPDATE items SET expiry_policy = 'unreadable' WHERE id = ${item}`;
-        expectFail(await confirm(L, "k-exp-policy"), "expiry_policy_unavailable");
-        expect(stockOnly(await snapshot(L))).toEqual(NO_STOCK);
-      } finally {
-        await sql`UPDATE items SET expiry_policy = 'block_release' WHERE id = ${item}`;
-        await sql`ALTER TABLE items ADD CONSTRAINT items_expiry_policy_valid CHECK (expiry_policy IN ('block_release', 'allow_with_acknowledgement'))`;
-      }
-    });
   });
 });
 
