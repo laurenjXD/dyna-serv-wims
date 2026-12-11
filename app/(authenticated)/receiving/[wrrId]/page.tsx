@@ -35,6 +35,8 @@ import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
 import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
 import { boxesToPieces } from "@/lib/inventory/quantities";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateTime } from "@/lib/user-settings/format";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -91,6 +93,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
   }
 
   const putawayAllocations = await getWrrPutawayAllocations(db, wrrId);
+  const formatPreferences = await getFormatPreferences();
 
   // Captured as its own binding (not `wrr.ciplFileUrl` inline) so the two
   // inline "use server" closures below can reference it — TypeScript
@@ -217,12 +220,12 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
           <div>
             <dt className="font-label text-label text-text-grey">Created At</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {wrr.createdAt.toLocaleString()}
+              {formatDateTime(wrr.createdAt, formatPreferences)}
             </dd>
           </div>
           <div>
             <dt className="font-label text-label text-text-grey">Received Date</dt>
-            <dd className="mt-1 font-body text-body-md text-on-surface">{wrr.confirmedAt?.toLocaleString() ?? "Pending receipt"}</dd>
+            <dd className="mt-1 font-body text-body-md text-on-surface">{wrr.confirmedAt ? formatDateTime(wrr.confirmedAt, formatPreferences) : "Pending receipt"}</dd>
           </div>
           <div>
             <dt className="font-label text-label text-text-grey">Status</dt>

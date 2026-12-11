@@ -24,6 +24,8 @@ import { updateTransferStatus } from "@/lib/actions/transfers";
 import type { TransferLineRow } from "@/lib/db/queries/transfers";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateTime } from "@/lib/user-settings/format";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -90,6 +92,8 @@ export default async function TransferDetailPage({
   if (!transfer) {
     notFound();
   }
+
+  const formatPreferences = await getFormatPreferences();
 
   // ─── Inline server action: start transfer ───────────────────────────────────
   async function handleStartTransfer(): Promise<void> {
@@ -218,7 +222,7 @@ export default async function TransferDetailPage({
           <div>
             <dt className="font-label text-label text-text-grey">Created At</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {transfer.createdAt.toLocaleString()}
+              {formatDateTime(transfer.createdAt, formatPreferences)}
             </dd>
           </div>
           <div>

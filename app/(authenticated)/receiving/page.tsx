@@ -27,6 +27,8 @@ import { QuickJumpScanner } from "./_components/QuickJumpScanner";
 import { WrrFilterableTable } from "./_components/WrrFilterableTable";
 import { WrrLedgerFilterableTable } from "./_components/WrrLedgerFilterableTable";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDate, formatDateTime, type FormatPreferences } from "@/lib/user-settings/format";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -86,11 +88,14 @@ function WrrMobileCards({
   actionForRow,
   secondaryLabel,
   secondaryValue,
+  formatPreferences,
 }: {
   rows: WrrDocumentRow[];
   actionForRow: (row: WrrDocumentRow) => { href: string; label: string; primary?: boolean };
   secondaryLabel: (row: WrrDocumentRow) => string;
   secondaryValue: (row: WrrDocumentRow) => string;
+  // Synchronous component, so the caller resolves the facility preferences.
+  formatPreferences: FormatPreferences;
 }) {
   return (
     <div className="divide-y divide-outline-variant/30 md:hidden">
@@ -124,7 +129,7 @@ function WrrMobileCards({
               </div>
               <div>
                 <dt className="font-label text-label uppercase tracking-wider text-text-grey">Created</dt>
-                <dd className="mt-1 text-on-surface">{row.createdAt.toLocaleString()}</dd>
+                <dd className="mt-1 text-on-surface">{formatDateTime(row.createdAt, formatPreferences)}</dd>
               </div>
             </dl>
             <Link
@@ -280,6 +285,7 @@ async function ReceiveTab({
     return <ReceivingDataError />;
   }
 
+  const formatPreferences = await getFormatPreferences();
   const totalPages = Math.ceil(total / QUEUE_PAGE_SIZE);
   const inProgressCount = rows.filter((r) => r.status === "receiving_in_progress").length;
   const stagedCount = rows.filter((r) => r.status === "staged_pending_arrival").length;
@@ -401,7 +407,7 @@ async function ReceiveTab({
                   <div className="md:text-right">
                     <p className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">Created</p>
                     <p className="mt-0.5 font-mono text-xs font-semibold text-text-primary">
-                      {row.createdAt.toLocaleDateString()}
+                      {formatDate(row.createdAt, formatPreferences)}
                     </p>
                   </div>
                   <Link
