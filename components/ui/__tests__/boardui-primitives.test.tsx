@@ -27,8 +27,8 @@ const repoRoot = join(__dirname, "..", "..", "..");
 const SLICE_7_FILES = [
   "components/ui/Button.tsx",
   "components/ui/Input.tsx",
-  "utils/cx.ts",
-  "utils/directional-icon.ts",
+  "lib/ui/cx.ts",
+  "lib/ui/directional-icon.ts",
 ];
 
 /** Tailwind height utilities mapped to their pixel value (4px scale). */
@@ -324,19 +324,19 @@ describe("Input — API the existing callers rely on", () => {
 
 describe("cx — our text tokens survive next to a colour class", () => {
   it("keeps the text size when a text colour is merged after it", async () => {
-    const { cx } = await import("@/utils/cx");
+    const { cx } = await import("@/lib/ui/cx");
     const merged = cx("text-body-lg", "text-text-primary");
     expect(merged).toContain("text-body-lg");
     expect(merged).toContain("text-text-primary");
   });
 
   it("still lets a later text size win over an earlier one", async () => {
-    const { cx } = await import("@/utils/cx");
+    const { cx } = await import("@/lib/ui/cx");
     expect(cx("text-body-sm", "text-body-lg")).toBe("text-body-lg");
   });
 
   it("merges conflicting heights last-write-wins", async () => {
-    const { cx } = await import("@/utils/cx");
+    const { cx } = await import("@/lib/ui/cx");
     expect(cx("h-12", "h-16")).toBe("h-16");
   });
 });

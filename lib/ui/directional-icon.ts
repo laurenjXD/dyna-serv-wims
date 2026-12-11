@@ -3,7 +3,9 @@
  * BoardUI adoption slice 7.
  *
  *   Source:   https://www.boardui.com/r/directional-icon.json
- *   File:     utils/directional-icon.ts
+ *   File:     lib/ui/directional-icon.ts (registry serves it as
+ *             `utils/directional-icon.ts`; moved to match structure.md's
+ *             repo layout, which names /lib and not /utils)
  *   Fetched:  2026-12-11 (plain curl; the BoardUI CLI was not run)
  *   Registry: https://www.boardui.com/r/registry.json carries no `version`
  *             field; the item declares `$schema`
