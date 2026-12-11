@@ -65,6 +65,7 @@ export function OperationsDashboard({
   const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
   const [mobilePerfTab, setMobilePerfTab] = useState<"otif" | "occupancy">("otif");
   const [activeStockFilter, setActiveStockFilter] = useState<"all" | "low_stock" | "held">("all");
+  const [editingDashboard, setEditingDashboard] = useState(false);
 
   const handleRefresh = async () => {
     router.refresh();
@@ -116,11 +117,14 @@ export function OperationsDashboard({
     return (
       <div className="mx-auto max-w-container bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8">
         <DashboardHeader
-          title={null}
+          title={dashboardConfiguration.title}
+          description={dashboardConfiguration.description ?? "Real-time warehouse telemetry, location occupancy, and stock positions"}
           dateHorizon={dateHorizon}
           onDateHorizonChange={setDateHorizon}
           onRefresh={handleRefresh}
           onGenerateReport={handleGenerateReport}
+          canCustomize={canCustomizeDashboard && !editingDashboard}
+          onEdit={() => setEditingDashboard(true)}
         />
         <DashboardOmniSearch />
         <CustomizableDashboard
@@ -135,7 +139,12 @@ export function OperationsDashboard({
           kpis={kpis}
           flowData={flowData}
           occupancyData={occupancyData}
+          deliveryPerformance={filteredDeliveryPerformance}
           recentActivity={recentActivity}
+          editing={editingDashboard}
+          onEditingChange={setEditingDashboard}
+          showTitle={false}
+          showEditButton={false}
         />
       </div>
     );

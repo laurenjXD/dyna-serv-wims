@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import {
   RefreshCw,
   FileDown,
+  Settings2,
 } from "@/components/ui/icons";
 
 export type DateHorizon = "Today" | "7D" | "30D MTD" | "90D QTD" | "Custom";
@@ -15,6 +16,8 @@ interface DashboardHeaderProps {
   onDateHorizonChange: (horizon: DateHorizon) => void;
   onRefresh?: () => Promise<void> | void;
   onGenerateReport?: () => Promise<void> | void;
+  canCustomize?: boolean;
+  onEdit?: () => void;
 }
 
 export function DashboardHeader({
@@ -24,6 +27,8 @@ export function DashboardHeader({
   onDateHorizonChange,
   onRefresh,
   onGenerateReport,
+  canCustomize = false,
+  onEdit,
 }: DashboardHeaderProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -100,6 +105,17 @@ export function DashboardHeader({
             <RefreshCw size={13} className={isSyncing ? "animate-spin text-brand-navy" : ""} />
             <span>Refresh</span>
           </button>
+
+          {canCustomize && onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-brand-navy bg-surface px-3.5 font-label text-label-xs font-bold text-brand-navy transition-colors hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+            >
+              <Settings2 size={13} aria-hidden="true" />
+              <span>Edit Dashboard</span>
+            </button>
+          )}
 
           {/* Primary Action: Export / Generate Report */}
           <button

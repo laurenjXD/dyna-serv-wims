@@ -18,8 +18,12 @@ import {
   Trash2,
 } from "@/components/ui/icons";
 import { FlowMovementChart } from "./FlowMovementChart";
+import { DeliveryPerformanceChart } from "./DeliveryPerformanceChart";
 import { LocationOccupancyChart } from "./LocationOccupancyChart";
+import { KpiGrid } from "./KpiGrid";
 import type {
+  DeliveryPerformanceDatum,
+  DeliveryPerformanceMiniMetrics,
   DashboardKpiData,
   LocationOccupancyDatum,
   MonthlyFlowDatum,
@@ -49,7 +53,15 @@ type Props = {
   kpis?: DashboardKpiData;
   flowData?: Record<string, MonthlyFlowDatum[]>;
   occupancyData?: LocationOccupancyDatum[];
+  deliveryPerformance?: {
+    chartData: DeliveryPerformanceDatum[];
+    miniMetrics: DeliveryPerformanceMiniMetrics;
+  };
   recentActivity: Array<{ id: string; description: string; timestamp?: string }>;
+  editing?: boolean;
+  onEditingChange?: (editing: boolean) => void;
+  showTitle?: boolean;
+  showEditButton?: boolean;
 };
 
 const WIDTH_CLASSES: Record<number, string> = {
@@ -111,11 +123,12 @@ function WidgetContent({
   kpis,
   flowData,
   occupancyData,
+  deliveryPerformance,
   recentActivity,
-}: Pick<Props, "hasReceivingAccess" | "hasPickListAccess" | "hasReportingAccess" | "openWrrs" | "openPickLists" | "kpis" | "flowData" | "occupancyData" | "recentActivity"> & { widget: DashboardWidget }) {
+}: Pick<Props, "hasReceivingAccess" | "hasPickListAccess" | "hasReportingAccess" | "openWrrs" | "openPickLists" | "kpis" | "flowData" | "occupancyData" | "deliveryPerformance" | "recentActivity"> & { widget: DashboardWidget }) {
   switch (widget.widgetKey) {
     case "stock-health":
-      return hasReportingAccess && kpis ? <div className="grid gap-3 sm:grid-cols-3"><MetricWidget title="Low Stock" value={formatNumber(kpis.stockHealth.lowStockCount)} detail="Items at or below reorder level" href="/inventory" /><MetricWidget title="Held Lots" value={formatNumber(kpis.stockHealth.heldLotsCount)} detail="Lots currently quarantined" href="/inventory" /><MetricWidget title="QC Pass Rate" value={`${kpis.stockHealth.qcPassRatePct}%`} detail="Confirmed inspection conformance" href="/inspection" /></div> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Stock health data", hasReportingAccess)} />;
+      return hasReportingAccess && kpis ? <KpiGrid data={kpis} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Stock health data", hasReportingAccess)} />;
     case "receiving-volume":
       return hasReceivingAccess && openWrrs !== null ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(openWrrs)} detail="Receiving documents currently in progress" href="/receiving" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Receiving queue data", hasReceivingAccess)} />;
     case "outgoing-volume":
@@ -128,6 +141,8 @@ function WidgetContent({
       return hasReportingAccess && flowData ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(sumFlow(flowData, "inbound"))} detail="Inbound quantity across the Inventory Models" href="/reports" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Inventory Model data", hasReportingAccess)} />;
     case "movement-trend":
       return hasReportingAccess && flowData ? <FlowMovementChart initialData={flowData} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Movement data", hasReportingAccess)} />;
+    case "delivery-performance":
+      return hasReportingAccess && deliveryPerformance ? <DeliveryPerformanceChart initialData={deliveryPerformance} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Delivery performance data", hasReportingAccess)} />;
     case "pick-list-summary":
       return hasPickListAccess && openPickLists !== null ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(openPickLists)} detail="Pick Lists currently active" href="/outgoing" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Pick List data", hasPickListAccess)} />;
     case "recent-receiving":
@@ -161,30 +176,40 @@ export function CustomizableDashboard({
   kpis,
   flowData,
   occupancyData,
+  deliveryPerformance,
   recentActivity,
+  editing,
+  onEditingChange,
+  showTitle = true,
+  showEditButton = true,
 }: Props) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
+  const [internalEditing, setInternalEditing] = useState(false);
   const [draft, setDraft] = useState(configuration);
   const [revision, setRevision] = useState(updatedAt);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(configuration), [draft, configuration]);
+  const isEditing = editing ?? internalEditing;
+  const setEditing = (next: boolean) => {
+    if (onEditingChange) onEditingChange(next);
+    else setInternalEditing(next);
+  };
 
   const availableWidgetKeys = useMemo(() => (Object.keys(WIDGET_REGISTRY) as WidgetKey[]).filter((key) => {
-    if (["stock-health", "low-stock", "location-occupancy", "inventory-model-summary", "movement-trend"].includes(key)) return hasReportingAccess;
+    if (["stock-health", "low-stock", "location-occupancy", "inventory-model-summary", "movement-trend", "delivery-performance"].includes(key)) return hasReportingAccess;
     if (["receiving-volume", "recent-receiving"].includes(key)) return hasReceivingAccess;
     if (["outgoing-volume", "pick-list-summary", "recent-outgoing"].includes(key)) return hasPickListAccess;
     return true;
   }), [hasPickListAccess, hasReceivingAccess, hasReportingAccess]);
 
   useEffect(() => {
-    if (!editing) {
+    if (!isEditing) {
       setDraft(configuration);
       setRevision(updatedAt);
     }
-  }, [configuration, editing, updatedAt]);
+  }, [configuration, isEditing, updatedAt]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -290,22 +315,24 @@ export function CustomizableDashboard({
   };
 
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div><h1 className="font-heading text-2xl font-bold text-brand-navy">{editing ? <input aria-label="Dashboard title" className="rounded border border-border bg-surface-white px-2 py-1" value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} /> : configuration.title}</h1>{editing ? <textarea aria-label="Dashboard description" className="mt-2 w-full max-w-xl rounded border border-border bg-surface-white px-2 py-1 font-body text-body-sm" value={draft.description ?? ""} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value || null }))} placeholder="Optional description" rows={2} /> : configuration.description && <p className="mt-1 font-body text-body-sm text-text-grey">{configuration.description}</p>}</div>
-      {canCustomize && !editing && <button type="button" onClick={() => { setMessage(null); setEditing(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 font-label text-label font-bold uppercase tracking-wide text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"><Settings2 size={17} aria-hidden="true" />Edit Dashboard</button>}
-    </div>
+    {showTitle && <div className="flex flex-wrap items-start justify-between gap-4">
+      <div><h1 className="font-heading text-2xl font-bold text-brand-navy">{isEditing ? <input aria-label="Dashboard title" className="rounded border border-border bg-surface-white px-2 py-1" value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} /> : configuration.title}</h1>{isEditing ? <textarea aria-label="Dashboard description" className="mt-2 w-full max-w-xl rounded border border-border bg-surface-white px-2 py-1 font-body text-body-sm" value={draft.description ?? ""} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value || null }))} placeholder="Optional description" rows={2} /> : configuration.description && <p className="mt-1 font-body text-body-sm text-text-grey">{configuration.description}</p>}</div>
+      {showEditButton && canCustomize && !isEditing && <button type="button" onClick={() => { setMessage(null); setEditing(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 font-label text-label font-bold uppercase tracking-wide text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"><Settings2 size={17} aria-hidden="true" />Edit Dashboard</button>}
+    </div>}
+
+    {isEditing && !showTitle && <div className="rounded-xl border border-brand-navy/20 bg-surface-white p-3 shadow-elevation-1"><label htmlFor="dashboard-title-editor" className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Dashboard title</label><input id="dashboard-title-editor" aria-label="Dashboard title" className="mt-1 block w-full rounded border border-border bg-surface-white px-2 py-1 font-heading text-lg font-bold text-brand-navy" value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} /></div>}
 
     {message && <div role="status" className="rounded-lg border border-status-available/30 bg-status-available/10 px-4 py-3 font-body text-body-sm text-on-surface">{message}</div>}
     {error && <div role="alert" className="rounded-lg border border-status-held/30 bg-status-held/10 px-4 py-3 font-body text-body-sm text-on-surface">{error}</div>}
 
-    {editing && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-navy/20 bg-surface-white p-3 shadow-elevation-1"><span className="mr-2 font-body text-body-sm text-text-grey">Edit Mode</span><details className="relative"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 font-label text-label font-bold text-brand-navy"><Plus size={16} aria-hidden="true" />Add Widget</summary><div className="absolute left-0 top-12 z-20 grid w-72 gap-1 rounded-lg border border-border bg-surface-white p-2 shadow-elevation-2">{availableWidgetKeys.map((key) => <button type="button" key={key} onClick={() => addWidget(key)} className="rounded px-3 py-2 text-left font-body text-body-sm hover:bg-surface-light-grey">{WIDGET_REGISTRY[key].label}</button>)}</div></details><button type="button" onClick={save} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 py-2 font-label text-label font-bold text-white"><Save size={16} aria-hidden="true" />Save Changes</button><button type="button" onClick={cancel} className="min-h-11 rounded-lg border border-border px-3 py-2 font-label text-label font-bold text-brand-navy">Cancel</button><button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-status-held/30 px-3 py-2 font-label text-label font-bold text-status-held"><RotateCcw size={16} aria-hidden="true" />Reset to Default</button></div>}
+    {isEditing && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-navy/20 bg-surface-white p-3 shadow-elevation-1"><span className="mr-2 font-body text-body-sm text-text-grey">Edit Mode</span><details className="relative"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 font-label text-label font-bold text-brand-navy"><Plus size={16} aria-hidden="true" />Add Widget</summary><div className="absolute left-0 top-12 z-20 grid w-72 gap-1 rounded-lg border border-border bg-surface-white p-2 shadow-elevation-2">{availableWidgetKeys.map((key) => <button type="button" key={key} onClick={() => addWidget(key)} className="rounded px-3 py-2 text-left font-body text-body-sm hover:bg-surface-light-grey">{WIDGET_REGISTRY[key].label}</button>)}</div></details><button type="button" onClick={save} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 py-2 font-label text-label font-bold text-white"><Save size={16} aria-hidden="true" />Save Changes</button><button type="button" onClick={cancel} className="min-h-11 rounded-lg border border-border px-3 py-2 font-label text-label font-bold text-brand-navy">Cancel</button><button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-status-held/30 px-3 py-2 font-label text-label font-bold text-status-held"><RotateCcw size={16} aria-hidden="true" />Reset to Default</button></div>}
 
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {[...draft.widgets].sort((a, b) => a.layout.y - b.layout.y).map((widget) => <div key={widget.instanceId} className={`col-span-full ${WIDTH_CLASSES[widget.layout.w] ?? "lg:col-span-12"}`} draggable={editing} onDragStart={() => editing && setDraggedId(widget.instanceId)} onDragOver={(event) => editing && event.preventDefault()} onDrop={() => { if (editing && draggedId) reorder(draggedId, widget.instanceId); setDraggedId(null); }}>
+      {[...draft.widgets].sort((a, b) => a.layout.y - b.layout.y).map((widget) => <div key={widget.instanceId} className={`col-span-full ${WIDTH_CLASSES[widget.layout.w] ?? "lg:col-span-12"}`} draggable={isEditing} onDragStart={() => isEditing && setDraggedId(widget.instanceId)} onDragOver={(event) => isEditing && event.preventDefault()} onDrop={() => { if (isEditing && draggedId) reorder(draggedId, widget.instanceId); setDraggedId(null); }}>
         <div className="relative h-full rounded-xl">
-          {editing && <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-brand-navy/30 bg-surface-white px-2 py-2"><GripVertical size={17} className="cursor-grab text-text-grey" aria-hidden="true" /><input aria-label={`${widgetTitle(widget)} title`} value={widget.displayTitle} onChange={(event) => changeWidget(widget.instanceId, (current) => ({ ...current, displayTitle: event.target.value }))} className="min-w-40 flex-1 rounded border border-border px-2 py-1 font-body text-body-sm" /><button type="button" title="Move up" aria-label={`Move ${widgetTitle(widget)} up`} onClick={() => { const index = draft.widgets.findIndex((item) => item.instanceId === widget.instanceId); if (index > 0) reorder(widget.instanceId, draft.widgets[index - 1].instanceId); }} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><ArrowUp size={16} /></button><button type="button" title="Move down" aria-label={`Move ${widgetTitle(widget)} down`} onClick={() => { const index = draft.widgets.findIndex((item) => item.instanceId === widget.instanceId); if (index >= 0 && index < draft.widgets.length - 1) reorder(widget.instanceId, draft.widgets[index + 1].instanceId); }} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><ArrowDown size={16} /></button><button type="button" aria-label={`Make ${widgetTitle(widget)} wider`} onClick={() => resize(widget, 1)} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Maximize2 size={16} /></button><button type="button" aria-label={`Make ${widgetTitle(widget)} narrower`} onClick={() => resize(widget, -1)} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Minus size={16} /></button><button type="button" aria-label={`Duplicate ${widgetTitle(widget)}`} onClick={() => setDraft((current) => ({ ...current, widgets: [...current.widgets, { ...widget, instanceId: `${widget.widgetKey}-${Date.now()}`, layout: { ...widget.layout, y: current.widgets.length * 6 } }] }))} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Copy size={16} /></button><button type="button" aria-label={`Remove ${widgetTitle(widget)}`} onClick={() => setDraft((current) => ({ ...current, widgets: current.widgets.filter((item) => item.instanceId !== widget.instanceId) }))} className="rounded p-2 text-status-held hover:bg-status-held/10"><Trash2 size={16} /></button></div>}
-          {editing && <div className="mb-2 grid gap-2 rounded-lg border border-border bg-surface-white p-3 sm:grid-cols-2">{WIDGET_REGISTRY[widget.widgetKey].formats.length > 1 && <label className="font-body text-body-sm text-text-grey">Format<select aria-label={`${widgetTitle(widget)} format`} className="mt-1 block min-h-10 w-full rounded border border-border bg-surface-white px-2 text-on-surface" value={typeof widget.settings.format === "string" ? widget.settings.format : WIDGET_REGISTRY[widget.widgetKey].formats[0]} onChange={(event) => updateWidgetSettings(widget.instanceId, "format", event.target.value)}>{WIDGET_REGISTRY[widget.widgetKey].formats.map((format) => <option key={format} value={format}>{format}</option>)}</select></label>}{widget.widgetKey === "announcement" && <label className="font-body text-body-sm text-text-grey sm:col-span-2">Announcement text<textarea aria-label="Announcement text" className="mt-1 block min-h-24 w-full rounded border border-border bg-surface-white px-2 py-1 text-on-surface" maxLength={2000} value={typeof widget.settings.text === "string" ? widget.settings.text : ""} onChange={(event) => updateWidgetSettings(widget.instanceId, "text", event.target.value)} /></label>}</div>}
-          <WidgetContent widget={widget} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} recentActivity={recentActivity} />
+          {isEditing && <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-brand-navy/30 bg-surface-white px-2 py-2"><GripVertical size={17} className="cursor-grab text-text-grey" aria-hidden="true" /><input aria-label={`${widgetTitle(widget)} title`} value={widget.displayTitle} onChange={(event) => changeWidget(widget.instanceId, (current) => ({ ...current, displayTitle: event.target.value }))} className="min-w-40 flex-1 rounded border border-border px-2 py-1 font-body text-body-sm" /><button type="button" title="Move up" aria-label={`Move ${widgetTitle(widget)} up`} onClick={() => { const index = draft.widgets.findIndex((item) => item.instanceId === widget.instanceId); if (index > 0) reorder(widget.instanceId, draft.widgets[index - 1].instanceId); }} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><ArrowUp size={16} /></button><button type="button" title="Move down" aria-label={`Move ${widgetTitle(widget)} down`} onClick={() => { const index = draft.widgets.findIndex((item) => item.instanceId === widget.instanceId); if (index >= 0 && index < draft.widgets.length - 1) reorder(widget.instanceId, draft.widgets[index + 1].instanceId); }} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><ArrowDown size={16} /></button><button type="button" aria-label={`Make ${widgetTitle(widget)} wider`} onClick={() => resize(widget, 1)} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Maximize2 size={16} /></button><button type="button" aria-label={`Make ${widgetTitle(widget)} narrower`} onClick={() => resize(widget, -1)} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Minus size={16} /></button><button type="button" aria-label={`Duplicate ${widgetTitle(widget)}`} onClick={() => setDraft((current) => ({ ...current, widgets: [...current.widgets, { ...widget, instanceId: `${widget.widgetKey}-${Date.now()}`, layout: { ...widget.layout, y: current.widgets.length * 6 } }] }))} className="rounded p-2 text-brand-navy hover:bg-surface-light-grey"><Copy size={16} /></button><button type="button" aria-label={`Remove ${widgetTitle(widget)}`} onClick={() => setDraft((current) => ({ ...current, widgets: current.widgets.filter((item) => item.instanceId !== widget.instanceId) }))} className="rounded p-2 text-status-held hover:bg-status-held/10"><Trash2 size={16} /></button></div>}
+          {isEditing && <div className="mb-2 grid gap-2 rounded-lg border border-border bg-surface-white p-3 sm:grid-cols-2">{WIDGET_REGISTRY[widget.widgetKey].formats.length > 1 && <label className="font-body text-body-sm text-text-grey">Format<select aria-label={`${widgetTitle(widget)} format`} className="mt-1 block min-h-10 w-full rounded border border-border bg-surface-white px-2 text-on-surface" value={typeof widget.settings.format === "string" ? widget.settings.format : WIDGET_REGISTRY[widget.widgetKey].formats[0]} onChange={(event) => updateWidgetSettings(widget.instanceId, "format", event.target.value)}>{WIDGET_REGISTRY[widget.widgetKey].formats.map((format) => <option key={format} value={format}>{format}</option>)}</select></label>}{widget.widgetKey === "announcement" && <label className="font-body text-body-sm text-text-grey sm:col-span-2">Announcement text<textarea aria-label="Announcement text" className="mt-1 block min-h-24 w-full rounded border border-border bg-surface-white px-2 py-1 text-on-surface" maxLength={2000} value={typeof widget.settings.text === "string" ? widget.settings.text : ""} onChange={(event) => updateWidgetSettings(widget.instanceId, "text", event.target.value)} /></label>}</div>}
+          <WidgetContent widget={widget} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} deliveryPerformance={deliveryPerformance} recentActivity={recentActivity} />
         </div>
       </div>)}
     </div>

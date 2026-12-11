@@ -33,6 +33,17 @@ export function toEffectiveDashboardConfiguration(
   isCustomized: boolean;
   updatedAt: Date | string | null;
 } {
+  // The built-in layout can evolve independently of a user's saved personal
+  // layout. A reset/default row should always follow the current product
+  // default so stale seeded layouts cannot keep the dashboard out of sync.
+  if (!row.isCustomized) {
+    return {
+      configuration: DEFAULT_DASHBOARD_CONFIGURATION,
+      isCustomized: false,
+      updatedAt: row.updatedAt,
+    };
+  }
+
   const parsed = parseDashboardConfiguration({
     title: row.title,
     description: row.description,
