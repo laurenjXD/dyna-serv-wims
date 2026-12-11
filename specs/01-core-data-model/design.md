@@ -943,3 +943,202 @@ Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in 
    - `receiving_lot_groups.scan_mode text NOT NULL CHECK (scan_mode IN ('pallet','carton'))`, set at commit from `items.scan_mode`.
 3. **RLS:** no new policies. The existing `items` and `parties` policies cover the new columns. Real-Postgres check: a user without `items.manage` cannot update `scan_mode`; a user without `parties.manage` cannot update `proof_requirement`.
 4. **Audit:** triggers or application writes to `audit_log` on change, following the existing audit pattern.
+
+## Amendment — write-time `audit_log` classification (2026-12-11)
+
+Status: Drafted, awaiting sign-off. Closes finding **S9** of `00-steering/settings-page-audit-2026-12-11.md` §5.4.
+Depends on: this design's §1.2 `audit_log` definition, `00-steering/testing.md`, `00-steering/error-message-writing-guide.md`, `04` §10.4 (cold-tier archive destination, unimplemented).
+Amends: §1.2 `audit_log` (`lib/db/schema/audit.ts`). No other table in this document changes.
+
+### A. The defect being closed
+
+The Security audit ledger does not store what module or severity an audited event belongs to. It infers both at read time by substring-matching the stored `entity_type` and `action` strings inside `getSystemAuditEvents` (`app/(authenticated)/settings/security/actions.ts:437-460`), and the inference ends in two catch-alls: `else → "Security & BYOD"` for module and `else → "info"` for severity. The failure mode is silence. An action name that no branch recognises is still displayed, still exportable, and still wrong — a floor stock event filed under Security, a destructive event shown as routine, with nothing anywhere indicating that classification did not actually happen. The heuristic also treats any action string containing `"error"` as `critical` (`actions.ts:455`), which is pattern-matching on vocabulary rather than on meaning.
+
+Classification is a property of the event, decided by whoever defines the action, and therefore belongs in the row at write time. Because `01` owns the canonical schema and no feature spec may redefine it inline, the columns are defined here before any migration is written.
+
+### B. Why the single write point is the table, not a TypeScript function
+
+There are 21 `audit_log` write sites across the codebase producing 21 distinct action names, and they fall into two populations that do not share a code path.
+
+Twelve are TypeScript: `lib/actions/receiving-discrepancies.ts:34` (`receiving_discrepancy_resolved`), `lib/actions/trading-pricing.ts:459` (`trading_price_override`), `lib/actions/withdrawals.ts:1822` (`pick_list_shortage_reported`), `app/(authenticated)/profile/actions.ts:372` (`profile_updated`) and `:432` (`auth_password_changed`), `app/(authenticated)/settings/general/actions.ts:83` (`general_settings_updated`), `app/(authenticated)/settings/security/actions.ts:105` (`security_policy_updated`), `:305` (`session_revoked`) and `:351` (`emergency_killswitch_executed`), `app/(authenticated)/settings/team/actions.ts:601` (`user_invited`) and `:704` (`invite_resent`), and `app/accept-invite/actions.ts:169` (`user_onboarded_and_activated`).
+
+Nine are SQL, written from inside migration-defined functions and triggers and unreachable from any TypeScript helper: `0071` produces `dynamic_role_saved`, `dynamic_role_deactivated`, `user_roles_replaced`, `invite_cancelled`, and `user_reactivated`/`user_suspended` from a single `CASE` site; `0076` produces `expiry_policy_changed` and `expiry_recovery`; `0086` produces `scan_mode_changed` and `proof_requirement_changed`.
+
+That split is the controlling constraint of this design. A TypeScript-only solution cannot reach nine of the producers, and a database-only solution gives no compile-time signal to the twelve that can be checked. The model below therefore has three pieces with one source of truth, and both enforcement mechanisms are required: the trigger is the only thing that reaches the SQL producers and anything added later outside the helper, and the helper is the only thing that makes an unclassified new action a compile error and keeps the classification visible at the call site. Neither alone closes S9.
+
+### C. Amended `audit_log` and the new `audit_action_catalog`
+
+Two `NOT NULL` enum columns are added to `audit_log`. The stored values are stable snake_case keys; display labels ("Floor & Stock", "Security & BYOD", "Unclassified") live in the read layer, so renaming a label is a code change and never a migration.
+
+```typescript
+import { pgTable, uuid, varchar, text, jsonb, timestamp, index, check, pgEnum } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+export const auditModuleEnum = pgEnum("audit_module", [
+  "floor_stock",
+  "financial_billing",
+  "rbac_admin",
+  "security_byod",
+  "system_config",   // proposed 2026-12-11, see §D — needs Product Owner confirmation
+  "unclassified",    // never seeded; the honest landing place for an unregistered action
+]);
+
+export const auditSeverityEnum = pgEnum("audit_severity", ["info", "warning", "critical"]);
+
+export const auditLog = pgTable("audit_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  actorUserId: uuid("actor_user_id").notNull(),
+  actorRole: varchar("actor_role", { length: 50 }).notNull(), // role snapshot at event time
+  action: varchar("action", { length: 100 }).notNull(),
+  entityType: varchar("entity_type", { length: 100 }).notNull(),
+  entityId: uuid("entity_id").notNull(),
+  // Added 2026-12-11 (S9): classification is stored at write time, never derived at read time.
+  // Filled by the audit_log_classify() BEFORE INSERT trigger when the insert supplies NULL.
+  auditModule: auditModuleEnum("audit_module").notNull(),
+  auditSeverity: auditSeverityEnum("audit_severity").notNull(),
+  beforeData: jsonb("before_data"),
+  afterData: jsonb("after_data"),
+  diffData: jsonb("diff_data"),
+  // Canonical X-Correlation-Id from 04 §15.3: server-generated or validated UUID v4, max 64 chars.
+  correlationId: varchar("correlation_id", { length: 64 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  entityIdx: index("audit_log_entity_idx").on(table.entityType, table.entityId),
+  actorIdx: index("audit_log_actor_idx").on(table.actorUserId),
+  correlationIdx: index("audit_log_correlation_idx").on(table.correlationId),
+  // Added 2026-12-11: serve the ledger's module/severity filters server-side, newest first.
+  moduleCreatedIdx: index("audit_log_module_created_idx").on(table.auditModule, table.createdAt.desc()),
+  severityCreatedIdx: index("audit_log_severity_created_idx").on(table.auditSeverity, table.createdAt.desc()),
+  // Added 2026-12-11: free-text search over the two text columns the ledger actually searches.
+  actionTrgmIdx: index("audit_log_action_trgm_idx").using("gin", sql`${table.action} gin_trgm_ops`),
+  entityTypeTrgmIdx: index("audit_log_entity_type_trgm_idx").using("gin", sql`${table.entityType} gin_trgm_ops`),
+  payloadPresent: check(
+    "audit_log_payload_present",
+    sql`${table.beforeData} IS NOT NULL OR ${table.afterData} IS NOT NULL OR ${table.diffData} IS NOT NULL`,
+  ),
+}));
+```
+
+The catalog is the single source of truth for which action means what. It is a small, administrator-maintained reference table keyed by the action name, so adding an action is a seed row plus a matching entry in the TypeScript mirror — not a new branch in a read-time heuristic.
+
+```typescript
+export const auditActionCatalog = pgTable("audit_action_catalog", {
+  action: varchar("action", { length: 100 }).primaryKey(),
+  auditModule: auditModuleEnum("audit_module").notNull(),
+  auditSeverity: auditSeverityEnum("audit_severity").notNull(),
+  description: text("description").notNull(),
+});
+```
+
+A `BEFORE INSERT` trigger `audit_log_classify()` on `audit_log` looks the incoming `NEW.action` up in `audit_action_catalog` and fills `audit_module` / `audit_severity` only when the insert supplied `NULL`. An insert that supplies both values keeps them, so the TypeScript helper's explicit classification is authoritative and the trigger is a backstop. **On a catalog miss the trigger writes `unclassified` / `info`** — it never substitutes a plausible-looking module. `unclassified` is a visible defect marker, and the point of the amendment is that an unregistered action becomes visible rather than quietly joining Security & BYOD. This single mechanism covers all nine SQL producers with zero edits to `0071`, `0076`, or `0086`.
+
+The third piece is `lib/audit/record.ts`: a typed module exporting an `AUDIT_ACTIONS` const map — the catalog's TypeScript mirror — and a `recordAudit()` function whose `action` parameter type is keyed to that map, so writing an action name that is not in the catalog is a compile error rather than a row that silently lands in `unclassified`. The twelve TypeScript sites are migrated to `recordAudit()` and pass classification explicitly. The catalog values travel with the insert; the trigger confirms rather than supplies them.
+
+### D. Proposed sixth module value: `system_config`
+
+`general_settings_updated` and `security_policy_updated` fit none of the four module labels the current ledger offers. Filing configuration changes under `rbac_admin` misstates them as user/role administration, and filing them under `security_byod` reproduces exactly the mis-filing S9 is about — a catch-all absorbing events that simply have no home. A distinct `system_config` module states what these events are: changes to how the system is configured, by an administrator, affecting everyone.
+
+This is a **recommendation requiring Product Owner confirmation**, because it changes what the ledger's module filter offers to users and therefore how the Security tab reads. If it is rejected, the two actions must be assigned to an existing module by explicit decision and recorded as such — not defaulted. Nothing else in this amendment depends on the outcome.
+
+### E. Severity rule
+
+Severity describes the consequence of the event, not the vocabulary of its name.
+
+- **`critical`** — the action removes access, voids or loses stock, or cannot be undone.
+- **`warning`** — the action overrides a control, changes a policy, **or records a failed or denied attempt**.
+- **`info`** — a routine recorded change that succeeded.
+
+A recorded failure or denial is **never** `info`. The heuristic being replaced marked anything whose action string contained `"error"` as `critical` (`actions.ts:455`); none of the present 21 actions is a failure action, so the failure/denial clause is forward-looking — it governs the catalog entry for the first failure action added, and exists now so that the decision is already made when one appears.
+
+### F. Catalog seed — all 21 current actions
+
+| Action | Module | Severity | Producer |
+|---|---|---|---|
+| `user_invited` | `rbac_admin` | `info` | TS `settings/team/actions.ts:601` |
+| `invite_resent` | `rbac_admin` | `info` | TS `settings/team/actions.ts:704` |
+| `invite_cancelled` | `rbac_admin` | `info` | SQL `0071` |
+| `user_onboarded_and_activated` | `rbac_admin` | `info` | TS `accept-invite/actions.ts:169` |
+| `profile_updated` | `rbac_admin` | `info` | TS `profile/actions.ts:372` |
+| `dynamic_role_saved` | `rbac_admin` | `warning` | SQL `0071` |
+| `dynamic_role_deactivated` | `rbac_admin` | `critical` | SQL `0071` |
+| `user_roles_replaced` | `rbac_admin` | `critical` | SQL `0071` |
+| `user_reactivated` | `rbac_admin` | `info` | SQL `0071` (shared `CASE` site) |
+| `user_suspended` | `rbac_admin` | `critical` | SQL `0071` (shared `CASE` site) |
+| `auth_password_changed` | `security_byod` | `info` | TS `profile/actions.ts:432` |
+| `session_revoked` | `security_byod` | `warning` | TS `settings/security/actions.ts:305` |
+| `emergency_killswitch_executed` | `security_byod` | `critical` | TS `settings/security/actions.ts:351` |
+| `general_settings_updated` | `system_config` | `info` | TS `settings/general/actions.ts:83` |
+| `security_policy_updated` | `system_config` | `warning` | TS `settings/security/actions.ts:105` |
+| `trading_price_override` | `financial_billing` | `warning` | TS `lib/actions/trading-pricing.ts:459` |
+| `receiving_discrepancy_resolved` | `floor_stock` | `info` | TS `lib/actions/receiving-discrepancies.ts:34` |
+| `pick_list_shortage_reported` | `floor_stock` | `warning` | TS `lib/actions/withdrawals.ts:1822` |
+| `expiry_policy_changed` | `floor_stock` | `warning` | SQL `0076` |
+| `expiry_recovery` | `floor_stock` | `critical` | SQL `0076` |
+| `scan_mode_changed` | `floor_stock` | `info` | SQL `0086` |
+| `proof_requirement_changed` | `floor_stock` | `warning` | SQL `0086` |
+
+Nothing is seeded `unclassified`. That value exists only as the landing place for an action that was never registered.
+
+#### F.1 Assignments that are judgment calls, not facts
+
+Four rows above are defensible either way and need an explicit decision rather than silent acceptance:
+
+1. **`auth_password_changed` — `info` vs `warning`.** It is a credential change, which argues for `warning`; it is also routine self-service that the account owner performs deliberately, which argues for `info`. Seeded `info`.
+2. **`dynamic_role_saved` — `warning` vs `critical`.** Editing a role's permission set can escalate privilege for every user holding that role, which is arguably irreversible in effect. Seeded `warning` because the edit itself is revertible, but the escalation argument is real.
+3. **`scan_mode_changed` — `info` vs `warning`.** It alters what proof the floor must capture, which is a control change under the §E rule and would then be `warning`. Seeded `info` because it is an item-level configuration choice, not an override of a control in flight.
+4. **The `system_config` module itself** — see §D.
+
+### G. Backfill, and a recorded exception to audit immutability
+
+Both columns are `NOT NULL`, so existing rows must be classified before the constraint applies. The migration performs one `UPDATE` joining `audit_action_catalog` on `action`, in the same migration and before `SET NOT NULL`, so no NULL window ever exists. Rows whose `action` has no catalog match become `unclassified` / `info` by the same rule the trigger uses.
+
+The backfill has a known silent-failure mode that the migration must convert into a loud one. `audit_log` is `ENABLE` + `FORCE ROW LEVEL SECURITY` (`0008_rls_policies.sql:588-596`) with exactly one SELECT policy (`audit_log_select_admin`, gated on `has_permission('audit_log','read','global')`), only a SELECT grant to `authenticated` (`0008:946`), the two narrowly-scoped INSERT policies added by `0093_audit_log_insert_policies_narrowed.sql`, and **no UPDATE policy, no UPDATE grant, and no immutability trigger**. Immutability is enforced entirely by the absence of a policy under FORCE RLS. The consequence is that a plain `UPDATE` run by a non-bypassing role affects **zero rows and raises no error**. A backfill that silently did nothing would leave `SET NOT NULL` to fail later, or worse, succeed on an empty table and ship a half-classified ledger.
+
+The migration must therefore do two things:
+
+1. Run the `UPDATE` with row security explicitly disabled — `SET LOCAL row_security = off` — which **errors** for a role lacking the privilege instead of silently updating nothing.
+2. Capture the affected row count and compare it against the pre-count of `audit_log`, raising an exception on any mismatch so the migration aborts rather than completing partially.
+
+This one-time migration `UPDATE` is a **deliberate, recorded exception to `audit_log`'s immutability contract**. It is acceptable because it adds classification to existing rows and alters no existing column — no actor, action, entity, payload, correlation id, or timestamp is touched — and because no equivalent UPDATE path is granted to any runtime role before, during, or after the migration. No UPDATE policy is created and no UPDATE grant is issued; the exception lives and dies inside the migration transaction. The revision-log entry for 2026-12-11 records this exception explicitly.
+
+### H. Cold tier
+
+No archived `audit_log` rows exist. The hot/cold tiering described in §1.2 and in the 2026-08-09 retention revision is policy that has not been implemented — there is no archive-and-verify job anywhere in `lib`, `app`, `supabase`, or `scripts`. The backfill therefore reaches every audit row in existence by construction, and there is no archived copy whose schema could diverge from the live table.
+
+That will not stay true. When the archive-and-verify job is built, its output format must carry a **schema-version marker**, because this amendment establishes that the live table's column set can change inside a permanent-retention window: an archive written before 2026-12-11 would have no classification columns and an archive written after would have two, and a reader with no version marker cannot tell those apart from a corrupt record.
+
+### I. Read path
+
+The substring derivation in `getSystemAuditEvents` (`actions.ts:437-460`) is **deleted, not retained as a fallback**. After the backfill no row lacks a classification, and a fallback that still substring-matches would re-introduce the same mis-filing for exactly the rows the amendment exists to catch. The server action reads `audit_module` and `audit_severity` as stored and maps the snake_case keys to display labels.
+
+`SystemAuditEvent["module"]` (`actions.ts:41`) widens from its four-label union to every module value, Unclassified included, and the ledger's module filter must offer an **Unclassified** option. Correct storage alone does not close S9 — an unregistered action must also be *findable*, or the defect is merely moved from the display to the filter.
+
+### J. Indexes and the search-term floor
+
+Module and severity filtering is served by `(audit_module, created_at DESC)` and `(audit_severity, created_at DESC)`, which match the ledger's newest-first ordering and let the filtering move off the client.
+
+Free-text search in the ledger (`components/settings/SecuritySettingsView.tsx:187-198`) covers four fields, and they need different treatment:
+
+- `action` and `entity_type` are substring-searched and are served by GIN trigram indexes. This requires `pg_trgm`, created into the `extensions` schema following the one existing extension precedent in this repo, `CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA extensions` in `0032`.
+- `correlation_id` and `entity_id` are searched by prefix only (first 8 characters are displayed) and are already served by `audit_log_correlation_idx` and the primary key. No new index.
+- Actor is matched on `user_profiles.display_name` through the join, against a small table. No new index.
+
+Trigram indexes do not serve patterns shorter than three characters. The server action must therefore **reject a search term under three characters** rather than fall back to a sequential scan over a table that is retained permanently and only grows. The rejection is a validation state per `00-steering/error-message-writing-guide.md` — it names the field and the correction needed, preserves the entered value, and does not clear the other filters. It is not an error state and not an empty-results state, both of which would misdescribe what happened.
+
+### K. Offline behavior
+
+This amendment adds no user action, so no new action needs tiering. Audit writes are server- and database-side and occur in the same transaction as the mutation they record; each inherits the Tier classification of the owning command already assigned in `03-offline-mode-and-client-storage` §5.1, and nothing here changes any of those assignments. The Security audit ledger read and its CSV export are **Tier 2, online-only**: they query a server-side table gated on `audit_log.read` and are never cached, queued, or served from the offline store.
+
+### L. Testing contract
+
+Per `00-steering/testing.md`:
+
+- **Unit (Vitest)** — a parity test asserting that the `AUDIT_ACTIONS` TypeScript map and the seeded SQL catalog are identical **in both directions** (no TS entry missing from the seed, no seed row missing from TS), and additionally asserting that **no seeded catalog row carries `unclassified`**, so a hole cannot ship inside the seed itself.
+- **Integration against real Postgres** — four cases: (1) a row inserted with NULL classification is filled from the catalog by `audit_log_classify()`; (2) an action absent from the catalog lands in `unclassified` / `info`; (3) the backfill's row-count assertion aborts the migration on a deliberately induced mismatch; (4) no runtime role gains an UPDATE path to `audit_log` — attempted UPDATE by `authenticated` and by each application role still affects zero rows or is refused, after the migration as before it.
+- **E2E (Playwright)** — the ledger's module filter offers Unclassified and returns the unregistered-action row; a two-character search term shows the validation message and does not run a query.
+- **Manual QA** — not required.
+
+### Amendment sign-off
+
+- Technical Lead: ______________________, 2026-12-11.
+- Product/Operations Lead: ______________________, 2026-12-11.
