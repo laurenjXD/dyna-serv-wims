@@ -16,6 +16,10 @@ const ACTION_CODES: LoopErrorCode[] = [
   "has_child_pallets", "count_required", "position_not_found", "position_inactive", "position_wrong_type",
   "position_occupied", "over_capacity", "missing_not_placeable", "no_pallets", "unplaced_pallets",
   "presence_attestation_required", "idempotency_key_required", "idempotency_key_conflict", "lot_groups_invalid",
+  // receiving-loop.ts:913 — each lot group's stored carton count must equal the
+  // sum of its staged scans. The guard and its copy shipped together; this list
+  // is maintained by hand and was not updated with them.
+  "lot_group_counts_mismatch",
   "expiry_blocks_storage", "expiry_acknowledgement_required", "expiry_policy_unavailable", "expiry_date_required", "expiry_date_invalid", "stale_state",
   "action_failed", "commit_failed",
   // added in the 0081 fix round
