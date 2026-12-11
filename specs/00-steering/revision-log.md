@@ -2,9 +2,13 @@
 
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
-Three drafted specification amendments, submitted together to Lauren (Product
-Owner) and Andj. **All three are unsigned** — every sign-off line is blank and no
-`tasks.md` Status has changed.
+**Approved 2026-12-12.** Three specification amendments, submitted together to
+Lauren (Product Owner) and Andj (Technical Lead) and signed off by both on
+2026-12-12 in their words, "we both approve". Every sign-off line in all three
+documents is now filled. No `tasks.md` Status has changed and **nothing in the
+package is implemented** — approval authorizes implementation and nothing more;
+each amendment's own testing contract, plus `db-migration-verifier` and
+`rbac-rls-reviewer` where named, remain mandatory before any part is complete.
 
 - **`01-core-data-model/design.md`** — write-time `audit_log` classification
   (`audit_module`/`audit_severity` columns, an `audit_action_catalog`, and a
@@ -16,25 +20,40 @@ Owner) and Andj. **All three are unsigned** — every sign-off line is blank and
   (a read capability) currently authorizes writes to system configuration at both
   the application layer and in RLS.
 
-### Four open decisions
+### The four open decisions, as resolved on 2026-12-12
 
-1. **The `system_config` `audit_module` value** (`01`) — endorsed in drafting as
-   the honest home for `general_settings_updated`/`security_policy_updated`, but
-   it changes what the ledger's module filter offers users, so the **Product
-   Owner** confirms it or assigns those two actions elsewhere by explicit decision.
-2. **The `auth_password_changed` severity** (`01`, `info` vs `warning`) and the
-   related finding it exposed — an administrator-initiated credential reset is
-   currently audited as `invite_resent` (see `01` §F.2) — both for the **Product
-   Owner**, with the second requiring a producer fix in `resendInvite`.
-3. **The `branding-assets` bucket's access mode** (`04` §10.5.2) — public read
-   versus private with signed URLs; this would be the project's first public
-   bucket, so the **Product Owner** decides, knowingly, on the precedent as much
-   as on the asset.
-4. **The settings capability key** (`02` §C) — `settings.manage` /
-   `settings.security_manage` split as recommended, versus a single key, versus
-   the `write` verb; the **Product Owner** confirms, with the **Technical Lead**
-   confirming the read-path treatment in `02` §D. `04` §10.5.5 is blocked on this
-   same answer.
+Each was drafted with a recommendation and an alternative; approval confirmed the
+recommendation in every case. Decision 3 was additionally put back to the Product
+Owner on its own, because the draft deliberately declined to choose for them.
+
+1. **The `system_config` `audit_module` value** (`01` §D) — **confirmed as
+   drafted.** `general_settings_updated` and `security_policy_updated` are
+   `system_config`, and the ledger's module filter gains that option.
+2. **The `auth_password_changed` severity** (`01` §F) — **confirmed `info`.** The
+   related finding it exposed was closed before sign-off: `resendInvite` now
+   writes `admin_password_reset_initiated` for a credential reset against a
+   confirmed account (`01` §F.2), so the parity test carries no named exception.
+3. **The `branding-assets` bucket's access mode** (`04` §10.5.2) — **public read,
+   authenticated write**, confirmed knowingly as a precedent and not only as a
+   judgement about this asset. The mitigation is therefore binding, not optional:
+   the rule scoping this bucket to branding alone, and requiring any further
+   public bucket to be decided on its own merits, is recorded in `04` §10.1's
+   bucket table rather than left to the migration to remember.
+4. **The settings capability key** (`02` §C) — **the `settings.manage` /
+   `settings.security_manage` split as recommended**, with `settings.read` for the
+   route guard, and §D's deferral of the `system_settings_select` predicate to its
+   own change confirmed. `04` §10.5.5 takes `settings.manage`, since the logo
+   belongs to the General tab's print template.
+
+### Disposition of the "found, not fixed" items
+
+Decided 2026-12-12 alongside the sign-offs. **The three documentation defects
+below ride along** with the implementation work and are corrected in `01`. **The
+swallowed `.catch(() => {})` does not** — it is held back as its own change,
+because fixing it means deciding whether a failed audit write should fail a
+credential reset the auth provider has already accepted, and that trade is a
+decision about an action's failure behaviour rather than a correction. The
+decision applies to every audit write sharing the pattern, not to one call site.
 
 ### Found, not fixed
 
@@ -67,8 +86,9 @@ package; the Product Owner decides whether they ride along.
 - **`01` §1.2 on hot/cold archiving** — it describes the archive-and-verify job in
   the present tense, although no such job exists anywhere in the codebase.
 
-**Nothing in this package is implemented**, and implementation is blocked on these
-sign-offs.
+**Nothing in this package is implemented.** The sign-offs that were blocking it
+are now recorded, so implementation may begin; until it does, every §5.4 item of
+`settings-page-audit-2026-12-11.md` remains open in the code.
 
 ## `02` amendment drafted: a settings capability; `users.read` must stop authorizing configuration writes (2026-12-12)
 

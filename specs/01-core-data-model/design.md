@@ -946,7 +946,7 @@ Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in 
 
 ## Amendment — write-time `audit_log` classification (2026-12-11)
 
-Status: Drafted, awaiting sign-off. Closes finding **S9** of `00-steering/settings-page-audit-2026-12-11.md` §5.4.
+Status: **Approved 2026-12-12** (both sign-offs recorded below). Closes finding **S9** of `00-steering/settings-page-audit-2026-12-11.md` §5.4. The `system_config` `audit_module` value (§D) and the `auth_password_changed` severity (§F) are confirmed as drafted. Approval authorizes implementation of this amendment; it is not a claim that any migration, test, or verification has run — the §L testing contract and a dedicated `db-migration-verifier` pass remain mandatory before implementation is complete.
 Depends on: this design's §1.2 `audit_log` definition, `00-steering/testing.md`, `00-steering/error-message-writing-guide.md`, `04` §10.4 (cold-tier archive destination, unimplemented).
 Amends: §1.2 `audit_log` (`lib/db/schema/audit.ts`). No other table in this document changes.
 
@@ -1163,5 +1163,5 @@ Per `00-steering/testing.md`:
 
 ### Amendment sign-off
 
-- Technical Lead: ______________________, 2026-12-11.
-- Product/Operations Lead: ______________________, 2026-12-11.
+- [x] Technical Lead: Andj ("we both approve"), 2026-12-12.
+- [x] Product/Operations Lead: Lauren ("we both approve"), 2026-12-12.
