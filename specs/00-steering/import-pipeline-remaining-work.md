@@ -240,12 +240,26 @@ These are not defects — they are gaps in what has been *proven* about the
 - **`07/tasks.md`'s implementation item is deliberately unchecked.** It stays
   unchecked until W1, W2 and W4 are closed and the verification above is done.
   Checking it off is the Product Owner's call, not an implementer's.
-- **`0094_cipl_documents_bucket_spreadsheet_types.sql` is unverified against a
-  real Supabase `storage` schema.** It widens the `cipl-documents` bucket's
-  `allowed_mime_types` so spreadsheet CIPLs can be stored at all (A8a). A plain
-  Postgres harness has no `storage.buckets`, so the project's real-Postgres
-  verification cannot prove the bucket's post-state. Confirm it against the
-  hosted project, or against a Supabase container, before this is relied on.
+- **`0094_cipl_documents_bucket_spreadsheet_types.sql` is verified as SQL, not
+  end to end.** `db-migration-verifier` ran the full 0001–0094 chain on real
+  PostgreSQL 16.14 in the project's hosted-shape harness
+  (`supabase/tests/0087-0093-hosted-shape-apply.sh`, migrations applied as the
+  non-superuser `postgres`): 0094 applies cleanly after 0093, is idempotent
+  across three runs, leaves exactly the six MIME types with `public = false` and
+  `file_size_limit = 10485760`, alters no other bucket row (full before/after
+  snapshot), and leaves `0030`'s two `storage.objects` policies byte-identical.
+  Three things that run **did not** prove, because vanilla Postgres has no
+  `storage` schema and the repo's `supabase/tests/local-stub.sql` stands in for
+  it: that the hosted `postgres` role holds `UPDATE` on `storage.buckets` (in
+  the harness it is a member of the owner role, so the grant question cannot be
+  discriminated — `0030` already `INSERT`s into the same table, which is
+  precedent but not proof); that hosted's extra columns, `updated_at` among
+  them, need anything this `UPDATE` does not set; and, most importantly, **that
+  a spreadsheet CIPL upload now actually stores**. Storage enforces
+  `allowed_mime_types` in the Storage API, not in a database constraint, so 0094
+  changes a row and the end-to-end claim behind A8a still needs one real `.xls`
+  upload against a Supabase project. Do that before relying on the document link
+  or the import audit row for spreadsheet CIPLs.
 - **No sweep job exists for unreferenced bucket objects.** W1 decided they are
   reclaimable (objects live under `cipl/{wrr_id}/`), but nothing sweeps them yet.
   Note the caveat the RBAC review raised: because `0030`'s INSERT policy is
