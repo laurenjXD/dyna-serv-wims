@@ -300,8 +300,7 @@
  * roles here so every office page has the same visual scale. */
 main[data-surface="office"] h1,
 main[data-surface="party"] h1 {
-  font-family:
-    "Etna Sans Serif", "DM Sans", "Avenir Next", sans-serif !important;
+  font-family: var(--font-heading) !important;
   font-size: 24px !important;
   line-height: 32px !important;
   font-weight: 700 !important;
@@ -310,8 +309,7 @@ main[data-surface="party"] h1 {
 
 main[data-surface="office"] h2,
 main[data-surface="party"] h2 {
-  font-family:
-    "Etna Sans Serif", "DM Sans", "Avenir Next", sans-serif !important;
+  font-family: var(--font-heading) !important;
   font-size: 24px !important;
   line-height: 32px !important;
   font-weight: 700 !important;
@@ -319,8 +317,7 @@ main[data-surface="party"] h2 {
 
 main[data-surface="office"] h3,
 main[data-surface="party"] h3 {
-  font-family:
-    "Etna Sans Serif", "DM Sans", "Avenir Next", sans-serif !important;
+  font-family: var(--font-heading) !important;
   font-size: 20px !important;
   line-height: 28px !important;
   font-weight: 700 !important;
@@ -556,16 +553,28 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
  */
 @layer components {
   /* Shared typography guardrail: labels and body UI must not fall back to
-   * legacy monospace styling. Codes and IDs continue to opt into font-mono. */
-  [data-surface="office"] :is(.font-body, .font-label):not(.font-mono),
-  [data-surface="party"] :is(.font-body, .font-label):not(.font-mono) {
-    font-family: "Glacial Indifference", Inter, "Helvetica Neue", Arial, sans-serif !important;
+   * legacy monospace styling. Codes and IDs continue to opt into font-mono.
+   *
+   * These rules carry `!important`, so they beat the `--font-*` theme tokens
+   * on the element. They must therefore name the tokens rather than spell a
+   * stack out, or they silently become the real font of the app. Body and
+   * label are kept as separate rules even though both tokens are Inter today,
+   * so that changing one token cannot quietly repoint the other role. */
+  [data-surface="office"] .font-body:not(.font-mono),
+  [data-surface="party"] .font-body:not(.font-mono) {
+    font-family: var(--font-body) !important;
+    letter-spacing: normal !important;
+  }
+
+  [data-surface="office"] .font-label:not(.font-mono),
+  [data-surface="party"] .font-label:not(.font-mono) {
+    font-family: var(--font-label) !important;
     letter-spacing: normal !important;
   }
 
   [data-surface="office"] :is(h1, h2, h3, h4, h5, h6),
   [data-surface="party"] :is(h1, h2, h3, h4, h5, h6) {
-    font-family: "Etna Sans Serif", "DM Sans", "Avenir Next", Arial, sans-serif !important;
+    font-family: var(--font-heading) !important;
   }
 
   /* Every authenticated route is wrapped by PageRoot. Keep page-level
@@ -744,7 +753,7 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
     content: attr(data-mobile-label);
     min-width: 0;
     color: #64748b;
-    font-family: var(--font-glacial, sans-serif);
+    font-family: var(--font-label);
     font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.25rem;
