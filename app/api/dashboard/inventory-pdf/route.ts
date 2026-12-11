@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { PDFDocument, StandardFonts, rgb, type PDFImage, type PDFPage, type PDFFont } from "pdf-lib";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -8,6 +6,7 @@ import { getDashboardKpis, getDashboardMasterInventory } from "@/lib/db/queries/
 import { db } from "@/lib/db/client";
 import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME, PDF_TYPE_SCALE } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
+import { loadDocumentLogo } from "@/lib/documents/logo-image";
 
 const { width: PAGE_WIDTH, height: PAGE_HEIGHT } = PDF_PAGE.landscape;
 const { margin: MARGIN, ink: INK, muted: MUTED, grid: GRID, headerFill: HEADER_FILL, accentNavy: ACCENT_NAVY } = PDF_THEME;
@@ -98,11 +97,15 @@ export async function GET() {
 
   let logoImage: PDFImage | undefined;
   try {
-    const logoPath = template.logoUrl?.startsWith("/") ? template.logoUrl.slice(1) : "logo-hd.png";
-    const logoPng = await readFile(path.join(process.cwd(), "public", logoPath));
-    logoImage = await pdf.embedPng(logoPng);
+    // Resolves an uploaded data-URL logo as well as a public/ path. The old
+    // inline resolution only handled paths, so every uploaded logo silently
+    // fell back to logo-hd.png — see lib/documents/logo-image.ts.
+    const logo = await loadDocumentLogo(template.logoUrl);
+    if (logo) {
+      logoImage = logo.format === "png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);
+    }
   } catch {
-    // Fallback if logo not found
+    // Keep generating the report without a masthead rather than failing it.
   }
 
   const nowStr = new Date().toLocaleString("en-US", {

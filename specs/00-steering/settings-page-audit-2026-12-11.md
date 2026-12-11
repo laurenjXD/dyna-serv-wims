@@ -225,7 +225,7 @@ sign-off that no agent can give. Both amendments are drafted, with blank sign-of
 |---|---|
 | Audit module/severity classification (S9) | **Blocked on sign-off.** `01/design.md` gains a dated amendment: `audit_module` / `audit_severity` enum columns, an `audit_action_catalog` seeded with all 21 producer actions, and a `BEFORE INSERT` trigger. The trigger is not belt-and-braces — 9 of the 21 producers are SQL functions in `0071`/`0076`/`0086` that no TypeScript helper can reach. No migration written. |
 | Server-side audit filtering | **Blocked behind S9.** The classification columns and their `(module, created_at DESC)` / `(severity, created_at DESC)` indexes are what make server-side filtering cheap, so this cannot sensibly precede them. The amendment also specifies GIN trigram indexes on `action` and `entity_type` for free-text search, and a three-character minimum search term so the ledger cannot fall back to a sequential scan over a permanently-retained table. |
-| Logo in Supabase Storage | **Blocked on two named decisions.** `04/design.md` §10.1's bucket plan is a closed four-bucket table, so the new `branding-assets` bucket is an amendment (new §10.5), not a settings change. Two items in it are explicitly unresolved: the bucket's public-vs-private access mode, and which capability gates the write. Only `lib/user-settings/logo.ts` — the pure backward-compatibility classifier that keeps existing data-URL logos rendering — is implemented; it is required by either access mode and is wired to no consumer yet. |
+| Logo in Supabase Storage | **Blocked on two named decisions.** `04/design.md` §10.1's bucket plan is a closed four-bucket table, so the new `branding-assets` bucket is an amendment (new §10.5), not a settings change. Two items in it are explicitly unresolved: the bucket's public-vs-private access mode, and which capability gates the write. The bucket, the upload action and the RLS policy all wait on those. What **is** done is the live defect the investigation uncovered: `lib/user-settings/logo.ts` plus `lib/documents/logo-image.ts` now make the two PDF routes honour an uploaded data-URL logo instead of silently substituting `logo-hd.png` — see the first finding below. That fix needs neither decision. |
 
 Of the severity questions raised in drafting, two were settled by applying the amendment's own rule
 rather than by preference — `dynamic_role_saved` is `critical` (editing a role's permission set
@@ -254,8 +254,17 @@ Four findings surfaced while drafting that are worth recording on their own:
   falling back to `logo-hd.png` on any failure. A `data:` URL — which is what the upload control
   has always produced — cannot resolve to a file under `public/`, so **every uploaded logo has been
   dropped from those two documents**, with the fallback hiding it. This predates the audit and was
-  not caught by it. `lib/user-settings/logo.ts` is the fix, and it is the reason that module is
-  worth having even though the bucket decision is unresolved.
+  not caught by it. **Fixed on 2026-12-12**, ahead of the package sign-offs, as a defect in
+  already-approved behaviour rather than new work: `lib/documents/logo-image.ts` resolves the
+  stored value through `lib/user-settings/logo.ts` and both routes embed what it returns, choosing
+  `embedPng` or `embedJpg` by the decoded media type. The `logo-hd.png` fallback is kept for when
+  there genuinely is no logo. Two things are deliberately *not* resolved: `branding-assets` storage
+  objects, which depend on the unresolved bucket decision, and absolute `http(s)` URLs, because
+  fetching one would let a settings value drive outbound requests from the server during document
+  generation — a new capability and a request-forgery surface, not a bug fix. A traversal check was
+  added in passing: the previous code passed the stored value into `path.join` after stripping one
+  leading slash, with no containment check on `public/`. Nine tests pin the behaviour, including
+  that an uploaded data URL produces bytes that are **not** the bundled default.
 
 - **An administrator-initiated credential reset is audited as `invite_resent`.** `resendInvite`
   (`team/actions.ts:682`) calls `resetPasswordForEmail` for an already-confirmed account — a real
