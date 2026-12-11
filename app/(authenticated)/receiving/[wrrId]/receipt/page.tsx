@@ -11,6 +11,8 @@ import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
 import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
 import { boxesToPieces } from "@/lib/inventory/quantities";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateMedium } from "@/lib/user-settings/format";
 
 interface PageProps {
   params: Promise<{ wrrId: string }>;
@@ -38,6 +40,7 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
     return sum + (Number(item.scannedQty) > 0 ? boxesToPieces(Number(item.scannedQty), item.spq) : Number(item.expectedQty) || 0);
   }, 0);
   const template = await getDocumentTemplate(db);
+  const formatPreferences = await getFormatPreferences();
 
   return (
     <main data-document-root className="mx-auto max-w-4xl bg-surface-white pb-12 print:max-w-none print:p-0">
@@ -128,9 +131,7 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
           <div>
             <p className="text-[9px] uppercase font-bold text-slate-500">Dock Receipt Date</p>
             <p className="mt-0.5 font-bold text-slate-900">
-              {wrr.confirmedAt
-                ? new Date(wrr.confirmedAt).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })
-                : new Date(wrr.createdAt).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}
+              {formatDateMedium(wrr.confirmedAt ?? wrr.createdAt, formatPreferences)}
             </p>
             <p className="text-[10px] text-slate-500">STATUS: {wrr.status.toUpperCase()}</p>
           </div>

@@ -56,6 +56,8 @@ import {
 } from "@/lib/db/queries/dashboard";
 import { getDashboardConfigurationForSession } from "@/lib/dashboard/queries";
 import { DEFAULT_DASHBOARD_CONFIGURATION } from "@/lib/dashboard/config";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateLong, toIanaTimeZone, type FormatPreferences } from "@/lib/user-settings/format";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -65,13 +67,8 @@ function getGreetingPeriod(hour: number): string {
   return "evening";
 }
 
-function getTodayString(): string {
-  return new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+function getTodayString(preferences: FormatPreferences): string {
+  return formatDateLong(new Date(), preferences, { weekday: true });
 }
 
 const DASHBOARD_DATA_TIMEOUT_MS = 8000;
@@ -250,9 +247,10 @@ export default async function Home() {
   const displayName = profileRows[0]?.displayName ?? "";
   const firstName = displayName.split(" ")[0] || "there";
 
+  const formatPreferences = await getFormatPreferences();
   const now = new Date();
   const greeting = getGreetingPeriod(now.getHours());
-  const dateString = getTodayString();
+  const dateString = getTodayString(formatPreferences);
 
   // ─── Capability-gated count aggregates (all tiers) ───────────────────
   const [openWrrResult, openPickListResult, pendingTransferResult, openInspectionResult, pendingApprovalResult] = await Promise.all([
@@ -435,11 +433,20 @@ export default async function Home() {
   // Build top-5 inventory preview from stock rows.
   const inventoryPreview = buildInventoryPreview(stockRows, 5);
 
+  // Chart axis ticks: the two call sites below ask for partial labels ("Mar 9",
+  // "9") that none of lib/user-settings/format.ts's whole-date formatters
+  // produce, so this keeps `Intl` and the caller-supplied options and fixes the
+  // part that was actually wrong — the zone. `period` comes out of
+  // `date_trunc(..., created_at)`, a timestamptz instant, so it must resolve
+  // into the facility zone rather than the server's.
   function safeDateLabel(val: string | Date | null | undefined, options?: Intl.DateTimeFormatOptions): string {
     if (!val) return "";
     const d = val instanceof Date ? val : new Date(val);
     if (Number.isNaN(d.valueOf())) return String(val);
-    return d.toLocaleDateString("en-US", options);
+    return new Intl.DateTimeFormat("en-US", {
+      ...options,
+      timeZone: toIanaTimeZone(formatPreferences.timezone),
+    }).format(d);
   }
 
   function safeIsoString(val: Date | string | null | undefined): string {

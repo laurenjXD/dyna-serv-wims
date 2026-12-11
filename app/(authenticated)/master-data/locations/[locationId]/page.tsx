@@ -14,6 +14,8 @@ import { DeactivateLocationSection } from "../_components/location-deactivate";
 import { UrlTablePagination } from "@/components/ui/UrlTablePagination";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDate, formatDateTime } from "@/lib/user-settings/format";
 
 const LEDGER_PAGE_SIZE = 20;
 
@@ -52,6 +54,7 @@ export default async function LocationDetailPage({
       ? getLocationInventory(db, locationId)
       : Promise.resolve({ rows: [], itemCount: 0, totalUnits: 0, totalBoxes: 0, occupiedCbm: 0 }),
   ]);
+  const formatPreferences = await getFormatPreferences();
 
   if (!location) notFound();
 
@@ -187,7 +190,7 @@ export default async function LocationDetailPage({
           <div>
             <dt className="font-label text-label text-text-grey">Enrolled</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {location.createdAt.toLocaleDateString()}
+              {formatDate(location.createdAt, formatPreferences)}
             </dd>
           </div>
         </dl>
@@ -351,7 +354,7 @@ export default async function LocationDetailPage({
                       {row.quantity}
                     </td>
                     <td className="px-4 py-3 font-body text-body-md text-text-grey">
-                      {row.createdAt.toLocaleString()}
+                      {formatDateTime(row.createdAt, formatPreferences)}
                     </td>
                   </tr>
                 ))}

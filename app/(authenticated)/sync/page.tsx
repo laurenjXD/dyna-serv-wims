@@ -2,9 +2,11 @@
 
 import { AlertTriangle, CheckCircle2, RefreshCw, Wifi, WifiOff } from "@/components/ui/icons";
 import { useOfflineStatus } from "@/lib/offline/provider";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export default function SyncPage() {
   const { connectivity, sync, pendingCount, attentionCount, lastSyncedAt, retrySync } = useOfflineStatus();
+  const { formatDateTime } = useFormatSettings();
   const online = connectivity === "online";
   return (
     <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6">
@@ -32,7 +34,7 @@ export default function SyncPage() {
       </section>
       <section className="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
         <p className="font-body text-body-md text-text-grey">
-          {sync === "syncing" ? "Synchronizing queued observations…" : attentionCount ? "Some observations need supervisor attention. They were preserved and were not merged automatically." : lastSyncedAt ? `Last replay attempt: ${new Date(lastSyncedAt).toLocaleString()}` : "No replay has completed in this browser session."}
+          {sync === "syncing" ? "Synchronizing queued observations…" : attentionCount ? "Some observations need supervisor attention. They were preserved and were not merged automatically." : lastSyncedAt ? `Last replay attempt: ${formatDateTime(lastSyncedAt)}` : "No replay has completed in this browser session."}
         </p>
         <button type="button" onClick={() => void retrySync()} className="mt-4 inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-5 font-label text-body-md font-bold text-surface-white disabled:opacity-50" disabled={sync === "syncing"}>
           <RefreshCw size={18} className={sync === "syncing" ? "animate-spin" : ""} aria-hidden="true" />

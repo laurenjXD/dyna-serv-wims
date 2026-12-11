@@ -18,6 +18,8 @@ import {
 import { UrlTablePagination } from "@/components/ui/UrlTablePagination";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDate, formatDateTime } from "@/lib/user-settings/format";
 
 const LEDGER_PAGE_SIZE = 20;
 
@@ -55,6 +57,7 @@ export default async function PartyDetailPage({
   ]);
 
   const canViewFinancials = financialPerm.kind === "authorized";
+  const formatPreferences = await getFormatPreferences();
 
   if (!party) notFound();
 
@@ -169,7 +172,7 @@ export default async function PartyDetailPage({
           <div>
             <dt className="font-label text-label text-text-grey">Created</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {party.createdAt.toLocaleDateString()}
+              {formatDate(party.createdAt, formatPreferences)}
             </dd>
           </div>
           <div>
@@ -177,7 +180,7 @@ export default async function PartyDetailPage({
               Last Updated
             </dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {party.updatedAt.toLocaleDateString()}
+              {formatDate(party.updatedAt, formatPreferences)}
             </dd>
           </div>
         </dl>
@@ -305,7 +308,7 @@ export default async function PartyDetailPage({
                       {row.quantity}
                     </td>
                     <td className="px-4 py-3 font-body text-body-md text-text-grey">
-                      {row.createdAt.toLocaleString()}
+                      {formatDateTime(row.createdAt, formatPreferences)}
                     </td>
                   </tr>
                 ))}

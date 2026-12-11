@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useTransition } from "react";
 import Link from "next/link";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import {
   ArrowUpDown,
   ArrowUp,
@@ -156,6 +157,7 @@ export function ApprovalsFilterableTable({
   rejectAction,
   createOverrideAction,
 }: ApprovalsFilterableTableProps) {
+  const { formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedReason, setSelectedReason] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "expired" | "self">("all");
@@ -815,7 +817,7 @@ export function ApprovalsFilterableTable({
                     {reviewModalRequest.requesterDisplayName ?? reviewModalRequest.requesterUserId}
                   </span>
                   <span className="text-text-grey block text-[11px]">
-                    {reviewModalRequest.createdAt.toLocaleString()} ({relativeTime(reviewModalRequest.createdAt, now)})
+                    {formatDateTime(reviewModalRequest.createdAt)} ({relativeTime(reviewModalRequest.createdAt, now)})
                   </span>
                 </div>
                 <div>
@@ -823,7 +825,7 @@ export function ApprovalsFilterableTable({
                     Expiry Window:
                   </span>
                   <span className="font-medium text-on-surface font-heading">
-                    {reviewModalRequest.expiryAt.toLocaleString()}
+                    {formatDateTime(reviewModalRequest.expiryAt)}
                   </span>
                   <span
                     className={`block text-[11px] font-bold ${

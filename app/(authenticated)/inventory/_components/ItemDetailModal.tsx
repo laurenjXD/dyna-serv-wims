@@ -35,6 +35,7 @@ import type { ItemDetail } from "@/lib/db/queries/items";
 import type { ItemMovementRow } from "@/lib/db/queries/inventory";
 import { LotQrViewer } from "./LotQrViewer";
 import { piecesToBoxes } from "@/lib/inventory/quantities";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 interface ItemDetailModalProps {
   isOpen: boolean;
@@ -43,6 +44,14 @@ interface ItemDetailModalProps {
 }
 
 export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModalProps) {
+  const {
+    formatDate,
+    formatCalendarDate,
+    formatDateKey,
+    formatDateLong,
+    formatTime,
+    formatDateTime,
+  } = useFormatSettings();
   const [activeTab, setActiveTab] = useState<"specs" | "stock" | "movements">("specs");
   const [loading, setLoading] = useState(false);
   const [itemDetail, setItemDetail] = useState<ItemDetail | null>(null);
@@ -106,9 +115,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
   // Filtered movements logic
   const filteredMovements = movements.filter((txn) => {
-    // 1. Date filter (format: YYYY-MM-DD)
+    // 1. Date filter (format: YYYY-MM-DD, resolved in the facility zone so it
+    //    agrees with the daily grouping key and the "Today" preset below).
     if (movementDateFilter) {
-      const txnDateStr = new Date(txn.createdAt).toISOString().slice(0, 10);
+      const txnDateStr = formatDateKey(txn.createdAt);
       if (txnDateStr !== movementDateFilter) return false;
     }
     // 2. Type filter
@@ -174,7 +184,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
       }
     >();
     for (const txn of filteredMovements) {
-      const dateKey = new Date(txn.createdAt).toLocaleDateString("en-CA"); // YYYY-MM-DD
+      const dateKey = formatDateKey(txn.createdAt); // YYYY-MM-DD, facility zone
       let group = map.get(dateKey);
       if (!group) {
         group = {
@@ -197,6 +207,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
       (a, b) => b.dateObj.getTime() - a.dateObj.getTime(),
     );
   })();
+
+  // "Today" in the facility zone — must be produced by the same formatter as the
+  // movement grouping key and the date filter, or the preset matches nothing.
+  const todayKey = formatDateKey(new Date());
 
   return (
     <div
@@ -518,13 +532,13 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       <div>
                         <span className="text-text-grey font-medium">Enrolled Since</span>
                         <p className="font-mono text-slate-700 mt-0.5">
-                          {itemDetail?.createdAt ? new Date(itemDetail.createdAt).toLocaleDateString() : "—"}
+                          {itemDetail?.createdAt ? formatDate(itemDetail.createdAt) : "—"}
                         </p>
                       </div>
                       <div>
                         <span className="text-text-grey font-medium">Last Modified</span>
                         <p className="font-mono text-slate-700 mt-0.5">
-                          {itemDetail?.updatedAt ? new Date(itemDetail.updatedAt).toLocaleDateString() : "—"}
+                          {itemDetail?.updatedAt ? formatDate(itemDetail.updatedAt) : "—"}
                         </p>
                       </div>
                       <div>
@@ -641,10 +655,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                                     {lotUnits.toLocaleString()} {uom}
                                   </td>
                                   <td className="py-3 px-3 font-mono text-slate-700">
-                                    {lot.manufactureDate ? new Date(lot.manufactureDate).toLocaleDateString() : "—"}
+                                    {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "—"}
                                   </td>
                                   <td className="py-3 px-3 font-mono text-slate-700">
-                                    {lot.expiryDate ? new Date(lot.expiryDate).toLocaleDateString() : "—"}
+                                    {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "—"}
                                   </td>
                                   <td className="py-3 px-3 text-right">
                                     <LotQrViewer
@@ -709,11 +723,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                           <button
                             type="button"
                             onClick={() => {
-                              const todayStr = new Date().toLocaleDateString("en-CA");
-                              setMovementDateFilter(todayStr);
+                              setMovementDateFilter(todayKey);
                             }}
                             className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                              movementDateFilter === new Date().toLocaleDateString("en-CA")
+                              movementDateFilter === todayKey
                                 ? "bg-brand-navy text-surface-white shadow-xs"
                                 : "bg-surface-white text-slate-600 border border-slate-200 hover:bg-slate-100"
                             }`}
@@ -871,12 +884,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                                 </span>
                                 <div>
                                   <span className="font-heading text-xs font-bold text-brand-navy">
-                                    {group.dateObj.toLocaleDateString(undefined, {
-                                      weekday: "long",
-                                      year: "numeric",
-                                      month: "short",
-                                      day: "numeric",
-                                    })}
+                                    {formatDateLong(group.dateObj, { weekday: true })}
                                   </span>
                                   <span className="text-[11px] font-mono text-text-grey ml-2">
                                     ({group.txns.length} transactions)
@@ -929,10 +937,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                                       <tr key={txn.id} className="hover:bg-slate-50/70 transition-colors">
                                         {/* Time */}
                                         <td className="py-2.5 px-3 font-mono text-slate-700 whitespace-nowrap">
-                                          {new Date(txn.createdAt).toLocaleTimeString(undefined, {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                          })}
+                                          {formatTime(txn.createdAt)}
                                         </td>
 
                                         {/* Txn Number & Lot */}
@@ -1086,12 +1091,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                               return (
                                 <tr key={txn.id} className="hover:bg-slate-50/80 transition-colors">
                                   <td className="py-3 px-3 font-mono text-slate-700 whitespace-nowrap">
-                                    {new Date(txn.createdAt).toLocaleString(undefined, {
-                                      month: "short",
-                                      day: "2-digit",
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })}
+                                    {formatDateTime(txn.createdAt)}
                                   </td>
                                   <td className="py-3 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
                                     <div>{txn.transactionNumber}</div>

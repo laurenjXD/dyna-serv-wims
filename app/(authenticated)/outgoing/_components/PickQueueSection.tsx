@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, PackageCheck } from "@/components/ui/icons";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type QueueMode = "pick" | "dispatch";
 
@@ -19,6 +22,7 @@ export function PickQueueSection({
   rows: PickListRow[];
   canExecute: boolean;
 }) {
+  const { formatDateTime } = useFormatSettings();
   const isDispatch = mode === "dispatch";
   const title = isDispatch ? "To Dispatch" : "To Pick";
   const description = isDispatch
@@ -103,7 +107,7 @@ export function PickQueueSection({
                     {row.endCustomerPartyName ?? row.endCustomerPartyId}
                   </p>
                   <p className="mt-0.5 font-body text-xs text-text-grey">
-                    <span className="font-mono">{FLOW_LABELS[row.flowType] ?? row.flowType}</span> · Created {row.createdAt.toLocaleString()}
+                    <span className="font-mono">{FLOW_LABELS[row.flowType] ?? row.flowType}</span> · Created {formatDateTime(row.createdAt)}
                   </p>
                 </div>
 

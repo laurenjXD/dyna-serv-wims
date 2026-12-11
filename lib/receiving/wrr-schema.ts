@@ -16,6 +16,13 @@
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// `cipl/{wrr_id}/{upload_uuid}/{sanitized-filename}` — specs/04 §10.2.
+// The filename component is already sanitized by lib/receiving/cipl-upload.ts
+// (no path separators survive it), so a single trailing segment is all this
+// has to admit.
+const CIPL_OBJECT_PATH_PATTERN =
+  /^cipl\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[^/]{1,120}$/i;
+
 export type CreateWrrLine = {
   lotNumber: string;
   expectedQty: number;
@@ -93,6 +100,23 @@ export function validateCreateWrr(input: unknown): CreateWrrResult {
     }
   }
 
+  // Validate ciplFileUrl. It is a client-supplied Storage object path that the
+  // WRR detail page later signs for download, so it is confined to this WRR's
+  // own prefix — otherwise a caller could point a WRR it owns at any object in
+  // the private `cipl-documents` bucket and read another organization's
+  // document through the signed-URL route.
+  const ciplFileUrl = raw["ciplFileUrl"];
+  if (ciplFileUrl !== undefined && ciplFileUrl !== null && ciplFileUrl !== "") {
+    if (
+      typeof ciplFileUrl !== "string" ||
+      !CIPL_OBJECT_PATH_PATTERN.test(ciplFileUrl) ||
+      typeof rawId !== "string" ||
+      !ciplFileUrl.toLowerCase().startsWith(`cipl/${rawId.toLowerCase()}/`)
+    ) {
+      errors.push("The imported CIPL file reference is invalid. Re-import the document and create the WRR again.");
+    }
+  }
+
   // Validate lines
   const rawLines = raw["lines"];
   const validatedLines: CreateWrrLine[] = [];
@@ -126,8 +150,8 @@ export function validateCreateWrr(input: unknown): CreateWrrResult {
   if (commercialInvoiceNo !== undefined) {
     data.commercialInvoiceNo = commercialInvoiceNo as string | null;
   }
-  if (raw["ciplFileUrl"] !== undefined) {
-    data.ciplFileUrl = raw["ciplFileUrl"] as string | null;
+  if (ciplFileUrl !== undefined) {
+    data.ciplFileUrl = (ciplFileUrl as string | null) || null;
   }
   if (raw["pezaNumber"] !== undefined) {
     data.pezaNumber = raw["pezaNumber"] as string | null;

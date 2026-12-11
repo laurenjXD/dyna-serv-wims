@@ -15,6 +15,8 @@ import { parseUserAgentDevice } from "@/lib/user-settings/device-parser";
 import { withSettingsTimeout } from "@/lib/user-settings/with-timeout";
 import { securitySettingsSchema } from "@/lib/user-settings/settings-schemas";
 import { DEFAULT_SECURITY_SETTINGS, type SecuritySettingsData } from "@/lib/user-settings/defaults";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatTime } from "@/lib/user-settings/format";
 
 export interface ActiveSessionItem {
   id: string;
@@ -243,6 +245,9 @@ export async function listActiveSessions(): Promise<{ ok: true; data: ActiveSess
     }>>, []);
 
     const now = Date.now();
+    // `created_at` / `updated_at` are timestamptz instants: the clock time shown
+    // must be the facility's, not the server's.
+    const formatPreferences = await getFormatPreferences();
     const sessions: ActiveSessionItem[] = rawSessions.map((s) => {
       const shortId = (s.user_id || "").replace(/-/g, "").substring(0, 4).toUpperCase();
       const parsed = parseUserAgentDevice(s.user_agent);
@@ -264,8 +269,8 @@ export async function listActiveSessions(): Promise<{ ok: true; data: ActiveSess
         ipAddress: rawIp,
         connectedZone: isAllowed ? "Authorized Warehouse Wi-Fi" : "External / Remote Network",
         sessionUuid: `SESS-${s.session_id.substring(0, 8).toUpperCase()}`,
-        loginTime: new Date(s.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        lastActiveTime: new Date(s.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        loginTime: formatTime(s.created_at, formatPreferences),
+        lastActiveTime: formatTime(s.updated_at, formatPreferences),
         status: isSessionActive ? "active" : "idle",
       };
     });

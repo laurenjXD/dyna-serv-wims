@@ -16,6 +16,8 @@ import { createClient } from "@/lib/supabase/server";
 import { displayNameSchema, changePasswordSchema } from "@/lib/user-settings/schemas";
 import { getEffectiveSecuritySettings } from "@/app/(authenticated)/settings/security/actions";
 import { createPageResolver } from "@/lib/auth/page-resolver";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatTime } from "@/lib/user-settings/format";
 
 export interface PermissionCapability {
   module: string;
@@ -245,6 +247,7 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
   }
 
   const isInternalIp = clientIp === "127.0.0.1" || clientIp === "::1" || clientIp.startsWith("192.168.") || clientIp.startsWith("10.");
+  const formatPreferences = await getFormatPreferences();
 
   return {
     id: data.user.id,
@@ -265,7 +268,9 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
       shiftBinding: isMobile ? "Floor Handheld Scanner Mode" : "Desktop Workstation Mode",
       connectedZone: isInternalIp ? "Internal Warehouse Wi-Fi (Authorized)" : "External / Remote Network",
       ipAddress: clientIp,
-      loginTime: data.user.last_sign_in_at ? new Date(data.user.last_sign_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "Active Now",
+      // `last_sign_in_at` is a timestamptz instant — resolve it into the
+      // facility zone and honour the 12h/24h clock setting.
+      loginTime: data.user.last_sign_in_at ? formatTime(data.user.last_sign_in_at, formatPreferences) : "Active Now",
     },
     recentActivity,
   };
