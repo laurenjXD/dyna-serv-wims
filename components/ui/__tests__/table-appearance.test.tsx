@@ -38,51 +38,53 @@ const tokenValue = (name: string): string | undefined =>
 
 describe("bui-table — the shared table appearance", () => {
   // data-table-design-proposal-2026-12-03.md §3's office model, to the pixel:
-  // 48px rows, 44px header, 14px text. This is the default density.
-  it("defaults to the proposal's office density — 48px rows, 44px header", () => {
-    expect(tokenValue("--spacing-table-row-sm")).toBe("48px");
-    expect(tokenValue("--spacing-table-head-sm")).toBe("44px");
-    expect(tableCss).toMatch(/\.bui-table td,\s*\n\.bui-table tbody th \{[^}]*--spacing-table-row-sm/s);
-    expect(tableCss).toMatch(/\.bui-table thead th \{[^}]*--spacing-table-head-sm/s);
+  // 48px rows, 44px header, 14px text. This is the only density.
+  it("matches the proposal's office density — 48px rows, 44px header", () => {
+    expect(tokenValue("--spacing-table-row")).toBe("48px");
+    expect(tokenValue("--spacing-table-head")).toBe("44px");
+    expect(tableCss).toMatch(/\.bui-table td,\s*\n\.bui-table tbody th \{[^}]*--spacing-table-row\b/s);
+    expect(tableCss).toMatch(/\.bui-table thead th \{[^}]*--spacing-table-head\b/s);
   });
 
-  it("default cell and header text is 14px, the proposal's office size", () => {
+  it("cell and header text is 14px, the proposal's office size", () => {
     expect(tokenValue("--text-body-sm")).toBe("14px");
     expect(tableCss).toMatch(/\.bui-table td,\s*\n\.bui-table tbody th \{[^}]*--text-body-sm/s);
     expect(tableCss).toMatch(/\.bui-table thead th \{[^}]*--text-body-sm/s);
   });
 
   it("the header clears the 44px office minimum", () => {
-    expect(parseInt(tokenValue("--spacing-table-head-sm")!, 10)).toBeGreaterThanOrEqual(44);
+    expect(parseInt(tokenValue("--spacing-table-head")!, 10)).toBeGreaterThanOrEqual(44);
   });
 
-  // The 64px tier neither governing document asks for. Keeping it off the
-  // default is the point of this test: §3's tallest row is 56px, and
-  // ui-ux-design-plan.md §11 wants stacked cards on the floor, not a taller
-  // table. If someone makes it the default, this fails and asks them why.
-  it("keeps the 64px md tier available but NOT the default", () => {
-    expect(tokenValue("--spacing-table-row-md")).toBe("64px");
-    expect(tableCss).toMatch(/\.bui-table\.bui-table-md thead th \{/);
-    expect(tableCss).toMatch(/\.bui-table\.bui-table-md td,/);
-    // The bare `.bui-table td` rule must not reach for the md tokens.
-    const defaultCell = /\.bui-table td,\s*\n\.bui-table tbody th \{(.*?)\n\}/s.exec(tableCss)![1];
-    expect(defaultCell).not.toMatch(/--spacing-table-row-md|--text-body-md/);
-  });
-
-  it("is not used anywhere in the app yet", () => {
+  // Product Owner decision, 2026-12-12: the floor gets stacked cards, not a
+  // dense table, so there is no taller tier to select. §3's tallest row is
+  // 56px "comfortable" and ui-ux-design-plan.md §11 wants stacked cards on
+  // the floor. A 64px row was drafted and removed. This test is the guard
+  // against it coming back as "just one more variant" — if a floor density
+  // is ever wanted again, that is a design decision to record first, not a
+  // token to add.
+  it("has exactly one density — no taller floor tier anywhere", () => {
+    // Comments stripped: the block explains *why* the tier is gone by name.
+    expect(tableCss.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(
+      /bui-table-md|bui-table-lg|bui-table-floor/,
+    );
     const hits: string[] = [];
     const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         if (["node_modules", ".next", ".git", ".claude"].includes(entry.name)) continue;
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
+        // Test files excluded: this file names the tier to assert its absence.
         else if (/\.tsx?$/.test(entry.name) && !entry.name.includes(".test.")) {
-          if (fs.readFileSync(full, "utf8").includes("bui-table-md")) hits.push(full);
+          if (/bui-table-(md|lg|floor)|--spacing-table-(row|head)-md/.test(fs.readFileSync(full, "utf8")))
+            hits.push(full);
         }
       }
     };
     for (const dir of ["app", "components"]) walk(path.join(repoRoot, dir));
-    expect(hits, "bui-table-md awaits a Product Owner decision").toEqual([]);
+    expect(hits, "the floor reads a list as stacked cards, not as a taller row").toEqual([]);
+    expect(globalsCss).not.toContain("--spacing-table-row-md");
+    expect(globalsCss).not.toContain("--spacing-table-head-md");
   });
 
   it("headers are bold uppercase in the primary ink, per ui-ux-design-plan §11 and §13", () => {
@@ -109,12 +111,7 @@ describe("bui-table — the shared table appearance", () => {
   });
 
   it("declares the slice-4 density tokens inside the @theme block", () => {
-    for (const token of [
-      "--spacing-table-row-sm",
-      "--spacing-table-head-sm",
-      "--spacing-table-row-md",
-      "--spacing-table-head-md",
-    ]) {
+    for (const token of ["--spacing-table-row", "--spacing-table-head"]) {
       expect(themeBlock, `${token} is declared in @theme`).toContain(token);
     }
   });
@@ -126,6 +123,20 @@ describe("bui-table — the shared table appearance", () => {
     expect(tokenValue("--spacing-floor-control")).toBe("56px");
     expect(themeBlock).not.toContain("--spacing-control-office");
     expect(themeBlock).not.toContain("--spacing-control-floor");
+  });
+
+  // §3's narrow-screen answer, and where the floor reads a list at all.
+  it("declares the 72px stacked row, and DataTable's stacked card honours it", () => {
+    expect(tokenValue("--spacing-stacked-row")).toBe("72px");
+    const dataTable = fs.readFileSync(
+      path.join(repoRoot, "components/tables/DataTable.tsx"),
+      "utf8",
+    );
+    expect(dataTable).toMatch(/min-h-stacked-row/);
+    // The stacked presentation must stay reachable: it is what replaces the
+    // table under lg, so a table that only ever renders rows would strand
+    // every narrow screen in horizontal scroll.
+    expect(dataTable).toMatch(/lg:hidden/);
   });
 
   it("gives a row header the body treatment, not the column-header fill", () => {
@@ -149,14 +160,10 @@ describe("TableSkeleton — loading is a skeleton, never a spinner", () => {
     expect(container.innerHTML).not.toMatch(/animate-spin/);
   });
 
-  it("skeleton rows match the table's default row height, so nothing jumps on load", () => {
+  it("skeleton rows match the table's row height, so nothing jumps on load", () => {
     const { container } = render(<TableSkeleton columns={2} rows={1} />);
-    expect(container.querySelector("[data-skeleton-row]")!.className).toMatch(/h-table-row-sm/);
-  });
-
-  it("follows the table into the md tier when a caller asks for it", () => {
-    const { container } = render(<TableSkeleton columns={2} rows={1} size="md" />);
-    expect(container.querySelector("[data-skeleton-row]")!.className).toMatch(/h-table-row-md/);
+    expect(container.querySelector("[data-skeleton-row]")!.className).toMatch(/h-table-row\b/);
+    expect(container.querySelector("[data-skeleton-header]")!.className).toMatch(/h-table-head\b/);
   });
 
   it("announces one concise loading message, not a technical one", () => {

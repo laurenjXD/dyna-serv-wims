@@ -538,7 +538,12 @@ export function DataTable<TData>({
             return (
               <div
                 key={row.id}
-                className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
+                data-stacked-row
+                /* min-h-stacked-row is data-table-design-proposal §3's 72px
+                 * narrow-screen minimum. The content already exceeds it; the
+                 * class keeps that true for a one-column table too. A caller
+                 * passing `renderMobileCard` owns its own geometry. */
+                className="min-h-stacked-row rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
               >
                 {/* Mobile Card Header */}
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">

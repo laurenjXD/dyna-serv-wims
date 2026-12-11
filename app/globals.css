@@ -190,25 +190,30 @@
    * values further down as --spacing-office-control / --spacing-floor-control,
    * and one pair of names is enough. This slice uses those.
    *
-   * Table density. `sm` is the default and matches
+   * Table density. ONE tier, matching
    * data-table-design-proposal-2026-12-03.md §3's office model exactly —
    * 48px rows, 44px header, 14px text, all three.
    *
-   * `md` is a taller tier that NEITHER governing document asks for: §3's
-   * tallest row is 56px "comfortable", its answer for narrow screens is a
-   * 72px stacked row, and ui-ux-design-plan.md §11 says floor workflows
-   * should avoid dense tables altogether in favour of stacked cards. It is
-   * kept available but is deliberately NOT the default, and nothing in the
-   * app uses it, pending a Product Owner decision on how the floor should
-   * read a list. Do not make it the default without that decision.
+   * There is deliberately no taller "floor" tier. A 64px row was drafted and
+   * removed on 2026-12-12: the floor does not get a dense table at all. §3's
+   * tallest row is 56px "comfortable" and its answer for narrow screens is a
+   * 72px stacked row; ui-ux-design-plan.md §11 says floor workflows avoid
+   * dense tables in favour of stacked cards. The floor touch-target minimum
+   * does not reach a table row — a row is not a touch target in the sense
+   * that rule governs. If a list has to be read on the floor, it is a
+   * stacked card, not a taller row.
    *
    * These heights are ours, not BoardUI's: the registry CSS sets no height
    * on rows or cells at all, however its own file comment reads (measured in
    * a browser 2026-12-11 — a BoardUI row is 41px). */
-  --spacing-table-row-md: 64px;
-  --spacing-table-head-md: 56px;
-  --spacing-table-row-sm: 48px;
-  --spacing-table-head-sm: 44px;
+  --spacing-table-row: 48px;
+  --spacing-table-head: 44px;
+
+  /* The narrow-screen answer, per §3: a stacked row, 72px minimum. This is
+   * what the floor and any screen under lg gets instead of a table row.
+   * DataTable's stacked card already exceeds it; the token makes the floor
+   * of it a stated minimum rather than an accident of padding. */
+  --spacing-stacked-row: 72px;
 
   /*
    * BoardUI token bridge (adoption slice 2, 2026-12-11).
@@ -1308,15 +1313,14 @@ html[data-theme="dark"] svg[data-brand-logo] {
  *      hex outside the @theme block.
  *   4. FOCUS. BoardUI's --color-border-focus-ring becomes --color-primary.
  *
- * DENSITY. The default (`.bui-table` alone) is the office model from the data
- * table proposal §3, matched exactly: 48px rows, 44px header, 14px text.
+ * DENSITY. One tier, no variants: the office model from the data table
+ * proposal §3, matched exactly — 48px rows, 44px header, 14px text.
  *
- * `.bui-table-md` is a 64px-row tier that neither governing document asks
- * for — §3's tallest row is 56px "comfortable", its answer for narrow screens
- * is a 72px stacked row, and ui-ux-design-plan.md §11 says floor workflows
- * should avoid dense tables altogether in favour of stacked cards. It is
- * available but unused, pending a Product Owner decision on how the floor
- * should read a list. Do not make it the default without that decision.
+ * There is no taller floor tier, and adding one is not the answer if a list
+ * reads badly on a handheld. Product Owner decision, 2026-12-12: the floor
+ * gets stacked cards, not a dense table (ui-ux-design-plan.md §11, and §3's
+ * 72px stacked row for narrow screens). A 64px `.bui-table-md` tier was
+ * drafted and removed the same day.
  *
  * Height on a table cell behaves as a minimum: a wrapping cell, a zoomed page
  * or a taller control still grows the row rather than clipping it.
@@ -1329,7 +1333,7 @@ html[data-theme="dark"] svg[data-brand-logo] {
 /* Header background and borders live on the cells: with border-collapse the
  * browser doesn't paint backgrounds or borders set on the <thead> row group. */
 .bui-table thead th {
-  height: var(--spacing-table-head-sm);
+  height: var(--spacing-table-head);
   padding-inline: 12px;
   text-align: start;
   vertical-align: middle;
@@ -1359,7 +1363,7 @@ html[data-theme="dark"] svg[data-brand-logo] {
  * the body treatment, not the uppercase header fill. */
 .bui-table td,
 .bui-table tbody th {
-  height: var(--spacing-table-row-sm);
+  height: var(--spacing-table-row);
   /* The browser's own <th> defaults — bold and centred — are what these two
    * undo; everything else a column header gets is scoped to `thead th`. */
   text-align: start;
@@ -1404,21 +1408,6 @@ html[data-theme="dark"] svg[data-brand-logo] {
 .bui-table tbody tr:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
-}
-/* The taller tier described above. Unused, and not the default, on purpose. */
-.bui-table.bui-table-md thead th {
-  height: var(--spacing-table-head-md);
-  padding-inline: 16px;
-  font-size: var(--text-body-md);
-  line-height: var(--text-body-md--line-height);
-}
-.bui-table.bui-table-md td,
-.bui-table.bui-table-md tbody th {
-  height: var(--spacing-table-row-md);
-  padding-inline: 16px;
-  padding-block: 8px;
-  font-size: var(--text-body-md);
-  line-height: var(--text-body-md--line-height);
 }
 /* Reduced motion: the row colour transition goes. The horizontal scroll cue
  * is the container's own scrollbar, which is never hidden here, so nothing
