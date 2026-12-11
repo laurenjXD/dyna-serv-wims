@@ -1,9 +1,20 @@
+/*
+ * BoardUI slice 4 proving ground: the one feature-level table the slice
+ * touches. It keeps its own native `<table>` markup — the shared appearance
+ * arrives through the `bui-table` class, exactly as it now does for
+ * `components/tables/DataTable.tsx`. No second table component is involved
+ * (data-table-design-proposal-2026-12-03.md §1), and the elements keep their
+ * implicit table roles (§6).
+ *
+ * Only the presentation changed. The orders array, the page/page-size state
+ * and the slice that turns them into a page of rows are untouched.
+ */
 "use client";
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ListChecks, FileText } from "@/components/ui/icons";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { Pagination } from "@/components/ui/pagination";
 
 type OrderStatus = "allocated" | "picked" | "dispatched";
 
@@ -53,57 +64,61 @@ export function PortalOrdersTable({ orders }: PortalOrdersTableProps) {
     );
   }
 
+  const firstRow = pageIndex * pageSize + 1;
+  const lastRow = Math.min((pageIndex + 1) * pageSize, totalCount);
+
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
+        <table className="bui-table">
+          <caption className="sr-only">Your orders</caption>
           <thead>
-            <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                Pick List #
-              </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                Date
-              </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
+            <tr>
+              <th scope="col">Pick List #</th>
+              <th scope="col">Date</th>
+              <th scope="col" data-numeric>
                 Items
               </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                Status
+              <th scope="col">Status</th>
+              {/* An action column carries no visible heading, but it still
+                * needs a name for anyone reading the table by its headers. */}
+              <th scope="col">
+                <span className="sr-only">Documents</span>
               </th>
-              <th className="sr-only px-4 py-3">Documents</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-outline-variant/30">
+          <tbody>
             {pagedOrders.map((order) => (
-              <tr key={order.id} className="hover:bg-surface-light-grey/50">
-                <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
+              <tr key={order.id}>
+                <th scope="row" className="font-mono text-mono-md text-on-surface">
                   {order.pickListNumber}
-                </td>
-                <td className="px-4 py-3 font-body text-body-md text-text-grey">
-                  {order.date}
-                </td>
-                <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
+                </th>
+                <td>{order.date}</td>
+                <td data-numeric className="font-mono text-mono-md text-on-surface">
                   {order.itemsCount}
                 </td>
-                <td className="px-4 py-3">
+                <td>
                   <span
                     className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[order.status]}`}
                   >
                     {STATUS_LABELS[order.status]}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td>
                   {order.status === "dispatched" ? (
                     <Link
                       href="/portal/documents"
-                      className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97]"
+                      className="inline-flex h-office-control items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97]"
                     >
                       <FileText size={16} aria-hidden="true" />
                       Documents
                     </Link>
                   ) : (
-                    <span className="font-body text-body-sm text-text-grey">—</span>
+                    // A bare dash is ambiguous here: it means "no documents
+                    // yet, because this order is not dispatched", not "unknown".
+                    <span className="font-body text-body-sm text-text-grey">
+                      Not available yet
+                    </span>
                   )}
                 </td>
               </tr>
@@ -111,20 +126,17 @@ export function PortalOrdersTable({ orders }: PortalOrdersTableProps) {
           </tbody>
         </table>
       </div>
-      <div className="p-4 border-t border-outline-variant/30">
-        <TablePagination
-          pageIndex={pageIndex}
+      <div className="border-t border-outline-variant/30 p-4">
+        <Pagination
+          page={pageIndex + 1}
+          totalPages={pageCount}
+          onChange={(nextPage) => setPageIndex(nextPage - 1)}
+          rangeLabel={`Showing ${firstRow}–${lastRow} of ${totalCount} orders`}
           pageSize={pageSize}
-          totalCount={totalCount}
-          pageCount={pageCount}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < pageCount - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
           onPageSizeChange={(newPageSize) => {
             setPageSize(newPageSize);
             setPageIndex(0);
           }}
-          pageSizeOptions={[5, 10, 20, 50]}
         />
       </div>
     </>

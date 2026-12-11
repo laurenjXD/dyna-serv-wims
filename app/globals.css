@@ -184,6 +184,37 @@
   --shadow-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-elevation-2: 0 4px 16px rgba(15, 23, 42, 0.12);
 
+  /* BoardUI slice 4 (table + pagination), 2026-12-11.
+   *
+   * Control minimums are NOT declared here: slice 3 declares the same two
+   * values further down as --spacing-office-control / --spacing-floor-control,
+   * and one pair of names is enough. This slice uses those.
+   *
+   * Table density. ONE tier, matching
+   * data-table-design-proposal-2026-12-03.md §3's office model exactly —
+   * 48px rows, 44px header, 14px text, all three.
+   *
+   * There is deliberately no taller "floor" tier. A 64px row was drafted and
+   * removed on 2026-12-12: the floor does not get a dense table at all. §3's
+   * tallest row is 56px "comfortable" and its answer for narrow screens is a
+   * 72px stacked row; ui-ux-design-plan.md §11 says floor workflows avoid
+   * dense tables in favour of stacked cards. The floor touch-target minimum
+   * does not reach a table row — a row is not a touch target in the sense
+   * that rule governs. If a list has to be read on the floor, it is a
+   * stacked card, not a taller row.
+   *
+   * These heights are ours, not BoardUI's: the registry CSS sets no height
+   * on rows or cells at all, however its own file comment reads (measured in
+   * a browser 2026-12-11 — a BoardUI row is 41px). */
+  --spacing-table-row: 48px;
+  --spacing-table-head: 44px;
+
+  /* The narrow-screen answer, per §3: a stacked row, 72px minimum. This is
+   * what the floor and any screen under lg gets instead of a table row.
+   * DataTable's stacked card already exceeds it; the token makes the floor
+   * of it a stated minimum rather than an accident of padding. */
+  --spacing-stacked-row: 72px;
+
   /*
    * BoardUI token bridge (adoption slice 2, 2026-12-11).
    *
@@ -1253,3 +1284,137 @@ html[data-theme="dark"] svg[data-brand-logo] {
   opacity: 1 !important;
   mix-blend-mode: normal !important;
 }
+
+/* BoardUI slice 4 — table + pagination (2026-12-11).
+ *
+ * Source of the rules below: the `globals` registry item,
+ * https://www.boardui.com/r/globals.json, fetched 2026-12-11 with plain
+ * `curl`. BoardUI's own table *component* is deliberately not in this repo:
+ * data-table-design-proposal-2026-12-03.md §1 says to evolve the existing
+ * TanStack-backed `components/tables/DataTable.tsx` rather than stand up a
+ * competing table system, and §1/§6 keep native semantic HTML as the default.
+ * So only the appearance travels. These rules style plain
+ * <table>/<thead>/<th>/<tr>/<td>, which is what DataTable already renders, and
+ * the elements keep their implicit table roles.
+ *
+ * (The React Aria table primitive this slice first copied in put `role="grid"`
+ * on those same elements — verified against react-aria-components 1.23.0 —
+ * which §6 allows only for a tested spreadsheet interaction model. Dropping
+ * the primitive removed that problem rather than leaving it to be answered.)
+ *
+ * Deviations from BoardUI's copy, each one deliberate:
+ *   1. ROW HEIGHT. BoardUI's registry CSS sets no height on rows or cells at
+ *      all. Its own file comment advertises "md (h-16 rows) and sm (h-12
+ *      rows)", but nothing in the stylesheet produces that: height falls out
+ *      of px-3/py-2.5 padding plus a 14px line box, and measured 41px in a
+ *      browser on 2026-12-11. The heights here are ours.
+ *   2. TYPE. BoardUI's `text-body-medium` is 14px throughout.
+ *   3. TOKENS. BoardUI's palette tokens are replaced with Dyna-Serv's. No raw
+ *      hex outside the @theme block.
+ *   4. FOCUS. BoardUI's --color-border-focus-ring becomes --color-primary.
+ *
+ * DENSITY. One tier, no variants: the office model from the data table
+ * proposal §3, matched exactly — 48px rows, 44px header, 14px text.
+ *
+ * There is no taller floor tier, and adding one is not the answer if a list
+ * reads badly on a handheld. Product Owner decision, 2026-12-12: the floor
+ * gets stacked cards, not a dense table (ui-ux-design-plan.md §11, and §3's
+ * 72px stacked row for narrow screens). A 64px `.bui-table-md` tier was
+ * drafted and removed the same day.
+ *
+ * Height on a table cell behaves as a minimum: a wrapping cell, a zoomed page
+ * or a taller control still grows the row rather than clipping it.
+ */
+.bui-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+/* Header background and borders live on the cells: with border-collapse the
+ * browser doesn't paint backgrounds or borders set on the <thead> row group. */
+.bui-table thead th {
+  height: var(--spacing-table-head);
+  padding-inline: 12px;
+  text-align: start;
+  vertical-align: middle;
+  font-family: var(--font-label);
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
+  /* ui-ux-design-plan.md §11: office tables use Inter Bold uppercase headers.
+   * (The data-table proposal §3 asks for semibold instead, but it is still
+   * "Proposed; awaiting Product Owner review", so the approved plan governs.)
+   * Colour is --color-text-primary, not the secondary grey BoardUI uses: on
+   * the --color-background header fill that grey is about 5.3:1, which is AA
+   * but not the AAA §13 asks of floor content, and a column header carries
+   * the meaning of every value beneath it. */
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-primary);
+  /* No `white-space: nowrap` (BoardUI has it): the height is a minimum, and a
+   * header must be free to wrap at 375px and under zoom rather than push the
+   * table into horizontal overflow. */
+  outline: none;
+  background-color: var(--color-background);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+/* A row header (<th scope="row">) is a cell, not a column header: it takes
+ * the body treatment, not the uppercase header fill. */
+.bui-table td,
+.bui-table tbody th {
+  height: var(--spacing-table-row);
+  /* The browser's own <th> defaults — bold and centred — are what these two
+   * undo; everything else a column header gets is scoped to `thead th`. */
+  text-align: start;
+  font-weight: 400;
+  padding-inline: 12px;
+  padding-block: 4px;
+  vertical-align: middle;
+  font-family: var(--font-body);
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
+  color: var(--color-text-primary);
+  outline: none;
+}
+/* Numeric columns opt in: tabular figures, right-aligned, never truncated
+ * (data-table-design-proposal-2026-12-03.md §4). */
+.bui-table th[data-numeric],
+.bui-table td[data-numeric] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+/* Alignment lives here rather than in a utility class on the cell: these
+ * rules are unlayered, so they would otherwise beat a `text-center` utility
+ * and silently centre nothing. Callers set `data-align`. */
+.bui-table th[data-align="center"],
+.bui-table td[data-align="center"] {
+  text-align: center;
+}
+.bui-table th[data-align="right"],
+.bui-table td[data-align="right"] {
+  text-align: end;
+}
+/* Separators sit *between* rows only: the trailing row's boundary is drawn by
+ * whatever follows the table (the container's bottom edge, or the pagination
+ * footer's own border-top), so a filtered-down table never doubles up lines. */
+.bui-table tbody tr:not(:last-child) {
+  border-bottom: 1px solid var(--color-border);
+}
+.bui-table tbody tr {
+  transition-property: color, background-color, border-color;
+  transition-duration: 150ms;
+}
+.bui-table tbody tr:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+/* Reduced motion: the row colour transition goes. The horizontal scroll cue
+ * is the container's own scrollbar, which is never hidden here, so nothing
+ * functional depends on motion (ui-ux-design-plan.md §12). */
+@media (prefers-reduced-motion: reduce) {
+  .bui-table tbody tr {
+    transition: none;
+  }
+}
+/* END BoardUI slice 4 — table + pagination */

@@ -377,11 +377,18 @@ export function DataTable<TData>({
       {/* ── Desktop Data-Dense Table (lg:block) ────────────────────────── */}
       <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">
         <div className="overflow-x-auto rounded-2xl">
-          <table className="w-full border-collapse text-left text-sm">
+          {/* `bui-table` carries the shared table appearance — row rhythm,
+            * header treatment, separators, numeric alignment. It is defined
+            * once in app/globals.css (BoardUI slice 4) and styles plain
+            * table elements, so this stays native semantic HTML, which is
+            * what data-table-design-proposal-2026-12-03.md §1 and §6 ask
+            * for. Per-cell padding/type/colour classes were removed with it;
+            * what remains below is behaviour, not appearance. */}
+          <table className="bui-table">
             {/* Header with Sorting & Google Sheets-Style Filter Popovers */}
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="border-b border-slate-200 bg-[#F4F6FB] select-none">
+                <tr key={headerGroup.id} className="select-none">
                   {headerGroup.headers.map((header) => {
                     const isSorted = header.column.getIsSorted();
                     const align = header.column.columnDef.meta?.align || "left";
@@ -390,9 +397,8 @@ export function DataTable<TData>({
                     return (
                       <th
                         key={header.id}
-                        className={`px-3 py-3 font-heading text-xs font-bold uppercase tracking-wider text-slate-700 whitespace-nowrap ${
-                          align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
-                        }`}
+                        data-align={align === "left" ? undefined : align}
+                        data-numeric={align === "right" ? "" : undefined}
                       >
                         {header.isPlaceholder ? null : (
                           <div
@@ -433,7 +439,7 @@ export function DataTable<TData>({
             </thead>
 
             {/* Table Body */}
-            <tbody className="divide-y divide-slate-100 font-body text-sm">
+            <tbody>
               {table.getRowModel().rows.length === 0 ? (
                 <tr>
                   <td
@@ -478,19 +484,15 @@ export function DataTable<TData>({
 
                   return (
                     <React.Fragment key={row.id}>
-                      <tr className="hover:bg-slate-50/80 transition-colors group">
+                      <tr className="hover:bg-background group">
                         {row.getVisibleCells().map((cell) => {
                           const align = cell.column.columnDef.meta?.align || "left";
                           return (
                             <td
                               key={cell.id}
-                              className={`px-3 py-3 whitespace-nowrap text-sm text-slate-800 ${
-                                align === "right"
-                                  ? "text-right"
-                                  : align === "center"
-                                  ? "text-center"
-                                  : "text-left"
-                              }`}
+                              data-align={align === "left" ? undefined : align}
+                              data-numeric={align === "right" ? "" : undefined}
+                              className="whitespace-nowrap"
                             >
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
                             </td>
@@ -536,7 +538,12 @@ export function DataTable<TData>({
             return (
               <div
                 key={row.id}
-                className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
+                data-stacked-row
+                /* min-h-stacked-row is data-table-design-proposal §3's 72px
+                 * narrow-screen minimum. The content already exceeds it; the
+                 * class keeps that true for a one-column table too. A caller
+                 * passing `renderMobileCard` owns its own geometry. */
+                className="min-h-stacked-row rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
               >
                 {/* Mobile Card Header */}
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
