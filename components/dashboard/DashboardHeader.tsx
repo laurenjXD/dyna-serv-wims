@@ -59,15 +59,15 @@ export function DashboardHeader({
 
   return (
     <header className="mb-6 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-card">
-      <div className={`flex flex-col gap-4 lg:flex-row lg:items-center ${title ? "lg:justify-between" : "lg:justify-end"}`}>
+      <div className={`flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6 ${title ? "lg:justify-between" : "lg:justify-end"}`}>
         {/* Title & Subtitle */}
         {title && (
-          <div>
-            <h1 className="font-heading text-title-lg sm:text-headline-md font-extrabold text-brand-navy tracking-tight">
+          <div className="min-w-0 flex-1">
+            <h1 className="whitespace-nowrap font-heading text-title-lg sm:text-headline-md font-extrabold text-brand-navy tracking-tight">
               {title}
             </h1>
             {description && (
-              <p className="mt-0.5 font-body text-body-xs sm:text-body-sm text-text-grey">
+              <p className="mt-0.5 font-body text-body-xs text-text-grey sm:text-body-sm lg:whitespace-nowrap">
                 {description}
               </p>
             )}
@@ -75,15 +75,15 @@ export function DashboardHeader({
         )}
 
         {/* Global Toolbar Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className="flex w-full shrink-0 flex-wrap items-center gap-2.5 sm:gap-3 lg:w-auto lg:flex-nowrap">
           {/* Date Horizon Switcher */}
-          <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-xl bg-surface-light-grey p-1 font-label text-[11px] font-bold sm:w-auto sm:text-label-xs">
+          <div className="flex h-10 w-full min-w-0 items-center gap-1 overflow-x-auto rounded-xl bg-surface-light-grey p-1 font-label text-[11px] font-bold sm:w-auto sm:text-label-xs lg:shrink-0">
             {presets.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => onDateHorizonChange(preset)}
-                className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 transition-all sm:px-3 ${
+                className={`flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg px-2 transition-all sm:px-3 ${
                   dateHorizon === preset
                     ? "bg-brand-navy text-white shadow-sm font-extrabold"
                     : "text-text-grey hover:text-on-surface hover:bg-surface/60"
@@ -99,7 +99,7 @@ export function DashboardHeader({
             type="button"
             onClick={handleManualSync}
             disabled={isSyncing}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label-xs font-bold text-text-grey hover:text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-none"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-surface px-3 font-label text-label-xs font-bold text-text-grey transition-colors hover:bg-surface-light-grey hover:text-on-surface focus:outline-none"
             title="Refresh dashboard data"
           >
             <RefreshCw size={13} className={isSyncing ? "animate-spin text-brand-navy" : ""} />
@@ -110,7 +110,7 @@ export function DashboardHeader({
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-brand-navy bg-surface px-3.5 font-label text-label-xs font-bold text-brand-navy transition-colors hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-navy bg-surface px-3.5 font-label text-label-xs font-bold text-brand-navy transition-colors hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               <Settings2 size={13} aria-hidden="true" />
               <span>Edit Dashboard</span>
@@ -122,7 +122,7 @@ export function DashboardHeader({
             type="button"
             onClick={handleReportClick}
             disabled={isGeneratingPdf}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 active:scale-98 focus:outline-none transition-all cursor-pointer"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-sm transition-all hover:bg-brand-navy/90 active:scale-98 focus:outline-none cursor-pointer"
           >
             {isGeneratingPdf ? (
               <>
