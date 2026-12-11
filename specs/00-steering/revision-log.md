@@ -2385,3 +2385,21 @@ feature's implementation tasks are marked complete.
    - Running `0072` a second time stops at its pre-existing plain `CREATE TABLE`, as it did before this fix. The new `GRANT` itself re-runs cleanly.
    - **`bam` still carries the unfixed `0072`**, and hosted follows `bam`. Hosted must take this branch's `0072` text before applying it.
 3. **Branch divergence:** `bam` vs `custom` disagree on `0076` text and on what `0077` means. Both must be reconciled in P3 before any `db push`.
+
+## 2026-12-11 — Migration reconciliation proposal (P3)
+
+Inventory and proposal: `specs/00-steering/migration-reconciliation-2026-12-11.md`. This is proposal-only: no files were renamed and nothing was applied to hosted.
+
+**Findings:**
+- Hosted is **not** a clean prefix of any line. 13 shared-chain migrations are missing there, including several RLS-policy migrations for dispatch, commitments, VMI billing and delivery receipts, plus `0032`, `0033` and `0072`.
+- Four of the gaps sit beside a same-numbered migration.
+- `custom`'s `0084` permission row was hand-applied to hosted on 2026-12-11 05:41 UTC, without its table.
+- The `0077`–`0084` numbers are claimed by different files on `bam`, `custom`, `v1` and `boardui-docs`.
+
+**Proposed:**
+- keep hosted-applied numbers (`bam` through `0078`);
+- renumber the unapplied tail as a block to `0079`–`0087`;
+- merge the lines into one integration line;
+- catch hosted up after a dry run.
+
+**Decisions pending:** the integration line, the renumber, the catch-up approach, and a freeze on hand edits.
