@@ -216,6 +216,9 @@ X7 per-render settings reads.
 
 ### 5.5 Status of the §5.4 items (2026-12-11, later the same day)
 
+> **Superseded in part by §5.6.** The sign-offs this section describes as pending were given on
+> 2026-12-12 and the four open decisions are resolved. The findings below stand as recorded.
+
 All three non-date/time items above were taken up and all three stopped at the same place: each is a
 change to an **Approved** spec, so the spec is amended first and the amendment needs a human
 sign-off that no agent can give. Both amendments are drafted, with blank sign-off lines for Lauren
@@ -245,6 +248,29 @@ building an HR-viewer or team-lead role. `02-rbac-roles` is therefore amended to
 settings-write capability. The four open decisions across the package are the `system_config` module
 value, the `auth_password_changed` severity and its related finding, the bucket access mode, and
 this capability key.
+
+**Verification state, and a correction to it.** `npx tsc --noEmit` is clean and the suite passes
+except `lib/receiving/__tests__/loop-copy.test.ts`, which is pre-existing and unrelated to this
+work. One earlier claim was wrong and is corrected here, because the commit message carrying it
+(`4d939750`) is already on `v1` and cannot be rewritten: `app/__tests__/design-tokens.test.ts` was
+described there as **flaky**. It is not. It shells out to `scripts/compile-app-css.mjs`, which
+imports `@tailwindcss/postcss`; that package is declared in `package.json` and present in
+`package-lock.json`, but was missing from installed `node_modules` after the Tailwind v4 migration
+updated the manifest without a re-install. It therefore fails with `ERR_MODULE_NOT_FOUND` in any
+checkout that has not installed and passes in any that has — deterministic in both directions,
+fixed by `npm install`, with nothing to commit. The same missing package also blocks `next build`.
+
+The distinction is the point. A test recorded as flaky gets routed around, and this one was written
+off independently by several sessions when it was a one-command fix; recorded here so the label
+does not outlive the cause.
+
+One further detail specific to worktrees, which that diagnosis does not cover: in this worktree
+`node_modules/@tailwindcss/` does not exist, yet `require.resolve("@tailwindcss/postcss")` succeeds
+and resolves to `dsw/node_modules/@tailwindcss/postcss` in the **parent checkout**, because Node
+walks up the directory tree and `.claude/worktrees/*` sits beneath it. A worktree can therefore
+pass this test on the parent's dependencies while its own install is incomplete, so a pass here is
+not proof that this checkout is self-sufficient, and a CI checkout with no parent above it would
+still fail.
 
 Four findings surfaced while drafting that are worth recording on their own:
 
@@ -294,3 +320,32 @@ Four findings surfaced while drafting that are worth recording on their own:
   capability. The settings area has worked this way throughout, and it is why the logo bucket's RLS
   capability is an open question rather than a copy of the application gate: an RLS policy is an
   enforcement boundary, and copying the mistake there would make it permanent.
+
+### 5.6 Package approved (2026-12-12)
+
+Lauren (Product Owner) and Andj (Technical Lead) signed off all three amendments on 2026-12-12, in
+their words, "we both approve". The sign-off lines in `01-core-data-model/design.md`,
+`02-rbac-roles/design.md` and `04-services-and-infrastructure/design.md` §10.5 are filled, and
+`00-steering/revision-log.md` carries the covering record.
+
+Every one of the four open decisions was drafted with a recommendation and an alternative, and
+approval confirmed the recommendation in each: `system_config` is the module for the two settings
+actions; `auth_password_changed` stays `info`; the `branding-assets` bucket is **public read,
+authenticated write**; and the capability is the `settings.manage` / `settings.security_manage`
+split, with `settings.read` on the route guard. The bucket's access mode was put back to the
+Product Owner on its own before anything was written, because the draft deliberately declined to
+choose a precedent on their behalf — it is confirmed knowingly, and the rule scoping that bucket to
+branding alone now sits in `04` §10.1's table rather than waiting on a migration to remember it.
+
+Of the four found-not-fixed items, the **three documentation defects** in `01` ride along with the
+implementation work. The **swallowed `.catch(() => {})`** does not: fixing it means deciding whether
+a failed audit write should fail a credential reset the auth provider has already accepted, which is
+a decision about an action's failure behaviour rather than a correction, and it applies to every
+audit write sharing the pattern rather than to one call site. It stays open and is not closed by
+this approval.
+
+**What this changes in the code: nothing yet.** Approval lifts the gate; it is not implementation
+and it is not verification. All three §5.4 items remain open in the running system until the
+migrations, the read path, the upload action and their tests exist and each amendment's testing
+contract — including a real-Postgres `db-migration-verifier` pass, and `rbac-rls-reviewer` on the
+RBAC and storage policies — has actually run.

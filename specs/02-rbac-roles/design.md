@@ -877,7 +877,7 @@ The linked approved amendment governs this feature's expiry behavior. Its specif
 
 ## Amendment — a settings capability; `users.read` must stop authorizing configuration writes (2026-12-12)
 
-Status: Drafted, awaiting sign-off. Raised by `00-steering/settings-page-audit-2026-12-11.md` §5.5, and blocking `04-services-and-infrastructure/design.md` §10.5.5, which is explicitly waiting on the key confirmed here.
+Status: **Approved 2026-12-12** (both sign-offs recorded below). The `settings.manage` / `settings.security_manage` split and the `settings.read` key are confirmed as proposed in §C, and §D's deferral of the `system_settings_select` predicate to its own change is confirmed. Approval authorizes implementation; the §G testing contract, `rbac-rls-reviewer`, and `db-migration-verifier` remain mandatory before completion. Raised by `00-steering/settings-page-audit-2026-12-11.md` §5.5, and blocking `04-services-and-infrastructure/design.md` §10.5.5, which is explicitly waiting on the key confirmed here.
 Depends on: this design's §3.2 capability catalog, §7.1 default-deny baseline, §7.2 helpers, §7.3/§7.4 policy map, §12 migration and seed strategy, `00-steering/testing.md`, `00-steering/error-message-writing-guide.md`.
 Amends: §3.2 (one new resource, two new actions) and §7.4's default-deny map (`system_settings` is not covered there today). No table, helper, scope kind, or role is redefined.
 
@@ -989,9 +989,9 @@ Per `00-steering/testing.md`, with the real-Postgres discipline of §13 (separat
 
 ### H. Scope
 
-This amendment **describes** the change. It performs none of it. No migration file is written, no policy is created or dropped, no server action or `RouteGuard` is edited, no message string is changed, and `02/tasks.md` Status is unchanged. Two items require Product Owner confirmation before implementation: the verb and the split in §C, and the read-path treatment in §D. The sign-off lines below are blank.
+This amendment **describes** the change. It performs none of it. No migration file is written, no policy is created or dropped, no server action or `RouteGuard` is edited, no message string is changed, and `02/tasks.md` Status is unchanged. The two items that required Product Owner confirmation — the verb and the split in §C, and the read-path treatment in §D — were both confirmed as drafted on 2026-12-12, and the sign-off lines below are filled. Implementation is authorized and follows the order in §F; nothing in this amendment has been implemented yet.
 
 ### Amendment sign-off
 
-- Technical Lead: ______________________, 2026-12-12.
-- Product/Operations Lead: ______________________, 2026-12-12.
+- [x] Technical Lead: Andj ("we both approve"), 2026-12-12.
+- [x] Product/Operations Lead: Lauren ("we both approve"), 2026-12-12.
