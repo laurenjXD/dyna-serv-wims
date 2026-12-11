@@ -1040,6 +1040,8 @@ The third piece is `lib/audit/record.ts`: a typed module exporting an `AUDIT_ACT
 
 This is a **recommendation requiring Product Owner confirmation**, because it changes what the ledger's module filter offers to users and therefore how the Security tab reads. If it is rejected, the two actions must be assigned to an existing module by explicit decision and recorded as such — not defaulted. Nothing else in this amendment depends on the outcome.
 
+It goes forward as a recommendation rather than an open question: it was reviewed and endorsed during drafting on the ground that filing `general_settings_updated` under `rbac_admin` is S9 recurring in a new costume, which is the precise failure this amendment exists to stop. The confirmation still belongs to the Product Owner because it changes a user-visible filter.
+
 ### E. Severity rule
 
 Severity describes the consequence of the event, not the vocabulary of its name.
@@ -1059,12 +1061,13 @@ A recorded failure or denial is **never** `info`. The heuristic being replaced m
 | `invite_cancelled` | `rbac_admin` | `info` | SQL `0071` |
 | `user_onboarded_and_activated` | `rbac_admin` | `info` | TS `accept-invite/actions.ts:169` |
 | `profile_updated` | `rbac_admin` | `info` | TS `profile/actions.ts:372` |
-| `dynamic_role_saved` | `rbac_admin` | `warning` | SQL `0071` |
+| `dynamic_role_saved` | `rbac_admin` | `critical` | SQL `0071` |
 | `dynamic_role_deactivated` | `rbac_admin` | `critical` | SQL `0071` |
 | `user_roles_replaced` | `rbac_admin` | `critical` | SQL `0071` |
 | `user_reactivated` | `rbac_admin` | `info` | SQL `0071` (shared `CASE` site) |
 | `user_suspended` | `rbac_admin` | `critical` | SQL `0071` (shared `CASE` site) |
-| `auth_password_changed` | `security_byod` | `info` | TS `profile/actions.ts:432` |
+| `auth_password_changed` | `security_byod` | `info` | TS `profile/actions.ts:432` (self-service only — see §F.2) |
+| `admin_password_reset_initiated` | `security_byod` | `warning` | **Does not exist yet** — see §F.2 |
 | `session_revoked` | `security_byod` | `warning` | TS `settings/security/actions.ts:305` |
 | `emergency_killswitch_executed` | `security_byod` | `critical` | TS `settings/security/actions.ts:351` |
 | `general_settings_updated` | `system_config` | `info` | TS `settings/general/actions.ts:83` |
@@ -1074,25 +1077,41 @@ A recorded failure or denial is **never** `info`. The heuristic being replaced m
 | `pick_list_shortage_reported` | `floor_stock` | `warning` | TS `lib/actions/withdrawals.ts:1822` |
 | `expiry_policy_changed` | `floor_stock` | `warning` | SQL `0076` |
 | `expiry_recovery` | `floor_stock` | `critical` | SQL `0076` |
-| `scan_mode_changed` | `floor_stock` | `info` | SQL `0086` |
+| `scan_mode_changed` | `floor_stock` | `warning` | SQL `0086` |
 | `proof_requirement_changed` | `floor_stock` | `warning` | SQL `0086` |
 
 Nothing is seeded `unclassified`. That value exists only as the landing place for an action that was never registered.
 
 #### F.1 Assignments that are judgment calls, not facts
 
-Four rows above are defensible either way and need an explicit decision rather than silent acceptance:
+Three of these were raised as open and have since been **resolved by applying the §E rule rather than by preference**. They are recorded here with their reasoning so the decision is auditable, not so it is reopened:
 
-1. **`auth_password_changed` — `info` vs `warning`.** It is a credential change, which argues for `warning`; it is also routine self-service that the account owner performs deliberately, which argues for `info`. Seeded `info`.
-2. **`dynamic_role_saved` — `warning` vs `critical`.** Editing a role's permission set can escalate privilege for every user holding that role, which is arguably irreversible in effect. Seeded `warning` because the edit itself is revertible, but the escalation argument is real.
-3. **`scan_mode_changed` — `info` vs `warning`.** It alters what proof the floor must capture, which is a control change under the §E rule and would then be `warning`. Seeded `info` because it is an item-level configuration choice, not an override of a control in flight.
-4. **The `system_config` module itself** — see §D.
+1. **`dynamic_role_saved` → `critical`** (was proposed `warning`). §E puts "removes access" at `critical`, and editing a role's permission set removes access from every user holding that role simultaneously. It has the widest blast radius of any action in the catalog. That the edit is itself revertible does not make its effect reversible for work already blocked or data already exposed in the interval.
+2. **`scan_mode_changed` → `warning`** (was proposed `info`). §E puts "changes a policy" at `warning`, and altering what proof the floor must capture is exactly that. The earlier `info` reading treated it as item-level configuration, which understates it.
+3. **`auth_password_changed` stays `info`** — and the question behind it turned out to expose a real defect, recorded in §F.2.
+4. **The `system_config` module value** remains the one open item in this section. See §D.
+
+#### F.2 `auth_password_changed` covers only self-service, and the administrator path is mis-audited
+
+The question raised against this row was whether one action name covers both a self-service password change and an administrator resetting another account's credential — because those are different events and averaging them into one severity would dilute the tier until nobody reads it. They are indeed different events, and the answer is worse than an averaging problem.
+
+`auth_password_changed` is written at `app/(authenticated)/profile/actions.ts:432` with `actorUserId` set to the acting user's own id and `actorRole` hardcoded to `"user"`, immediately after `supabase.auth.updateUser({ password })`. It is **self-service only**, so `info` is correct for it: a person deliberately changing their own password is a routine expected event.
+
+The administrator path is `resendInvite` in `app/(authenticated)/settings/team/actions.ts`. When the target account's email is already confirmed, it calls `serviceClient.auth.resetPasswordForEmail(...)` (`:682`) — a genuine credential-reset mechanism for an existing, active account — and then writes an audit row with **`action: "invite_resent"`** (`:704`). So an administrator initiating a credential reset against another user's live account is recorded under an action name that says an invitation was re-sent, and `invite_resent` is seeded `rbac_admin` / `info`.
+
+This is the same defect class S9 exists to close, reached from the other direction: S9 is a correct action name landing in the wrong module because classification was guessed at read time, and this is a *wrong action name* that no classification scheme can rescue, because the catalog can only ever be as truthful as the string the producer writes. A classification column fixes derivation; it cannot fix a producer that misnames its own event.
+
+The amendment therefore seeds a 22nd action, **`admin_password_reset_initiated`** (`security_byod` / `warning`), which no producer writes yet, and records the required code change: `resendInvite` must branch its audit row on the same `email_confirmed_at` condition it already branches its email behaviour on — `invite_resent` when it genuinely re-sends an invitation, `admin_password_reset_initiated` when it resets a confirmed account's credential. Until that change lands, the seeded row is inert and the parity test must treat it as a known, named exception rather than a hole.
+
+This is implementation work and is **not** performed by this amendment.
 
 ### G. Backfill, and a recorded exception to audit immutability
 
 Both columns are `NOT NULL`, so existing rows must be classified before the constraint applies. The migration performs one `UPDATE` joining `audit_action_catalog` on `action`, in the same migration and before `SET NOT NULL`, so no NULL window ever exists. Rows whose `action` has no catalog match become `unclassified` / `info` by the same rule the trigger uses.
 
 The backfill has a known silent-failure mode that the migration must convert into a loud one. `audit_log` is `ENABLE` + `FORCE ROW LEVEL SECURITY` (`0008_rls_policies.sql:588-596`) with exactly one SELECT policy (`audit_log_select_admin`, gated on `has_permission('audit_log','read','global')`), only a SELECT grant to `authenticated` (`0008:946`), the two narrowly-scoped INSERT policies added by `0093_audit_log_insert_policies_narrowed.sql`, and **no UPDATE policy, no UPDATE grant, and no immutability trigger**. Immutability is enforced entirely by the absence of a policy under FORCE RLS. The consequence is that a plain `UPDATE` run by a non-bypassing role affects **zero rows and raises no error**. A backfill that silently did nothing would leave `SET NOT NULL` to fail later, or worse, succeed on an empty table and ship a half-classified ledger.
+
+One precision, so a later reader does not over-apply this. The silent zero-row outcome needs a role that **holds the UPDATE grant and is subject to RLS** — in practice the table owner under `FORCE ROW LEVEL SECURITY`. The other two cases behave differently: `authenticated` holds no UPDATE grant at all (`0008:946` grants `SELECT` only) and gets a hard permission error, while a superuser or a `BYPASSRLS` role ignores RLS entirely and the `UPDATE` simply succeeds. Which of the three occurs depends on the role the migration runner connects as, which is environment configuration rather than anything this file controls. That is the argument for the two safeguards below rather than against them: they collapse all three outcomes into either a verified success or a loud failure, and they do so without the migration needing to know which role it is running as.
 
 The migration must therefore do two things:
 
@@ -1133,7 +1152,7 @@ This amendment adds no user action, so no new action needs tiering. Audit writes
 
 Per `00-steering/testing.md`:
 
-- **Unit (Vitest)** — a parity test asserting that the `AUDIT_ACTIONS` TypeScript map and the seeded SQL catalog are identical **in both directions** (no TS entry missing from the seed, no seed row missing from TS), and additionally asserting that **no seeded catalog row carries `unclassified`**, so a hole cannot ship inside the seed itself.
+- **Unit (Vitest)** — a parity test asserting that the `AUDIT_ACTIONS` TypeScript map and the seeded SQL catalog are identical **in both directions** (no TS entry missing from the seed, no seed row missing from TS), and additionally asserting that **no seeded catalog row carries `unclassified`**, so a hole cannot ship inside the seed itself. `admin_password_reset_initiated` (§F.2) is seeded but has no producer until `resendInvite` is corrected, so the test carries it as a **named, asserted exception** — a single explicit allowlist entry that must be removed when the producer lands. A general "producerless rows are fine" escape hatch would defeat the test; naming the one row keeps the gap visible and self-expiring.
 - **Integration against real Postgres** — four cases: (1) a row inserted with NULL classification is filled from the catalog by `audit_log_classify()`; (2) an action absent from the catalog lands in `unclassified` / `info`; (3) the backfill's row-count assertion aborts the migration on a deliberately induced mismatch; (4) no runtime role gains an UPDATE path to `audit_log` — attempted UPDATE by `authenticated` and by each application role still affects zero rows or is refused, after the migration as before it.
 - **E2E (Playwright)** — the ledger's module filter offers Unclassified and returns the unregistered-action row; a two-character search term shows the validation message and does not run a query.
 - **Manual QA** — not required.

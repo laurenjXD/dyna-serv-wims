@@ -213,3 +213,70 @@ X7 per-render settings reads.
   classifying at write time, which touches every `audit_log` producer.
 - **Server-side audit filtering.** Module/severity/search still filter client-side over the loaded
   page; "Load all" raises the ceiling to 5,000 rows rather than paginating on the server.
+
+### 5.5 Status of the §5.4 items (2026-12-11, later the same day)
+
+All three non-date/time items above were taken up and all three stopped at the same place: each is a
+change to an **Approved** spec, so the spec is amended first and the amendment needs a human
+sign-off that no agent can give. Both amendments are drafted, with blank sign-off lines for Lauren
+(Product Owner) and Andj.
+
+| Item | Where it stands |
+|---|---|
+| Audit module/severity classification (S9) | **Blocked on sign-off.** `01/design.md` gains a dated amendment: `audit_module` / `audit_severity` enum columns, an `audit_action_catalog` seeded with all 21 producer actions, and a `BEFORE INSERT` trigger. The trigger is not belt-and-braces — 9 of the 21 producers are SQL functions in `0071`/`0076`/`0086` that no TypeScript helper can reach. No migration written. |
+| Server-side audit filtering | **Blocked behind S9.** The classification columns and their `(module, created_at DESC)` / `(severity, created_at DESC)` indexes are what make server-side filtering cheap, so this cannot sensibly precede them. The amendment also specifies GIN trigram indexes on `action` and `entity_type` for free-text search, and a three-character minimum search term so the ledger cannot fall back to a sequential scan over a permanently-retained table. |
+| Logo in Supabase Storage | **Blocked on two named decisions.** `04/design.md` §10.1's bucket plan is a closed four-bucket table, so the new `branding-assets` bucket is an amendment (new §10.5), not a settings change. Two items in it are explicitly unresolved: the bucket's public-vs-private access mode, and which capability gates the write. Only `lib/user-settings/logo.ts` — the pure backward-compatibility classifier that keeps existing data-URL logos rendering — is implemented; it is required by either access mode and is wired to no consumer yet. |
+
+Of the severity questions raised in drafting, two were settled by applying the amendment's own rule
+rather than by preference — `dynamic_role_saved` is `critical` (editing a role's permission set
+removes access from everyone holding it at once, the widest blast radius in the catalog) and
+`scan_mode_changed` is `warning` (altering floor proof requirements is a policy change). The third
+exposed a defect instead of resolving into a severity; see below.
+
+**A third amendment joined the package on 2026-12-12.** `saveGeneralSettings` gating a write on
+`users.read` is not only an application-layer problem: `0050_system_settings.sql:15-18` defines
+`system_settings_write` as `FOR ALL` gated on the same read capability, with
+`GRANT SELECT, INSERT, UPDATE, DELETE`. So the read capability authorizes writes at the enforcement
+layer too — anyone holding it can rewrite facility identity, scanner and session configuration, and
+every security policy including the Wi-Fi ranges that gate floor actions. In the static seed only
+`administrator` holds it, but `0071` added runtime role creation, and `users.read` reads as "View
+user profiles and their status" — precisely the innocuous-sounding grant someone would include when
+building an HR-viewer or team-lead role. `02-rbac-roles` is therefore amended to propose a real
+settings-write capability. The four open decisions across the package are the `system_config` module
+value, the `auth_password_changed` severity and its related finding, the bucket access mode, and
+this capability key.
+
+Four findings surfaced while drafting that are worth recording on their own:
+
+- **Two PDF routes have been silently discarding uploaded logos all along.** `inventory-pdf`
+  (`route.ts:99-105`) and the pick-list receipt (`route.ts:126-132`) never treat
+  `printTemplate.logoUrl` as a URL: they strip a leading `/` and `readFile` it from `public/`,
+  falling back to `logo-hd.png` on any failure. A `data:` URL — which is what the upload control
+  has always produced — cannot resolve to a file under `public/`, so **every uploaded logo has been
+  dropped from those two documents**, with the fallback hiding it. This predates the audit and was
+  not caught by it. `lib/user-settings/logo.ts` is the fix, and it is the reason that module is
+  worth having even though the bucket decision is unresolved.
+
+- **An administrator-initiated credential reset is audited as `invite_resent`.** `resendInvite`
+  (`team/actions.ts:682`) calls `resetPasswordForEmail` for an already-confirmed account — a real
+  credential reset against a live account — and then writes `action: "invite_resent"` (`:704`),
+  seeded `info`. `auth_password_changed` (`profile/actions.ts:432`) is self-service only, written
+  with the actor's own id and `actorRole: "user"`. This is S9's defect reached from the other
+  direction: a classification column fixes derivation, but it cannot rescue a producer that
+  misnames its own event. The `01` amendment seeds a 22nd action,
+  `admin_password_reset_initiated` (`security_byod` / `warning`), carried in the parity test as a
+  named, self-expiring exception until `resendInvite` is corrected.
+
+- **The S9 backfill has a silent-failure mode.** `audit_log` has no UPDATE policy, no UPDATE grant
+  and no immutability trigger — immutability rests entirely on policy absence under
+  `FORCE ROW LEVEL SECURITY` (`0008_rls_policies.sql:588-596`). A plain backfill `UPDATE` therefore
+  affects **zero rows and raises no error**. Precisely: that outcome needs a role holding the
+  UPDATE grant and subject to RLS — the table owner under FORCE RLS. `authenticated` holds no
+  UPDATE grant and would error; a `BYPASSRLS` role would simply succeed. Which occurs depends on
+  the migration runner's role, so the amendment requires `SET LOCAL row_security = off` plus a
+  row-count assertion, collapsing all three into a verified success or a loud failure instead of
+  shipping a half-classified ledger.
+- **`saveGeneralSettings` gates a write on `users.read`** (`general/actions.ts:64-66`), a read
+  capability. The settings area has worked this way throughout, and it is why the logo bucket's RLS
+  capability is an open question rather than a copy of the application gate: an RLS policy is an
+  enforcement boundary, and copying the mistake there would make it permanent.
