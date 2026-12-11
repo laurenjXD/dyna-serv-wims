@@ -29,3 +29,8 @@ export * from "./FilterSelect";
 export * from "./FilterDateInput";
 export * from "./FilterSearchInput";
 export * from "./MobileDataCard";
+
+// BoardUI leaf components (adoption slice 2, 2026-12-11). Provenance and
+// deviations are recorded in each file's header.
+export * from "./Counter";
+export * from "./Kbd";

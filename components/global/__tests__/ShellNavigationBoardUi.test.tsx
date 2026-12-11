@@ -1,0 +1,259 @@
+// @vitest-environment jsdom
+//
+// RED-step tests for BoardUI adoption slice 2 (sidebar / shell).
+//
+// Governed by:
+// - specs/00-steering/boardui-adoption-amendment.md (Approved 2026-12-11,
+//   decisions C1-C5 in revision-log.md).
+// - specs/00-steering/boardui-slice-plan.md, slice 2: the BoardUI sidebar
+//   replaces only the office/party desktop sidebar and its narrow-screen
+//   overlay. The floor bottom tab bar keeps its structure and behaviour and
+//   is only restyled with the same tokens.
+// - specs/00-steering/ui-ux-design-plan.md §3: floor targets >= 56px,
+//   primary >= 64px, floor text >= 16px, no glass/backdrop-blur, no raw hex
+//   outside the theme block.
+//
+// ShellNavigation.test.tsx already covers the navigation registry, role
+// filtering, active-route matching, shortcuts and the drag sheet. This file
+// covers only what slice 2 changes: the panel's BoardUI surface, the BoardUI
+// selected-row treatment, the counter/kbd pills, and the guard rails that the
+// restyle must not break.
+
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { createElement, type AnchorHTMLAttributes, type MouseEventHandler, type ReactNode } from "react";
+import type { AuthorizationContext } from "@/lib/rbac/session";
+import { ShellNavigation } from "@/components/global/ShellNavigation";
+
+const push = vi.fn();
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    onClick,
+    ...props
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; children?: ReactNode }) =>
+    createElement<AnchorHTMLAttributes<HTMLAnchorElement>>("a", {
+      ...props,
+      href,
+      onClick: (event) => {
+        event.preventDefault();
+        (onClick as MouseEventHandler<HTMLAnchorElement> | undefined)?.(event);
+      },
+    }, children),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}));
+
+const officeContext: Pick<AuthorizationContext, "grants"> = {
+  grants: [
+    { resource: "pick_list", action: "read", scopeKind: "global" },
+    { resource: "documents", action: "read", scopeKind: "global" },
+  ],
+};
+
+const approverContext: Pick<AuthorizationContext, "grants"> = {
+  grants: [
+    { resource: "pick_list", action: "read", scopeKind: "global" },
+    { resource: "fifo_override", action: "approve", scopeKind: "global" },
+  ],
+};
+
+// Enough floor-surface grants that the tab bar overflows into "More".
+const floorManyEntriesContext: Pick<AuthorizationContext, "grants"> = {
+  grants: [
+    { resource: "receiving", action: "view", scopeKind: "global" },
+    { resource: "pick_list", action: "read", scopeKind: "global" },
+    { resource: "pick_list", action: "execute", scopeKind: "global" },
+    { resource: "inspection", action: "perform", scopeKind: "global" },
+    { resource: "transfer", action: "view", scopeKind: "global" },
+  ],
+};
+
+const REPO_ROOT = path.resolve(__dirname, "../../..");
+
+function sourceOf(relativePath: string): string {
+  return readFileSync(path.join(REPO_ROOT, relativePath), "utf8");
+}
+
+// Files this slice writes or rewrites. Every visual value in them must come
+// from a token in app/globals.css's @theme block.
+const SLICE_SOURCE_FILES = [
+  "components/global/ShellNavigation.tsx",
+  "components/global/BoardUiSidebar.tsx",
+  "components/ui/Counter.tsx",
+  "components/ui/Kbd.tsx",
+];
+
+describe("BoardUI slice 2 — office/party desktop sidebar panel", () => {
+  it("renders the desktop sidebar on the BoardUI panel surface, not the old navy slab", () => {
+    render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
+    );
+
+    const sidebar = screen.getByTestId("desktop-sidebar");
+    expect(sidebar.className).toContain("bg-surface");
+    expect(sidebar.className).toContain("shadow-sidebar");
+    expect(sidebar.className).not.toContain("bg-brand-navy");
+  });
+
+  it("keeps the same entries per role after the restyle (registry filtering is untouched)", () => {
+    render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
+    );
+
+    expect(screen.getByTestId("nav-entry-root")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-entry-inventory")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-entry-documents")).toBeInTheDocument();
+    // No grant for receiving in this context: still hidden, not disabled.
+    expect(screen.queryByTestId("nav-entry-receiving")).not.toBeInTheDocument();
+  });
+
+  it("gives the selected row the BoardUI selected-row treatment and keeps aria-current", () => {
+    render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
+    );
+
+    const active = screen.getByTestId("nav-entry-inventory");
+    expect(active).toHaveAttribute("aria-current", "page");
+    expect(active.className).toContain("rounded-2lg");
+    expect(active.className).toContain("shadow-nav-selected");
+
+    const inactive = screen.getByTestId("nav-entry-root");
+    expect(inactive).not.toHaveAttribute("aria-current");
+    expect(inactive.className).toContain("rounded-2lg");
+    expect(inactive.className).not.toContain("shadow-nav-selected");
+  });
+
+  // The Ctrl+digit hint surfaces in the collapsed rail's tooltip. Slice 2
+  // keeps where it appears and only restyles the pill.
+  it("renders the shortcut hint as the BoardUI kbd pill in the collapsed rail's tooltip", async () => {
+    render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen={false} />,
+    );
+
+    fireEvent.mouseEnter(screen.getByTestId("nav-entry-root"));
+    const tooltip = await screen.findByRole("tooltip");
+
+    const kbd = tooltip.querySelector("kbd");
+    expect(kbd).not.toBeNull();
+    expect(kbd!.textContent).toMatch(/^Ctrl\+/);
+    expect(kbd!.className).toContain("bg-kbd-background");
+  });
+
+  it("renders the approval count as the BoardUI counter pill in the brand error token", () => {
+    render(
+      <ShellNavigation
+        tier="office"
+        context={approverContext}
+        currentPath="/inventory"
+        desktopOpen
+        pendingApprovalCount={7}
+      />,
+    );
+
+    const badge = screen.getByTestId("approval-count-badge");
+    expect(badge).toHaveTextContent("7");
+    expect(badge.className).toContain("bg-error");
+    expect(badge.className).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+  });
+
+  it("keeps the collapsed rail's counter badge visible and tokenised", () => {
+    render(
+      <ShellNavigation
+        tier="office"
+        context={approverContext}
+        currentPath="/inventory"
+        pendingApprovalCount={3}
+      />,
+    );
+
+    const badge = screen.getByTestId("approval-count-badge");
+    expect(badge).toHaveTextContent("3");
+    expect(badge.className).toContain("bg-error");
+  });
+});
+
+describe("BoardUI slice 2 — floor bottom tab bar is restyled, never replaced", () => {
+  it("still renders the floor tab bar with its primary entries and the More control", () => {
+    render(
+      <ShellNavigation tier="floor" context={floorManyEntriesContext} currentPath="/receiving" />,
+    );
+
+    const tabBar = screen.getByTestId("floor-tab-bar");
+    expect(tabBar.tagName).toBe("NAV");
+    expect(within(tabBar).getByTestId("nav-entry-receiving")).toBeInTheDocument();
+    expect(within(tabBar).getByRole("button", { name: /more navigation options/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("desktop-sidebar")).not.toBeInTheDocument();
+  });
+
+  it("keeps every floor tab target at or above the 56px floor minimum", () => {
+    render(
+      <ShellNavigation tier="floor" context={floorManyEntriesContext} currentPath="/receiving" />,
+    );
+
+    const tabBar = screen.getByTestId("floor-tab-bar");
+    const targets = [
+      ...within(tabBar).getAllByRole("link"),
+      ...within(tabBar).getAllByRole("button"),
+    ];
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) {
+      expect(target.className).toContain("min-h-14");
+    }
+  });
+
+  it("uses the same panel tokens on the floor tab bar as on the office panel", () => {
+    render(
+      <ShellNavigation tier="floor" context={floorManyEntriesContext} currentPath="/receiving" />,
+    );
+
+    const tabBar = screen.getByTestId("floor-tab-bar");
+    expect(tabBar.className).toContain("bg-surface");
+    expect(tabBar.className).toContain("shadow-sidebar");
+  });
+});
+
+describe("BoardUI slice 2 — floor rules survive the restyle", () => {
+  it("renders no glass or blur surface in the office sidebar", () => {
+    const { container } = render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
+    );
+
+    const markup = container.innerHTML;
+    expect(markup).not.toContain("backdrop-blur");
+    expect(markup).not.toContain("blur-[");
+  });
+
+  it("renders no glass or blur surface in the floor navigation sheet", async () => {
+    const user = userEvent.setup();
+    render(
+      <ShellNavigation tier="floor" context={floorManyEntriesContext} currentPath="/receiving" />,
+    );
+    await user.click(screen.getByRole("button", { name: /more navigation options/i }));
+
+    const dialog = screen.getByRole("dialog", { name: /navigation menu/i });
+    expect(dialog.innerHTML).not.toContain("backdrop-blur");
+    expect(dialog.innerHTML).not.toContain("blur-[");
+  });
+
+  it("writes no raw hex colour in any file this slice owns", () => {
+    for (const file of SLICE_SOURCE_FILES) {
+      const source = sourceOf(file);
+      const hex = source.match(/#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b/g) ?? [];
+      expect(hex, `${file} must take every colour from a token`).toEqual([]);
+    }
+  });
+
+  it("names its BoardUI provenance in every copied file (decision C5)", () => {
+    for (const file of ["components/global/BoardUiSidebar.tsx", "components/ui/Counter.tsx", "components/ui/Kbd.tsx", "lib/ui/cx.ts"]) {
+      const source = sourceOf(file);
+      expect(source, `${file} must cite its registry source`).toContain("https://www.boardui.com/r/");
+      expect(source, `${file} must record the fetch date`).toContain("2026-12-11");
+    }
+  });
+});

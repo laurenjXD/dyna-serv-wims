@@ -18,7 +18,7 @@ Governed by `boardui-adoption-amendment.md` (Approved 2026-12-11; C1–C5 resolv
 |---|---|---|---|
 | 0 | **Spike** (docs + scratch, not merged) | Compare Table, Sidebar, Dropdown against the floor rules; record licence status. Findings in `boardui-spike-findings.md`. | Done 2026-12-11 |
 | 1 | **Tailwind v4 migration** | Tailwind 3.4 to 4; tokens moved to CSS-first config with no visual change; renamed/removed utilities fixed across the app. No BoardUI component copied. | Committed `61733a8f` on `claude/boardui-tailwind-v4-afc4c9` (not pushed). Typecheck clean, lint 0 errors (157 baseline warnings), 2798 tests passing (was 2767), build green. |
-| 2 | **Sidebar / shell** | BoardUI sidebar for office and party layouts; floor bottom tab bar restyled with the same tokens, behaviour unchanged. Role-based menu filtering untouched. Trim the sidebar's 13 registry dependencies to what is needed. | In progress (session `boardui-sidebar`) |
+| 2 | **Sidebar / shell** | BoardUI sidebar for office and party layouts; floor bottom tab bar restyled with the same tokens, behaviour unchanged. Role-based menu filtering untouched. Trim the sidebar's 13 registry dependencies to what is needed. | Done 2026-12-11 on `claude/boardui-sidebar-resume-7c57e4` (not pushed). Copied: `cx`, `counter`, `kbd`; `sidebar` trimmed to `components/global/BoardUiSidebar.tsx`. One new dependency (`tailwind-merge`); React Aria and `@remixicon/react` not needed. **Not browser-checked** — no Supabase credentials in this environment. |
 | 3 | **Dropdown / select** | BoardUI dropdown and select on React Aria. Row heights and text size overridden to meet the 44/56px and 16px rules. | Not started |
 | 4 | **Table + pagination** | Table at `md` (64px rows) for floor-safe screens, skeleton loading; pagination cells resized from 32px. Stays paired with existing data logic. | Not started |
 | 5 | **Settings** | Settings screens restyled with the new components. Settings modal only if the mapping requires it. | Not started |
@@ -36,16 +36,16 @@ Governed by `boardui-adoption-amendment.md` (Approved 2026-12-11; C1–C5 resolv
 ## Remaining work (as of 2026-12-11)
 
 **Slices still to do, in order**
-1. Slice 2 — Sidebar / shell: finish, verify, commit (in progress).
-2. Slice 3 — Dropdown / select.
-3. Slice 4 — Table + pagination.
-4. Slice 5 — Settings.
-5. Slice 6 — Headings.
-6. Slice 7 — Buttons / inputs.
-7. Slice 8 — Retire old `components/ui` components after every caller is migrated.
+1. Slice 3 — Dropdown / select.
+2. Slice 4 — Table + pagination.
+3. Slice 5 — Settings.
+4. Slice 6 — Headings.
+5. Slice 7 — Buttons / inputs.
+6. Slice 8 — Retire old `components/ui` components after every caller is migrated.
 
 **Work around the slices**
-- Record the "same design style on mobile and desktop" decision as a dated entry in `revision-log.md` (the sidebar session was asked to; confirm it landed).
+- Browser check of slice 2 at 375px and 1280px against a seeded floor role and an office role: still outstanding, blocked on Supabase credentials.
+- `specs/05-ui-shell-and-navigation/requirements.md` still says tokens live in `tailwind.config.ts`, removed by slice 1. Needs a Product Owner amendment; flagged, not edited.
 - Record the component licence text for C4 (free tier only until then) and confirm the official BoardUI docs URL.
 - Browser checks not yet done: Select trigger height; BoardUI table row CSS in `globals`.
 - Decide whether buttons/inputs (slice 7) should move before slices 3–5, since dropdown, pagination and settings depend on `button` and `input`.

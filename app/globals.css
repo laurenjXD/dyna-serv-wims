@@ -123,6 +123,57 @@
 
   --shadow-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-elevation-2: 0 4px 16px rgba(15, 23, 42, 0.12);
+
+  /*
+   * BoardUI token bridge (adoption slice 2, 2026-12-11).
+   *
+   * Components copied from the BoardUI registry
+   * (https://www.boardui.com/r/<name>.json, fetched 2026-12-11) name tokens
+   * our theme did not have. Rather than importing BoardUI's own palette, each
+   * name is mapped onto the Dyna-Serv brand token it corresponds to, so there
+   * is still exactly one source of colour. Nothing below introduces a new
+   * colour value; the two shadows are copied 1:1 from the registry's
+   * `styles/theme.css` and recoloured through `--color-accent-500`.
+   *
+   * accent → brand blue (#0A2FAE), hover/pressed → #08248A, per the amendment.
+   */
+  --color-accent-400: var(--color-brand-blue);
+  --color-accent-500: var(--color-brand-blue);
+  --color-kbd-background: var(--color-background);
+  --color-kbd-foreground: var(--color-text-secondary);
+  --color-badge-neutral-background: var(--color-border);
+
+  /* BoardUI's radius step for nav rows. Same 10px as `--radius-md`; kept
+   * under BoardUI's own name so the copied styling reads 1:1 against the
+   * registry source. */
+  --radius-2lg: 10px;
+
+  /* Figma effect style "Sidebar" — the registry's geometry and alphas,
+   * retinted from literal black to the slate the brand system uses for
+   * elevation (ui-ux-design-plan.md §10).
+   *
+   * Deliberately NOT listed in the `[data-surface] .shadow-*` suppression
+   * rules further down: that guard keeps office *page* surfaces flat, and
+   * the shell chrome this shadow belongs to (sidebar, navigation sheet,
+   * floor tab bar) sits outside `main[data-surface]`. A page that renders
+   * shell chrome inside the main surface would need the guard revisited. */
+  --shadow-sidebar:
+    0 1px 0 0 rgba(15, 23, 42, 0.0196),
+    0 1px 12px 0 rgba(15, 23, 42, 0.0588),
+    0 0 1px 0 rgba(15, 23, 42, 0.3216);
+
+  /* Figma effect style "Sidebar selected" — copied 1:1, recoloured to accent. */
+  --shadow-nav-selected:
+    0 0 0 1px var(--color-accent-500),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.251);
+
+  /* BoardUI type token used by the copied leaf components (Counter, Kbd).
+   * Office chrome only — floor surfaces override to >= 16px per
+   * ui-ux-design-plan.md §3. */
+  --text-caption-1-semibold: 12px;
+  --text-caption-1-semibold--line-height: 16px;
+  --text-caption-1-semibold--letter-spacing: 0.15px;
+  --text-caption-1-semibold--font-weight: 600;
 }
 
 /*
@@ -985,6 +1036,52 @@ html[data-theme="dark"] [data-testid^="profile-section-"] [class*="bg-[#"],
 html[data-theme="dark"] [data-testid^="profile-section-"] [class*="bg-slate-50"],
 html[data-theme="dark"] [data-testid^="profile-section-"] [class~="bg-white"] {
   background-color: var(--dark-surface-raised) !important;
+}
+
+/*
+ * Shell chrome in dark theme (BoardUI adoption slice 2, 2026-12-11).
+ *
+ * The sidebar, the navigation sheet and the floor tab bar changed from a navy
+ * slab with white text to a light panel whose selected row is brand blue on a
+ * brand-blue tint. Brand blue (#0A2FAE) against the dark panel (#162238) is
+ * about 1.6:1 — unreadable — so on this theme the shell's brand blue lightens
+ * to the brand's light blue, and the selected row's fill is raised enough to
+ * stay visible. Scoped to the shell: the rest of the app's `text-primary`
+ * usage is unchanged.
+ */
+html[data-theme="dark"]
+  :is(
+    [data-testid="desktop-sidebar"],
+    [data-testid="floor-tab-bar"],
+    [role="dialog"][aria-label="Navigation menu"]
+  )
+  :is(.text-primary, [data-active="true"], [aria-current="page"]) {
+  color: var(--color-neutral) !important;
+}
+
+html[data-theme="dark"]
+  :is(
+    [data-testid="desktop-sidebar"],
+    [data-testid="floor-tab-bar"],
+    [role="dialog"][aria-label="Navigation menu"]
+  )
+  :is([data-active="true"], [aria-current="page"]) {
+  background-color: color-mix(
+    in srgb,
+    var(--color-neutral) 18%,
+    transparent
+  ) !important;
+}
+
+/* The selected row's rail marker and ring carry the active state without
+ * colour; keep them visible on the dark panel too. */
+html[data-theme="dark"]
+  :is(
+    [data-testid="desktop-sidebar"],
+    [role="dialog"][aria-label="Navigation menu"]
+  )
+  [data-active="true"]::before {
+  background-color: var(--color-neutral) !important;
 }
 
 /* Brand assets must remain source-colored; dark mode should never invert or
