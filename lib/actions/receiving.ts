@@ -26,6 +26,7 @@
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
+import { receivingSimulationMode } from "@/lib/receiving/simulation-mode";
 import { verifyFloorNetworkAccess } from "@/app/(authenticated)/settings/security/actions";
 import { emitQuarantineAlert } from "@/lib/notifications/quarantine";
 import { validateCreateWrr } from "@/lib/receiving/wrr-schema";
@@ -66,9 +67,8 @@ import { resolveReceivingInventoryModel, validateReceivingOrganization } from "@
 // makes the underlying Postgres RLS policies the real, DB-level backstop.
 const defaultRlsDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 
-// Explicitly opt-in for local/UAT simulation. Production keeps the warehouse
-// Wi-Fi restriction unless this test-only switch is intentionally configured.
-const receivingSimulationMode = process.env.RECEIVING_SIMULATION_MODE === "true";
+// Explicit opt-in for local/UAT simulation; ignored in production (see
+// lib/receiving/simulation-mode.ts), so the warehouse Wi-Fi restriction holds.
 
 // `wrr_documents.id` is a UUID. Any client-supplied value that reaches a
 // Storage object path is matched against this first, so a caller cannot steer
@@ -870,7 +870,7 @@ export async function recordScan(
   if (perm.kind !== "authorized") {
     return { ok: false, reason: "forbidden" };
   }
-  if (!receivingSimulationMode) {
+  if (!receivingSimulationMode()) {
     const network = await verifyFloorNetworkAccess();
     if (!network.allowed) return { ok: false, reason: "network_restricted" };
   }
@@ -1107,7 +1107,7 @@ export async function commitWrrLine(
   if (perm.kind !== "authorized") {
     return { ok: false, errors: ["forbidden"] };
   }
-  if (!receivingSimulationMode) {
+  if (!receivingSimulationMode()) {
     const network = await verifyFloorNetworkAccess();
     if (!network.allowed) return { ok: false, errors: ["network_restricted"] };
   }
