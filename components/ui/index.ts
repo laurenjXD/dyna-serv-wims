@@ -29,3 +29,9 @@ export * from "./FilterSelect";
 export * from "./FilterDateInput";
 export * from "./FilterSearchInput";
 export * from "./MobileDataCard";
+
+// BoardUI slice 4 (table + pagination). `TablePagination` above is the one
+// these replace; it stays until every caller has moved (slice 8).
+export * from "./table";
+export * from "./pagination";
+export * from "./TableSkeleton";

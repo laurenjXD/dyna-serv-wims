@@ -123,6 +123,30 @@
 
   --shadow-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-elevation-2: 0 4px 16px rgba(15, 23, 42, 0.12);
+
+  /* BoardUI slice 4 (table + pagination), 2026-12-11.
+   * Control minimums from ui-ux-design-plan.md §3: 56px on floor surfaces,
+   * 44px on office ones. Declared here so the table CSS below and the
+   * pagination component size from one place instead of literal heights. */
+  --spacing-control-floor: 56px;
+  --spacing-control-office: 44px;
+  /* Table density. `md` is the floor-safe size and the default: 64px rows,
+   * 56px header. `sm` is office-only and still clears the 44px office
+   * minimum. BoardUI's registry CSS sets no heights at all (its own file
+   * comment claims h-16/h-12 but no rule backs it — browser-checked
+   * 2026-12-11), so these are ours, not BoardUI's. */
+  --spacing-table-row-md: 64px;
+  --spacing-table-head-md: 56px;
+  --spacing-table-row-sm: 48px;
+  --spacing-table-head-sm: 44px;
+  /* BoardUI's table draws an overlay scrollbar thumb with
+   * `bg-background-quaternary-*`. These repeat two values already in this
+   * block — --color-border and --color-neutral — rather than introducing a
+   * colour; they are spelled out because `@theme` entries that reference
+   * another custom property are not reliably resolved by Tailwind v4's
+   * utility generation. Keep them in step with those two tokens. */
+  --color-background-quaternary-default: #dde4f7; /* = --color-border */
+  --color-background-quaternary-hover: #8ca0e0; /* = --color-neutral */
 }
 
 /*
@@ -996,3 +1020,151 @@ html[data-theme="dark"] svg[data-brand-logo] {
   opacity: 1 !important;
   mix-blend-mode: normal !important;
 }
+
+/* BoardUI slice 4 — table + pagination (2026-12-11).
+ *
+ * Source of the rules below: the `globals` registry item,
+ * https://www.boardui.com/r/globals.json, fetched 2026-12-11 with plain
+ * `curl`. React Aria's collection components (Column/Row/Cell/TableHeader/
+ * TableBody) can't be wrapped in custom components without losing collection
+ * behaviour, so `components/ui/table.tsx` re-exports them untouched and all
+ * styling is scoped here on `.bui-table`. React Aria renders real
+ * <table>/<thead>/<th>/<tr>/<td> elements — but with ARIA grid roles on them
+ * (`role="grid"` on the table, verified against react-aria-components 1.23.0),
+ * not the implicit table roles. See the note at the top of
+ * `components/ui/table.tsx`: that is an open decision, not an oversight.
+ *
+ * Deviations from BoardUI's copy, each one deliberate:
+ *   1. ROW HEIGHT. BoardUI's registry CSS sets no height on rows or cells.
+ *      Its own file comment advertises "md (h-16 rows) and sm (h-12 rows)",
+ *      but nothing in the stylesheet produces that: height fell out of
+ *      px-3/py-2.5 padding plus a 14px line box and measured ~40px in a
+ *      browser on 2026-12-11. The heights below are therefore ours.
+ *      `md` is the default and the floor-safe size (64px rows, 56px header);
+ *      `sm` is office-only and still clears the 44px office minimum.
+ *   2. TYPE. BoardUI's `text-body-medium` is 14px. Floor text is >= 16px
+ *      (ui-ux-design-plan.md §3), so `md` uses --text-body-md (16px) and the
+ *      office-only `sm` uses --text-body-sm (14px).
+ *   3. TOKENS. BoardUI's palette tokens are replaced with Dyna-Serv's, and
+ *      the mask gradient's `#000` stops become the `black` keyword — no raw
+ *      hex outside the @theme block.
+ *   4. FOCUS. BoardUI's --color-border-focus-ring becomes --color-primary.
+ *
+ * Height on a table cell behaves as a minimum: a wrapping cell, a zoomed
+ * page or a taller control still grows the row rather than clipping it.
+ */
+.bui-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+/* Header background and borders live on the cells: with border-collapse the
+ * browser doesn't paint backgrounds or borders set on the <thead> row group. */
+.bui-table th {
+  height: var(--spacing-table-head-md);
+  padding-inline: 16px;
+  text-align: start;
+  vertical-align: middle;
+  font-family: var(--font-label);
+  font-size: var(--text-body-md);
+  line-height: var(--text-body-md--line-height);
+  /* ui-ux-design-plan.md §11: office tables use Inter Bold uppercase headers.
+   * (data-table-design-proposal-2026-12-03.md §3 proposes semibold instead,
+   * but that document is still "Proposed; awaiting Product Owner review", so
+   * the approved plan governs.) Colour is --color-text-primary, not the
+   * secondary grey BoardUI uses: on the --color-background header fill the
+   * grey is about 5.3:1, which is AA but not the AAA §13 asks of floor
+   * content, and a column header carries the meaning of every value under it. */
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-primary);
+  /* No `white-space: nowrap` (BoardUI has it): the height is a minimum, and a
+   * header must be free to wrap at 375px and under zoom rather than push the
+   * table into horizontal overflow. */
+  outline: none;
+  background-color: var(--color-background);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+.bui-table td {
+  height: var(--spacing-table-row-md);
+  padding-inline: 16px;
+  padding-block: 8px;
+  vertical-align: middle;
+  font-family: var(--font-body);
+  font-size: var(--text-body-md);
+  line-height: var(--text-body-md--line-height);
+  color: var(--color-text-primary);
+  outline: none;
+}
+/* Numeric columns opt in: tabular figures, right-aligned, never truncated
+ * (data-table-design-proposal-2026-12-03.md §4). */
+.bui-table th[data-numeric],
+.bui-table td[data-numeric] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+/* Separators sit *between* rows only: the trailing row's boundary is drawn by
+ * whatever follows the table (the container's bottom edge, or the pagination
+ * footer's own border-top), so a filtered-down table never doubles up lines. */
+.bui-table tbody tr:not(:last-child) {
+  border-bottom: 1px solid var(--color-border);
+}
+.bui-table tbody tr {
+  transition-property: color, background-color, border-color;
+  transition-duration: 150ms;
+}
+.bui-table tbody tr[data-focus-visible] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+/* Office-only density. Still >= the 44px office minimum. */
+.bui-table.bui-table-sm th {
+  height: var(--spacing-table-head-sm);
+  padding-inline: 12px;
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
+}
+.bui-table.bui-table-sm td {
+  height: var(--spacing-table-row-sm);
+  padding-inline: 12px;
+  padding-block: 4px;
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
+}
+/* The table's scroll container hides the native scrollbar: Table draws an
+ * overlay thumb instead (transparent track, no reserved gutter, visible only
+ * while the table scrolls sideways). While the columns overflow, Table sets
+ * --bui-table-fade-left/-right from the scroll position (physical sides, so
+ * RTL needs nothing extra) and the mask fades whichever edge still hides
+ * content. overscroll-behavior keeps a trackpad swipe at the end of the table
+ * from turning into browser back/forward. */
+.bui-table-scroller {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.bui-table-scroller::-webkit-scrollbar {
+  display: none;
+}
+[data-overflow] > .bui-table-scroller {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--bui-table-fade-left, 0px),
+    black calc(100% - var(--bui-table-fade-right, 0px)),
+    transparent
+  );
+}
+/* Reduced motion. The edge fade stays: it is the overflow *indicator*, not
+ * decoration — the native scrollbar is hidden and the overlay thumb only
+ * appears while the table is being scrolled, so dropping the fade would leave
+ * a reader with no cue that columns are hidden (ui-ux-design-plan.md §12,
+ * "functional state changes remain visible even when decorative motion is
+ * reduced"). What goes is the row colour transition. */
+@media (prefers-reduced-motion: reduce) {
+  .bui-table tbody tr {
+    transition: none;
+  }
+}
+/* END BoardUI slice 4 — table + pagination */

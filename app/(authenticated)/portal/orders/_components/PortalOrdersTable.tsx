@@ -1,9 +1,26 @@
+/*
+ * BoardUI slice 4 proving ground. This is the one feature-level table the
+ * slice converts: the rest stay on `DataTable` / `TablePagination` until
+ * slice 8. It was picked because it owns its own `<table>` markup and its own
+ * paging state, so the swap is visible and contained.
+ *
+ * Only the presentation changed. The orders array, the page/page-size state
+ * and the slice that turns them into a page of rows are untouched.
+ */
 "use client";
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ListChecks, FileText } from "@/components/ui/icons";
-import { TablePagination } from "@/components/ui/TablePagination";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableColumn,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Pagination } from "@/components/ui/pagination";
 
 type OrderStatus = "allocated" | "picked" | "dispatched";
 
@@ -53,78 +70,80 @@ export function PortalOrdersTable({ orders }: PortalOrdersTableProps) {
     );
   }
 
+  const firstRow = pageIndex * pageSize + 1;
+  const lastRow = Math.min((pageIndex + 1) * pageSize, totalCount);
+
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                Pick List #
-              </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                Date
-              </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                Items
-              </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                Status
-              </th>
-              <th className="sr-only px-4 py-3">Documents</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-outline-variant/30">
-            {pagedOrders.map((order) => (
-              <tr key={order.id} className="hover:bg-surface-light-grey/50">
-                <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
+      <Table aria-label="Orders">
+        <TableHeader>
+          <TableColumn isRowHeader>Pick List #</TableColumn>
+          <TableColumn>Date</TableColumn>
+          <TableColumn data-numeric>Items</TableColumn>
+          <TableColumn>Status</TableColumn>
+          {/* An action column carries no visible heading, but it still needs a
+           * name. `textValue` is how a React Aria collection gets one when the
+           * children are elements rather than plain text. */}
+          <TableColumn textValue="Documents">
+            <span className="sr-only">Documents</span>
+          </TableColumn>
+        </TableHeader>
+        <TableBody items={pagedOrders}>
+          {(order) => (
+            <TableRow id={order.id}>
+              {/* `textValue` on every cell whose children are elements: a
+               * React Aria collection reads its text from plain-text children
+               * and cannot derive a name otherwise. */}
+              <TableCell textValue={order.pickListNumber}>
+                <span className="font-mono text-mono-md text-on-surface">
                   {order.pickListNumber}
-                </td>
-                <td className="px-4 py-3 font-body text-body-md text-text-grey">
-                  {order.date}
-                </td>
-                <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
+                </span>
+              </TableCell>
+              <TableCell>{order.date}</TableCell>
+              <TableCell data-numeric textValue={String(order.itemsCount)}>
+                <span className="font-mono text-mono-md text-on-surface">
                   {order.itemsCount}
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[order.status]}`}
+                </span>
+              </TableCell>
+              <TableCell textValue={STATUS_LABELS[order.status]}>
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[order.status]}`}
+                >
+                  {STATUS_LABELS[order.status]}
+                </span>
+              </TableCell>
+              <TableCell textValue={order.status === "dispatched" ? "Documents" : "Not available yet"}>
+                {order.status === "dispatched" ? (
+                  <Link
+                    href="/portal/documents"
+                    className="inline-flex h-control-office items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97]"
                   >
-                    {STATUS_LABELS[order.status]}
+                    <FileText size={16} aria-hidden="true" />
+                    Documents
+                  </Link>
+                ) : (
+                  // A bare dash is ambiguous here: it means "no documents yet,
+                  // because this order has not been dispatched", not "unknown".
+                  <span className="font-body text-body-md text-text-grey">
+                    Not available yet
                   </span>
-                </td>
-                <td className="px-4 py-3 text-right">
-                  {order.status === "dispatched" ? (
-                    <Link
-                      href="/portal/documents"
-                      className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97]"
-                    >
-                      <FileText size={16} aria-hidden="true" />
-                      Documents
-                    </Link>
-                  ) : (
-                    <span className="font-body text-body-sm text-text-grey">—</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="p-4 border-t border-outline-variant/30">
-        <TablePagination
-          pageIndex={pageIndex}
+                )}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+      <div className="border-t border-outline-variant/30 p-4">
+        <Pagination
+          page={pageIndex + 1}
+          totalPages={pageCount}
+          onChange={(nextPage) => setPageIndex(nextPage - 1)}
+          rangeLabel={`Showing ${firstRow}–${lastRow} of ${totalCount} orders`}
           pageSize={pageSize}
-          totalCount={totalCount}
-          pageCount={pageCount}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < pageCount - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
           onPageSizeChange={(newPageSize) => {
             setPageSize(newPageSize);
             setPageIndex(0);
           }}
-          pageSizeOptions={[5, 10, 20, 50]}
         />
       </div>
     </>

@@ -35,11 +35,13 @@
     "pdf-parse": "^2.4.5",
     "postgres": "3.4.9",
     "react": "19.2.8",
+    "react-aria-components": "^1.17.0",
     "react-dom": "19.2.8",
     "react-qr-code": "^2.2.0",
     "recharts": "^3.10.1",
     "resend": "6.18.1",
     "sharp": "^0.34.5",
+    "tailwind-merge": "^3.6.0",
     "xlsx": "^0.18.5",
     "zod": "^4.4.3"
   },
