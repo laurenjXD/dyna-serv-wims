@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FORMAT_PREFERENCES,
+  formatCalendarDate,
+  formatCalendarDateMedium,
   formatDate,
   formatDateKey,
   formatDateLong,
@@ -129,6 +131,82 @@ describe("formatDateMedium", () => {
 
   it("returns an empty string for a null value", () => {
     expect(formatDateMedium(null)).toBe("");
+  });
+});
+
+// Zones either side of UTC, plus UTC itself. A calendar date must survive all
+// of them unchanged — that is the entire reason the calendar helpers exist.
+const ZONES = [
+  "Pacific/Kiritimati", // UTC+14
+  "Asia/Manila", // UTC+8
+  "UTC",
+  "America/New_York", // UTC-5
+  "Pacific/Niue", // UTC-11
+] as const;
+
+describe("formatCalendarDate", () => {
+  it("renders a stored date unchanged in every timezone", () => {
+    // A lot that expires on 2027-01-01 expires on that date everywhere. Running
+    // it through a zone conversion would read 2026-12-31 for any zone behind the
+    // stored value and silently change what FEFO and the floor see.
+    for (const timezone of ZONES) {
+      expect(formatCalendarDate("2027-01-01", manila({ timezone }))).toBe("2027-01-01");
+    }
+  });
+
+  it("orders the parts by the configured format without shifting the day", () => {
+    expect(formatCalendarDate("2027-01-01", manila({ dateFormat: "DD/MM/YYYY" }))).toBe("01/01/2027");
+    expect(formatCalendarDate("2027-01-01", manila({ dateFormat: "MM/DD/YYYY" }))).toBe("01/01/2027");
+    expect(formatCalendarDate("2026-03-09", manila({ dateFormat: "DD/MM/YYYY" }))).toBe("09/03/2026");
+    expect(formatCalendarDate("2026-03-09", manila({ dateFormat: "MM/DD/YYYY" }))).toBe("03/09/2026");
+  });
+
+  it("ignores a time suffix on a date-only column read back as a string", () => {
+    for (const timezone of ZONES) {
+      expect(formatCalendarDate("2027-01-01T00:00:00.000Z", manila({ timezone }))).toBe("2027-01-01");
+    }
+  });
+
+  it("reads a Date as the calendar day it already carries", () => {
+    // Local-time constructor: the value is already anchored to the intended day.
+    expect(formatCalendarDate(new Date(2027, 0, 1))).toBe("2027-01-01");
+  });
+
+  it("returns an empty string for a null or unparseable value", () => {
+    expect(formatCalendarDate(null)).toBe("");
+    expect(formatCalendarDate(undefined)).toBe("");
+    expect(formatCalendarDate("not a date")).toBe("");
+    expect(formatCalendarDate(new Date("not a date"))).toBe("");
+  });
+});
+
+describe("formatCalendarDateMedium", () => {
+  it("renders a stored date unchanged in every timezone", () => {
+    for (const timezone of ZONES) {
+      expect(formatCalendarDateMedium("2027-01-01", manila({ timezone }))).toBe("1 Jan 2027");
+    }
+  });
+
+  it("orders the parts by the configured format", () => {
+    expect(formatCalendarDateMedium("2026-03-09", manila({ dateFormat: "DD/MM/YYYY" }))).toBe("9 Mar 2026");
+    expect(formatCalendarDateMedium("2026-03-09", manila({ dateFormat: "MM/DD/YYYY" }))).toBe("Mar 9, 2026");
+  });
+
+  it("returns an empty string for a null or unparseable value", () => {
+    expect(formatCalendarDateMedium(null)).toBe("");
+    expect(formatCalendarDateMedium("not a date")).toBe("");
+  });
+});
+
+describe("calendar helpers vs. instant helpers", () => {
+  it("differ exactly where the instant helpers do timezone math", () => {
+    // Same literal text, two meanings: an expiry `date` stays put, a
+    // `timestamptz` midnight resolves into the facility zone and moves.
+    const utcMidnight = "2027-01-01T00:00:00Z";
+    expect(formatCalendarDate(utcMidnight, manila())).toBe("2027-01-01");
+    expect(formatDate(utcMidnight, manila())).toBe("2027-01-01"); // Manila 08:00
+    expect(formatDate(utcMidnight, manila({ timezone: "America/New_York" }))).toBe("2026-12-31");
+    expect(formatCalendarDate(utcMidnight, manila({ timezone: "America/New_York" }))).toBe("2027-01-01");
   });
 });
 

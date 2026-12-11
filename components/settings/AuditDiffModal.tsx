@@ -2,6 +2,7 @@
 
 import { X, GitCommit, FileCode, Check } from "@/components/ui/icons";
 import type { SystemAuditEvent } from "@/app/(authenticated)/settings/security/actions";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 interface AuditDiffModalProps {
   event: SystemAuditEvent | null;
@@ -9,6 +10,8 @@ interface AuditDiffModalProps {
 }
 
 export function AuditDiffModal({ event, onClose }: AuditDiffModalProps) {
+  const { formatDateTime } = useFormatSettings();
+
   if (!event) return null;
 
   return (
@@ -28,7 +31,7 @@ export function AuditDiffModal({ event, onClose }: AuditDiffModalProps) {
                 </span>
               </div>
               <p className="font-body text-xs text-slate-500">
-                Actor: <strong className="text-slate-700">{event.actor}</strong> · {new Date(event.timestamp).toLocaleString()}
+                Actor: <strong className="text-slate-700">{event.actor}</strong> · {formatDateTime(event.timestamp)}
               </p>
             </div>
           </div>
