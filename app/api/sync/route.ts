@@ -93,9 +93,9 @@ export async function POST(request: Request) {
     const result = await replayScan(
       { getAuthenticatedSession, pool: rlsPool },
       { actorId: capturedByUserId, operationId, actionType,
-        fingerprint: scanCommandFingerprint(actionType, resourceId, lineId, barcode) },
+        fingerprint: scanCommandFingerprint(actionType, resourceId, lineId, barcode, receiving ? (text(payload.lotNumber) ?? "") : "") },
       async (deps) => receiving
-        ? recordScan(resolver, resourceId, barcode, deps, lineId)
+        ? recordScan(resolver, resourceId, barcode, deps, lineId, { lotNumbers: { [lineId]: text(payload.lotNumber) ?? "" } })
         : selectPickUnit(resolver, resourceId, barcode, deps, lineId),
     );
     return response(result.outcome, result.detail);

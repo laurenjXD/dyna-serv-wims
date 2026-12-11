@@ -143,6 +143,11 @@ export type RecordScanResult =
   | { ok: true; remainingQty: number; disposition: "store" | "inspect" }
   | { ok: false; reason: string };
 
+export type RecordScanOptions = {
+  /** Lot values keyed by the expected WRR line being scanned. */
+  lotNumbers?: Record<string, string>;
+};
+
 export type CommitWrrLineResult = { ok: true } | { ok: false; errors: string[] };
 export type CancelWrrResult = { ok: true } | { ok: false; errors: string[] };
 export type UpdateWrrResult = { ok: true } | { ok: false; errors: string[] };
@@ -150,7 +155,8 @@ export type SetWrrLineDispositionResult = { ok: true } | { ok: false; errors: st
 
 export type UpdateWrrLineInput = {
   id: string;
-  lotNumber: string;
+  /** Legacy callers may still send this, but staging no longer edits lot data. */
+  lotNumber?: string | null;
   expectedQty: number;
   unitCbm: number;
   uom: string;
@@ -220,7 +226,7 @@ async function fetchWrrForAction(
       itemSupplierCode: (enrolledItem?.supplierItemCode ?? null) as string | null,
       itemCustomerCode: (enrolledItem?.customerItemCode ?? null) as string | null,
       itemDsgcNumber: (enrolledItem?.dsgcItemNumber ?? null) as string | null,
-      lotNumber: line.lotNumber as string,
+      lotNumber: (line.lotNumber ?? "") as string,
       spq: enrolledItem?.spq == null ? undefined : Number(enrolledItem.spq),
       cartonCount: exactCartonCount(Number(line.expectedQty ?? 0), enrolledItem?.spq == null ? undefined : Number(enrolledItem.spq)) ?? 0,
       manufactureDate: (line.manufactureDate ?? null) as string | null,
@@ -494,7 +500,7 @@ export async function createWrr(
           itemId: line.itemId ?? null,
           itemCode: line.itemCode ?? null,
           customerItemCode: line.customerItemCode ?? null,
-          lotNumber: line.lotNumber,
+          lotNumber: line.lotNumber ?? null,
           manufactureDate: line.manufactureDate ?? null,
           expiryDate: line.expiryDate ?? null,
           remarks: line.remarks ?? null,
@@ -636,8 +642,8 @@ export async function updateWrrLines(
   if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
   if (!Array.isArray(lines) || lines.length === 0) return { ok: false, errors: ["At least one expected line is required."] };
   for (const line of lines) {
-    if (!line.id || !line.lotNumber.trim() || !line.uom.trim() || line.expectedQty <= 0 || line.unitCbm <= 0) {
-      return { ok: false, errors: ["Each expected line needs a lot, total quantity, UOM, and unit CBM."] };
+    if (!line.id || !line.uom.trim() || line.expectedQty <= 0 || line.unitCbm <= 0) {
+      return { ok: false, errors: ["Each expected line needs a total quantity, UOM, and unit CBM."] };
     }
     if (line.manufactureDate && !/^\d{4}-\d{2}-\d{2}$/.test(line.manufactureDate)) {
       return { ok: false, errors: ["Manufacturing dates must use YYYY-MM-DD."] };
@@ -677,7 +683,7 @@ export async function updateWrrLines(
     for (const line of lines) {
       const existing = existingById.get(line.id);
       const changed = await database.update(wrrItems).set({
-        lotNumber: line.lotNumber.trim(), expectedQty: line.expectedQty, unitCbm: String(line.unitCbm),
+        expectedQty: line.expectedQty, unitCbm: String(line.unitCbm),
         uom: existing?.enrolledUom ? canonicalItemUom(existing.enrolledUom) : line.uom.trim(),
         itemCode: line.itemCode?.trim() || null, customerItemCode: line.customerItemCode?.trim() || null,
         manufactureDate: line.manufactureDate || null, expiryDate: line.expiryDate || null, remarks: line.remarks?.trim() || null,
@@ -858,6 +864,7 @@ export async function recordScan(
   barcode: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
   expectedWrrItemId?: string,
+  options?: RecordScanOptions,
 ): Promise<RecordScanResult> {
   // 1. Authorization
   const perm = await requirePermission(resolver, "receiving.scan");
@@ -915,11 +922,22 @@ export async function recordScan(
       return { ok: false, reason: "stale_scan" } satisfies RecordScanResult;
     }
 
+    const lotNumber = options?.lotNumbers?.[line.id]?.trim() ?? "";
+    if (!lotNumber) {
+      return { ok: false, reason: "lot_number_required" } satisfies RecordScanResult;
+    }
+    if (lotNumber.length > 100) {
+      return { ok: false, reason: "lot_number_too_long" } satisfies RecordScanResult;
+    }
+    if (line.lotNumber && line.lotNumber.trim() !== lotNumber) {
+      return { ok: false, reason: "lot_number_mismatch" } satisfies RecordScanResult;
+    }
+
     // 5. Advance the matched line. Store-line scans consume the remaining
     // declared cartons; inspection scans retain their one-carton behavior.
     const claimedRows = await db
       .update(wrrItems)
-      .set({ scannedQty: line.scannedQty + matchResult.scanQty })
+      .set({ scannedQty: line.scannedQty + matchResult.scanQty, lotNumber })
       .where(and(
         eq(wrrItems.id, line.id),
         eq(wrrItems.scannedQty, line.scannedQty),

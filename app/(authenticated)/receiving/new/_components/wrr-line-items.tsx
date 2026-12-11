@@ -4,8 +4,8 @@
 //
 // Traceability:
 //   specs/07-incoming-receiving/design.md §5.1 — expected line fields
-//   specs/07-incoming-receiving/requirements.md R1.3 — lotNumber, expectedQty,
-//     UOM, unit_cbm, disposition required per line
+//   specs/07-incoming-receiving/requirements.md R1.3 — expectedQty, UOM,
+//     unit_cbm, disposition required per line; lot number is captured during receiving
 //   specs/00-steering/ui-ux-design-plan.md §9 (forms), §3 (touch targets h-11)
 //
 // Manages a stateful array of lines. Each line is rendered as a group of
@@ -36,7 +36,6 @@ export interface ImportedWrrLine {
 }
 
 interface LineState {
-  lotNumber: string;
   cartonQty: string;
   expectedQty: string;
   unitCbm: string;
@@ -52,7 +51,6 @@ interface LineState {
 }
 
 const EMPTY_LINE: LineState = {
-  lotNumber: "",
   cartonQty: "",
   expectedQty: "",
   unitCbm: "",
@@ -109,7 +107,6 @@ export function WrrLineItems({
       const mapped: LineState[] = importedLines.map((imp) => {
         const item = itemOptions.find((candidate) => candidate.id === imp.itemId);
         return {
-          lotNumber: imp.lotNumber || "",
           cartonQty: imp.packageCount || (item ? String(exactCartonCount(Number(imp.expectedQty), item.spq) ?? "") : ""),
           expectedQty: imp.expectedQty || "",
           unitCbm: imp.unitCbm || (item ? item.volumeCbm : "0.001"),
@@ -242,7 +239,7 @@ export function WrrLineItems({
       <input type="hidden" name="lineCount" value={lines.length} />
 
       {lines.map((line, index) => {
-        const isImported = Boolean(importedLines && importedLines.length > 0 && line.lotNumber);
+        const isImported = Boolean(importedLines && importedLines.length > 0);
         const selectedItem = itemOptions.find((item) => item.id === line.itemId);
         const isPerishable = Boolean(selectedItem?.isPerishable);
         return (
@@ -335,29 +332,9 @@ export function WrrLineItems({
               </div>
             </div>
 
-            {/* Row 2: Lot Number & Dates (3 balanced columns) */}
+            {/* Row 2: Dates and notes */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-              {/* Col 1: Lot Number */}
-              <div>
-                <label htmlFor={`line-${index}-lotNumber`} className="block font-label text-label text-text-grey">
-                  Lot Number <span aria-hidden="true" className="text-brand-red">*</span>
-                </label>
-                <input
-                  id={`line-${index}-lotNumber`}
-                  name={`line_${index}_lotNumber`}
-                  type="text"
-                  required
-                  readOnly={isImported}
-                  value={line.lotNumber}
-                  onChange={(e) => updateLine(index, "lotNumber", e.target.value)}
-                  placeholder="e.g. LOT-2026-001"
-                  className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy ${
-                    isImported ? "bg-slate-100 cursor-not-allowed text-slate-600" : "bg-surface-white"
-                  }`}
-                />
-              </div>
-
-              {/* Col 2: Manufacturing Date */}
+              {/* Col 1: Manufacturing Date */}
               <div>
                 <label htmlFor={`line-${index}-manufactureDate`} className="block font-label text-label text-text-grey">
                   Manufacturing Date
@@ -370,7 +347,7 @@ export function WrrLineItems({
                 />
               </div>
 
-              {/* Col 3: Expiry Date — mandatory for perishable items */}
+              {/* Col 2: Expiry Date — mandatory for perishable items */}
               <div>
                 <label htmlFor={`line-${index}-expiryDate`} className="block font-label text-label text-text-grey">
                   Expiry Date {isPerishable && <span aria-hidden="true" className="text-brand-red">*</span>}
@@ -497,12 +474,12 @@ export function WrrLineItems({
                   required
                   min="0.0001"
                   step="0.0001"
-                  readOnly={Boolean(importedLines && importedLines.length > 0 && line.lotNumber)}
+                  readOnly={isImported}
                   value={line.unitCbm}
                   onChange={(e) => updateLine(index, "unitCbm", e.target.value)}
                   placeholder="0.0000"
                   className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy ${
-                    Boolean(importedLines && importedLines.length > 0 && line.lotNumber) ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
+                    isImported ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
                   }`}
                 />
                 <p className="mt-1 font-body text-[11px] text-text-grey">

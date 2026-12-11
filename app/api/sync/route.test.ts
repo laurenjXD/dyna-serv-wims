@@ -52,7 +52,7 @@ describe("POST /api/sync durable replay boundary", () => {
     const result = await POST(request());
     expect(await result.json()).toMatchObject({ outcome: "applied" });
     expect(replayScan).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ operationId: "op-1", actorId: "user-1", fingerprint: expect.stringMatching(/^[a-f0-9]{64}$/) }), expect.any(Function));
-    expect(recordScan).toHaveBeenCalledWith(expect.anything(), "wrr-1", "BC-1", { pool: "borrowed" }, "line-1");
+    expect(recordScan).toHaveBeenCalledWith(expect.anything(), "wrr-1", "BC-1", { pool: "borrowed" }, "line-1", { lotNumbers: { "line-1": "" } });
   });
   it("returns the original duplicate acknowledgement after rechecking current access", async () => {
     replayScan.mockResolvedValue({ outcome: "duplicate", detail: { ok: true, remainingQty: 0 } });

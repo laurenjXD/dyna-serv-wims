@@ -38,7 +38,6 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
     const rawUnitCbm = formData.get(`line_${i}_unitCbm`) as string | null;
     lines.push({
       itemId: (formData.get(`line_${i}_itemId`) as string | null) || null,
-      lotNumber: (formData.get(`line_${i}_lotNumber`) as string | null) ?? "",
       expectedQty: rawExpectedQty ? parseFloat(rawExpectedQty) : NaN,
       unitCbm: rawUnitCbm ? parseFloat(rawUnitCbm) : NaN,
       uom: (formData.get(`line_${i}_uom`) as string | null) ?? "",

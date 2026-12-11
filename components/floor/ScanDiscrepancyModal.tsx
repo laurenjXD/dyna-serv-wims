@@ -91,6 +91,27 @@ export function ScanDiscrepancyModal({
           recommendation: "Clean the label, keep the full code inside the scan area, and try again or enter the barcode manually.",
           canEnroll: false,
         };
+      case "lot_number_required":
+        return {
+          title: "Lot Number Required",
+          description: "This receiving line cannot be recorded until its physical lot number is entered.",
+          recommendation: "Enter the lot number in Stage 1, then scan the carton or item again.",
+          canEnroll: false,
+        };
+      case "lot_number_too_long":
+        return {
+          title: "Lot Number Too Long",
+          description: "The lot number is longer than the receiving record allows.",
+          recommendation: "Enter a lot number with 100 characters or fewer, then scan again.",
+          canEnroll: false,
+        };
+      case "lot_number_mismatch":
+        return {
+          title: "Lot Number Does Not Match",
+          description: "This receiving line already has a different lot number recorded.",
+          recommendation: "Use the original lot number or ask a supervisor to correct the receiving record.",
+          canEnroll: false,
+        };
       case "flow_type_mismatch":
         return {
           title: "Inventory Model Mismatch",

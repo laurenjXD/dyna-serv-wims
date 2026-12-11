@@ -2,8 +2,8 @@
 import { createHash } from "node:crypto";
 import { withRlsTransaction, type RlsTransactionDeps } from "@/lib/db/rls-transaction";
 
-export function scanCommandFingerprint(action: string, resource: string, line: string, barcode: string): string {
-  return createHash("sha256").update(JSON.stringify([action, resource, line, barcode])).digest("hex");
+export function scanCommandFingerprint(action: string, resource: string, line: string, barcode: string, lotNumber = ""): string {
+  return createHash("sha256").update(JSON.stringify([action, resource, line, barcode, lotNumber])).digest("hex");
 }
 
 export class ReplayCommandRejected extends Error {

@@ -8,7 +8,11 @@ vi.mock("./ReceivingCameraScanner", () => ({ ReceivingCameraScanner: () => null 
 import { OfflineReceivingScanForm } from "./OfflineReceivingScanForm";
 const line = { id: "line", wrrId: "wrr", itemId: "item", itemBarcode: "BC", lotNumber: "LOT", expectedQty: 2, scannedQty: 0, cartonCount: 2, spq: 1, disposition: "store" as const };
 function form() { return <OfflineReceivingScanForm action={vi.fn()} wrrId="wrr" flowType="vmi" lines={[line]} />; }
-function submit() { fireEvent.change(screen.getByRole("textbox"), { target: { value: "BC" } }); fireEvent.submit(screen.getByRole("textbox").closest("form")!); }
+function submit() {
+  const barcode = screen.getByLabelText("Scan carton or item barcode to verify");
+  fireEvent.change(barcode, { target: { value: "BC" } });
+  fireEvent.submit(barcode.closest("form")!);
+}
 describe("offline receiving shared-device isolation", () => {
   beforeEach(() => {
     vi.clearAllMocks(); state.currentUserId = "user-a"; queue.mockResolvedValue(undefined);

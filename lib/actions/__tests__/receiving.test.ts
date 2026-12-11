@@ -233,7 +233,6 @@ function validCreateWrrInput() {
     commercialInvoiceNo: "CIPL-2026-001",
     lines: [
       {
-        lotNumber: "LOT-001",
         expectedQty: 10,
         unitCbm: 0.5,
         uom: "CTN",
@@ -390,6 +389,7 @@ describe("createWrr — success (R1.1, R1.4, design.md §4)", () => {
     // Header and line records are staged together.
     expect(db.insert).toHaveBeenCalledTimes(2);
     expect((db._inserted[1] as AnyRecord[])[0].uom).toBe("piece");
+    expect((db._inserted[1] as AnyRecord[])[0].lotNumber).toBeNull();
   });
 
   it("(AC: itemCode resolves to catalog itemId) resolves line.itemId from the items catalog when the caller supplies itemCode but not itemId, so the line is not permanently unlinked from an already-enrolled item", async () => {
@@ -727,6 +727,26 @@ describe("recordScan — WRR document QR", () => {
 // ---------------------------------------------------------------------------
 
 describe("recordScan — valid scan (R3.1, R3.2, design.md §5.2, §6)", () => {
+  it("requires the physical lot number before recording a scan", async () => {
+    const item = wrrItemRow({
+      barcode: "MATCH-BARCODE-LOT-REQUIRED",
+      expectedQty: 20,
+      scannedQty: 0,
+      items: { id: "item-master-uuid-1", barcode: "MATCH-BARCODE-LOT-REQUIRED", spq: 1, flowType: "vmi" },
+    });
+    const db = makeReceivingDb([wrrDocRow()], [item]);
+
+    const result = await recordScan(
+      scanOnlyResolver(),
+      "wrr-uuid-existing",
+      "MATCH-BARCODE-LOT-REQUIRED",
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "lot_number_required" });
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
   it("(AC: scannedQty incremented, remainingQty returned) returns { ok: true, remainingQty, disposition: 'store' } when barcode matches an in-progress WRR line", async () => {
     // Item has expectedQty=10, scannedQty=5 → after scan: scannedQty=6, remaining=4
     const item = wrrItemRow({
@@ -743,6 +763,8 @@ describe("recordScan — valid scan (R3.1, R3.2, design.md §5.2, §6)", () => {
       "wrr-uuid-existing",
       "MATCH-BARCODE-001",
       mockRlsDeps(db).deps,
+      undefined,
+      { lotNumbers: { [item.id]: "LOT-001" } },
     );
 
     expect(result.ok).toBe(true);
@@ -772,6 +794,8 @@ describe("recordScan — valid scan (R3.1, R3.2, design.md §5.2, §6)", () => {
       "wrr-uuid-existing",
       catalogBarcode,
       mockRlsDeps(db).deps,
+      undefined,
+      { lotNumbers: { [line.id]: "LOT-001" } },
     );
 
     expect(result.ok).toBe(true);
@@ -798,6 +822,8 @@ describe("recordScan — valid scan (R3.1, R3.2, design.md §5.2, §6)", () => {
       "wrr-uuid-existing",
       "101379104",
       mockRlsDeps(db).deps,
+      undefined,
+      { lotNumbers: { [line.id]: "LOT-001" } },
     );
 
     expect(result).toEqual({ ok: true, remainingQty: 0, disposition: "store" });

@@ -304,7 +304,6 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                         <th className="p-2.5 min-w-[200px]">Item Code (Master Data)</th>
                         <th className="p-2.5 min-w-[120px]">Cust Part #</th>
                         <th className="p-2.5 min-w-[180px]">Item Description</th>
-                        <th className="p-2.5 min-w-[110px]">Shipping Lot</th>
                         <th className="p-2.5 min-w-[100px]">MFD</th>
                         <th className="p-2.5 min-w-[80px]">Unit CBM</th>
                         <th className="p-2.5 min-w-[85px] text-right">Expected Qty</th>
@@ -396,15 +395,6 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                                 onChange={(e) => handleRowChange(idx, "description", e.target.value)}
                                 placeholder="Description"
                                 className="w-full rounded border border-outline-variant/50 px-2 py-1 text-[11px]"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                type="text"
-                                value={row.lotNumber}
-                                onChange={(e) => handleRowChange(idx, "lotNumber", e.target.value)}
-                                placeholder="Lot #"
-                                className="w-full rounded border border-outline-variant/50 px-2 py-1 font-mono text-[11px]"
                               />
                             </td>
                             <td className="p-2.5">

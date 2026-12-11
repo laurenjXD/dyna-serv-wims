@@ -52,7 +52,8 @@ export function OfflineReceivingScanForm({
       setFeedback("Sign in again before saving a scan.");
       return;
     }
-    const barcode = inputRef.current?.value.trim() ?? "";
+    const formData = new FormData(event.currentTarget);
+    const barcode = String(formData.get("barcode") ?? "").trim();
     const localLines = lines.map((line) => ({
       ...line,
       scannedQty: line.scannedQty + (localCounts[line.id] ?? 0),
@@ -62,6 +63,19 @@ export function OfflineReceivingScanForm({
       setFeedback(`Scan rejected: ${result.reason.replaceAll("_", " ")}. Check the label and try again.`);
       return;
     }
+    const lotNumber = String(formData.get(`lotNumber_${result.line.id}`) ?? "").trim();
+    if (!lotNumber) {
+      setFeedback("Enter the lot number for this receiving line before scanning.");
+      return;
+    }
+    if (lotNumber.length > 100) {
+      setFeedback("Lot number must be 100 characters or fewer.");
+      return;
+    }
+    if (result.line.lotNumber && result.line.lotNumber.trim() !== lotNumber) {
+      setFeedback("This line already has a different lot number. Use the original lot number or ask a supervisor to correct the receiving record.");
+      return;
+    }
     try {
       await queueObservation("receiving_scan_observation", {
         operationType: "receiving_scan_observation",
@@ -69,6 +83,7 @@ export function OfflineReceivingScanForm({
         wrrItemId: result.line.id,
         scannedBarcode: barcode,
         scannedQty: result.scanQty,
+        lotNumber,
       });
       setLocalState((current) => {
         const counts = current.actorId === currentUserId && current.revision === serverRevision ? current.counts : {};
@@ -90,6 +105,34 @@ export function OfflineReceivingScanForm({
   return (
     <>
       <form ref={formRef} action={action} onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+          <p className="block text-body-md font-body font-bold text-on-surface">
+            Lot number <span aria-hidden="true" className="text-brand-red">*</span>
+          </p>
+          <p className="mt-1 font-body text-body-md text-text-grey">
+            Capture the physical lot during Stage 1 before recording the first scan.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {lines
+              .filter((line) => line.scannedQty < (line.cartonCount ?? line.expectedQty))
+              .map((line) => (
+                <label key={line.id} htmlFor={`lot-number-${line.id}`} className="block font-label text-label text-text-grey">
+                  {line.itemCode ?? "Receiving line"}
+                  <input
+                    id={`lot-number-${line.id}`}
+                    name={`lotNumber_${line.id}`}
+                    type="text"
+                    required
+                    defaultValue={line.lotNumber}
+                    maxLength={100}
+                    autoComplete="off"
+                    placeholder="Enter physical lot number"
+                    className="mt-1 h-14 w-full rounded border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-4 focus:ring-brand-navy"
+                  />
+                </label>
+              ))}
+          </div>
+        </div>
         <label htmlFor="barcode-input" className="text-body-md font-body text-on-surface">
           Scan carton or item barcode to verify
         </label>

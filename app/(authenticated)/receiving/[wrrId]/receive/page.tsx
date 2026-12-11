@@ -78,6 +78,12 @@ function getScanErrorMessage(reason: string): string {
       return "This item does not belong to this WRR's inventory model — contact a supervisor.";
     case "duplicate_unit_scan":
       return "This exact label has already been scanned — if this carton is genuinely new, check for a duplicate printed label.";
+    case "lot_number_required":
+      return "Enter the lot number for this receiving line before scanning.";
+    case "lot_number_too_long":
+      return "Lot number must be 100 characters or fewer.";
+    case "lot_number_mismatch":
+      return "This line already has a different lot number. Use the original lot number or ask a supervisor to correct the receiving record.";
     default:
       return `Scan rejected: ${reason}. Contact a supervisor if this persists.`;
   }
@@ -252,8 +258,13 @@ export default async function ReceiveFloorPage({
         `/receiving/${wrrId}/receive?result=error&reason=${encodeURIComponent("empty_barcode")}`
       );
     }
+    const lotNumbers = Object.fromEntries(
+      Array.from(formData.entries())
+        .filter(([key]) => key.startsWith("lotNumber_"))
+        .map(([key, value]) => [key.slice("lotNumber_".length), String(value)]),
+    );
     const actionResolver = await createPageResolver();
-    const scanResult = await recordScan(actionResolver, wrrId, barcode);
+    const scanResult = await recordScan(actionResolver, wrrId, barcode, undefined, undefined, { lotNumbers });
     if (scanResult.ok) {
       redirect(
         `/receiving/${wrrId}/receive?stage=assign&result=scanned&remaining=${scanResult.remainingQty}`

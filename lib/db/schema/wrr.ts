@@ -35,7 +35,9 @@ export const wrrItems = pgTable("wrr_items", {
   itemId: uuid("item_id").references(() => items.id), // Nullable: CIPL may reference an item not yet enrolled; resolved via 06's enrollment flow before receipt confirmation (07 design.md §6, §8 requires resolved item data as a commit prerequisite)
   itemCode: varchar("item_code", { length: 100 }), // Supplier Part Number from CIPL
   customerItemCode: varchar("customer_item_code", { length: 100 }), // Customer Part Number from CIPL
-  lotNumber: varchar("lot_number", { length: 100 }).notNull(), // Source business lot number from the WRR
+  // Nullable while staged; populated when the first receiving scan records
+  // the physical lot (migration 0077 / receiving lot-group amendment).
+  lotNumber: varchar("lot_number", { length: 100 }),
   manufactureDate: date("manufacture_date"), // Supplier-declared date, copied to lots on receipt
   expiryDate: date("expiry_date"), // Required for perishable items; copied to lots on receipt
   remarks: text("remarks"), // CIPL/receiving note; never an inventory adjustment
