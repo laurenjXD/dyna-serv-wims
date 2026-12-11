@@ -1,8 +1,10 @@
 /*
- * BoardUI slice 4 proving ground. This is the one feature-level table the
- * slice converts: the rest stay on `DataTable` / `TablePagination` until
- * slice 8. It was picked because it owns its own `<table>` markup and its own
- * paging state, so the swap is visible and contained.
+ * BoardUI slice 4 proving ground: the one feature-level table the slice
+ * touches. It keeps its own native `<table>` markup — the shared appearance
+ * arrives through the `bui-table` class, exactly as it now does for
+ * `components/tables/DataTable.tsx`. No second table component is involved
+ * (data-table-design-proposal-2026-12-03.md §1), and the elements keep their
+ * implicit table roles (§6).
  *
  * Only the presentation changed. The orders array, the page/page-size state
  * and the slice that turns them into a page of rows are untouched.
@@ -12,14 +14,6 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ListChecks, FileText } from "@/components/ui/icons";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
 
 type OrderStatus = "allocated" | "picked" | "dispatched";
@@ -75,64 +69,63 @@ export function PortalOrdersTable({ orders }: PortalOrdersTableProps) {
 
   return (
     <>
-      <Table aria-label="Orders">
-        <TableHeader>
-          <TableColumn isRowHeader>Pick List #</TableColumn>
-          <TableColumn>Date</TableColumn>
-          <TableColumn data-numeric>Items</TableColumn>
-          <TableColumn>Status</TableColumn>
-          {/* An action column carries no visible heading, but it still needs a
-           * name. `textValue` is how a React Aria collection gets one when the
-           * children are elements rather than plain text. */}
-          <TableColumn textValue="Documents">
-            <span className="sr-only">Documents</span>
-          </TableColumn>
-        </TableHeader>
-        <TableBody items={pagedOrders}>
-          {(order) => (
-            <TableRow id={order.id}>
-              {/* `textValue` on every cell whose children are elements: a
-               * React Aria collection reads its text from plain-text children
-               * and cannot derive a name otherwise. */}
-              <TableCell textValue={order.pickListNumber}>
-                <span className="font-mono text-mono-md text-on-surface">
+      <div className="overflow-x-auto">
+        <table className="bui-table">
+          <caption className="sr-only">Your orders</caption>
+          <thead>
+            <tr>
+              <th scope="col">Pick List #</th>
+              <th scope="col">Date</th>
+              <th scope="col" data-numeric>
+                Items
+              </th>
+              <th scope="col">Status</th>
+              {/* An action column carries no visible heading, but it still
+                * needs a name for anyone reading the table by its headers. */}
+              <th scope="col">
+                <span className="sr-only">Documents</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {pagedOrders.map((order) => (
+              <tr key={order.id}>
+                <th scope="row" className="font-mono text-mono-md text-on-surface">
                   {order.pickListNumber}
-                </span>
-              </TableCell>
-              <TableCell>{order.date}</TableCell>
-              <TableCell data-numeric textValue={String(order.itemsCount)}>
-                <span className="font-mono text-mono-md text-on-surface">
+                </th>
+                <td>{order.date}</td>
+                <td data-numeric className="font-mono text-mono-md text-on-surface">
                   {order.itemsCount}
-                </span>
-              </TableCell>
-              <TableCell textValue={STATUS_LABELS[order.status]}>
-                <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[order.status]}`}
-                >
-                  {STATUS_LABELS[order.status]}
-                </span>
-              </TableCell>
-              <TableCell textValue={order.status === "dispatched" ? "Documents" : "Not available yet"}>
-                {order.status === "dispatched" ? (
-                  <Link
-                    href="/portal/documents"
-                    className="inline-flex h-control-office items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97]"
+                </td>
+                <td>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[order.status]}`}
                   >
-                    <FileText size={16} aria-hidden="true" />
-                    Documents
-                  </Link>
-                ) : (
-                  // A bare dash is ambiguous here: it means "no documents yet,
-                  // because this order has not been dispatched", not "unknown".
-                  <span className="font-body text-body-md text-text-grey">
-                    Not available yet
+                    {STATUS_LABELS[order.status]}
                   </span>
-                )}
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+                </td>
+                <td>
+                  {order.status === "dispatched" ? (
+                    <Link
+                      href="/portal/documents"
+                      className="inline-flex h-office-control items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97]"
+                    >
+                      <FileText size={16} aria-hidden="true" />
+                      Documents
+                    </Link>
+                  ) : (
+                    // A bare dash is ambiguous here: it means "no documents
+                    // yet, because this order is not dispatched", not "unknown".
+                    <span className="font-body text-body-sm text-text-grey">
+                      Not available yet
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="border-t border-outline-variant/30 p-4">
         <Pagination
           page={pageIndex + 1}

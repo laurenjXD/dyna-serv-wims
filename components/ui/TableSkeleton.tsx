@@ -16,14 +16,22 @@
 
 import React from "react";
 import { Skeleton } from "./Skeleton";
-import type { TableSize } from "./table";
+
+/**
+ * The two densities the `bui-table` stylesheet defines. `sm` is the default
+ * and matches the data-table proposal §3's office model; `md` is the taller
+ * tier that is available but unused pending a Product Owner decision (see
+ * app/globals.css, BoardUI slice 4).
+ */
+export type TableSize = "sm" | "md";
 
 export interface TableSkeletonProps {
   /** Number of placeholder columns. Match the real table's column count. */
   columns: number;
   /** Number of placeholder rows. Match the page size where it is known. */
   rows?: number;
-  /** Density, matching the table it stands in for. */
+  /** Density, matching the table it stands in for. Defaults to `sm`,
+   *  which is `bui-table`'s default. */
   size?: TableSize;
   /** Draw a placeholder header row above the body. */
   showHeader?: boolean;
@@ -41,13 +49,13 @@ const CELL_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-5/6", "w-2/5"];
 export function TableSkeleton({
   columns,
   rows = 5,
-  size = "md",
+  size = "sm",
   showHeader = true,
   label = "Loading…",
   className = "",
 }: TableSkeletonProps) {
-  const rowHeight = size === "sm" ? "h-table-row-sm" : "h-table-row-md";
-  const headHeight = size === "sm" ? "h-table-head-sm" : "h-table-head-md";
+  const rowHeight = size === "md" ? "h-table-row-md" : "h-table-row-sm";
+  const headHeight = size === "md" ? "h-table-head-md" : "h-table-head-sm";
 
   return (
     <div
@@ -59,7 +67,7 @@ export function TableSkeleton({
       {showHeader && (
         <div
           data-skeleton-header
-          className={`flex items-center gap-4 border-y border-border bg-background px-4 ${headHeight}`}
+          className={`flex items-center gap-4 border-y border-border bg-background px-3 ${headHeight}`}
         >
           {Array.from({ length: columns }).map((_, column) => (
             <Skeleton key={column} className="h-4 flex-1" />
@@ -70,7 +78,7 @@ export function TableSkeleton({
         <div
           key={row}
           data-skeleton-row
-          className={`flex items-center gap-4 border-b border-border px-4 ${rowHeight}`}
+          className={`flex items-center gap-4 border-b border-border px-3 ${rowHeight}`}
         >
           {Array.from({ length: columns }).map((_, column) => (
             <Skeleton

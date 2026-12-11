@@ -376,7 +376,7 @@ export function LocationMapView({
         <aside className="rounded-2xl bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-live="polite">
           <section aria-label={`${mapSummaryScope} inventory summary`} className="mb-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
-              <h3 className="truncate font-label text-[11px] font-bold uppercase tracking-wider text-on-surface">{mapSummaryScope}</h3>
+              <h3 className="truncate font-heading text-eyebrow uppercase text-on-surface">{mapSummaryScope}</h3>
               <span className="shrink-0 font-body text-[10px] text-text-grey">Live totals</span>
             </div>
             <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 sm:grid-cols-4 sm:divide-y-0">
@@ -402,7 +402,7 @@ export function LocationMapView({
           {selectedRows.length > 1 && (
             <section aria-label="Selected locations summary" className="mb-5 overflow-hidden rounded-xl border border-brand-navy/20 bg-blue-50">
               <div className="flex items-center justify-between gap-2 border-b border-brand-navy/10 px-3 py-2">
-                <h3 className="font-label text-[11px] font-bold uppercase tracking-wider text-brand-navy">
+                <h3 className="font-heading text-eyebrow uppercase text-brand-navy">
                   {selectedRows.length} locations selected
                 </h3>
                 <button type="button" onClick={clearSelection} className="inline-flex items-center gap-1 rounded px-1.5 py-1 font-label text-[10px] font-bold text-brand-navy hover:bg-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/30">

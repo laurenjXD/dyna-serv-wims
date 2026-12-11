@@ -35,8 +35,11 @@ export * from "./MobileDataCard";
 export * from "./Counter";
 export * from "./Kbd";
 
-// BoardUI slice 4 (table + pagination). `TablePagination` above is the one
-// these stand beside; it stays until every caller has moved (slice 8).
-export * from "./table";
+// BoardUI slice 4 (table + pagination). There is deliberately no table
+// *component*: the shared table appearance is the `bui-table` class in
+// app/globals.css, applied to the native markup that
+// components/tables/DataTable.tsx already renders. `TablePagination` above is
+// what the pagination here stands beside; it stays until every caller has
+// moved (slice 8).
 export * from "./pagination";
 export * from "./TableSkeleton";

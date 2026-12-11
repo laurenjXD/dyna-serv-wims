@@ -1,25 +1,20 @@
 // @vitest-environment jsdom
-// BoardUI slice 4 — table + pagination against the floor rules in
-// ui-ux-design-plan.md §3 and the slice plan's standing rules.
+// BoardUI slice 4 — the shared table appearance and the pagination, against
+// the floor rules in ui-ux-design-plan.md §3 and the token model in
+// data-table-design-proposal-2026-12-03.md §3.
 //
-// Row and control heights live in scoped CSS (`.bui-table` in app/globals.css),
-// because React Aria's collection components can't be wrapped without losing
-// collection behaviour. jsdom applies no stylesheet, so the height and type
-// rules are asserted against the stylesheet source — that *is* where the
-// contract lives — while the component tests cover markup and class tokens.
+// There is no table *component* to test: §1 of that proposal says to evolve
+// the existing TanStack-backed `components/tables/DataTable.tsx` rather than
+// stand up a competing one, so the appearance is a stylesheet class
+// (`bui-table`) applied to native markup. The row and type rules are
+// therefore asserted against the stylesheet source — that is where the
+// contract lives, and jsdom applies no stylesheet — while the component
+// tests cover the pagination and the skeleton.
 import React from "react";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-} from "../table";
 import { TableSkeleton } from "../TableSkeleton";
 import { Pagination } from "../pagination";
 
@@ -41,76 +36,57 @@ const themeBlock = globalsCss.slice(themeStart, globalsCss.indexOf("\n}\n", them
 const tokenValue = (name: string): string | undefined =>
   new RegExp(`${name}:\\s*([^;]+);`).exec(globalsCss)?.[1]?.trim();
 
-function SampleTable({ size }: { size?: "sm" | "md" }) {
-  return (
-    <Table aria-label="Items" size={size}>
-      <TableHeader>
-        <TableColumn isRowHeader>Item</TableColumn>
-        <TableColumn>Quantity</TableColumn>
-      </TableHeader>
-      <TableBody>
-        <TableRow>
-          <TableCell>Pallet jack</TableCell>
-          <TableCell>12</TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
-  );
-}
-
-describe("Table — size and markup", () => {
-  it("renders a real <table> with the .bui-table hook and md by default", () => {
-    const { container } = render(<SampleTable />);
-    const table = container.querySelector("table")!;
-    expect(table).toBeTruthy();
-    expect(table.className.split(/\s+/)).toContain("bui-table");
-    expect(table.className).not.toMatch(/bui-table-sm/);
-  });
-
-  it("opts into the office-only sm size with the bui-table-sm flag", () => {
-    const { container } = render(<SampleTable size="sm" />);
-    expect(container.querySelector("table")!.className.split(/\s+/)).toContain("bui-table-sm");
-  });
-
-  it("keeps column headers and rows reachable by role", () => {
-    render(<SampleTable />);
-    expect(screen.getByRole("columnheader", { name: "Item" })).toBeTruthy();
-    expect(screen.getByRole("row", { name: /Pallet jack/ })).toBeTruthy();
-  });
-
-  // Pinned deliberately. React Aria puts ARIA *grid* roles on the native
-  // elements, which is an open decision (see the note at the top of
-  // components/ui/table.tsx), not an accident. If a future version of
-  // react-aria-components changes this, or the Product Owner decides against
-  // grid semantics, this test should fail and force the conversation.
-  it("announces itself as a grid, which is the open decision slice 4 raised", () => {
-    const { container } = render(<SampleTable />);
-    expect(container.querySelector("table")).toHaveAttribute("role", "grid");
-  });
-});
-
-describe("Table CSS contract — floor rules", () => {
-  it("md rows are 64px and md header cells 56px", () => {
-    expect(tokenValue("--spacing-table-row-md")).toBe("64px");
-    expect(tokenValue("--spacing-table-head-md")).toBe("56px");
-    expect(tableCss).toMatch(/\.bui-table td\s*\{[^}]*--spacing-table-row-md/s);
-    expect(tableCss).toMatch(/\.bui-table th\s*\{[^}]*--spacing-table-head-md/s);
-  });
-
-  it("the office-only sm size is 48px rows / 44px header, never below the office minimum", () => {
+describe("bui-table — the shared table appearance", () => {
+  // data-table-design-proposal-2026-12-03.md §3's office model, to the pixel:
+  // 48px rows, 44px header, 14px text. This is the default density.
+  it("defaults to the proposal's office density — 48px rows, 44px header", () => {
     expect(tokenValue("--spacing-table-row-sm")).toBe("48px");
     expect(tokenValue("--spacing-table-head-sm")).toBe("44px");
-    expect(parseInt(tokenValue("--spacing-table-row-sm")!, 10)).toBeGreaterThanOrEqual(44);
+    expect(tableCss).toMatch(/\.bui-table td,\s*\n\.bui-table tbody th \{[^}]*--spacing-table-row-sm/s);
+    expect(tableCss).toMatch(/\.bui-table thead th \{[^}]*--spacing-table-head-sm/s);
   });
 
-  it("md cell text is at least 16px (floor minimum)", () => {
-    expect(tokenValue("--text-body-md")).toBe("16px");
-    expect(tableCss).toMatch(/\.bui-table td\s*\{[^}]*--text-body-md/s);
-    expect(tableCss).toMatch(/\.bui-table th\s*\{[^}]*--text-body-md/s);
+  it("default cell and header text is 14px, the proposal's office size", () => {
+    expect(tokenValue("--text-body-sm")).toBe("14px");
+    expect(tableCss).toMatch(/\.bui-table td,\s*\n\.bui-table tbody th \{[^}]*--text-body-sm/s);
+    expect(tableCss).toMatch(/\.bui-table thead th \{[^}]*--text-body-sm/s);
+  });
+
+  it("the header clears the 44px office minimum", () => {
+    expect(parseInt(tokenValue("--spacing-table-head-sm")!, 10)).toBeGreaterThanOrEqual(44);
+  });
+
+  // The 64px tier neither governing document asks for. Keeping it off the
+  // default is the point of this test: §3's tallest row is 56px, and
+  // ui-ux-design-plan.md §11 wants stacked cards on the floor, not a taller
+  // table. If someone makes it the default, this fails and asks them why.
+  it("keeps the 64px md tier available but NOT the default", () => {
+    expect(tokenValue("--spacing-table-row-md")).toBe("64px");
+    expect(tableCss).toMatch(/\.bui-table\.bui-table-md thead th \{/);
+    expect(tableCss).toMatch(/\.bui-table\.bui-table-md td,/);
+    // The bare `.bui-table td` rule must not reach for the md tokens.
+    const defaultCell = /\.bui-table td,\s*\n\.bui-table tbody th \{(.*?)\n\}/s.exec(tableCss)![1];
+    expect(defaultCell).not.toMatch(/--spacing-table-row-md|--text-body-md/);
+  });
+
+  it("is not used anywhere in the app yet", () => {
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (["node_modules", ".next", ".git", ".claude"].includes(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.tsx?$/.test(entry.name) && !entry.name.includes(".test.")) {
+          if (fs.readFileSync(full, "utf8").includes("bui-table-md")) hits.push(full);
+        }
+      }
+    };
+    for (const dir of ["app", "components"]) walk(path.join(repoRoot, dir));
+    expect(hits, "bui-table-md awaits a Product Owner decision").toEqual([]);
   });
 
   it("headers are bold uppercase in the primary ink, per ui-ux-design-plan §11 and §13", () => {
-    const header = /\.bui-table th\s*\{(.*?)\n\}/s
+    const header = /\.bui-table thead th \{(.*?)\n\}/s
       .exec(tableCss)![1]
       .replace(/\/\*[\s\S]*?\*\//g, "");
     expect(header).toMatch(/font-weight:\s*700/);
@@ -132,20 +108,29 @@ describe("Table CSS contract — floor rules", () => {
     expect(rules).not.toMatch(/backdrop-blur|blur-\[/);
   });
 
-  it("declares the slice-4 tokens inside the @theme block", () => {
+  it("declares the slice-4 density tokens inside the @theme block", () => {
     for (const token of [
+      "--spacing-table-row-sm",
+      "--spacing-table-head-sm",
       "--spacing-table-row-md",
       "--spacing-table-head-md",
-      "--spacing-control-floor",
-      "--spacing-control-office",
     ]) {
       expect(themeBlock, `${token} is declared in @theme`).toContain(token);
     }
   });
 
-  it("control minimums match ui-ux-design-plan §3 — 56px floor, 44px office", () => {
-    expect(tokenValue("--spacing-control-floor")).toBe("56px");
-    expect(tokenValue("--spacing-control-office")).toBe("44px");
+  // Slice 3 already declares these two; slice 4 must not add a second pair
+  // of names for the same values (data-table-design-proposal §2).
+  it("reuses slice 3's control tokens rather than declaring its own", () => {
+    expect(tokenValue("--spacing-office-control")).toBe("44px");
+    expect(tokenValue("--spacing-floor-control")).toBe("56px");
+    expect(themeBlock).not.toContain("--spacing-control-office");
+    expect(themeBlock).not.toContain("--spacing-control-floor");
+  });
+
+  it("gives a row header the body treatment, not the column-header fill", () => {
+    expect(tableCss).toMatch(/\.bui-table td,\s*\n\.bui-table tbody th \{/);
+    expect(tableCss).toMatch(/\.bui-table thead th \{/);
   });
 });
 
@@ -164,15 +149,14 @@ describe("TableSkeleton — loading is a skeleton, never a spinner", () => {
     expect(container.innerHTML).not.toMatch(/animate-spin/);
   });
 
-  it("skeleton rows keep the md row height so the table does not jump on load", () => {
+  it("skeleton rows match the table's default row height, so nothing jumps on load", () => {
     const { container } = render(<TableSkeleton columns={2} rows={1} />);
-    const row = container.querySelector("[data-skeleton-row]")!;
-    expect(row.className).toMatch(/h-table-row-md/);
+    expect(container.querySelector("[data-skeleton-row]")!.className).toMatch(/h-table-row-sm/);
   });
 
-  it("the sm size uses the sm row height", () => {
-    const { container } = render(<TableSkeleton columns={2} rows={1} size="sm" />);
-    expect(container.querySelector("[data-skeleton-row]")!.className).toMatch(/h-table-row-sm/);
+  it("follows the table into the md tier when a caller asks for it", () => {
+    const { container } = render(<TableSkeleton columns={2} rows={1} size="md" />);
+    expect(container.querySelector("[data-skeleton-row]")!.className).toMatch(/h-table-row-md/);
   });
 
   it("announces one concise loading message, not a technical one", () => {
@@ -189,7 +173,7 @@ describe("Pagination — cells resized up from BoardUI's 32px", () => {
     setup();
     const cell = screen.getByRole("button", { name: "Go to page 3" });
     const classes = cell.className.split(/\s+/);
-    expect(classes).toContain("size-control-office");
+    expect(classes).toContain("size-office-control");
     expect(classes).toContain("text-body-md");
     expect(cell.className).not.toMatch(/size-8\b/);
   });
@@ -198,7 +182,7 @@ describe("Pagination — cells resized up from BoardUI's 32px", () => {
     setup({ surface: "floor" });
     expect(
       screen.getByRole("button", { name: "Go to page 3" }).className.split(/\s+/),
-    ).toContain("size-control-floor");
+    ).toContain("size-floor-control");
   });
 
   it("marks the current page with aria-current", () => {
@@ -241,31 +225,25 @@ describe("Pagination — cells resized up from BoardUI's 32px", () => {
     expect(onChange).toHaveBeenCalledWith(4);
   });
 
-  // The control is the shared `Select`, not a second one: the data-table
-  // proposal §2 says not to duplicate inputs for tables. Its tallest tier,
-  // `lg`, is 48px — clear of the 44px office minimum.
+  // The control is slice 3's Select, not a second one: the data-table
+  // proposal §2 says not to duplicate inputs for tables. Its own tests own
+  // the pixel heights; what matters here is that slice 4 hands it the
+  // surface rather than sizing it by hand.
   it("keeps the rows-per-page control TablePagination had, at the office minimum", () => {
-    const onPageSizeChange = vi.fn();
     render(
       <Pagination
         page={1}
         totalPages={4}
         onChange={vi.fn()}
         pageSize={10}
-        onPageSizeChange={onPageSizeChange}
+        onPageSizeChange={vi.fn()}
       />,
     );
-    const select = screen.getByLabelText("Rows per page");
-    expect(select.tagName).toBe("SELECT");
-    expect(select.className.split(/\s+/)).toContain("h-12");
-    expect(select.className.split(/\s+/)).toContain("text-body-md");
-    fireEvent.change(select, { target: { value: "20" } });
-    expect(onPageSizeChange).toHaveBeenCalledWith(20);
+    const trigger = screen.getByRole("button", { name: /Rows per page/ });
+    expect(trigger.className).toContain("min-h-office-control");
   });
 
-  // `Select` has no floor tier yet (slice 3's to add); until it does, the
-  // floor height is raised here rather than by forking the primitive.
-  it("raises the rows-per-page control to the floor minimum on a floor surface", () => {
+  it("hands the floor surface through to the rows-per-page control", () => {
     render(
       <Pagination
         page={1}
@@ -276,9 +254,9 @@ describe("Pagination — cells resized up from BoardUI's 32px", () => {
         onPageSizeChange={vi.fn()}
       />,
     );
-    expect(screen.getByLabelText("Rows per page").className.split(/\s+/)).toContain(
-      "h-control-floor",
-    );
+    expect(
+      screen.getByRole("button", { name: /Rows per page/ }).className,
+    ).toContain("min-h-floor-control");
   });
 
   it("still offers rows-per-page when there is only one page of results", () => {
@@ -291,7 +269,7 @@ describe("Pagination — cells resized up from BoardUI's 32px", () => {
         onPageSizeChange={vi.fn()}
       />,
     );
-    expect(screen.getByLabelText("Rows per page")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Rows per page/ })).toBeTruthy();
   });
 
   it("renders nothing for a single page", () => {
@@ -310,10 +288,9 @@ describe("Pagination — cells resized up from BoardUI's 32px", () => {
 
 describe("Source hygiene — slice 4 files", () => {
   const files = [
-    "components/ui/table.tsx",
     "components/ui/pagination.tsx",
     "components/ui/TableSkeleton.tsx",
-    "utils/cx.ts",
+    
   ];
 
   it.each(files)("%s carries the registry provenance header", (file) => {

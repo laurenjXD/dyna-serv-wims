@@ -238,7 +238,7 @@ export function LogisticsRateMatrixTable() {
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">
         <div className="border-b border-slate-100 bg-slate-50/70 p-4 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
           <div>
-            <h4 className="font-heading font-bold text-sm text-brand-navy">
+            <h4 className="font-heading text-subgroup-title text-brand-navy">
               Standard Freight Rate Matrix (PHP / Run)
             </h4>
             <p className="font-body text-xs text-text-grey">

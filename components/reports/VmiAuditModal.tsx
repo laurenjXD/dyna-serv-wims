@@ -139,7 +139,7 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
             </div>
           </div>
 
-          <h4 className="border-b border-slate-200 pb-2 font-label text-xs font-bold text-brand-navy">Day-by-Day CBM Ledger · Current Month</h4>
+          <h4 className="border-b border-slate-200 pb-2 font-heading text-subgroup-title text-brand-navy">Day-by-Day CBM Ledger · Current Month</h4>
 
           {/* Content Views */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">

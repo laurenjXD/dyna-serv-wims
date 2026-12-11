@@ -46,8 +46,8 @@
  * up with a floor Input, pass `surface="floor" size="lg"`.
  */
 import React, { forwardRef } from "react";
-import { cx, sortCx } from "@/utils/cx";
-import { directionalIconClass } from "@/utils/directional-icon";
+import { cx, sortCx } from "@/lib/ui/cx";
+import { directionalIconClass } from "@/lib/ui/directional-icon";
 import { LoadingSpinner } from "./LoadingSpinner";
 
 export type ButtonVariant =

@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { eq, and } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb, type PDFImage, type PDFPage, type PDFFont } from "pdf-lib";
@@ -11,6 +9,7 @@ import { vmiPermits } from "@/lib/db/schema/vmi_billing";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
+import { loadDocumentLogo } from "@/lib/documents/logo-image";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
 
@@ -128,11 +127,15 @@ export async function GET(
 
   let logoImage: PDFImage | undefined;
   try {
-    const logoPath = template.logoUrl?.startsWith("/") ? template.logoUrl.slice(1) : "logo-hd.png";
-    const logoPng = await readFile(path.join(process.cwd(), "public", logoPath));
-    logoImage = await pdf.embedPng(logoPng);
+    // Resolves an uploaded data-URL logo as well as a public/ path. The old
+    // inline resolution only handled paths, so every uploaded logo silently
+    // fell back to logo-hd.png — see lib/documents/logo-image.ts.
+    const logo = await loadDocumentLogo(template.logoUrl);
+    if (logo) {
+      logoImage = logo.format === "png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);
+    }
   } catch {
-    // Fallback if logo file is not found
+    // Keep generating the receipt without a masthead rather than failing it.
   }
 
   const nonNullPickList = pickList;

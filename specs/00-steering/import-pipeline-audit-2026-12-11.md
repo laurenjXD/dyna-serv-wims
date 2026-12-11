@@ -309,8 +309,14 @@ introduced by this change, and each predates it:
   is a migration and a transactionality change beyond closing A8, and because a
   policy would be inert while the write stays on the owner connection. The
   current write is best-effort — a failure is logged, not returned.
-- Also note `0094` itself has not been verified against a Supabase `storage`
-  schema; see the verification list in `import-pipeline-remaining-work.md`.
+- `0094` is verified as SQL — `db-migration-verifier` applied the whole chain on
+  real PostgreSQL 16.14 in the hosted-shape harness and confirmed it is clean,
+  idempotent, and touches nothing but the one bucket row, with `0030`'s policies
+  byte-identical afterwards. It is **not** verified end to end: Storage enforces
+  `allowed_mime_types` in its API rather than in a database constraint, and a
+  plain Postgres harness has no `storage` schema (the repo's `local-stub.sql`
+  stands in), so one real `.xls` upload against a Supabase project is still owed
+  before the A8a claim holds. See `import-pipeline-remaining-work.md`.
 
 ### A9. Validation gaps — MEDIUM / LOW ✅ FIXED 2026-12-11
 

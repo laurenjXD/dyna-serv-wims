@@ -54,8 +54,8 @@
  * with none of the clamping. Call the component, or re-apply the guard.
  */
 import React, { forwardRef, useEffect, useRef } from "react";
-import { cx, sortCx } from "@/utils/cx";
-import { directionalIconClass } from "@/utils/directional-icon";
+import { cx, sortCx } from "@/lib/ui/cx";
+import { directionalIconClass } from "@/lib/ui/directional-icon";
 import { X, AlertCircle } from "@/components/ui/icons";
 
 export type InputSize = "sm" | "md" | "lg" | "floor";

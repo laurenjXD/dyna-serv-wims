@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-// The BoardUI slice 4 proving ground: PortalOrdersTable moved from the native
-// <table> + TablePagination pair to the BoardUI table and pagination. Only the
-// presentation changed, so these tests are about what the user can still do.
+// The BoardUI slice 4 proving ground. PortalOrdersTable keeps its native
+// <table> markup and takes the shared appearance through the `bui-table`
+// class; only its pagination changed component. Nothing about the data
+// changed, so these tests are about what the user can still do.
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { PortalOrdersTable, type OrderRow } from "../PortalOrdersTable";
 
 const statuses = ["allocated", "picked", "dispatched"] as const;
@@ -35,11 +37,17 @@ describe("PortalOrdersTable", () => {
     expect(screen.getByText("PL-0001")).toBeTruthy();
   });
 
-  it("changing rows per page returns to the first page", () => {
+  // Rows per page is slice 3's React Aria Select: a trigger plus a listbox,
+  // so it is driven the way a user drives it rather than with a change event.
+  it("changing rows per page returns to the first page", async () => {
+    const user = userEvent.setup();
     render(<PortalOrdersTable orders={orders} />);
     fireEvent.click(screen.getByRole("button", { name: "Go to page 2" }));
     expect(screen.getByText("PL-0011")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Rows per page"), { target: { value: "5" } });
+
+    await user.click(screen.getByRole("button", { name: /Rows per page/ }));
+    await user.click(await screen.findByRole("option", { name: "5 rows" }));
+
     expect(screen.getByText("PL-0001")).toBeTruthy();
     expect(screen.queryByText("PL-0006")).toBeNull();
   });

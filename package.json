@@ -36,7 +36,7 @@
     "pdf-parse": "^2.4.5",
     "postgres": "3.4.9",
     "react": "19.2.8",
-    "react-aria-components": "^1.17.0",
+    "react-aria-components": "^1.23.0",
     "react-dom": "19.2.8",
     "react-qr-code": "^2.2.0",
     "recharts": "^3.10.1",

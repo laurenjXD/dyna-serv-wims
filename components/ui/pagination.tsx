@@ -29,13 +29,10 @@
  *      line the table design proposal (§6) requires.
  *   6. An optional rows-per-page control was added. BoardUI's pagination has
  *      none, but `TablePagination` — the component this stands beside — does,
- *      and a caller that moved over would otherwise lose it. It reuses the
- *      shared `components/ui/Select` rather than introducing a second select
- *      (data-table-design-proposal §2: do not duplicate inputs for tables).
- *      Its tallest tier, `lg`, is 48px — over the 44px office minimum but
- *      under the 56px floor one — so a floor surface raises the height and
- *      text through `className`. Slice 3 should give `Select` a floor tier;
- *      until it does, that override is the honest workaround, not a fork.
+ *      and a caller that moved over would otherwise lose it. It is slice 3's
+ *      `components/ui/boardui/Select`, which already carries the 44px office
+ *      and 56px floor tiers, so this component just passes `surface` through.
+ *      No second select is introduced (data-table-design-proposal §2).
  *
  * Presentation only: which page is current, how many there are and what
  * happens on a change all stay with the caller.
@@ -46,8 +43,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { Button } from "./Button";
-import { Select } from "./Select";
-import { cx } from "@/utils/cx";
+import { Select, SelectItem } from "./boardui/Select";
+import { cx } from "@/lib/ui/cx";
 
 export interface PaginationProps {
   page: number;
@@ -136,7 +133,6 @@ export function Pagination({
   "aria-label": ariaLabel = "Pagination",
 }: PaginationProps) {
   const [navRef, isCompact] = useIsCompact();
-  const pageSizeLabelId = React.useId();
 
   const showPages = totalPages > 1;
   const showPageSize = pageSize !== undefined && onPageSizeChange !== undefined;
@@ -149,7 +145,7 @@ export function Pagination({
   const pages = paginationRange(page, totalPages, isCompact ? 0 : siblingCount);
   const cell = cx(
     "flex shrink-0 items-center justify-center rounded-lg font-body text-body-md",
-    isFloor ? "size-control-floor" : "size-control-office",
+    isFloor ? "size-floor-control" : "size-office-control",
   );
 
   return (
@@ -172,27 +168,19 @@ export function Pagination({
           </p>
         )}
         {showPageSize && (
-          <div className="flex items-center gap-2">
-            <span id={pageSizeLabelId} className="font-body text-body-md text-text-secondary">
-              Rows per page
-            </span>
-            <div className="w-24">
-              <Select
-                aria-labelledby={pageSizeLabelId}
-                sizeVariant="lg"
-                value={pageSize}
-                onChange={(event) => onPageSizeChange(Number(event.target.value))}
-                options={pageSizeOptions.map((option) => ({
-                  value: option,
-                  label: String(option),
-                }))}
-                className={cx(
-                  "text-body-md",
-                  isFloor && "h-control-floor",
-                )}
-              />
-            </div>
-          </div>
+          <Select
+            aria-label="Rows per page"
+            surface={surface}
+            selectedKey={String(pageSize)}
+            onSelectionChange={(key) => onPageSizeChange(Number(key))}
+            className="w-28"
+          >
+            {pageSizeOptions.map((option) => (
+              <SelectItem key={option} id={String(option)} textValue={String(option)}>
+                {option} rows
+              </SelectItem>
+            ))}
+          </Select>
         )}
       </div>
 

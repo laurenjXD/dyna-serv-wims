@@ -1,5 +1,145 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
+
+Three drafted specification amendments, submitted together to Lauren (Product
+Owner) and Andj. **All three are unsigned** — every sign-off line is blank and no
+`tasks.md` Status has changed.
+
+- **`01-core-data-model/design.md`** — write-time `audit_log` classification
+  (`audit_module`/`audit_severity` columns, an `audit_action_catalog`, and a
+  `BEFORE INSERT` trigger), closing audit finding S9.
+- **`04-services-and-infrastructure/design.md` §10.5** — a fifth storage bucket,
+  `branding-assets`, so the facility logo stops living as a base64 data URL
+  inside the `system_settings` row.
+- **`02-rbac-roles/design.md`** — a real settings capability, because `users.read`
+  (a read capability) currently authorizes writes to system configuration at both
+  the application layer and in RLS.
+
+### Four open decisions
+
+1. **The `system_config` `audit_module` value** (`01`) — endorsed in drafting as
+   the honest home for `general_settings_updated`/`security_policy_updated`, but
+   it changes what the ledger's module filter offers users, so the **Product
+   Owner** confirms it or assigns those two actions elsewhere by explicit decision.
+2. **The `auth_password_changed` severity** (`01`, `info` vs `warning`) and the
+   related finding it exposed — an administrator-initiated credential reset is
+   currently audited as `invite_resent` (see `01` §F.2) — both for the **Product
+   Owner**, with the second requiring a producer fix in `resendInvite`.
+3. **The `branding-assets` bucket's access mode** (`04` §10.5.2) — public read
+   versus private with signed URLs; this would be the project's first public
+   bucket, so the **Product Owner** decides, knowingly, on the precedent as much
+   as on the asset.
+4. **The settings capability key** (`02` §C) — `settings.manage` /
+   `settings.security_manage` split as recommended, versus a single key, versus
+   the `write` verb; the **Product Owner** confirms, with the **Technical Lead**
+   confirming the read-path treatment in `02` §D. `04` §10.5.5 is blocked on this
+   same answer.
+
+### Found, not fixed
+
+Four pre-existing defects surfaced while drafting. None is corrected in this
+package; the Product Owner decides whether they ride along.
+
+- **A failed audit write on an administrator credential reset is swallowed.**
+  `resendInvite`'s audit insert ends in `.catch(() => {})`
+  (`app/(authenticated)/settings/team/actions.ts`), so if the row fails to
+  write, the credential reset still completes and nothing records that it
+  happened. This is not a documentation issue and it is the one item here with
+  a security consequence: now that the action is correctly named as a
+  credential reset (§F.2 of the `01` amendment), an **unrecorded** reset is
+  worse than a mis-named one. It is left alone deliberately — changing it
+  alters the action's failure behaviour, since the alternative is failing a
+  credential reset the auth provider has already accepted, and that trade is a
+  decision rather than a fix. The same `.catch(() => {})` pattern appears on
+  other audit writes in this file and in `security/actions.ts`, so a decision
+  here should be applied consistently rather than to this one call site.
+
+- **Wrong migration number in `01`** — the 2026-12-10 section proposes migration
+  `0083` for item scan mode, but `0083` is actually
+  `0083_user_profiles_password_changed_at.sql` and scan mode landed as
+  `0086_item_scan_mode_and_party_proof_requirement.sql`. **The most consequential
+  of the three**: a reader following `01` would write against the wrong migration
+  number.
+- **`01` §1.2 on browser mutation paths** — its statement that browser clients
+  have no direct mutation path became approximate when `0093` added two scoped
+  INSERT policies.
+- **`01` §1.2 on hot/cold archiving** — it describes the archive-and-verify job in
+  the present tense, although no such job exists anywhere in the codebase.
+
+**Nothing in this package is implemented**, and implementation is blocked on these
+sign-offs.
+
+## `02` amendment drafted: a settings capability; `users.read` must stop authorizing configuration writes (2026-12-12)
+
+The third and last amendment in the settings-audit package. `saveGeneralSettings`
+gates on `requirePermission(resolver, "users.read")`
+(`app/(authenticated)/settings/general/actions.ts:64-66`), and so do
+`saveSecuritySettings` and the whole `/settings` area's
+`RouteGuard(capability: "users.read")`. This is not only an application-layer
+problem: `supabase/migrations/0050_system_settings.sql:11-20` gives
+`system_settings` `ENABLE` + `FORCE ROW LEVEL SECURITY` and two policies —
+`system_settings_select` (`FOR SELECT`) and `system_settings_write`
+(**`FOR ALL`**) — *both* gated on
+`rbac_internal.has_permission('users', 'read', 'global')`, followed by
+`GRANT SELECT, INSERT, UPDATE, DELETE ... TO authenticated`. A read capability is
+therefore the enforcement boundary for writes to facility identity, timezone,
+date/clock formats, scanner configuration, alert thresholds, print-template
+content, and every Security-tab policy — password rules, MFA policy, session idle
+timeouts, and the Wi-Fi/IP ranges that gate floor actions. `0005` seeds the
+capability at `:68` and grants it to `administrator` only at `:130`, while
+`users.invite`/`activate`/`deactivate` exist at `:69-71` — so the catalog already
+separates reading users from mutating them; settings simply has no capability of
+its own and borrowed the nearest one. `system_settings` also appears in no section
+of `02` today, so `0050` wrote a boundary this document never described.
+
+**The defect is latent, not theoretical, and the trigger is a shipped feature.**
+In the static seed only `administrator` holds `users.read`, which is the entire
+mitigation. `0071_dynamic_rbac_administration.sql` added runtime role creation
+against the live capability catalog, where `users.read` reads as "View user
+profiles and their status." — exactly the innocuous grant someone would include
+when building an HR-viewer, team-lead, or auditor role, silently handing that role
+write access to security policy. Nothing in the capability's description warns
+them. That is the argument for amending the catalog rather than only the action.
+
+**Proposed:** a `settings` resource with `settings.manage` (General tab) and
+`settings.security_manage` (Security tab), both `global`, `administrator` by
+default, plus `settings.read` for the area guard. The split is recommended over a
+single key because a print template and a network-enforcement range are not the
+same blast radius, and a single key makes "no grant" the only safe grant. A
+convention check against §3.2 found no `write` action anywhere in the catalog —
+`manage` is the established write verb for configuration resources
+(`items.manage`, `forex_rates.manage`) and qualified compound actions already
+exist (`reporting.financial_read`) — so `settings.write`/`settings.security_write`
+is recorded as the variant, not the recommendation. **The verb and the split are
+the Product Owner's confirmation.** The resource key is `settings`, not
+`system_settings`; §7.4 and §13's `'pick_list'`/`'pick_lists'` finding record that
+a resource string not matching the seeded row denies silently.
+
+**Read access is deliberately not assumed symmetric.** `system_settings_select` is
+what `lib/user-settings/shell-settings.ts` reads through on every navigation
+app-wide, so its blast radius is wider than the write path's; the amendment seeds
+`settings.read` but defers the select-policy change to its own change with its own
+verification, after establishing which Postgres role the shell's Drizzle query
+actually runs as.
+
+**Order matters and is stated explicitly.** An unseeded resource string makes
+`has_permission` return false for everyone — the silent total denial
+`0008_rls_policies.sql` warns about. Seed and grant the three capabilities to
+every role holding `users.read` at migration time (including `0071`-created custom
+roles, discovered by query, not assumed to be none), then switch the policies,
+then tighten the application gates. The RLS policy and the application gate must
+change **together**: policy first breaks settings for everyone, action first
+leaves the database admitting the looser rule. `04/design.md` §10.5.5 is waiting
+on this same key. The message at `general/actions.ts:68`, "Access restricted to
+administrators.", is also wrong in two directions — it names a role instead of the
+capability, and it misdescribes who is admitted — and is corrected per
+`error-message-writing-guide.md`.
+
+This entry records a drafted specification amendment only. Its sign-off lines are
+blank, `02/tasks.md` Status is unchanged, and no migration file, policy, server
+action, `RouteGuard`, or message string has been written or changed.
+
 ## `04` amendment drafted: `branding-assets` storage bucket for the facility logo (2026-12-11)
 
 The remaining "Logo in Supabase Storage" item in

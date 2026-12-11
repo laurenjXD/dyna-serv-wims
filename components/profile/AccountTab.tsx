@@ -219,7 +219,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
       <section className="rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3">
           <div>
-            <h4 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+            <h4 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
               <Shield className="h-4 w-4 text-brand-navy" />
               Assigned Dynamic Roles &amp; Badges
             </h4>
@@ -254,7 +254,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
-            <h4 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+            <h4 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
               <Smartphone className="h-4 w-4 text-primary" />
               BYOD Device &amp; Active Shift Session
             </h4>
@@ -323,7 +323,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
-            <h4 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+            <h4 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
               <History className="h-4 w-4 text-slate-700" />
               My Personal Activity Log (Self-Service Audit)
             </h4>

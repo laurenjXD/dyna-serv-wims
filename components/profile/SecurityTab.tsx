@@ -78,7 +78,7 @@ function ChangePasswordForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+        <h3 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-brand-navy" />
           Change Password
         </h3>
@@ -233,7 +233,7 @@ function MfaSection({ mfaRequiredByPolicy }: { mfaRequiredByPolicy: boolean }) {
   return (
     <div className="border-t border-slate-100 pt-6 space-y-4">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+        <h3 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
           Two-Factor Authentication (2FA)
         </h3>
@@ -344,7 +344,7 @@ function ActiveSessionsList({ profile }: { profile: OwnProfile }) {
   return (
     <div className="border-t border-slate-100 pt-6 space-y-3">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+        <h3 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
           <Smartphone className="h-4 w-4 text-primary" />
           Active Device Session
         </h3>

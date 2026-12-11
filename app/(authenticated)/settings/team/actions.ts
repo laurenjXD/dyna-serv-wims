@@ -676,9 +676,18 @@ export async function resendInvite(userId: string): Promise<ActionResult> {
   // as the secure credential-reset mechanism, but deliver it inside the same
   // branded onboarding email through Resend. Supabase generates the token;
   // Resend only transports our custom message and never receives credentials.
+  // A confirmed email means this is not a re-invitation at all: the account is
+  // live and Supabase issues a recovery token against it. The audit row below
+  // must name that, because an administrator resetting someone else's
+  // credential and an administrator re-sending an unaccepted invitation are
+  // different events with different severity
+  // (specs/01-core-data-model/design.md, the write-time classification
+  // amendment, §F.2).
+  const isCredentialReset = Boolean(authUser.user.email_confirmed_at);
+
   const provider = getInvitationEmailProvider();
   if (provider === "supabase") {
-    const { error: emailError } = authUser.user.email_confirmed_at
+    const { error: emailError } = isCredentialReset
       ? await serviceClient.auth.resetPasswordForEmail(authUser.user.email, { redirectTo })
       : await serviceClient.auth.admin.inviteUserByEmail(authUser.user.email, {
           data: {
@@ -695,7 +704,7 @@ export async function resendInvite(userId: string): Promise<ActionResult> {
       displayName: profile.displayName,
       role: "warehouse_staff",
       redirectTo,
-      linkType: authUser.user.email_confirmed_at ? "recovery" : "invite",
+      linkType: isCredentialReset ? "recovery" : "invite",
     });
     if (!inviteEmail.ok) return { ok: false, error: inviteEmail.error };
   }
@@ -704,12 +713,13 @@ export async function resendInvite(userId: string): Promise<ActionResult> {
   await db.insert(auditLog).values({
     actorUserId: permission.context.userId,
     actorRole: permission.context.activeRoleKeys[0] ?? "administrator",
-    action: "invite_resent",
+    action: isCredentialReset ? "admin_password_reset_initiated" : "invite_resent",
     entityType: "user_profiles",
     entityId: userId,
     diffData: {
       email: authUser.user.email,
       displayName: profile.displayName,
+      credentialReset: isCredentialReset,
     },
     correlationId: `RESEND-${Date.now()}`,
   }).catch(() => {});

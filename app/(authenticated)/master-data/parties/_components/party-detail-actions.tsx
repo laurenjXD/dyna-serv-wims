@@ -368,7 +368,7 @@ function ContactPartyModal({
             <div>
               <h2
                 id="contact-party-title"
-                className="font-heading text-sm font-bold text-on-surface"
+                className="font-heading text-subgroup-title text-on-surface"
               >
                 New Message
               </h2>

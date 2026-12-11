@@ -176,7 +176,7 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
       <div className="grid gap-2">
         {rankGroups.map(({ rank, firstLot, lots }) => (
           <section key={rank} aria-label={`${plan.strategy} rank ${rank}`} className="rounded-lg bg-slate-50 p-2">
-            <h4 className="font-label text-xs font-bold text-brand-navy">
+            <h4 className="font-heading text-subgroup-title text-brand-navy">
               {plan.strategy} #{rank}
               {plan.strategy === "FIFO"
                 ? ` · Received ${formatDateMedium(firstLot.receivedAt) || "date not recorded"}`

@@ -107,6 +107,66 @@
   --text-mono-xl--line-height: 32px;
   --text-mono-xl--letter-spacing: normal;
 
+  /* ===== BoardUI slice 6 — heading ramp ==================================
+   *
+   * One role-named heading scale for the whole app, replacing the three
+   * parallel families above (`headline-*`, `title-*`, `heading-*`) whose
+   * values had drifted apart from ui-ux-design-plan.md §7 and from each
+   * other. Added additively: the older tokens stay declared because sibling
+   * BoardUI slices still consume them. Retuning or removing them is a
+   * follow-up, not this slice.
+   *
+   * Mapped from the BoardUI registry item `typography`
+   *   source:   https://www.boardui.com/r/typography.json (styles/typography.css)
+   *   docs:     https://www.boardui.com/components/typography
+   *   fetched:  2026-12-11
+   *   version:  the registry item carries no version field (C5)
+   *
+   * BoardUI's ramp is Inter throughout, names each step by role, and bakes
+   * the weight into the token. Slice 6 adopts that shape and its rhythm —
+   * our six steps are its display-3 / display-4 / title-1 / title-2 /
+   * title-3 / headline band — but NOT its absolute sizes: BoardUI ships a
+   * 14px body and continues down to an 11px caption, and ui-ux-design-plan.md
+   * §7 puts the floor at 16px. Sizes and line heights below are ours.
+   *
+   *   role            ours       BoardUI step        design plan §7
+   *   display-title   40 / 48    display-3 40 / 54   headline-xl
+   *   page-title      32 / 40    display-4 32 / 44   headline-lg
+   *   section-title   24 / 32    title-1   24 / 34   headline-md
+   *   group-title     20 / 28    title-2   20 / 26   (between md and body-lg)
+   *   subgroup-title  18 / 26    title-3   18 / 26   (body-lg size, heading weight)
+   *   eyebrow         16 / 22    headline  16 / 22   body-md — the floor minimum
+   *
+   * The ramp stops at `eyebrow`. BoardUI's body (14), body-2 (13), caption-1
+   * (12) and caption-2 (11) are deliberately not adopted as heading steps:
+   * the design plan's type scale has no heading row below 16px on any
+   * surface. Office body copy keeps using `body-sm` / `label` as before.
+   */
+  --text-display-title: 40px;
+  --text-display-title--line-height: 48px;
+  --text-display-title--letter-spacing: -0.02em;
+  --text-display-title--font-weight: 700;
+  --text-page-title: 32px;
+  --text-page-title--line-height: 40px;
+  --text-page-title--letter-spacing: -0.015em;
+  --text-page-title--font-weight: 700;
+  --text-section-title: 24px;
+  --text-section-title--line-height: 32px;
+  --text-section-title--letter-spacing: normal;
+  --text-section-title--font-weight: 700;
+  --text-group-title: 20px;
+  --text-group-title--line-height: 28px;
+  --text-group-title--letter-spacing: normal;
+  --text-group-title--font-weight: 600;
+  --text-subgroup-title: 18px;
+  --text-subgroup-title--line-height: 26px;
+  --text-subgroup-title--letter-spacing: normal;
+  --text-subgroup-title--font-weight: 600;
+  --text-eyebrow: 16px;
+  --text-eyebrow--line-height: 22px;
+  --text-eyebrow--letter-spacing: 0.06em;
+  --text-eyebrow--font-weight: 700;
+
   --spacing-floor-padding: 16px;
   --spacing-office-margin: 32px;
   --spacing-gutter: 24px;
@@ -125,26 +185,30 @@
   --shadow-elevation-2: 0 4px 16px rgba(15, 23, 42, 0.12);
 
   /* BoardUI slice 4 (table + pagination), 2026-12-11.
-   * Control minimums from ui-ux-design-plan.md §3: 56px on floor surfaces,
-   * 44px on office ones. Declared here so the table CSS below and the
-   * pagination component size from one place instead of literal heights. */
-  --spacing-control-floor: 56px;
-  --spacing-control-office: 44px;
-  /* Table density. `md` is the floor-safe size and the default: 64px rows,
-   * 56px header. `sm` is office-only and still clears the 44px office
-   * minimum. BoardUI's registry CSS sets no heights at all (its own file
-   * comment claims h-16/h-12 but no rule backs it — browser-checked
-   * 2026-12-11), so these are ours, not BoardUI's. */
+   *
+   * Control minimums are NOT declared here: slice 3 declares the same two
+   * values further down as --spacing-office-control / --spacing-floor-control,
+   * and one pair of names is enough. This slice uses those.
+   *
+   * Table density. `sm` is the default and matches
+   * data-table-design-proposal-2026-12-03.md §3's office model exactly —
+   * 48px rows, 44px header, 14px text, all three.
+   *
+   * `md` is a taller tier that NEITHER governing document asks for: §3's
+   * tallest row is 56px "comfortable", its answer for narrow screens is a
+   * 72px stacked row, and ui-ux-design-plan.md §11 says floor workflows
+   * should avoid dense tables altogether in favour of stacked cards. It is
+   * kept available but is deliberately NOT the default, and nothing in the
+   * app uses it, pending a Product Owner decision on how the floor should
+   * read a list. Do not make it the default without that decision.
+   *
+   * These heights are ours, not BoardUI's: the registry CSS sets no height
+   * on rows or cells at all, however its own file comment reads (measured in
+   * a browser 2026-12-11 — a BoardUI row is 41px). */
   --spacing-table-row-md: 64px;
   --spacing-table-head-md: 56px;
   --spacing-table-row-sm: 48px;
   --spacing-table-head-sm: 44px;
-  /* BoardUI's table draws an overlay scrollbar thumb with
-   * `bg-background-quaternary-*`. Mapped onto existing brand tokens, the way
-   * slice 2's token bridge below does it, so there is still exactly one
-   * source of colour and no new value enters the system. */
-  --color-background-quaternary-default: var(--color-border);
-  --color-background-quaternary-hover: var(--color-neutral);
 
   /*
    * BoardUI token bridge (adoption slice 2, 2026-12-11).
@@ -196,6 +260,23 @@
   --text-caption-1-semibold--line-height: 16px;
   --text-caption-1-semibold--letter-spacing: 0.15px;
   --text-caption-1-semibold--font-weight: 600;
+  /* BoardUI slice 3 (dropdown / select), 2026-12-11.
+   *
+   * Control minimums only. ui-ux-design-plan.md §3 sets 44×44px for office
+   * screens and 56×56px for the floor; BoardUI's own select trigger measures
+   * 38px and its menu rows 36px. The copied components ask for these by name
+   * rather than carrying a bare h-* utility the next reader has to measure
+   * against the rule.
+   *
+   * No colour token is added. The copied BoardUI CSS names tokens that do
+   * not exist here (background-primary-default, border-button-default,
+   * dropdown-item-hover-background, shadow-dropdown); those call sites use
+   * this app's existing tokens directly instead of a per-component alias
+   * layer, so `bg-background` on a menu row still reads as the same value it
+   * means everywhere else.
+   */
+  --spacing-office-control: 44px;
+  --spacing-floor-control: 56px;
 }
 
 /*
@@ -368,32 +449,114 @@
   background-color: #ffffff !important;
 }
 
-/* Canonical office hierarchy from the brand guide. A few older screens still
- * carry page-local text-xl/text-2xl utilities; normalize the rendered heading
- * roles here so every office page has the same visual scale. */
+/* Canonical office hierarchy. A few older screens still carry page-local
+ * text-xl/text-2xl utilities; normalize the rendered heading roles here so
+ * every office page has the same visual scale.
+ *
+ * BoardUI slice 6: these rules used to spell literal pixel values, and h1 and
+ * h2 were both 24px — a page title and a section title rendered identically,
+ * the flattening recorded in design-system-audit-report-2026-12-03.md. They
+ * now name the slice-6 ramp, so the rule and the token can no longer
+ * disagree, and each level gets its own step. h4 is added because the base
+ * layer below gives it a step too and this surface must not fall back past
+ * it. Weight and letter-spacing come from the token, not from the rule.
+ *
+ * `!important` is kept: these rules exist precisely to beat page-local
+ * utilities, and removing it is a separate migration from the 349 raw
+ * heading tags, not a typography change. */
 main[data-surface="office"] h1,
 main[data-surface="party"] h1 {
   font-family: var(--font-heading) !important;
-  font-size: 24px !important;
-  line-height: 32px !important;
-  font-weight: 700 !important;
-  letter-spacing: normal !important;
+  font-size: var(--text-page-title) !important;
+  line-height: var(--text-page-title--line-height) !important;
+  font-weight: var(--text-page-title--font-weight) !important;
+  letter-spacing: var(--text-page-title--letter-spacing) !important;
 }
 
 main[data-surface="office"] h2,
 main[data-surface="party"] h2 {
   font-family: var(--font-heading) !important;
-  font-size: 24px !important;
-  line-height: 32px !important;
-  font-weight: 700 !important;
+  font-size: var(--text-section-title) !important;
+  line-height: var(--text-section-title--line-height) !important;
+  font-weight: var(--text-section-title--font-weight) !important;
+  letter-spacing: var(--text-section-title--letter-spacing) !important;
 }
 
 main[data-surface="office"] h3,
 main[data-surface="party"] h3 {
   font-family: var(--font-heading) !important;
-  font-size: 20px !important;
-  line-height: 28px !important;
-  font-weight: 700 !important;
+  font-size: var(--text-group-title) !important;
+  line-height: var(--text-group-title--line-height) !important;
+  font-weight: var(--text-group-title--font-weight) !important;
+  letter-spacing: var(--text-group-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] h4,
+main[data-surface="party"] h4 {
+  font-family: var(--font-heading) !important;
+  font-size: var(--text-subgroup-title) !important;
+  line-height: var(--text-subgroup-title--line-height) !important;
+  font-weight: var(--text-subgroup-title--font-weight) !important;
+  letter-spacing: var(--text-subgroup-title--letter-spacing) !important;
+}
+
+/* The tag rules above are a floor under legacy markup, not a ceiling. A
+ * heading that names a slice-6 step explicitly keeps that step: outline level
+ * (which `h` tag) and visual weight (which step) are separate choices, and a
+ * section heading nested one level deeper should not shrink for it. These
+ * rules are one class more specific than the tag rules, so they win.
+ *
+ * `eyebrow` is the role this most often matters for: a small uppercase label
+ * over a group of cards or fields, which is a heading in the outline but must
+ * not take the section-title size. It sits at 16px — the floor minimum, never
+ * below it. Before slice 6 these were written as `text-xs` / `text-[11px]`
+ * and rendered at 11-12px, including on FloorLanding. */
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-display-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-display-title {
+  font-size: var(--text-display-title) !important;
+  line-height: var(--text-display-title--line-height) !important;
+  font-weight: var(--text-display-title--font-weight) !important;
+  letter-spacing: var(--text-display-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-page-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-page-title {
+  font-size: var(--text-page-title) !important;
+  line-height: var(--text-page-title--line-height) !important;
+  font-weight: var(--text-page-title--font-weight) !important;
+  letter-spacing: var(--text-page-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-section-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-section-title {
+  font-size: var(--text-section-title) !important;
+  line-height: var(--text-section-title--line-height) !important;
+  font-weight: var(--text-section-title--font-weight) !important;
+  letter-spacing: var(--text-section-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-group-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-group-title {
+  font-size: var(--text-group-title) !important;
+  line-height: var(--text-group-title--line-height) !important;
+  font-weight: var(--text-group-title--font-weight) !important;
+  letter-spacing: var(--text-group-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-subgroup-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-subgroup-title {
+  font-size: var(--text-subgroup-title) !important;
+  line-height: var(--text-subgroup-title--line-height) !important;
+  font-weight: var(--text-subgroup-title--font-weight) !important;
+  letter-spacing: var(--text-subgroup-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-eyebrow,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-eyebrow {
+  font-size: var(--text-eyebrow) !important;
+  line-height: var(--text-eyebrow--line-height) !important;
+  font-weight: var(--text-eyebrow--font-weight) !important;
+  letter-spacing: var(--text-eyebrow--letter-spacing) !important;
 }
 
 /* Suppress browser native password reveal and clear buttons (Microsoft Edge, IE, Chrome)
@@ -586,34 +749,35 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
  * (specs/00-steering/design.md §7)
  */
 @layer base {
+  /* BoardUI slice 6: these are the sizes a FLOOR screen renders, because a
+   * floor route is not wrapped in a `data-surface="office"` main and so never
+   * reaches the normalisation rules above. Before this slice the two
+   * disagreed — a bare <h1> was `headline-xl` (44px) on the floor and 24px in
+   * the office — so the same tag meant two different things depending on
+   * where it rendered. Both now name the one slice-6 ramp.
+   *
+   * Letter-spacing and weight come from the ramp tokens rather than from a
+   * `tracking-*` utility or a hand-written declaration. On v4 `tracking-*`
+   * sets `--tw-tracking`, which every `text-<token>` utility reads in
+   * preference to its own letter-spacing — applying it here would leak that
+   * value into any heading carrying a ramp class and override the token. */
   h1 {
-    /* letter-spacing is written out rather than applied as `tracking-tight`
-     * on purpose. On v4 `tracking-*` sets the `--tw-tracking` variable, and
-     * every `text-<token>` utility reads that variable in preference to its
-     * own letter-spacing. Applying it here would therefore leak tight
-     * tracking into every heading that carries a `text-headline-*` class,
-     * overriding the `normal` those tokens declare — which is what v3 used.
-     * Written as a plain declaration, bare <h1> still gets -0.025em and a
-     * heading with a text-* token keeps the token's own value, matching v3.
-     * Same reasoning for h2 below. */
-    @apply font-heading text-headline-xl font-bold text-heading;
-    letter-spacing: -0.025em;
+    @apply font-heading text-page-title text-heading;
   }
   h2 {
-    @apply font-heading text-headline-lg font-bold text-heading;
-    letter-spacing: -0.025em;
+    @apply font-heading text-section-title text-heading;
   }
   h3 {
-    @apply font-heading text-headline-md font-semibold text-heading;
+    @apply font-heading text-group-title text-heading;
   }
   h4 {
-    @apply font-heading text-xl font-semibold leading-7 text-heading;
+    @apply font-heading text-subgroup-title text-heading;
   }
-  h5 {
-    @apply font-heading text-lg font-semibold leading-6 text-heading;
-  }
+  /* h5 and h6 are rare and sit below the ramp's last heading step. They stay
+   * on the 16px floor minimum rather than continuing the descent. */
+  h5,
   h6 {
-    @apply font-heading text-base font-semibold leading-5 text-heading;
+    @apply font-heading text-eyebrow text-heading;
   }
   p {
     @apply font-body text-body-md text-text-primary leading-normal;
@@ -1120,33 +1284,42 @@ html[data-theme="dark"] svg[data-brand-logo] {
  *
  * Source of the rules below: the `globals` registry item,
  * https://www.boardui.com/r/globals.json, fetched 2026-12-11 with plain
- * `curl`. React Aria's collection components (Column/Row/Cell/TableHeader/
- * TableBody) can't be wrapped in custom components without losing collection
- * behaviour, so `components/ui/table.tsx` re-exports them untouched and all
- * styling is scoped here on `.bui-table`. React Aria renders real
- * <table>/<thead>/<th>/<tr>/<td> elements — but with ARIA grid roles on them
- * (`role="grid"` on the table, verified against react-aria-components 1.23.0),
- * not the implicit table roles. See the note at the top of
- * `components/ui/table.tsx`: that is an open decision, not an oversight.
+ * `curl`. BoardUI's own table *component* is deliberately not in this repo:
+ * data-table-design-proposal-2026-12-03.md §1 says to evolve the existing
+ * TanStack-backed `components/tables/DataTable.tsx` rather than stand up a
+ * competing table system, and §1/§6 keep native semantic HTML as the default.
+ * So only the appearance travels. These rules style plain
+ * <table>/<thead>/<th>/<tr>/<td>, which is what DataTable already renders, and
+ * the elements keep their implicit table roles.
+ *
+ * (The React Aria table primitive this slice first copied in put `role="grid"`
+ * on those same elements — verified against react-aria-components 1.23.0 —
+ * which §6 allows only for a tested spreadsheet interaction model. Dropping
+ * the primitive removed that problem rather than leaving it to be answered.)
  *
  * Deviations from BoardUI's copy, each one deliberate:
- *   1. ROW HEIGHT. BoardUI's registry CSS sets no height on rows or cells.
- *      Its own file comment advertises "md (h-16 rows) and sm (h-12 rows)",
- *      but nothing in the stylesheet produces that: height fell out of
- *      px-3/py-2.5 padding plus a 14px line box and measured ~40px in a
- *      browser on 2026-12-11. The heights below are therefore ours.
- *      `md` is the default and the floor-safe size (64px rows, 56px header);
- *      `sm` is office-only and still clears the 44px office minimum.
- *   2. TYPE. BoardUI's `text-body-medium` is 14px. Floor text is >= 16px
- *      (ui-ux-design-plan.md §3), so `md` uses --text-body-md (16px) and the
- *      office-only `sm` uses --text-body-sm (14px).
- *   3. TOKENS. BoardUI's palette tokens are replaced with Dyna-Serv's, and
- *      the mask gradient's `#000` stops become the `black` keyword — no raw
+ *   1. ROW HEIGHT. BoardUI's registry CSS sets no height on rows or cells at
+ *      all. Its own file comment advertises "md (h-16 rows) and sm (h-12
+ *      rows)", but nothing in the stylesheet produces that: height falls out
+ *      of px-3/py-2.5 padding plus a 14px line box, and measured 41px in a
+ *      browser on 2026-12-11. The heights here are ours.
+ *   2. TYPE. BoardUI's `text-body-medium` is 14px throughout.
+ *   3. TOKENS. BoardUI's palette tokens are replaced with Dyna-Serv's. No raw
  *      hex outside the @theme block.
  *   4. FOCUS. BoardUI's --color-border-focus-ring becomes --color-primary.
  *
- * Height on a table cell behaves as a minimum: a wrapping cell, a zoomed
- * page or a taller control still grows the row rather than clipping it.
+ * DENSITY. The default (`.bui-table` alone) is the office model from the data
+ * table proposal §3, matched exactly: 48px rows, 44px header, 14px text.
+ *
+ * `.bui-table-md` is a 64px-row tier that neither governing document asks
+ * for — §3's tallest row is 56px "comfortable", its answer for narrow screens
+ * is a 72px stacked row, and ui-ux-design-plan.md §11 says floor workflows
+ * should avoid dense tables altogether in favour of stacked cards. It is
+ * available but unused, pending a Product Owner decision on how the floor
+ * should read a list. Do not make it the default without that decision.
+ *
+ * Height on a table cell behaves as a minimum: a wrapping cell, a zoomed page
+ * or a taller control still grows the row rather than clipping it.
  */
 .bui-table {
   width: 100%;
@@ -1155,21 +1328,21 @@ html[data-theme="dark"] svg[data-brand-logo] {
 }
 /* Header background and borders live on the cells: with border-collapse the
  * browser doesn't paint backgrounds or borders set on the <thead> row group. */
-.bui-table th {
-  height: var(--spacing-table-head-md);
-  padding-inline: 16px;
+.bui-table thead th {
+  height: var(--spacing-table-head-sm);
+  padding-inline: 12px;
   text-align: start;
   vertical-align: middle;
   font-family: var(--font-label);
-  font-size: var(--text-body-md);
-  line-height: var(--text-body-md--line-height);
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
   /* ui-ux-design-plan.md §11: office tables use Inter Bold uppercase headers.
-   * (data-table-design-proposal-2026-12-03.md §3 proposes semibold instead,
-   * but that document is still "Proposed; awaiting Product Owner review", so
-   * the approved plan governs.) Colour is --color-text-primary, not the
-   * secondary grey BoardUI uses: on the --color-background header fill the
-   * grey is about 5.3:1, which is AA but not the AAA §13 asks of floor
-   * content, and a column header carries the meaning of every value under it. */
+   * (The data-table proposal §3 asks for semibold instead, but it is still
+   * "Proposed; awaiting Product Owner review", so the approved plan governs.)
+   * Colour is --color-text-primary, not the secondary grey BoardUI uses: on
+   * the --color-background header fill that grey is about 5.3:1, which is AA
+   * but not the AAA §13 asks of floor content, and a column header carries
+   * the meaning of every value beneath it. */
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1182,14 +1355,21 @@ html[data-theme="dark"] svg[data-brand-logo] {
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
 }
-.bui-table td {
-  height: var(--spacing-table-row-md);
-  padding-inline: 16px;
-  padding-block: 8px;
+/* A row header (<th scope="row">) is a cell, not a column header: it takes
+ * the body treatment, not the uppercase header fill. */
+.bui-table td,
+.bui-table tbody th {
+  height: var(--spacing-table-row-sm);
+  /* The browser's own <th> defaults — bold and centred — are what these two
+   * undo; everything else a column header gets is scoped to `thead th`. */
+  text-align: start;
+  font-weight: 400;
+  padding-inline: 12px;
+  padding-block: 4px;
   vertical-align: middle;
   font-family: var(--font-body);
-  font-size: var(--text-body-md);
-  line-height: var(--text-body-md--line-height);
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
   color: var(--color-text-primary);
   outline: none;
 }
@@ -1199,6 +1379,17 @@ html[data-theme="dark"] svg[data-brand-logo] {
 .bui-table td[data-numeric] {
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+/* Alignment lives here rather than in a utility class on the cell: these
+ * rules are unlayered, so they would otherwise beat a `text-center` utility
+ * and silently centre nothing. Callers set `data-align`. */
+.bui-table th[data-align="center"],
+.bui-table td[data-align="center"] {
+  text-align: center;
+}
+.bui-table th[data-align="right"],
+.bui-table td[data-align="right"] {
+  text-align: end;
 }
 /* Separators sit *between* rows only: the trailing row's boundary is drawn by
  * whatever follows the table (the container's bottom edge, or the pagination
@@ -1210,53 +1401,28 @@ html[data-theme="dark"] svg[data-brand-logo] {
   transition-property: color, background-color, border-color;
   transition-duration: 150ms;
 }
-.bui-table tbody tr[data-focus-visible] {
+.bui-table tbody tr:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
-/* Office-only density. Still >= the 44px office minimum. */
-.bui-table.bui-table-sm th {
-  height: var(--spacing-table-head-sm);
-  padding-inline: 12px;
-  font-size: var(--text-body-sm);
-  line-height: var(--text-body-sm--line-height);
+/* The taller tier described above. Unused, and not the default, on purpose. */
+.bui-table.bui-table-md thead th {
+  height: var(--spacing-table-head-md);
+  padding-inline: 16px;
+  font-size: var(--text-body-md);
+  line-height: var(--text-body-md--line-height);
 }
-.bui-table.bui-table-sm td {
-  height: var(--spacing-table-row-sm);
-  padding-inline: 12px;
-  padding-block: 4px;
-  font-size: var(--text-body-sm);
-  line-height: var(--text-body-sm--line-height);
+.bui-table.bui-table-md td,
+.bui-table.bui-table-md tbody th {
+  height: var(--spacing-table-row-md);
+  padding-inline: 16px;
+  padding-block: 8px;
+  font-size: var(--text-body-md);
+  line-height: var(--text-body-md--line-height);
 }
-/* The table's scroll container hides the native scrollbar: Table draws an
- * overlay thumb instead (transparent track, no reserved gutter, visible only
- * while the table scrolls sideways). While the columns overflow, Table sets
- * --bui-table-fade-left/-right from the scroll position (physical sides, so
- * RTL needs nothing extra) and the mask fades whichever edge still hides
- * content. overscroll-behavior keeps a trackpad swipe at the end of the table
- * from turning into browser back/forward. */
-.bui-table-scroller {
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.bui-table-scroller::-webkit-scrollbar {
-  display: none;
-}
-[data-overflow] > .bui-table-scroller {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black var(--bui-table-fade-left, 0px),
-    black calc(100% - var(--bui-table-fade-right, 0px)),
-    transparent
-  );
-}
-/* Reduced motion. The edge fade stays: it is the overflow *indicator*, not
- * decoration — the native scrollbar is hidden and the overlay thumb only
- * appears while the table is being scrolled, so dropping the fade would leave
- * a reader with no cue that columns are hidden (ui-ux-design-plan.md §12,
- * "functional state changes remain visible even when decorative motion is
- * reduced"). What goes is the row colour transition. */
+/* Reduced motion: the row colour transition goes. The horizontal scroll cue
+ * is the container's own scrollbar, which is never hidden here, so nothing
+ * functional depends on motion (ui-ux-design-plan.md §12). */
 @media (prefers-reduced-motion: reduce) {
   .bui-table tbody tr {
     transition: none;

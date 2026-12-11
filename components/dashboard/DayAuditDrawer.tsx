@@ -131,7 +131,7 @@ export function DayAuditDrawer({ record, metricView, onClose }: DayAuditDrawerPr
           {/* Executed Shift Activities / SKUs */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-heading text-sm font-bold text-brand-navy flex items-center gap-1.5">
+              <h3 className="font-heading text-subgroup-title text-brand-navy flex items-center gap-1.5">
                 <Activity size={15} className="text-blue-600" />
                 <span>SKU Movements &amp; Floor Actions ({record.activities.length})</span>
               </h3>
