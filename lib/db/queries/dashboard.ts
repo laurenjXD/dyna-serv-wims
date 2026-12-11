@@ -31,11 +31,12 @@ import type {
 /**
  * 1. Live Dashboard KPIs & Financial / Stock Telemetry
  */
-export async function getDashboardKpis(): Promise<DashboardKpiData> {
+export async function getDashboardKpis(options: { includeFinancial?: boolean } = {}): Promise<DashboardKpiData> {
   try {
+    const includeFinancial = options.includeFinancial ?? true;
     const inventoryPosition = await getInventoryPositionSummary(db);
     // A. Valuation (Lots available quantity * items unit/buying price grouped by flow type)
-    const valuationRows = await db
+    const valuationRows = includeFinancial ? await db
       .select({
         flowType: lots.flowType,
         totalValue: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}) * coalesce(${lots.unitCost}, ${items.buyingPrice}, 0) else 0 end), 0)`,
@@ -43,7 +44,7 @@ export async function getDashboardKpis(): Promise<DashboardKpiData> {
       .from(lots)
       .leftJoin(lotLocationBalances, eq(lots.id, lotLocationBalances.lotId))
       .leftJoin(items, eq(lots.itemId, items.id))
-      .groupBy(lots.flowType);
+      .groupBy(lots.flowType) : [];
 
     let vmiValuation = 0;
     let tradingValuation = 0;
@@ -108,26 +109,26 @@ export async function getDashboardKpis(): Promise<DashboardKpiData> {
         : 0;
 
     // D. Financial Summary
-    const [vmiAvgRateRow] = await db
+    const [vmiAvgRateRow] = includeFinancial ? await db
       .select({
         avgRate: sql<string>`coalesce(avg(${vmiContractTerms.storageRatePerCbmDay}), 0)`,
         clientCount: sql<number>`count(distinct ${vmiContractTerms.partyId})::int`,
       })
       .from(vmiContractTerms)
-      .where(eq(vmiContractTerms.isActive, true));
+      .where(eq(vmiContractTerms.isActive, true)) : [];
 
-    const [tradingMarginAgg] = await db
+    const [tradingMarginAgg] = includeFinancial ? await db
       .select({
         avgTarget: sql<string>`coalesce(avg(${tradingPolicies.marginValue}), 0)`,
       })
-      .from(tradingPolicies);
+      .from(tradingPolicies) : [];
 
-    const [pendingBillingAgg] = await db
+    const [pendingBillingAgg] = includeFinancial ? await db
       .select({
         totalAmount: sql<string>`coalesce(sum(${vmiBillingPeriods.billingStatementTotalUsd}), 0)`,
         openCount: sql<number>`count(case when ${vmiBillingPeriods.status} = 'draft' then 1 end)::int`,
       })
-      .from(vmiBillingPeriods);
+      .from(vmiBillingPeriods) : [];
 
     return {
       valuation: {
@@ -309,15 +310,16 @@ export async function getDashboardDeliveryPerformance(): Promise<{
   miniMetrics: DeliveryPerformanceMiniMetrics;
 }> {
   try {
+    const monthBucket = sql`date_trunc('month', ${pickLists.createdAt})`;
     const rawDelivery = await db
       .select({
-        monthStr: sql<string>`to_char(${pickLists.createdAt}, 'Mon')`,
+        monthStr: sql<string>`to_char(${monthBucket}, 'Mon YYYY')`,
         totalPicks: sql<number>`count(*)::int`,
         completedPicks: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
       })
       .from(pickLists)
-      .groupBy(sql`to_char(${pickLists.createdAt}, 'Mon')`, sql`extract(month from ${pickLists.createdAt})`)
-      .orderBy(sql`extract(month from ${pickLists.createdAt})`);
+      .groupBy(monthBucket)
+      .orderBy(monthBucket);
 
     const chartData: DeliveryPerformanceDatum[] = rawDelivery.map((found) => {
       const otif = found.totalPicks > 0 ? (found.completedPicks / found.totalPicks) * 100 : 0;

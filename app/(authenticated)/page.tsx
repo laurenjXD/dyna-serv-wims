@@ -54,6 +54,8 @@ import {
   getDashboardLocationOccupancy,
   getDashboardDeliveryPerformance,
 } from "@/lib/db/queries/dashboard";
+import { getDashboardConfigurationForSession } from "@/lib/dashboard/queries";
+import { DEFAULT_DASHBOARD_CONFIGURATION } from "@/lib/dashboard/config";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -205,6 +207,7 @@ export default async function Home() {
     approvalPermission,
     reportingPermission,
     financialPermission,
+    dashboardCustomizationPermission,
   ] = await Promise.all([
     requirePermission(resolver, "receiving.view"),
     requirePermission(resolver, "pick_list.read"),
@@ -213,6 +216,7 @@ export default async function Home() {
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "reporting.read"),
     requirePermission(resolver, "reporting.financial_read"),
+    requirePermission(resolver, "dashboard.customize"),
   ]);
   const hasReceivingAccess = receivingPermission.kind === "authorized";
   const hasPickListAccess = pickListPermission.kind === "authorized";
@@ -221,6 +225,7 @@ export default async function Home() {
   const hasApprovalAccess = approvalPermission.kind === "authorized";
   const hasReportingAccess = reportingPermission.kind === "authorized";
   const hasFinancialAccess = financialPermission.kind === "authorized";
+  const canCustomizeDashboard = dashboardCustomizationPermission.kind === "authorized";
 
   async function handleQuickJump(formData: FormData): Promise<void> {
     "use server";
@@ -342,6 +347,15 @@ export default async function Home() {
       : Promise.resolve(availableDashboardData([] as Array<{ period: string; total_qty: string; total_cbm: string }>)),
   ]));
 
+  const dashboardConfigurationResult = await withDashboardDataFallback(
+    getDashboardConfigurationForSession(),
+    {
+      configuration: DEFAULT_DASHBOARD_CONFIGURATION,
+      isCustomized: false,
+      updatedAt: null,
+    },
+  );
+
   const [
     recentWrrRowsResult,
     recentPickListRowsResult,
@@ -368,14 +382,19 @@ export default async function Home() {
     hasPickListAccess
       ? withDashboardDataFallback(getPickListCountByFlow({ startDate: weekStart, endDate: now }), [])
       : Promise.resolve(availableDashboardData([] as Array<{ flow_type: string; count: string }>)),
-    // Real-time WMS Operations Dashboard queries
-    withDashboardDataFallback(getDashboardKpis(), null),
-    withDashboardDataFallback(getDashboardMonthlyFlow(), { all: [], vmi: [], trading: [], supplies: [] }),
-    withDashboardDataFallback(getDashboardLocationOccupancy(), []),
-    withDashboardDataFallback(getDashboardDeliveryPerformance(), {
+    // Real-time WMS Operations Dashboard queries are reporting-scoped. In
+    // particular, getDashboardKpis also contains valuation/financial fields;
+    // do not query or pass it to users without reporting.read.
+    hasReportingAccess ? withDashboardDataFallback(getDashboardKpis({ includeFinancial: false }), null) : Promise.resolve(availableDashboardData(null)),
+    hasReportingAccess ? withDashboardDataFallback(getDashboardMonthlyFlow(), { all: [], vmi: [], trading: [], supplies: [] }) : Promise.resolve(availableDashboardData({ all: [], vmi: [], trading: [], supplies: [] })),
+    hasReportingAccess ? withDashboardDataFallback(getDashboardLocationOccupancy(), []) : Promise.resolve(availableDashboardData([])),
+    hasReportingAccess ? withDashboardDataFallback(getDashboardDeliveryPerformance(), {
       chartData: [],
       miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95 },
-    }),
+    }) : Promise.resolve(availableDashboardData({
+      chartData: [],
+      miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95 },
+    })),
   ]));
 
   const inventoryKpis = inventoryKpisResult.data;
@@ -543,6 +562,9 @@ export default async function Home() {
       dashboardMonthlyFlow={dashboardMonthlyFlowResult.unavailable ? undefined : dashboardMonthlyFlow}
       dashboardLocationOccupancy={dashboardLocationOccupancyResult.unavailable ? undefined : dashboardLocationOccupancy}
       dashboardDeliveryPerformance={dashboardDeliveryPerformanceResult.unavailable ? undefined : dashboardDeliveryPerformance}
+      dashboardConfiguration={dashboardConfigurationResult.data.configuration}
+      dashboardConfigurationUpdatedAt={dashboardConfigurationResult.data.updatedAt}
+      canCustomizeDashboard={canCustomizeDashboard}
       dataUnavailable={countDataUnavailable || officeDataUnavailable}
     />
   );

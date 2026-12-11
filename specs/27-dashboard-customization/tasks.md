@@ -1,0 +1,91 @@
+# Dashboard Customization — Tasks
+
+Status: Approved
+Updated: 2026-12-10
+
+Sign-off:
+
+- [x] Technical Lead Sign-off — User / System, 2026-12-10
+- [x] Product/Operations Lead Sign-off — User / System, 2026-12-10
+
+## Implementation gate
+
+The approved contract is limited to personal office-dashboard customization at
+`/`. Do not add Organization Portal or floor-editor behavior in this feature.
+Preserve `/reports` as the separate analytics surface.
+
+## A. Schema and authorization
+
+- [x] Add migration `0084_dashboard_configurations.sql` after confirming the
+  reserved migration sequence.
+- [x] Add the Drizzle `dashboardConfigurations` schema and barrel export.
+- [x] Add `dashboard.customize` to the approved RBAC capability catalog and
+  initial role grants, using the existing session resolver.
+- [x] Add forced RLS, owner-only CRUD policies, and authenticated grants.
+- [ ] Add database tests for cross-user denial.
+- [x] Add `dashboard-config-schema.ts` with discriminated widget settings,
+  bounds, text limits, and layout collision normalization.
+
+Testing: unit tests for validation; real-Postgres tests for migration,
+RLS, owner isolation, capability denial, and malformed JSON.
+
+## B. Widget registry and server data
+
+- [x] Add the typed widget registry with defaults, dimensions, formats, and
+  required capabilities.
+- [x] Adapt existing dashboard and analytics queries without duplicating
+  business calculations or aggregating raw `lot_location_balances`.
+- [ ] Add bounded date/location/Organization/Inventory Model filters and
+  enumerated sorting/record limits.
+- [x] Add the dashboard configuration read/action contract, including
+  `saveDashboardConfiguration` and `resetDashboardConfiguration`, with
+  optimistic concurrency.
+- [x] Ensure revoked widget permissions produce an unavailable/removal path,
+  never protected data.
+
+Testing: loader/registry unit tests; query authorization tests; action tests
+for create, update, reset, conflict, retry, and no partial write.
+
+## C. View mode
+
+- [x] Refactor `OfficeLanding`/`OperationsDashboard` to render the effective
+  registry-backed configuration while preserving the current default layout.
+- [x] Reuse existing KPI, chart, activity, occupancy, and quick-access
+  components where their contracts match.
+- [x] Add per-widget empty and unavailable states following
+  the canonical message guide.
+- [ ] Keep floor presentation, active scan-loop navigation, `/dashboard`
+  aliasing, and `/reports` behavior unchanged.
+
+Testing: component tests for default/effective configurations and state
+rendering; Playwright view-mode role and route-regression coverage.
+
+## D. Edit mode
+
+- [x] Add `Edit Dashboard` for authorized office users only.
+- [x] Add the initial dashboard edit shell, responsive grid, widget frames,
+  capability-filtered widget library, and widget settings controls.
+- [x] Implement add, remove, duplicate, retitle, format/announcement settings, move,
+  resize, save, cancel, reset confirmation, and unsaved-leave warning.
+- [x] Complete the grid-library proof-of-fit decision without adding a
+  dependency; use
+  keyboard alternatives and a mobile single-column fallback.
+- [ ] Keep all drafts local until the server confirms save/reset.
+
+Testing: component tests for dirty state, focus, keyboard movement, modal
+selection, settings visibility, and collision prevention; Playwright tests for
+the complete edit flow at 375px, 430px, 768px, and 1280px.
+
+## E. Persistence and release verification
+
+- [ ] Verify refresh, logout/login, second-browser/device persistence, reset,
+  concurrent-tab conflict, and revoked-capability behavior.
+- [ ] Verify configuration writes remain outside the offline mutation queue.
+- [ ] Run `npm run typecheck`, `npm run lint`, applicable Vitest suites,
+  real-Postgres integration tests, Playwright, axe-core, and `npm run build`.
+- [ ] Run `git diff --check` and document the migration, dependency decision,
+  widget source/access matrix, known limitations, and rollback/reset behavior.
+
+Completion requires all applicable unit, real-Postgres/RLS, E2E, accessibility,
+responsive, and build checks to pass. Passing specification sign-off does not
+replace runtime verification.

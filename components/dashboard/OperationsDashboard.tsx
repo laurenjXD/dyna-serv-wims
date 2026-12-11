@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/icons";
 import { WorkflowState } from "@/components/ui/WorkflowState";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import type { DashboardConfiguration } from "@/lib/dashboard/config";
+import { CustomizableDashboard } from "./CustomizableDashboard";
 
 export interface OperationsDashboardProps {
   kpis?: DashboardKpiData;
@@ -33,6 +35,14 @@ export interface OperationsDashboardProps {
     miniMetrics: DeliveryPerformanceMiniMetrics;
   };
   recentActivity?: Array<{ id: string; description: string; timestamp?: string }>;
+  hasReceivingAccess?: boolean;
+  hasPickListAccess?: boolean;
+  hasReportingAccess?: boolean;
+  openWrrs?: number | null;
+  openPickLists?: number | null;
+  dashboardConfiguration?: DashboardConfiguration;
+  dashboardConfigurationUpdatedAt?: string | null;
+  canCustomizeDashboard?: boolean;
 }
 
 export function OperationsDashboard({
@@ -41,6 +51,14 @@ export function OperationsDashboard({
   occupancyData,
   deliveryPerformance,
   recentActivity = [],
+  hasReceivingAccess = false,
+  hasPickListAccess = false,
+  hasReportingAccess = false,
+  openWrrs = null,
+  openPickLists = null,
+  dashboardConfiguration,
+  dashboardConfigurationUpdatedAt,
+  canCustomizeDashboard = false,
 }: OperationsDashboardProps) {
   const router = useRouter();
   const { formatTime } = useFormatSettings();
@@ -49,6 +67,7 @@ export function OperationsDashboard({
   const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
   const [mobilePerfTab, setMobilePerfTab] = useState<"otif" | "occupancy">("otif");
   const [activeStockFilter, setActiveStockFilter] = useState<"all" | "low_stock" | "held">("all");
+  const [editingDashboard, setEditingDashboard] = useState(false);
 
   const handleRefresh = async () => {
     router.refresh();
@@ -95,6 +114,43 @@ export function OperationsDashboard({
       setReportErrorMessage("Failed to generate and download PDF report.");
     }
   };
+
+  if (dashboardConfiguration) {
+    return (
+      <div className="mx-auto max-w-container bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8">
+        <DashboardHeader
+          title={dashboardConfiguration.title}
+          description={dashboardConfiguration.description ?? "Real-time warehouse telemetry, location occupancy, and stock positions"}
+          dateHorizon={dateHorizon}
+          onDateHorizonChange={setDateHorizon}
+          onRefresh={handleRefresh}
+          onGenerateReport={handleGenerateReport}
+          canCustomize={canCustomizeDashboard && !editingDashboard}
+          onEdit={() => setEditingDashboard(true)}
+        />
+        <DashboardOmniSearch />
+        <CustomizableDashboard
+          configuration={dashboardConfiguration}
+          updatedAt={dashboardConfigurationUpdatedAt ?? null}
+          canCustomize={canCustomizeDashboard}
+          hasReceivingAccess={hasReceivingAccess}
+          hasPickListAccess={hasPickListAccess}
+          hasReportingAccess={hasReportingAccess}
+          openWrrs={openWrrs}
+          openPickLists={openPickLists}
+          kpis={kpis}
+          flowData={flowData}
+          occupancyData={occupancyData}
+          deliveryPerformance={filteredDeliveryPerformance}
+          recentActivity={recentActivity}
+          editing={editingDashboard}
+          onEditingChange={setEditingDashboard}
+          showTitle={false}
+          showEditButton={false}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-container bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8 space-y-6">

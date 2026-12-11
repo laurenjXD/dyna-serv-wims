@@ -1,0 +1,166 @@
+# Dashboard Customization — Design
+
+Status: Approved
+Updated: 2026-12-10
+
+## 1. Ownership and dependencies
+
+This feature owns personal dashboard configuration, the allowlisted widget
+registry, and the edit-mode experience. It composes the operational root
+surface owned by `05-ui-shell-and-navigation` and reuses read-only analytics
+components and query contracts owned by `16-reporting-and-analytics`.
+
+Foundational dependencies:
+
+- `01-core-data-model` — canonical inventory, movement, receiving, picking,
+  location, and user-profile records.
+- `02-rbac-roles` — session-derived capabilities and scope enforcement.
+- `03-offline-mode-and-client-storage` — online-only configuration writes and
+  offline/unavailable presentation.
+- `04-services-and-infrastructure` — Next.js/Supabase runtime, migrations,
+  deployment, and monitoring.
+- `05-ui-shell-and-navigation` — `/` route, presentation tiers, shell, and
+  floor/office responsive rules.
+- `16-reporting-and-analytics` — reusable KPI/chart components and approved
+  server-side analytics queries.
+
+Tables/read models used by this feature include `user_profiles`,
+`inventory_transactions`, `lot_inventory_totals`, `lots`, `items`,
+`lot_location_balances` for detail-only access, `locations`, `wrr_documents`,
+`wrr_items`, `pick_lists`, `pick_list_items`, `inventory_commitments`,
+`wrr_inspection_logs`, and the existing notification/read models. The feature
+adds `dashboard_configurations`; it does not modify inventory tables and does
+not add `warehouse_id`.
+
+## 2. Persistence model
+
+Migration `0084_dashboard_configurations.sql` is reserved for this feature
+after the already planned core migrations `0078`–`0083`; confirm the final
+sequence in the migration register before creating the file.
+
+```text
+dashboard_configurations
+  id              uuid primary key
+  user_id         uuid not null unique references user_profiles(id)
+  title           varchar(120) not null
+  description     varchar(500)
+  widgets         jsonb not null
+  schema_version  integer not null
+  is_customized   boolean not null default true
+  created_at      timestamptz not null default now()
+  updated_at      timestamptz not null default now()
+```
+
+The `widgets` JSON is a validated array of:
+
+```text
+{
+  instanceId: string,
+  widgetKey: registered key,
+  displayTitle: string,
+  layout: { x: integer, y: integer, w: integer, h: integer },
+  settings: widget-specific validated object
+}
+```
+
+One row makes a save/reset atomic. Defaults are defined in code and returned
+without a write for new users. First save creates the row. Reset writes the
+canonical default with `is_customized = false`, preserving `updated_at`.
+
+RLS is forced on the table. Authenticated users may read and mutate only the
+row whose `user_id = auth.uid()`. The application repeats authorization with
+the request-local RBAC resolver; RLS remains authoritative if application code
+is bypassed.
+
+## 3. Server contract
+
+The feature query/action layer exposes:
+
+- `getDashboardConfiguration()` — returns saved or default configuration;
+- `saveDashboardConfiguration(input, expectedUpdatedAt)` — validates, checks
+  `dashboard.customize`, normalizes, writes atomically, and revalidates `/`;
+- `resetDashboardConfiguration(expectedUpdatedAt)` — confirms capability,
+  writes the default, and revalidates `/`.
+
+The save payload never contains a component name, SQL, arbitrary URL, or role
+decision. The server resolves `widgetKey` through the registry and runs only
+the matching loader. `expectedUpdatedAt` prevents silent last-write-wins
+between tabs or devices; conflicts preserve the local draft and require a
+reload/review.
+
+## 4. Widget registry and data loading
+
+Each registry entry contains `key`, label, format list, default layout,
+dimension limits, Zod settings schema, required capability/scope, and a
+server-side loader. The first implementation maps existing sources as follows:
+
+| Key | Existing source | Required access |
+|---|---|---|
+| `stock-health` | `getInventoryKpis()` / canonical inventory views | `reporting.read` |
+| `receiving-volume` | receiving and movement queries | `receiving.view` / reporting scope |
+| `outgoing-volume` | outbound analytics and dispatched ledger | `pick_list.read` |
+| `low-stock` | item reorder-level inventory query | `reporting.read` |
+| `recent-receiving` | `listRecentWrrDocuments()` | `receiving.view` |
+| `recent-outgoing` | dispatched outbound query | `pick_list.read` |
+| `location-occupancy` | `getDashboardLocationOccupancy()` | authorized warehouse analytics |
+| `inventory-model-summary` | flow-partition analytics | `reporting.read` |
+| `movement-trend` | `getDashboardMonthlyFlow()` / approved movement queries | `reporting.read` |
+| `pick-list-summary` | `listPickLists()` and commitment state | `pick_list.read` |
+| `recent-activity` | existing merged activity assembly | union of source permissions |
+| `quick-access` | capability-filtered route registry | route capability |
+| `announcement` | saved plain-text configuration | `dashboard.customize` to edit |
+
+Loaders run on the server in bounded batches. A loader that is unauthorized,
+unavailable, or empty returns a typed state; it does not fabricate a value.
+The existing `OperationsDashboard`, analytics charts, cards, and activity
+components remain the rendering primitives where their props fit.
+
+## 5. UI composition
+
+The root server page loads the effective configuration and passes it to an
+office dashboard composition. Proposed client boundaries are:
+
+- `DashboardView` — view-mode rendering;
+- `DashboardEditShell` — draft, dirty state, leave guard, save/cancel/reset;
+- `DashboardGrid` — responsive placement and collision normalization;
+- `WidgetLibraryDialog` — capability-filtered allowlist;
+- `WidgetFrame` — title, menu, state region, and responsive shell;
+- `WidgetSettingsPanel` — widget-key-specific controls;
+- `widget-registry` and `dashboard-config-schema` — shared contracts.
+
+Edit mode is client-only and loaded only when needed. View mode remains
+server-rendered with Suspense boundaries. `react-grid-layout` is the preferred
+proof-of-fit candidate, but it is not added unless React 19, touch, keyboard,
+SSR boundary, and bundle checks pass. A narrow internal adapter is the fallback.
+
+The current approved UI tokens, Inter/JetBrains Mono typography, office card
+patterns, reduced-motion behavior, and `ui-ux-design-plan.md` responsive rules
+apply. Floor screens do not receive the office editor, backdrop blur, or dense
+multi-tile dashboard behavior.
+
+## 6. State and accessibility behavior
+
+Every widget has loading, loaded, true-empty, unavailable, and error states.
+Unavailable data is visually and programmatically distinct from zero. Save,
+reset, and conflict states use the shared three-part message contract and
+announce status changes. Focus is returned to the invoking control after modal
+close. Drag/resize has keyboard move/resize controls and visible focus rings.
+
+The dashboard configuration is not an offline mutation. Offline view follows
+the existing dashboard state contract; save/reset is blocked with a truthful
+offline message and no claim of persistence.
+
+## 7. Verification design
+
+Unit tests cover schemas, defaults, registry access, settings, layout
+normalization, collisions, dirty state, and state rendering. Real-Postgres
+tests cover migration constraints, RLS, cross-user denial, capability denial,
+optimistic conflicts, and reset. Playwright covers role-specific editing,
+responsive layouts, persistence, leave warning, and all edit actions. axe-core
+checks the view and editor at office breakpoints; narrow-width checks confirm
+that floor users retain the existing presentation.
+
+## Sign-off
+
+- Technical Lead: User / System, 2026-12-10
+- Product/Operations Lead: User / System, 2026-12-10

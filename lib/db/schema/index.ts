@@ -34,3 +34,4 @@ export * from "./compliance_applications";
 export * from "./cycle_count";
 export * from "./expiry_acknowledgements";
 export * from "./pallets";
+export * from "./dashboard";
