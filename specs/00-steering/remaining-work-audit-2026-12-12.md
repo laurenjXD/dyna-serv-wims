@@ -1,0 +1,175 @@
+# Remaining work audit — 2026-12-12
+
+Consolidates what every subsession running in parallel today reported as not done,
+not fixed, or needing a decision. Source: each session's own report and hand-over
+notes in the shared notes folder, read directly — nothing here is inferred.
+
+`v1` is pushed at `e98aadc9`. Suite green: 270 files, 3581 tests, 0 failures.
+Typecheck clean.
+
+## 1. What landed today
+
+| Branch | What | State |
+|---|---|---|
+| BoardUI slices 0–4, 6, 7 | Tailwind v4, sidebar/shell, dropdown/select, table+pagination, headings, buttons/inputs | Merged, verified |
+| Settings-audit package | Sign-offs recorded for `01`/`02`/`04` amendments (Lauren, Andj, 2026-12-12) | Merged — **docs only, nothing implemented** |
+| Import pipeline A8–A10 | CIPL import widening, dead DRA path removed | Merged, db-verified on real Postgres |
+| Date/time sweep (client + server halves) | `toLocale*`/`formatDate` correctness pass | Merged |
+| BoardUI slice 10 (breadcrumbs) | Touch-target fix, first tests | Merged — **typecheck clean, new tests pass, full suite/lint/build not re-run post-commit, auditor not re-run** |
+| BoardUI slice 9 (toast/tooltip) | Shared toast, tooltip restyle, z-index ladder | Merged — **same caveat as slice 10** |
+| BoardUI slices 11, 12, 13, 14 | States / form controls / surfaces / pickers | **Not merged.** 11 produced findings only (see §3); 12–14 were interrupted during their initial survey, nothing built |
+
+## 2. Verification gaps on what's merged
+
+- Slices 9 and 10 were stopped mid-task by the user. I re-ran `tsc --noEmit` and each
+  slice's own new tests before merging (both clean), then ran the full suite on the
+  merged tree (green). I did **not** re-run `npm run lint`, `npx next build`, or hand
+  the result to `design-system-auditor` — those still need a pass.
+- **No slice has been checked in a real browser**, at any point since slice 0. Every
+  "done" report above is from tests, typecheck, lint, build and static audit — never
+  from a rendered page. Still blocked on Supabase credentials in `.env.local`.
+- Import pipeline `0094`: verified against `local-stub.sql`, a stand-in. Storage
+  enforces `allowed_mime_types` in its API, not a DB constraint, so **one real `.xls`
+  upload against a live Supabase project is still owed** before the fix can be
+  called proven end-to-end.
+
+## 3. BoardUI slices still to do
+
+- **Slice 11 (states)** — re-cut floor-first, nothing built. Live finding:
+  `components/floor/OnlineOnlySubmitButton.tsx` explains why a Tier 2 action is
+  blocked offline through a `title=` tooltip, which a handheld cannot show — a
+  warehouseman who drops offline mid-scan sees a dead button and no explanation,
+  live today on `receiving/[wrrId]/receive` and `pick-lists/[pickListId]/dispatch`.
+  Also: floor is 4 declared routes (`lib/shell/registry.ts`) plus 5 `shared` routes,
+  none of the 4 has a `loading.tsx`/`error.tsx`/`not-found.tsx`;
+  `/pick-lists/[pickListId]/pick` renders an empty `<tbody>` with no message when
+  there are no items, its primary action is 48px against the 64px floor rule, and
+  its table body is 14px text. `LoadingSpinner` has zero call sites left (safe to
+  delete). `--text-label-xs` is used but never declared in `@theme` — floor
+  legibility risk, not just housekeeping, since it's on every stat label and table
+  header on the pick page.
+- **Slice 12 (form controls)** — interrupted during its initial consumer survey.
+  Checkbox, Radio, Switch, Textarea and the Number/Time field question are all
+  still open.
+- **Slice 13 (surfaces: card/badge/modal/tabs)** — interrupted before the survey
+  started. Also still needs an answer on which dialog primitive `Modal.tsx`
+  currently uses (Radix or React Aria), since decision C3 chose React Aria but an
+  earlier approved decision (WP9 U1) had chosen Radix.
+- **Slice 14 (pickers/search)** — interrupted before the survey started. Needs the
+  keyboard/touch-target comparison between our date picker and BoardUI's before any
+  swap, and must not reintroduce `toISOString().split("T")[0]` (see §5).
+- **Slice 5 (settings restyle)** — not started; now unblocked since 3/4/7 are merged.
+- **Slice 8 (retire old `components/ui`)** — not started; must be last, after every
+  caller is migrated. Already queued for it: fold `components/ui/pagination.tsx`
+  (1 consumer) into `TablePagination` (7+ consumers); add `bui-table` class to any
+  table that renders its own `<table>` rather than going through `DataTable`.
+- **Slice 15 (auth/profile)** — not started.
+
+## 4. Cross-cutting defects found but not fixed (need an owner)
+
+- **`@sentry/nextjs` critical advisory** (GHSA-mchm-gjx6-7h55, middleware bypass),
+  fix is a non-major bump to 10.78.0. Raised by slices 3, 4, 6 and 7 independently.
+  Also moderate/high advisories in `brace-expansion`, `drizzle-kit`, `exceljs`,
+  `vitest` — none introduced by any BoardUI slice.
+- **`--text-label-xs`** used 133 times across 35 files, never declared in `@theme`
+  (only `--text-label: 14px` exists). On Tailwind v4 those nodes silently inherit
+  the parent's size. Slice 11 raised its priority to a floor-safety item and
+  recommends declaring it at 14px office / 16px floor — needs an owner's call since
+  it touches a shared `@theme` block.
+- **Floor sizing violations**, found by slices 6, 7 and 11, none fixed (explicitly
+  left for a sizing pass, not a typography or state one):
+  - `FloorLanding.tsx:293` primary CTA is `h-14` (56px) against §8.3's 64px.
+  - `QuickJumpScanner.tsx` controls are `h-11` (44px, office target) on a floor surface.
+  - `/pick-lists/[pickListId]/pick` primary action 48px, secondaries 44px, body text 14px.
+  - `--radius-lg` and `--radius-xl` are both 12px, so §9's 16px/24px floor button
+    shapes are unreachable.
+  - Primary buttons are not pill-shaped (§9/§11 want `radius-full`; code uses
+    `rounded-md/lg/xl`) — restyles every button in the app, a main-thread call.
+  - `floor-primary` is not full-width by default (§11 wants it full-width); flipping
+    the default would move every existing floor layout.
+- **Design-plan vs. shipped tokens, both not reconciled**:
+  - `--text-headline-xl` 44px vs §7's 40px; `--text-headline-lg` 24px vs §7's 32px
+    (so `headline-lg` and `headline-md` render identically).
+  - `ui-ux-design-plan.md` §6 still lists Primary Hover `#1E3A8A`, Error `#EF4444`,
+    Text Secondary `#64748B`, Border `#E2E8F0`; `globals.css` ships `#08248a`,
+    `#d40007`, `#5a6787`, `#dde4f7`. The §6 table needs amending to match.
+  - §11 describes the active nav row as a full-radius pill at 10% brand blue;
+    the adopted BoardUI row is 10px radius at 8% with hover/press fill. §11
+    pre-dates the BoardUI amendment.
+  - `--color-heading` is brand navy `#071A63`; §6 says headings use Text Primary
+    or Text Secondary, never a brand colour. Pre-existing, applied app-wide.
+  - `--color-error`, `--color-brand-red` and `--color-status-held` are the same
+    red, so a CTA red and a state red can't be told apart by token name. §11 names
+    a distinct destructive red not in `@theme` at all.
+- **`z-110` vs `z-1000`** — now partly addressed: slice 9 named a ladder
+  (`--z-shell` 40 / `--z-modal` 100 / `--z-menu` 110 / `--z-tooltip` 120 /
+  `--z-toast` 130) and fixed `ColumnFilter.tsx:154`. Slice 13's modal layer still
+  needs to pick its place on that ladder rather than a fourth ad-hoc number.
+- **`variant="link"` renders `h-auto`**, below the 44px office target — a text link
+  wearing a button's variant name.
+- **BoardUI component licence text still unrecorded** (decision C4) — free tier
+  only until it is. Registry publishes no version field at all; every copied file
+  records a fetch date instead, which slice 4 suggests making a project convention.
+- **`app/__tests__/design-tokens.test.ts`** fails in a *fresh* worktree until
+  `npm install` runs there (Tailwind v4 deps aren't carried by the parent checkout's
+  `node_modules` resolution the way most packages are) — now a known gotcha for new
+  worktrees, not a code defect.
+
+## 5. Outside BoardUI
+
+- **`lib/withdrawal/allocation.ts:147`** — `fifoFefoRankKey` groups by
+  `rankDate.toISOString().slice(0, 10)`. Correct for `expiryDate` (a `date` handed
+  over as UTC midnight). Wrong for `receivedAt` (a true instant): two lots received
+  either side of Manila midnight can land in the wrong FIFO rank group. Found by the
+  date/time sweep, **not fixed** — changing it changes FEFO semantics, which is a
+  spec decision, not a display correction.
+- **Settings-audit package is approved, nothing implemented.** Still owed, in two
+  independent chains: (a) `01` — audit-log classification columns, trigger,
+  backfill, rewritten read path, server-side filtering; (b) `02`/`04` — seed
+  `settings.manage`/`settings.security_manage`, switch `system_settings` RLS
+  policies, then the `branding-assets` bucket (public read, authenticated write)
+  and its upload action, which needs `settings.manage` seeded first. The two chains
+  only converge on migration numbering.
+- **The swallowed `.catch(() => {})` on audit writes stays open by design** — see
+  `team/actions.ts:725`, `security/actions.ts:320` and `:368`, and the pattern this
+  session's own fix at `team/actions.ts` sits next to. Deciding whether a failed
+  audit write should fail a credential reset the auth provider already accepted is
+  a failure-behaviour decision, not a bug fix, and it applies to every call site
+  sharing the pattern at once.
+- **Migration `004901_*.sql`** uses a 6-digit prefix where every other migration
+  uses 4 — a latent numbering hazard, not yet corrected.
+- **`boardui-component-mapping.md`** is still headed "Draft. Not approved," even
+  though two of its five listed blockers (Tailwind v4, React Aria vs Radix) are
+  now resolved by shipped slices. Needs a status pass so it stops contradicting
+  the amendment it sits under.
+
+## 6. Decisions waiting on a human (not an agent's to make)
+
+1. `@sentry/nextjs` bump to 10.78.0 — non-major, closes a critical advisory.
+2. `--text-label-xs` size, and whether it differs office vs. floor.
+3. Whether to delete `LoadingSpinner` now (zero callers) or leave it for slice 8.
+4. Whether correcting floor sizing (48px primary action, 14px body text on the
+   pick page, 56px vs 64px CTA elsewhere) belongs inside slice 11 or its own pass.
+5. `ui-ux-design-plan.md` §6/§7/§9/§11 vs. shipped tokens — amend the plan or the
+   tokens, color-by-color and size-by-size, per the list in §4 above.
+6. Fold `components/ui/pagination.tsx` into `TablePagination` — timing only
+   (slice 8, or sooner).
+7. `components/global/PageBreadcrumb.tsx` on the four floor routes that carry it
+   today — remove per "office only," or replace with another back-affordance
+   first. `receiving/[wrr_id]` has no other back control in its header.
+8. Whether a floor surface gets any toast at all (slice 9's recommendation: no —
+   floor keeps the scan flash plus inline state).
+9. The swallowed `.catch(() => {})` audit-write failure behaviour (§5).
+10. `fifoFefoRankKey`'s UTC-day grouping of `receivedAt` (§5) — a FEFO semantics
+    change, needs a spec amendment if it's to change at all.
+
+## 7. Recommended next steps
+
+1. Resume slices 12–14 from a clean survey (they never got past the first read).
+2. Finish slice 11 along the floor-first order it already re-cut: offline inline
+   state → floor route boundaries → the pick page's silent empty → `UnavailableState`
+   → `DataTable` → office.
+3. Get the §6 decisions in front of Lauren/Andj in one batch — most are quick
+   recommend-and-confirm calls, like the settings-audit package's four.
+4. Get Supabase credentials into a browser-check environment. Every slice's "done"
+   claim rests on tests and static audit only; nothing has been seen rendered.
