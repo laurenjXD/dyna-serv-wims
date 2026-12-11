@@ -2425,6 +2425,42 @@ section before the item is marked resolved.
 already-approved 2026-08-28 decision. Checking off the `tasks.md` implementation
 item, and any decision on the four open findings, remain the Product Owner's.
 
+### Follow-up, same day — the four open findings and the dead DRA path closed
+
+**Still no new decision and no approval status changed.** The four findings the
+entry above left open (audit A8, A9, A10 and §C) are fixed, together with B1, the
+unreferenced single-item DRA import. Resolution notes are dated in the audit
+document; `07/design.md` §5.1b now records file validation, item resolution, the
+document link and audit record, and the orphan decision as part of the implemented
+contract.
+
+- **A8** — the stored object's path reaches `wrr_documents.cipl_file_url`, and
+  `createWrr` writes a `wrr_imported_from_cipl` `audit_log` row naming the actor,
+  the object, the invoice reference and the line count. The path is
+  client-supplied, so `validateCreateWrr` confines it to the WRR's own
+  `cipl/{wrr_id}/` prefix — the detail page signs that path for download, and an
+  unconfined value would read another organization's document.
+- **Orphan decision (new, implementer's call, recorded for the Product Owner's
+  awareness):** objects are left **reclaimable** rather than deferred to submit.
+  Every object lives under `cipl/{wrr_id}/`, so one whose id matches no row is
+  unreferenced by construction. No sweep job is scheduled yet; it is housekeeping,
+  not correctness. Say so if upload-on-submit is preferred instead.
+- **A9** — validation is by file extension, the signal the parser dispatches on,
+  with the rejection naming the formats that actually work; unreadable quantities
+  warn per row instead of vanishing; the summary-row filter is anchored to the
+  first populated cell, so a line described "TOTAL MIX CAP" survives.
+- **A10 and §C** — one shared `isAutomaticIdentity` predicate, applied by both
+  import review surfaces: a unique scorer at 95+ on a field other than the item
+  name. Fuzzy, description-only and tied-duplicate matches are suggestions the
+  operator confirms.
+- **B1** — `DraImportModal.tsx` and `GeneratePickListForm.tsx` deleted.
+
+`07/tasks.md`'s implementation item **stays unchecked**. What is still owed is
+verification, not defects: no browser or UAT pass over the rebuilt review modal, no
+`design-system-auditor` review of it, no real CIPL PDF run end to end, and no sweep
+job for unreferenced objects. Listed in `import-pipeline-remaining-work.md`, where
+W6 (the deprecated `header.customerOrganization` alias) is also still open.
+
 ## Pending cross-track request: personal dashboard configuration (2026-12-10)
 
 The approved `27-dashboard-customization` feature needs one new

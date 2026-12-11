@@ -114,4 +114,39 @@ describe("R7.1 authorized CIPL document import boundary", () => {
 
     expect(parseCiplDocument).not.toHaveBeenCalled();
   });
+
+  // A9 — validation used to read the client-declared MIME type while
+  // parseCiplDocument dispatched on the extension, so the two could disagree
+  // about the same file.
+  it("validates the same signal the parser dispatches on", async () => {
+    // A browser that types a .csv as "" no longer has it rejected…
+    const untyped = await uploadAndParseCiplDocument(WRR_ID, document("cipl.csv", ""));
+    expect(untyped.ok).toBe(true);
+
+    // …and a declared text/csv no longer routes a non-parseable file through.
+    const mislabelled = await uploadAndParseCiplDocument(WRR_ID, document("cipl.zip", "text/csv"));
+    expect(mislabelled.ok).toBe(false);
+    if (!mislabelled.ok) {
+      expect(mislabelled.error).toContain(".xlsx");
+      expect(mislabelled.error).not.toContain("PNG");
+    }
+  });
+
+  // A8 — the stored object's path is what links the WRR back to the document
+  // it was parsed from. The caller cannot write wrr_documents.cipl_file_url
+  // without it.
+  it("returns the stored object's path alongside the parse result", async () => {
+    const result = await uploadAndParseCiplDocument(WRR_ID, document());
+
+    expect(result.ok).toBe(true);
+    expect(result.path).toMatch(new RegExp(`^cipl/${WRR_ID}/[0-9a-f-]{36}/cipl\\.csv$`));
+  });
+
+  it("reports a null path, not a failure, when the object could not be stored", async () => {
+    upload.mockResolvedValueOnce({ error: { message: "bucket missing" } });
+
+    const result = await uploadAndParseCiplDocument(WRR_ID, document());
+
+    expect(result).toMatchObject({ ok: true, path: null });
+  });
 });
