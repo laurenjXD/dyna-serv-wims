@@ -9,6 +9,8 @@ import {
 export type DateHorizon = "Today" | "7D" | "30D MTD" | "90D QTD" | "Custom";
 
 interface DashboardHeaderProps {
+  title?: string | null;
+  description?: string | null;
   dateHorizon: DateHorizon;
   onDateHorizonChange: (horizon: DateHorizon) => void;
   onRefresh?: () => Promise<void> | void;
@@ -16,6 +18,8 @@ interface DashboardHeaderProps {
 }
 
 export function DashboardHeader({
+  title = "Operations Dashboard",
+  description = "Real-time warehouse telemetry, location occupancy, and stock positions",
   dateHorizon,
   onDateHorizonChange,
   onRefresh,
@@ -50,16 +54,20 @@ export function DashboardHeader({
 
   return (
     <header className="mb-6 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-card">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className={`flex flex-col gap-4 lg:flex-row lg:items-center ${title ? "lg:justify-between" : "lg:justify-end"}`}>
         {/* Title & Subtitle */}
-        <div>
-          <h1 className="font-heading text-title-lg sm:text-headline-md font-extrabold text-brand-navy tracking-tight">
-            Operations Dashboard
-          </h1>
-          <p className="mt-0.5 font-body text-body-xs sm:text-body-sm text-text-grey">
-            Real-time warehouse telemetry, location occupancy, and stock positions
-          </p>
-        </div>
+        {title && (
+          <div>
+            <h1 className="font-heading text-title-lg sm:text-headline-md font-extrabold text-brand-navy tracking-tight">
+              {title}
+            </h1>
+            {description && (
+              <p className="mt-0.5 font-body text-body-xs sm:text-body-sm text-text-grey">
+                {description}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Global Toolbar Controls */}
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">

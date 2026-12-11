@@ -84,6 +84,12 @@ function widgetTitle(widget: DashboardWidget): string {
   return widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label;
 }
 
+function unavailableDetail(label: string, hasAccess: boolean): string {
+  return hasAccess
+    ? `${label} is unavailable right now. Refresh the dashboard to try again.`
+    : `${label} isn't available for your account.`;
+}
+
 function MetricWidget({ title, value, detail, href }: { title: string; value: string; detail: string; href?: string }) {
   const content = (
     <div className="rounded-xl border border-border bg-surface-white p-5 shadow-elevation-1">
@@ -109,25 +115,25 @@ function WidgetContent({
 }: Pick<Props, "hasReceivingAccess" | "hasPickListAccess" | "hasReportingAccess" | "openWrrs" | "openPickLists" | "kpis" | "flowData" | "occupancyData" | "recentActivity"> & { widget: DashboardWidget }) {
   switch (widget.widgetKey) {
     case "stock-health":
-      return hasReportingAccess && kpis ? <div className="grid gap-3 sm:grid-cols-3"><MetricWidget title="Low Stock" value={formatNumber(kpis.stockHealth.lowStockCount)} detail="Items at or below reorder level" href="/inventory" /><MetricWidget title="Held Lots" value={formatNumber(kpis.stockHealth.heldLotsCount)} detail="Lots currently quarantined" href="/inventory" /><MetricWidget title="QC Pass Rate" value={`${kpis.stockHealth.qcPassRatePct}%`} detail="Confirmed inspection conformance" href="/inspection" /></div> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Stock health is unavailable for this account." />;
+      return hasReportingAccess && kpis ? <div className="grid gap-3 sm:grid-cols-3"><MetricWidget title="Low Stock" value={formatNumber(kpis.stockHealth.lowStockCount)} detail="Items at or below reorder level" href="/inventory" /><MetricWidget title="Held Lots" value={formatNumber(kpis.stockHealth.heldLotsCount)} detail="Lots currently quarantined" href="/inventory" /><MetricWidget title="QC Pass Rate" value={`${kpis.stockHealth.qcPassRatePct}%`} detail="Confirmed inspection conformance" href="/inspection" /></div> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Stock health data", hasReportingAccess)} />;
     case "receiving-volume":
-      return hasReceivingAccess && openWrrs !== null ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(openWrrs)} detail="Receiving documents currently in progress" href="/receiving" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Receiving queue data is unavailable for this account." />;
+      return hasReceivingAccess && openWrrs !== null ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(openWrrs)} detail="Receiving documents currently in progress" href="/receiving" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Receiving queue data", hasReceivingAccess)} />;
     case "outgoing-volume":
-      return hasPickListAccess ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(sumFlow(flowData, "outbound"))} detail="Outgoing quantity in the loaded movement range" href="/outgoing" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Outgoing data is unavailable for this account." />;
+      return hasPickListAccess && flowData ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(sumFlow(flowData, "outbound"))} detail="Outgoing quantity in the loaded movement range" href="/outgoing" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Outgoing data", hasPickListAccess)} />;
     case "low-stock":
-      return hasReportingAccess && kpis ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(kpis.stockHealth.lowStockCount)} detail="Items at or below their reorder level" href="/inventory" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Low-stock data is unavailable for this account." />;
+      return hasReportingAccess && kpis ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(kpis.stockHealth.lowStockCount)} detail="Items at or below their reorder level" href="/inventory" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Low-stock data", hasReportingAccess)} />;
     case "location-occupancy":
-      return hasReportingAccess && occupancyData ? <LocationOccupancyChart initialData={occupancyData} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Location occupancy is unavailable for this account." />;
+      return hasReportingAccess && occupancyData ? <LocationOccupancyChart initialData={occupancyData} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Location occupancy data", hasReportingAccess)} />;
     case "inventory-model-summary":
-      return hasReportingAccess ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(sumFlow(flowData, "inbound"))} detail="Inbound quantity across the Inventory Models" href="/reports" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Inventory model data is unavailable for this account." />;
+      return hasReportingAccess && flowData ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(sumFlow(flowData, "inbound"))} detail="Inbound quantity across the Inventory Models" href="/reports" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Inventory Model data", hasReportingAccess)} />;
     case "movement-trend":
-      return hasReportingAccess ? <FlowMovementChart initialData={flowData} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Movement data is unavailable for this account." />;
+      return hasReportingAccess && flowData ? <FlowMovementChart initialData={flowData} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Movement data", hasReportingAccess)} />;
     case "pick-list-summary":
-      return hasPickListAccess && openPickLists !== null ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(openPickLists)} detail="Pick Lists currently active" href="/outgoing" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Pick List data is unavailable for this account." />;
+      return hasPickListAccess && openPickLists !== null ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(openPickLists)} detail="Pick Lists currently active" href="/outgoing" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Pick List data", hasPickListAccess)} />;
     case "recent-receiving":
-      return hasReceivingAccess ? <ActivityList title={widgetTitle(widget)} items={recentActivity.filter((item) => item.description.toLowerCase().includes("receiving"))} empty="No recent receiving records match the current view." /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Receiving activity is unavailable for this account." />;
+      return hasReceivingAccess ? <ActivityList title={widgetTitle(widget)} items={recentActivity.filter((item) => item.description.toLowerCase().includes("receiving"))} empty="No recent receiving records match the current view." /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Receiving activity", hasReceivingAccess)} />;
     case "recent-outgoing":
-      return hasPickListAccess ? <ActivityList title={widgetTitle(widget)} items={recentActivity.filter((item) => item.description.toLowerCase().includes("pick list"))} empty="No recent outgoing records match the current view." /> : <MetricWidget title={widgetTitle(widget)} value="—" detail="Outgoing activity is unavailable for this account." />;
+      return hasPickListAccess ? <ActivityList title={widgetTitle(widget)} items={recentActivity.filter((item) => item.description.toLowerCase().includes("pick list"))} empty="No recent outgoing records match the current view." /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Outgoing activity", hasPickListAccess)} />;
     case "recent-activity":
       return <ActivityList title={widgetTitle(widget)} items={recentActivity} empty="No recent warehouse activity was found." />;
     case "quick-access":

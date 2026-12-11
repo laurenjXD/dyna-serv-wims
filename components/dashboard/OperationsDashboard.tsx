@@ -116,6 +116,7 @@ export function OperationsDashboard({
     return (
       <div className="mx-auto max-w-container bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8">
         <DashboardHeader
+          title={null}
           dateHorizon={dateHorizon}
           onDateHorizonChange={setDateHorizon}
           onRefresh={handleRefresh}
