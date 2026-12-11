@@ -310,15 +310,16 @@ export async function getDashboardDeliveryPerformance(): Promise<{
   miniMetrics: DeliveryPerformanceMiniMetrics;
 }> {
   try {
+    const monthBucket = sql`date_trunc('month', ${pickLists.createdAt})`;
     const rawDelivery = await db
       .select({
-        monthStr: sql<string>`to_char(${pickLists.createdAt}, 'Mon')`,
+        monthStr: sql<string>`to_char(${monthBucket}, 'Mon YYYY')`,
         totalPicks: sql<number>`count(*)::int`,
         completedPicks: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
       })
       .from(pickLists)
-      .groupBy(sql`to_char(${pickLists.createdAt}, 'Mon')`, sql`extract(month from ${pickLists.createdAt})`)
-      .orderBy(sql`extract(month from ${pickLists.createdAt})`);
+      .groupBy(monthBucket)
+      .orderBy(monthBucket);
 
     const chartData: DeliveryPerformanceDatum[] = rawDelivery.map((found) => {
       const otif = found.totalPicks > 0 ? (found.completedPicks / found.totalPicks) * 100 : 0;
