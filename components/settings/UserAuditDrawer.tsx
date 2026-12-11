@@ -171,7 +171,7 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
             {/* Unfiltered Chronological Activity & Audit Trail */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <h4 className="font-heading text-eyebrow uppercase text-slate-700 flex items-center gap-1.5">
                   <History className="h-4 w-4 text-slate-700" />
                   Activity &amp; Audit Trail
                 </h4>

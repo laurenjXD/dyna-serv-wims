@@ -95,7 +95,7 @@ export function EffectivePermissionsModal({
                     key={modName}
                     className="rounded-xl border border-slate-200/80 bg-[#F8FAFC]/50 p-4"
                   >
-                    <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy mb-2 flex items-center justify-between">
+                    <h4 className="font-heading text-eyebrow uppercase text-brand-navy mb-2 flex items-center justify-between">
                       <span>{modName}</span>
                       <span className="text-[11px] font-normal text-slate-500 lowercase">
                         {grouped[modName].length} capabilities

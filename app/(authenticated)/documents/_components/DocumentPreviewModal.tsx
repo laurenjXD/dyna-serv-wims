@@ -135,7 +135,10 @@ export function DocumentPreviewModal({
               <div className="flex items-center gap-2 flex-wrap">
                 <h2
                   id="preview-modal-title"
-                  className="truncate font-heading text-[18px] leading-6 font-extrabold text-on-surface"
+                  // Slice 6: was an arbitrary `text-[18px] leading-6`. This is
+                  // modal chrome, not the document body, so it takes the
+                  // scale's subgroup step rather than the 11pt PDF contract.
+                  className="truncate font-heading text-subgroup-title text-on-surface"
                 >
                   {activeTitle}
                 </h2>

@@ -109,7 +109,7 @@ export function FloorLanding({
 
       {/* ── Shift Overview: 4 Clean Elevated Metric Cards ───────────────────── */}
       <section aria-label="Shift overview" data-testid="landing-task-counts" className="space-y-2.5">
-        <h2 className="font-label text-xs font-bold uppercase tracking-wider text-text-grey">
+        <h2 className="font-heading text-eyebrow uppercase text-text-grey">
           Shift Overview
         </h2>
 
@@ -198,7 +198,7 @@ export function FloorLanding({
 
       {/* ── Quick Actions Grid ─────────────────────────────────────────────── */}
       <section aria-label="Quick actions" data-testid="landing-quick-actions" className="space-y-2.5">
-        <h2 className="font-label text-xs font-bold uppercase tracking-wider text-text-grey">
+        <h2 className="font-heading text-eyebrow uppercase text-text-grey">
           Quick Actions
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -227,7 +227,7 @@ export function FloorLanding({
       {/* ── Priority Work Queue ────────────────────────────────────────────── */}
       <section aria-label="Priority work queue" className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="font-label text-xs font-bold uppercase tracking-wider text-text-grey">
+          <h2 className="font-heading text-eyebrow uppercase text-text-grey">
             Priority Work Queue
           </h2>
           <span className="font-label text-xs font-semibold text-text-grey">Oldest First</span>

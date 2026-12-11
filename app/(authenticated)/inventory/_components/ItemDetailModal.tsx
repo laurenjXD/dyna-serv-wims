@@ -314,7 +314,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                 <div className="space-y-6">
                   {/* Identifiers Grid */}
                   <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs space-y-4 sm:p-5">
-                    <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-2">
+                    <h3 className="font-heading text-eyebrow uppercase text-brand-navy flex items-center gap-2">
                       <Barcode size={15} /> Master Identifiers & Hierarchy
                     </h3>
                     <div className="grid min-w-0 grid-cols-2 gap-3 text-xs sm:gap-4 md:grid-cols-4 *:min-w-0 [&_p]:wrap-break-word">
@@ -367,7 +367,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                   {/* Packaging & Volumetric Dimensions */}
                   <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs space-y-4 sm:p-5">
-                    <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-2">
+                    <h3 className="font-heading text-eyebrow uppercase text-brand-navy flex items-center gap-2">
                       <Package size={15} /> Packaging, Dimensions & Weight
                     </h3>
                     <div className="grid min-w-0 grid-cols-2 gap-3 text-xs sm:gap-4 md:grid-cols-4 *:min-w-0 [&_p]:wrap-break-word">
@@ -421,7 +421,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                   {/* Pricing, Valuation & Rate Structure */}
                   <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/30 p-5 shadow-xs space-y-4">
                     <div className="flex items-center justify-between border-b border-emerald-200/60 pb-3">
-                      <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-2">
+                      <h3 className="font-heading text-eyebrow uppercase text-emerald-950 flex items-center gap-2">
                         <Tag size={15} className="text-emerald-700" /> Reference Pricing & Inventory Valuation
                       </h3>
                       <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-full border border-emerald-200">
@@ -487,7 +487,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                   {/* Valuation & Inventory Rules */}
                   <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs space-y-4">
-                    <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-2">
+                    <h3 className="font-heading text-eyebrow uppercase text-brand-navy flex items-center gap-2">
                       <Tag size={15} /> Thresholds, Flow Classification & Metadata
                     </h3>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
@@ -581,7 +581,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                   {/* Active Lots Table */}
                   <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs space-y-4">
-                    <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center justify-between">
+                    <h3 className="font-heading text-eyebrow uppercase text-brand-navy flex items-center justify-between">
                       <span className="flex items-center gap-2">
                         <Layers size={15} /> Active Storage Lots & QR Codes
                       </span>

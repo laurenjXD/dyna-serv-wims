@@ -223,7 +223,7 @@ export function TemplateCardGrid({
                     <span className="font-mono text-[10px] text-text-grey">{tpl.recordCount} rows</span>
                   </div>
 
-                  <h4 className="mt-2 font-heading text-sm font-bold text-brand-navy">
+                  <h4 className="mt-2 font-heading text-subgroup-title text-brand-navy">
                     {tpl.title}
                   </h4>
                   <p className="mt-1 font-body text-xs text-text-grey line-clamp-2">

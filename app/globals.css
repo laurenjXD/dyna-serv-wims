@@ -107,6 +107,66 @@
   --text-mono-xl--line-height: 32px;
   --text-mono-xl--letter-spacing: normal;
 
+  /* ===== BoardUI slice 6 — heading ramp ==================================
+   *
+   * One role-named heading scale for the whole app, replacing the three
+   * parallel families above (`headline-*`, `title-*`, `heading-*`) whose
+   * values had drifted apart from ui-ux-design-plan.md §7 and from each
+   * other. Added additively: the older tokens stay declared because sibling
+   * BoardUI slices still consume them. Retuning or removing them is a
+   * follow-up, not this slice.
+   *
+   * Mapped from the BoardUI registry item `typography`
+   *   source:   https://www.boardui.com/r/typography.json (styles/typography.css)
+   *   docs:     https://www.boardui.com/components/typography
+   *   fetched:  2026-12-11
+   *   version:  the registry item carries no version field (C5)
+   *
+   * BoardUI's ramp is Inter throughout, names each step by role, and bakes
+   * the weight into the token. Slice 6 adopts that shape and its rhythm —
+   * our six steps are its display-3 / display-4 / title-1 / title-2 /
+   * title-3 / headline band — but NOT its absolute sizes: BoardUI ships a
+   * 14px body and continues down to an 11px caption, and ui-ux-design-plan.md
+   * §7 puts the floor at 16px. Sizes and line heights below are ours.
+   *
+   *   role            ours       BoardUI step        design plan §7
+   *   display-title   40 / 48    display-3 40 / 54   headline-xl
+   *   page-title      32 / 40    display-4 32 / 44   headline-lg
+   *   section-title   24 / 32    title-1   24 / 34   headline-md
+   *   group-title     20 / 28    title-2   20 / 26   (between md and body-lg)
+   *   subgroup-title  18 / 26    title-3   18 / 26   (body-lg size, heading weight)
+   *   eyebrow         16 / 22    headline  16 / 22   body-md — the floor minimum
+   *
+   * The ramp stops at `eyebrow`. BoardUI's body (14), body-2 (13), caption-1
+   * (12) and caption-2 (11) are deliberately not adopted as heading steps:
+   * the design plan's type scale has no heading row below 16px on any
+   * surface. Office body copy keeps using `body-sm` / `label` as before.
+   */
+  --text-display-title: 40px;
+  --text-display-title--line-height: 48px;
+  --text-display-title--letter-spacing: -0.02em;
+  --text-display-title--font-weight: 700;
+  --text-page-title: 32px;
+  --text-page-title--line-height: 40px;
+  --text-page-title--letter-spacing: -0.015em;
+  --text-page-title--font-weight: 700;
+  --text-section-title: 24px;
+  --text-section-title--line-height: 32px;
+  --text-section-title--letter-spacing: normal;
+  --text-section-title--font-weight: 700;
+  --text-group-title: 20px;
+  --text-group-title--line-height: 28px;
+  --text-group-title--letter-spacing: normal;
+  --text-group-title--font-weight: 600;
+  --text-subgroup-title: 18px;
+  --text-subgroup-title--line-height: 26px;
+  --text-subgroup-title--letter-spacing: normal;
+  --text-subgroup-title--font-weight: 600;
+  --text-eyebrow: 16px;
+  --text-eyebrow--line-height: 22px;
+  --text-eyebrow--letter-spacing: 0.06em;
+  --text-eyebrow--font-weight: 700;
+
   --spacing-floor-padding: 16px;
   --spacing-office-margin: 32px;
   --spacing-gutter: 24px;
@@ -295,32 +355,114 @@
   background-color: #ffffff !important;
 }
 
-/* Canonical office hierarchy from the brand guide. A few older screens still
- * carry page-local text-xl/text-2xl utilities; normalize the rendered heading
- * roles here so every office page has the same visual scale. */
+/* Canonical office hierarchy. A few older screens still carry page-local
+ * text-xl/text-2xl utilities; normalize the rendered heading roles here so
+ * every office page has the same visual scale.
+ *
+ * BoardUI slice 6: these rules used to spell literal pixel values, and h1 and
+ * h2 were both 24px — a page title and a section title rendered identically,
+ * the flattening recorded in design-system-audit-report-2026-12-03.md. They
+ * now name the slice-6 ramp, so the rule and the token can no longer
+ * disagree, and each level gets its own step. h4 is added because the base
+ * layer below gives it a step too and this surface must not fall back past
+ * it. Weight and letter-spacing come from the token, not from the rule.
+ *
+ * `!important` is kept: these rules exist precisely to beat page-local
+ * utilities, and removing it is a separate migration from the 349 raw
+ * heading tags, not a typography change. */
 main[data-surface="office"] h1,
 main[data-surface="party"] h1 {
   font-family: var(--font-heading) !important;
-  font-size: 24px !important;
-  line-height: 32px !important;
-  font-weight: 700 !important;
-  letter-spacing: normal !important;
+  font-size: var(--text-page-title) !important;
+  line-height: var(--text-page-title--line-height) !important;
+  font-weight: var(--text-page-title--font-weight) !important;
+  letter-spacing: var(--text-page-title--letter-spacing) !important;
 }
 
 main[data-surface="office"] h2,
 main[data-surface="party"] h2 {
   font-family: var(--font-heading) !important;
-  font-size: 24px !important;
-  line-height: 32px !important;
-  font-weight: 700 !important;
+  font-size: var(--text-section-title) !important;
+  line-height: var(--text-section-title--line-height) !important;
+  font-weight: var(--text-section-title--font-weight) !important;
+  letter-spacing: var(--text-section-title--letter-spacing) !important;
 }
 
 main[data-surface="office"] h3,
 main[data-surface="party"] h3 {
   font-family: var(--font-heading) !important;
-  font-size: 20px !important;
-  line-height: 28px !important;
-  font-weight: 700 !important;
+  font-size: var(--text-group-title) !important;
+  line-height: var(--text-group-title--line-height) !important;
+  font-weight: var(--text-group-title--font-weight) !important;
+  letter-spacing: var(--text-group-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] h4,
+main[data-surface="party"] h4 {
+  font-family: var(--font-heading) !important;
+  font-size: var(--text-subgroup-title) !important;
+  line-height: var(--text-subgroup-title--line-height) !important;
+  font-weight: var(--text-subgroup-title--font-weight) !important;
+  letter-spacing: var(--text-subgroup-title--letter-spacing) !important;
+}
+
+/* The tag rules above are a floor under legacy markup, not a ceiling. A
+ * heading that names a slice-6 step explicitly keeps that step: outline level
+ * (which `h` tag) and visual weight (which step) are separate choices, and a
+ * section heading nested one level deeper should not shrink for it. These
+ * rules are one class more specific than the tag rules, so they win.
+ *
+ * `eyebrow` is the role this most often matters for: a small uppercase label
+ * over a group of cards or fields, which is a heading in the outline but must
+ * not take the section-title size. It sits at 16px — the floor minimum, never
+ * below it. Before slice 6 these were written as `text-xs` / `text-[11px]`
+ * and rendered at 11-12px, including on FloorLanding. */
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-display-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-display-title {
+  font-size: var(--text-display-title) !important;
+  line-height: var(--text-display-title--line-height) !important;
+  font-weight: var(--text-display-title--font-weight) !important;
+  letter-spacing: var(--text-display-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-page-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-page-title {
+  font-size: var(--text-page-title) !important;
+  line-height: var(--text-page-title--line-height) !important;
+  font-weight: var(--text-page-title--font-weight) !important;
+  letter-spacing: var(--text-page-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-section-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-section-title {
+  font-size: var(--text-section-title) !important;
+  line-height: var(--text-section-title--line-height) !important;
+  font-weight: var(--text-section-title--font-weight) !important;
+  letter-spacing: var(--text-section-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-group-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-group-title {
+  font-size: var(--text-group-title) !important;
+  line-height: var(--text-group-title--line-height) !important;
+  font-weight: var(--text-group-title--font-weight) !important;
+  letter-spacing: var(--text-group-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-subgroup-title,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-subgroup-title {
+  font-size: var(--text-subgroup-title) !important;
+  line-height: var(--text-subgroup-title--line-height) !important;
+  font-weight: var(--text-subgroup-title--font-weight) !important;
+  letter-spacing: var(--text-subgroup-title--letter-spacing) !important;
+}
+
+main[data-surface="office"] :is(h1, h2, h3, h4, h5, h6).text-eyebrow,
+main[data-surface="party"] :is(h1, h2, h3, h4, h5, h6).text-eyebrow {
+  font-size: var(--text-eyebrow) !important;
+  line-height: var(--text-eyebrow--line-height) !important;
+  font-weight: var(--text-eyebrow--font-weight) !important;
+  letter-spacing: var(--text-eyebrow--letter-spacing) !important;
 }
 
 /* Suppress browser native password reveal and clear buttons (Microsoft Edge, IE, Chrome)
@@ -513,34 +655,35 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
  * (specs/00-steering/design.md §7)
  */
 @layer base {
+  /* BoardUI slice 6: these are the sizes a FLOOR screen renders, because a
+   * floor route is not wrapped in a `data-surface="office"` main and so never
+   * reaches the normalisation rules above. Before this slice the two
+   * disagreed — a bare <h1> was `headline-xl` (44px) on the floor and 24px in
+   * the office — so the same tag meant two different things depending on
+   * where it rendered. Both now name the one slice-6 ramp.
+   *
+   * Letter-spacing and weight come from the ramp tokens rather than from a
+   * `tracking-*` utility or a hand-written declaration. On v4 `tracking-*`
+   * sets `--tw-tracking`, which every `text-<token>` utility reads in
+   * preference to its own letter-spacing — applying it here would leak that
+   * value into any heading carrying a ramp class and override the token. */
   h1 {
-    /* letter-spacing is written out rather than applied as `tracking-tight`
-     * on purpose. On v4 `tracking-*` sets the `--tw-tracking` variable, and
-     * every `text-<token>` utility reads that variable in preference to its
-     * own letter-spacing. Applying it here would therefore leak tight
-     * tracking into every heading that carries a `text-headline-*` class,
-     * overriding the `normal` those tokens declare — which is what v3 used.
-     * Written as a plain declaration, bare <h1> still gets -0.025em and a
-     * heading with a text-* token keeps the token's own value, matching v3.
-     * Same reasoning for h2 below. */
-    @apply font-heading text-headline-xl font-bold text-heading;
-    letter-spacing: -0.025em;
+    @apply font-heading text-page-title text-heading;
   }
   h2 {
-    @apply font-heading text-headline-lg font-bold text-heading;
-    letter-spacing: -0.025em;
+    @apply font-heading text-section-title text-heading;
   }
   h3 {
-    @apply font-heading text-headline-md font-semibold text-heading;
+    @apply font-heading text-group-title text-heading;
   }
   h4 {
-    @apply font-heading text-xl font-semibold leading-7 text-heading;
+    @apply font-heading text-subgroup-title text-heading;
   }
-  h5 {
-    @apply font-heading text-lg font-semibold leading-6 text-heading;
-  }
+  /* h5 and h6 are rare and sit below the ramp's last heading step. They stay
+   * on the 16px floor minimum rather than continuing the descent. */
+  h5,
   h6 {
-    @apply font-heading text-base font-semibold leading-5 text-heading;
+    @apply font-heading text-eyebrow text-heading;
   }
   p {
     @apply font-body text-body-md text-text-primary leading-normal;
