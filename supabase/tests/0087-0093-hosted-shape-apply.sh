@@ -106,12 +106,50 @@ SELECT bool_and(p.prosecdef AND (r.rolsuper OR r.rolbypassrls)
   AND p.proconfig @> ARRAY['search_path=\"\"']
   AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
   AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
-  AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')) AND count(*) = 4
+  AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')) AND count(*) = 6
 FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
 WHERE p.oid IN ('public.carton_status_history_insert_guard()'::regprocedure,
+                'public.carton_status_history_status_check()'::regprocedure,
+                'public.inventory_units_status_baseline_capture()'::regprocedure,
                 'public.inspection_cases_held_quantity_guard()'::regprocedure,
                 'public.carton_breakout_events_insert_guard()'::regprocedure,
                 'public.locations_zone_change_guard()'::regprocedure)"
+
+check "0089: carton_status_tx_baselines has RLS forced and no privileges for API roles" "
+SELECT c.relrowsecurity AND c.relforcerowsecurity
+   AND NOT has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
+   AND NOT has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
+   AND NOT has_table_privilege('service_role', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
+FROM pg_class c WHERE c.oid = 'public.carton_status_tx_baselines'::regclass"
+
+check "0089 (R14): as non-superuser postgres, the commit-time check (run with SET CONSTRAINTS IMMEDIATE, rolled back) accepts a matching row for a changed unit and refuses a row naming another status" "
+DO \$\$
+DECLARE i uuid; l uuid; b uuid; loc uuid; u uuid; c text;
+BEGIN
+  INSERT INTO public.items (code, name, barcode, volume_cbm, spq) VALUES ('HS-0089', 'HS 0089', 'BC-HS-0089', 0.5, 10) RETURNING id INTO i;
+  INSERT INTO public.migration_batches (organization_name, flow_type, profile_key, opening_date, source_file_name, source_file_hash, uploaded_by_user_id)
+  VALUES ('HS', 'vmi', 'hs', current_date, 'hs.csv', 'hs-0089', gen_random_uuid()) RETURNING id INTO b;
+  INSERT INTO public.lots (lot_number, item_id, flow_type, migration_batch_id) VALUES ('HS-LOT-89', i, 'vmi', b) RETURNING id INTO l;
+  SELECT id INTO loc FROM public.locations WHERE zone = 'storage' AND is_active ORDER BY id LIMIT 1;
+  INSERT INTO public.inventory_units (unit_id, unit_index, migration_batch_id, lot_id, location_id, carton_id, status)
+  VALUES (gen_random_uuid(), 1, b, l, loc, 'HS-CTN-89', 'available') RETURNING id, carton_id INTO u, c;
+  UPDATE public.inventory_units SET status = 'quarantined' WHERE id = u;
+  INSERT INTO public.carton_status_history (inventory_unit_id, carton_id, previous_status, new_status, changed_by_user_id)
+  VALUES (u, c, 'available', 'quarantined', gen_random_uuid());
+  SET CONSTRAINTS public.carton_status_history_status_matches_unit IMMEDIATE;
+  SET CONSTRAINTS public.carton_status_history_status_matches_unit DEFERRED;
+  BEGIN
+    INSERT INTO public.carton_status_history (inventory_unit_id, carton_id, previous_status, new_status, changed_by_user_id)
+    VALUES (u, c, 'available', 'dispatched', gen_random_uuid());
+    SET CONSTRAINTS public.carton_status_history_status_matches_unit IMMEDIATE;
+    RAISE EXCEPTION 'HS: forged row not refused';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  RAISE EXCEPTION 'HS-ROLLBACK';
+EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM <> 'HS-ROLLBACK' THEN RAISE; END IF;
+END \$\$;
+SELECT true"
 
 check "0091: invoker sample guard is not executable by API roles" "
 SELECT NOT has_function_privilege('authenticated', 'public.carton_breakout_events_sample_read_guard()', 'EXECUTE')
