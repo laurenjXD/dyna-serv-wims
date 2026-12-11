@@ -246,6 +246,29 @@ settings-write capability. The four open decisions across the package are the `s
 value, the `auth_password_changed` severity and its related finding, the bucket access mode, and
 this capability key.
 
+**Verification state, and a correction to it.** `npx tsc --noEmit` is clean and the suite passes
+except `lib/receiving/__tests__/loop-copy.test.ts`, which is pre-existing and unrelated to this
+work. One earlier claim was wrong and is corrected here, because the commit message carrying it
+(`4d939750`) is already on `v1` and cannot be rewritten: `app/__tests__/design-tokens.test.ts` was
+described there as **flaky**. It is not. It shells out to `scripts/compile-app-css.mjs`, which
+imports `@tailwindcss/postcss`; that package is declared in `package.json` and present in
+`package-lock.json`, but was missing from installed `node_modules` after the Tailwind v4 migration
+updated the manifest without a re-install. It therefore fails with `ERR_MODULE_NOT_FOUND` in any
+checkout that has not installed and passes in any that has — deterministic in both directions,
+fixed by `npm install`, with nothing to commit. The same missing package also blocks `next build`.
+
+The distinction is the point. A test recorded as flaky gets routed around, and this one was written
+off independently by several sessions when it was a one-command fix; recorded here so the label
+does not outlive the cause.
+
+One further detail specific to worktrees, which that diagnosis does not cover: in this worktree
+`node_modules/@tailwindcss/` does not exist, yet `require.resolve("@tailwindcss/postcss")` succeeds
+and resolves to `dsw/node_modules/@tailwindcss/postcss` in the **parent checkout**, because Node
+walks up the directory tree and `.claude/worktrees/*` sits beneath it. A worktree can therefore
+pass this test on the parent's dependencies while its own install is incomplete, so a pass here is
+not proof that this checkout is self-sufficient, and a CI checkout with no parent above it would
+still fail.
+
 Four findings surfaced while drafting that are worth recording on their own:
 
 - **Two PDF routes have been silently discarding uploaded logos all along.** `inventory-pdf`
