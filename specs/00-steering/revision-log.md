@@ -2497,3 +2497,26 @@ feature's implementation tasks are marked complete.
    - Running `0072` a second time stops at its pre-existing plain `CREATE TABLE`, as it did before this fix. The new `GRANT` itself re-runs cleanly.
    - **`bam` still carries the unfixed `0072`**, and hosted follows `bam`. Hosted must take this branch's `0072` text before applying it.
 3. **Branch divergence:** `bam` vs `custom` disagree on `0076` text and on what `0077` means. Both must be reconciled in P3 before any `db push`.
+
+## 2026-12-10 — Second sign-off: item scan mode and customer proof requirement
+
+- Second approver: andjhelyn. Confirmed by the Product Owner in conversation, 2026-12-10.
+- Scope: the `01-core-data-model` section "Reconciled schema — item scan mode and customer proof requirement" and its tasks (migration `0083`: `items.scan_mode`, `parties.proof_requirement`, `pick_list_items.proof_level`, `receiving_lot_groups.scan_mode`). Supersedes "Second sign-off: not separately recorded" in the entry above for this change only.
+- Not covered: the partial-pick proof level and short-count decisions (D-PK1, D-PK2) entry, whose second sign-off is still not separately recorded.
+- Both sign-offs are now recorded for `0083`. Each task still needs its real-Postgres evidence before it is checked.
+
+## 2026-12-10 — Decisions: inspection quantity held, pallet capability keys, combine and split records (Product Owner, in conversation)
+
+The Product Owner directed "best industry practice" for three items left open during Phase 1 (`implementation-plan-receiving-and-carton-traceability.md`):
+
+- **Inspection quantity held (`23` inspection amendment R-IN-2; §4 Q4).** Each inspection case stores the quantity it holds in base units, plus the carton count, fixed when the case opens. Outcome quantities (released, rejected) may never exceed the quantity held. Stored-stock cases are one per lot segment (the drafted default in §4 Q4, now confirmed). Legacy cases opened before this change keep a NULL quantity; new cases require it.
+- **Capability keys for splits, combines and breakouts (`23` label placement amendment §6 Q4).** Each operation gets its own permission (least privilege, separation of duties): `pallets.split`, `pallets.combine`, `cartons.breakout`. They are seeded to every role that holds `receiving.confirm` today, so current access is unchanged. Custom roles can be narrowed through dynamic RBAC (`02` FR-7.10/7.11). Breakout for inspection sampling is also granted to roles holding `inspection.perform`. Label reprint and migration-printing keys stay open.
+- **Combine and split records (`23` pallet label amendment R-PL-4, R-PL-4a).** The database enforces at commit, with deferred constraint triggers, that a pallet retired as `combined` has exactly one combine record naming its target, that every combine target has at least two sources, and that a pallet retired as `split` has at least one child pallet. A retirement without its records rolls the whole transaction back.
+- Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-11 — Phase 1 merge: parallel builds reconciled; decisions on held quantity and capability keys
+
+- **Merge.** `v1` fast-forwarded to include `phase-1-carton-identity-inspection-cases` (`0081_carton_identity_pallet_link_and_breakout.sql`, `0082_inspection_cases_per_lot_group.sql`). With `0078`–`0080` already on `v1`, these are the canonical Phase 1 migrations. A second, parallel build of the same items (uncommitted in another session) is discarded. Its review findings are checked against the canonical migrations and any gap becomes a new follow-up migration.
+- **Scan mode and proof requirement:** this migration was planned as `0083` and is renumbered to `0086`, because `0083`–`0085` were taken on other branches. Final order, all three merged into `v1` on 2026-12-11: `0083_user_profiles_password_changed_at.sql` (`boardui-docs`), `0084_dashboard_configurations.sql` (`custom`), `0085_expiry_policy_writer_schema_create.sql` (`claude/modest-brahmagupta-h3bswe`), then `0086_item_scan_mode_and_party_proof_requirement.sql`. The second sign-off recorded above for this change is unchanged.
+- **Inspection quantity held (Product Owner, in conversation):** add the columns now and require them later. The held-quantity columns and their rules (positive, both-or-neither, within the lot group, fixed once set) are added without requiring a value. A later migration makes them required, after the receiving and transfer code that opens cases sets them. Nothing that runs today breaks.
+- **Capability keys `pallets.split`, `pallets.combine`, `cartons.breakout`:** second sign-off by andjhelyn, confirmed by the Product Owner in conversation, 2026-12-11. Where these keys or the 2026-12-10 combine and split rules assume pallet statuses (`split`, `combined`) that the canonical Phase 1a model (`active`, `released`, `consumed`) does not have, the Phase 1a model governs. They are applied to the transitions it actually has.

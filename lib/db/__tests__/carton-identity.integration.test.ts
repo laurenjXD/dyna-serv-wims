@@ -95,12 +95,28 @@ describe.skipIf(!hasLiveDb)("0081 carton identity pallet link + breakout events 
 
     const [p2] = await sql`INSERT INTO parties (code, name) VALUES ('CI-OTHER', 'Other Party') RETURNING id`;
     await seedAuthUsers(sql, p2.id as string);
-    await seedCapabilityUser(sql, RC, "ci_rc", [["receiving", "confirm"]]);
-    await seedCapabilityUser(sql, PE, "ci_pe", [["pick_list", "execute"]]);
-    await seedCapabilityUser(sql, DE, "ci_de", [["dispatch", "execute"]]);
+    // Fixture (full chain 0001-0093): 0087 adds cartons.breakout, which every
+    // breakout reason then also requires; it is seeded only to roles that exist
+    // when 0087 runs, so these test roles receive it explicitly when the key
+    // exists - matching what 0087 gives every holder of these capabilities.
+    // 0091 requires an inspection_sample performer to be able to read the unit,
+    // so IP also gets inventory.read when that guard exists. At this suite's
+    // own target (0081) neither exists and the role sets are unchanged.
+    const [breakoutKey] = await sql`SELECT 1 AS k FROM permissions WHERE resource = 'cartons' AND action = 'breakout'`;
+    const [sampleReadGuard] = await sql`SELECT 1 AS k FROM pg_proc WHERE proname = 'carton_breakout_events_sample_read_guard'`;
+    const withBreakout = (caps: Array<[string, string]>): Array<[string, string]> =>
+      breakoutKey ? [...caps, ["cartons", "breakout"]] : caps;
+    await seedCapabilityUser(sql, RC, "ci_rc", withBreakout([["receiving", "confirm"]]));
+    await seedCapabilityUser(sql, PE, "ci_pe", withBreakout([["pick_list", "execute"]]));
+    await seedCapabilityUser(sql, DE, "ci_de", withBreakout([["dispatch", "execute"]]));
     await seedCapabilityUser(sql, IR, "ci_ir", [["inventory", "read"]]);
     await seedCapabilityUser(sql, UN, "ci_un", [["locations", "manage"]]);
-    await seedCapabilityUser(sql, IP, "ci_ip", [["inspection", "perform"]]);
+    await seedCapabilityUser(
+      sql,
+      IP,
+      "ci_ip",
+      withBreakout(sampleReadGuard ? [["inspection", "perform"], ["inventory", "read"]] : [["inspection", "perform"]]),
+    );
     await seedCapabilityUser(sql, RCP, "ci_rcp", [["receiving", "confirm"], ["pick_list", "execute"]]);
     fx = await seedPalletFixtures(sql, p2.id as string);
     await sql.unsafe(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role; END IF; END $$`);
@@ -524,6 +540,12 @@ describe.skipIf(!hasLiveDb)("0081 carton identity pallet link + breakout events 
       toLoc = await newLoc();
       const [l] = await unit({ carton_id: "DSGC-CTN-LEGACY-breakout" });
       legacy = { id: l.id as string, carton: l.carton_id as string, loc: l.location_id as string };
+      // Fixture (full chain): 0091 requires an open inspection case on the
+      // sampled carton's lot for reason 'inspection_sample'. Open one on the
+      // lot these units belong to (fx.lotA). Harmless at this suite's own target.
+      await sql`INSERT INTO inspection_cases (context_type, source_ref_type, source_ref_id, lot_id, item_id, party_id, flow_type, opened_by)
+        SELECT 'transfer', 'transfer_line', gen_random_uuid(), ${fx.lotA}, ${fx.itemId}, wd.vendor_party_id, 'vmi', ${STAFF_ID}
+        FROM wrr_items wi JOIN wrr_documents wd ON wd.id = wi.wrr_id WHERE wi.id = ${fx.wrrItemMain}`;
     });
 
     const ev = (

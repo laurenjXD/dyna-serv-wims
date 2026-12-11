@@ -55,7 +55,7 @@ Documents stay where they are and are not labels: WRR print at `/receiving/[wrr_
 1. **Pallet reprint route (L2):** is `/receiving` → WRRs tab the right place for reprints, or should pallet reprints also appear on `/inventory`?
 2. **Break-out screen (L4):** should breakout live on the To Dispatch line, or on a separate floor screen?
 3. **Split screen (L3):** is `/inventory` pallet detail the right home for splits, or should splits be on the floor screen?
-4. **Capability keys:** confirm the keys for L3, L4, and L6 with `02-rbac-roles`. This draft does not invent new keys.
+4. **Capability keys:** confirm the keys for L3, L4, and L6 with `02-rbac-roles`. This draft does not invent new keys. *Decision 2026-12-10 (Product Owner, in conversation): separate keys `pallets.split`, `pallets.combine`, `cartons.breakout`, seeded to every role holding `receiving.confirm` (and `cartons.breakout` also to roles holding `inspection.perform`). Reprint and migration-printing keys stay open. See `00-steering/revision-log.md`.*
 5. **Offline label printing (v1):** confirm that label printing is online-only, as this draft assumes.
 
 ## 7. Sign-off

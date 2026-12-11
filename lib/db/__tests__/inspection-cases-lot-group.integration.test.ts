@@ -61,9 +61,19 @@ describe.skipIf(!hasLiveDb)("0082 inspection cases per lot group (real Postgres)
   const groupInfo = new Map<string, { wrrItem: string; lot: string }>();
   const lotByGroup = new Map<string, string>();
 
+  // Fixture (full chain 0001-0093): 0086 adds receiving_lot_groups.scan_mode
+  // NOT NULL with no default (the commit code must supply the item's mode).
+  // Supply 'pallet' when the column exists; at this suite's own target it does not.
+  // Checked on every call (not memoised): groups are created both before and
+  // after the target is applied.
   async function newGroup(wrrItem: string, lot: string, destination: string): Promise<string> {
-    const [r] = await sql`INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination)
-      VALUES (${wrrItem}, ${lot}, 2, 20, ${destination}) RETURNING id`;
+    const groupHasScanMode = (await sql`SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'receiving_lot_groups' AND column_name = 'scan_mode'`).length > 0;
+    const [r] = groupHasScanMode
+      ? await sql`INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination, scan_mode)
+          VALUES (${wrrItem}, ${lot}, 2, 20, ${destination}, 'pallet') RETURNING id`
+      : await sql`INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination)
+          VALUES (${wrrItem}, ${lot}, 2, 20, ${destination}) RETURNING id`;
     groupInfo.set(r.id as string, { wrrItem, lot });
     return r.id as string;
   }

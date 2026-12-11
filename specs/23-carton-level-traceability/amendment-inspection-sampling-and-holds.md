@@ -34,7 +34,7 @@ Stock is quarantined at the level the problem is found. Identity is recorded at 
 ## 4. Open decisions
 
 1. **Sampling rule:** how many cartons per case, and does the inspector choose or does the system pick a sample?
-4. **Stored-stock cases (I1):** confirm one case per lot segment for stored stock (the drafted default).
+4. **Stored-stock cases (I1):** confirm one case per lot segment for stored stock (the drafted default). *Decision 2026-12-10 (Product Owner, in conversation): confirmed, one case per lot segment. Each case stores quantity held (base units and cartons), fixed when it opens. See `00-steering/revision-log.md`.*
 2. **Hold reasons:** keep the current hold reasons, or add a standard list?
 3. **Re-inspection:** can a held case be reopened after a pass?
 

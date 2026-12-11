@@ -68,6 +68,7 @@ describe.skipIf(!hasLiveDb)("0086_item_scan_mode_and_party_proof_requirement (re
   let legacyPickLine: string;
   let legacyGroup: string;
   let unresolvedGroup: string;
+  let target: string;
   let itemsBefore: Row[];
   let partiesBefore: Row[];
 
@@ -107,7 +108,7 @@ describe.skipIf(!hasLiveDb)("0086_item_scan_mode_and_party_proof_requirement (re
       max: 1,
       onnotice: (n) => notices.push(String((n as { message?: string }).message ?? "")),
     });
-    const target = findMigration(/_item_scan_mode_and_party_proof_requirement\.sql$/, "item scan mode / party proof requirement");
+    target = findMigration(/_item_scan_mode_and_party_proof_requirement\.sql$/, "item scan mode / party proof requirement");
     await resetDatabase(sql);
     await applyMigrations(sql, allMigrations().filter((f) => f < target));
 
@@ -447,5 +448,54 @@ describe.skipIf(!hasLiveDb)("0086_item_scan_mode_and_party_proof_requirement (re
     const [p] = await sql`SELECT proof_requirement FROM parties WHERE id = ${fx.partyId}`;
     expect(i.scan_mode).toBe("pallet");
     expect(p.proof_requirement).toBe("count");
+  });
+
+  // ---------------------------------------------------------------- re-run
+  // Coordinator request 2026-12-11: 0086 must be re-runnable like 0078-0082 and
+  // 0087-0093. What a re-run must preserve is scan mode item 2 (snapshots are
+  // immutable and keep their value) and item 4 (one audit row per change).
+  it("scan mode items 2 and 4: re-applying 0086 changes no snapshot or setting, reports no backfill, and keeps one guard and one audit trigger each", async () => {
+    const [carton] = await newGroup("LOT-RERUN", { scan_mode: "carton" });
+    const [cartonLine] = await newPickLine({ proof_level: "carton" });
+    const snap = async () => ({
+      groups: await sql`SELECT id, scan_mode FROM receiving_lot_groups ORDER BY id`,
+      lines: await sql`SELECT id, proof_level FROM pick_list_items ORDER BY id`,
+      items: await sql`SELECT id, scan_mode FROM items ORDER BY id`,
+      parties: await sql`SELECT id, proof_requirement FROM parties ORDER BY id`,
+    });
+    const before = await snap();
+    const noticesBefore = notices.length;
+
+    await applyMigrations(sql, [target]);
+    await applyMigrations(sql, [target]);
+
+    expect(await snap()).toEqual(before);
+    expect(before.groups.find((g) => g.id === carton.id)?.scan_mode).toBe("carton");
+    expect(before.lines.find((l) => l.id === cartonLine.id)?.proof_level).toBe("carton");
+    expect(notices.slice(noticesBefore).filter((m) => /scan_mode backfill/.test(m))).toEqual([]);
+
+    const triggers = await sql`SELECT tgname, count(*)::int AS n FROM pg_trigger
+      WHERE tgname IN ('pick_list_items_proof_level_immutable', 'receiving_lot_groups_scan_mode_immutable',
+                       'items_scan_mode_audit', 'parties_proof_requirement_audit')
+      GROUP BY tgname ORDER BY tgname`;
+    expect(triggers).toEqual([
+      { tgname: "items_scan_mode_audit", n: 1 },
+      { tgname: "parties_proof_requirement_audit", n: 1 },
+      { tgname: "pick_list_items_proof_level_immutable", n: 1 },
+      { tgname: "receiving_lot_groups_scan_mode_immutable", n: 1 },
+    ]);
+    const [owner] = await sql`SELECT pg_get_userbyid(proowner) AS o FROM pg_proc WHERE proname = 'audit_item_scan_mode_change'`;
+    expect(owner.o).toBe("master_data_audit_writer");
+
+    await expect(sql`UPDATE receiving_lot_groups SET scan_mode = 'pallet' WHERE id = ${carton.id}`).rejects.toThrow(
+      /receiving_lot_group_scan_mode_is_immutable/,
+    );
+    const [{ n: auditBefore }] = await sql`SELECT count(*)::int AS n FROM audit_log WHERE action = 'scan_mode_changed' AND entity_id = ${fx.itemId}`;
+    await asUser(sql, ADMIN, async (tx) => {
+      await tx`UPDATE items SET scan_mode = 'carton' WHERE id = ${fx.itemId}`;
+      await resetRole(tx);
+      const [{ n }] = await tx`SELECT count(*)::int AS n FROM audit_log WHERE action = 'scan_mode_changed' AND entity_id = ${fx.itemId}`;
+      expect(n).toBe(auditBefore + 1);
+    });
   });
 });
