@@ -123,6 +123,24 @@
 
   --shadow-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-elevation-2: 0 4px 16px rgba(15, 23, 42, 0.12);
+
+  /* BoardUI slice 3 (dropdown / select), 2026-12-11.
+   *
+   * Control minimums only. ui-ux-design-plan.md §3 sets 44×44px for office
+   * screens and 56×56px for the floor; BoardUI's own select trigger measures
+   * 38px and its menu rows 36px. The copied components ask for these by name
+   * rather than carrying a bare h-* utility the next reader has to measure
+   * against the rule.
+   *
+   * No colour token is added. The copied BoardUI CSS names tokens that do
+   * not exist here (background-primary-default, border-button-default,
+   * dropdown-item-hover-background, shadow-dropdown); those call sites use
+   * this app's existing tokens directly instead of a per-component alias
+   * layer, so `bg-background` on a menu row still reads as the same value it
+   * means everywhere else.
+   */
+  --spacing-office-control: 44px;
+  --spacing-floor-control: 56px;
 }
 
 /*
