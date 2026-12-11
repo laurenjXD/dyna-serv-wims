@@ -58,11 +58,11 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           <p className="mt-1 font-mono text-mono-md text-text-grey">{pickList.pickListNumber}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/pick-lists/${pickListId}/print`} target="_blank" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">
+          <Link href={`/pick-lists/${pickListId}/print`} target="_blank" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             <FileText size={16} aria-hidden="true" />
             Review PDF
           </Link>
-          <Link href="/inventory?tab=pick-lists" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand-navy/25 bg-brand-navy/5 px-4 font-label text-label font-bold text-brand-navy hover:bg-brand-navy/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">
+          <Link href="/inventory?tab=pick-lists" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand-navy/25 bg-brand-navy/5 px-4 font-label text-label font-bold text-brand-navy hover:bg-brand-navy/10 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             Create replacement draft
           </Link>
         </div>
@@ -129,11 +129,11 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-status-pending/30 pt-4">
           <form action={deletePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-            <button type="submit" className="inline-flex h-11 items-center justify-center rounded-xl border border-status-held/40 bg-surface-white px-4 font-label text-label font-bold text-status-held hover:bg-status-held/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Delete Pick List</button>
+            <button type="submit" className="inline-flex h-11 items-center justify-center rounded-xl border border-status-held/40 bg-surface-white px-4 font-label text-label font-bold text-status-held hover:bg-status-held/10 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Delete Pick List</button>
           </form>
           <form action={approvePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-            <button type="submit" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy active:scale-[0.98]">
+            <button type="submit" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy active:scale-[0.98]">
               <Truck className="h-5 w-5" aria-hidden="true" />
               Approve &amp; Move to Dispatch
             </button>

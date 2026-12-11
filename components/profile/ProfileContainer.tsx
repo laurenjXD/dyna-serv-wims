@@ -48,10 +48,10 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
       <section
         data-testid="profile-section-account"
         aria-labelledby="profile-section-account-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6"
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6"
       >
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
             <User className="h-5 w-5" />
           </div>
           <div>
@@ -73,10 +73,10 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
       <section
         data-testid="profile-section-security"
         aria-labelledby="profile-section-security-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6"
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6"
       >
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white">
             <Lock className="h-5 w-5" />
           </div>
           <div>
@@ -98,10 +98,10 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
       <section
         data-testid="profile-section-preferences"
         aria-labelledby="profile-section-preferences-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6"
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6"
       >
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-600 text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-600 text-white">
             <Sliders className="h-5 w-5" />
           </div>
           <div>
@@ -123,11 +123,11 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
       <section
         data-testid="profile-section-sign-out"
         aria-labelledby="profile-section-sign-out-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4"
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-4"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
               <LogOut className="h-5 w-5" />
             </div>
             <div>
@@ -145,7 +145,7 @@ export function ProfileContainer({ profile, mfaRequiredByPolicy = false }: { pro
           <form action={signOutAction}>
             <button
               type="submit"
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 font-label text-xs font-bold text-rose-700 shadow-2xs hover:bg-rose-100 transition-colors"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors"
             >
               <LogOut className="h-4 w-4" />
               Sign Out

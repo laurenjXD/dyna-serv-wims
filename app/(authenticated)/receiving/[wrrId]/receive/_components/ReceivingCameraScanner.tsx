@@ -49,13 +49,13 @@ export function ReceivingCameraScanner({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-surface-white font-heading font-semibold text-xs text-brand-navy shadow-xs hover:bg-slate-50 active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-brand-navy"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-surface-white font-heading font-semibold text-xs text-brand-navy hover:bg-slate-50 active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           <Camera size={16} className="text-brand-navy" aria-hidden="true" />
           <span>Open Camera Barcode / QR Scanner</span>
         </button>
       ) : (
-        <div className="rounded-2xl border border-slate-200 bg-surface-white p-4 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 bg-surface-white p-4 shadow-xs">
           <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
             <div className="flex items-center gap-2">
               <span className="relative flex h-2.5 w-2.5">
@@ -69,7 +69,7 @@ export function ReceivingCameraScanner({
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-200 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <X size={13} />
               <span>Close Camera</span>

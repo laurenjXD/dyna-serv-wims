@@ -1,6 +1,177 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+
+  --color-primary: #0a2fae;
+  --color-primary-hover: #08248a;
+  --color-secondary: #071a63;
+  --color-neutral: #8ca0e0;
+  --color-background: #f3f6fe;
+  --color-surface: #ffffff;
+  --color-text-primary: #33414f;
+  --color-text-secondary: #5a6787;
+  --color-heading: #071a63;
+  --color-border: #dde4f7;
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-error: #d40007;
+  --color-brand-navy: #071a63;
+  --color-brand-blue: #0a2fae;
+  --color-brand-blue-dark: #08248a;
+  --color-brand-royal-blue: #0a2fae;
+  --color-brand-red: #d40007;
+  --color-accent-indigo-50: #eef2ff;
+  --color-accent-indigo-300: #0a2fae;
+  --color-accent-indigo-600: #08248a;
+  --color-text-grey: #5a6787;
+  --color-surface-white: #ffffff;
+  --color-surface-light-grey: #f3f6fe;
+  --color-on-surface: #33414f;
+  --color-outline-variant: #dde4f7;
+  --color-status-available: #10b981;
+  --color-status-pending: #f59e0b;
+  --color-status-held: #d40007;
+  --color-status-neutral: #66789a;
+  --color-status-success-strong: #047857;
+  --color-status-warning-strong: #92400e;
+
+  /* Font roles per decision D1 (2026-12-10): Inter for UI, JetBrains Mono for codes. */
+  --font-heading: Inter, "Helvetica Neue", Arial, sans-serif;
+  --font-body: Inter, "Helvetica Neue", Arial, sans-serif;
+  --font-label: Inter, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", SFMono-Regular, monospace;
+
+  --text-headline-xl: 44px;
+  --text-headline-xl--line-height: 52px;
+  --text-headline-xl--letter-spacing: -0.02em;
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 32px;
+  --text-headline-lg--letter-spacing: normal;
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 32px;
+  --text-headline-md--letter-spacing: normal;
+  --text-headline-sm: 20px;
+  --text-headline-sm--line-height: 28px;
+  --text-headline-sm--letter-spacing: normal;
+  --text-title-xl: 44px;
+  --text-title-xl--line-height: 52px;
+  --text-title-xl--letter-spacing: -0.02em;
+  --text-title-lg: 24px;
+  --text-title-lg--line-height: 32px;
+  --text-title-lg--letter-spacing: normal;
+  --text-title-md: 24px;
+  --text-title-md--line-height: 32px;
+  --text-title-md--letter-spacing: normal;
+  --text-title-sm: 20px;
+  --text-title-sm--line-height: 28px;
+  --text-title-sm--letter-spacing: normal;
+  --text-heading-lg: 24px;
+  --text-heading-lg--line-height: 32px;
+  --text-heading-lg--letter-spacing: normal;
+  --text-heading-md: 24px;
+  --text-heading-md--line-height: 32px;
+  --text-heading-md--letter-spacing: normal;
+  --text-data-display: 20px;
+  --text-data-display--line-height: 24px;
+  --text-data-display--letter-spacing: normal;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 28px;
+  --text-body-lg--letter-spacing: normal;
+  --text-body-md: 16px;
+  --text-body-md--line-height: 24px;
+  --text-body-md--letter-spacing: normal;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 20px;
+  --text-body-sm--letter-spacing: normal;
+  --text-body-xs: 12px;
+  --text-body-xs--line-height: 16px;
+  --text-body-xs--letter-spacing: normal;
+  --text-label: 14px;
+  --text-label--line-height: 20px;
+  --text-label--letter-spacing: normal;
+  --text-mono-sm: 14px;
+  --text-mono-sm--line-height: 20px;
+  --text-mono-sm--letter-spacing: normal;
+  --text-mono-md: 16px;
+  --text-mono-md--line-height: 24px;
+  --text-mono-md--letter-spacing: normal;
+  --text-mono-lg: 18px;
+  --text-mono-lg--line-height: 28px;
+  --text-mono-lg--letter-spacing: normal;
+  --text-mono-xl: 24px;
+  --text-mono-xl--line-height: 32px;
+  --text-mono-xl--letter-spacing: normal;
+
+  --spacing-floor-padding: 16px;
+  --spacing-office-margin: 32px;
+  --spacing-gutter: 24px;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-full: 9999px;
+
+  --container-container: 100%;
+
+  --shadow-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --shadow-elevation-2: 0 4px 16px rgba(15, 23, 42, 0.12);
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/*
+  Two further Tailwind v4 preflight changes that would otherwise alter this
+  app's look, kept on their v3 behaviour for this migration slice (the slice
+  is "same pixels, new engine"). Both are the compatibility styles named in
+  the official v4 upgrade guide.
+
+  1. v3 gave buttons `cursor: pointer`; v4 uses the browser default (an
+     arrow). Office screens are mouse-driven, so the hand cursor is a real
+     affordance there, not decoration.
+  2. v3 placeholders were `gray-400`; v4 uses `currentcolor` at 50%. Most
+     office inputs are already covered by the `placeholder:text-*` rule in
+     the components layer below, but ~129 placeholder attributes across the
+     app have no explicit colour and would otherwise take the body text
+     colour at half opacity.
+
+  Changing either is a design decision, not a migration step — raise it with
+  the design-system owner rather than letting the upgrade decide it.
+*/
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+}
 
 /* Official browser-generated PDFs use one text size everywhere. */
 @media print {
@@ -24,27 +195,48 @@
  * selectors normalize legacy utility usage across older pages while those
  * pages migrate to the shared token names.
  */
-.rounded-sm { border-radius: 6px !important; }
-.rounded-md { border-radius: 10px !important; }
+.rounded-sm {
+  border-radius: 6px !important;
+}
+.rounded-md {
+  border-radius: 10px !important;
+}
 .rounded-lg,
 .rounded-xl,
 .rounded-2xl,
-.rounded-3xl { border-radius: 12px !important; }
+.rounded-3xl {
+  border-radius: 12px !important;
+}
 /* Floor surfaces opt out of the 12px normalisation: cards are 16px (radius-lg,
  * ui-ux-design-plan §9); pills stay full. Matches the surface element itself
  * and its descendants, with higher specificity than the rules above. */
 [data-surface="floor"].rounded-lg,
 [data-surface="floor"] .rounded-lg,
 [data-surface="floor"].rounded-xl,
-[data-surface="floor"] .rounded-xl { border-radius: 12px !important; }
+[data-surface="floor"] .rounded-xl {
+  border-radius: 12px !important;
+}
 [data-surface="floor"].rounded-2xl,
 [data-surface="floor"] .rounded-2xl,
 [data-surface="floor"].rounded-3xl,
-[data-surface="floor"] .rounded-3xl { border-radius: 16px !important; }
-.rounded-t-3xl { border-top-left-radius: 12px !important; border-top-right-radius: 12px !important; }
+[data-surface="floor"] .rounded-3xl {
+  border-radius: 16px !important;
+}
+.rounded-t-3xl {
+  border-top-left-radius: 12px !important;
+  border-top-right-radius: 12px !important;
+}
 
 /* Cards use a hairline border and surface fill; elevation is reserved for
- * transient overlays and physical-object mockups in the brand system. */
+ * transient overlays and physical-object mockups in the brand system.
+ *
+ * Tailwind v4 renamed the bottom of the shadow scale: what components spelled
+ * `shadow-sm` on v3 is now `shadow-xs`, and `shadow` is now `shadow-sm`. The
+ * `.shadow-2xs` / `.shadow-xs` selectors are listed so the same office/party
+ * surfaces stay flat after the rename — without them every call site the v4
+ * codemod rewrote would start painting a shadow this rule used to suppress. */
+[data-surface="office"] .shadow-2xs,
+[data-surface="office"] .shadow-xs,
 [data-surface="office"] .shadow-sm,
 [data-surface="office"] .shadow-md,
 [data-surface="office"] .shadow-lg,
@@ -52,6 +244,8 @@
 [data-surface="office"] .shadow-2xl,
 [data-surface="office"] .shadow-elevation-1,
 [data-surface="office"] .shadow-elevation-2,
+[data-surface="party"] .shadow-2xs,
+[data-surface="party"] .shadow-xs,
 [data-surface="party"] .shadow-sm,
 [data-surface="party"] .shadow-md,
 [data-surface="party"] .shadow-lg,
@@ -71,8 +265,18 @@
 
 /* No gradients on application surfaces. Status colors belong on the border,
  * label, or a very light solid tint instead. */
+/* Tailwind v4 renamed `bg-gradient-*` to `bg-linear-*` (plus new
+ * `bg-radial-*` / `bg-conic-*`), so the guard matches both spellings —
+ * matching only `bg-gradient` would silently stop suppressing every call
+ * site the v4 codemod rewrote. */
 [data-surface="office"] [class*="bg-gradient"],
-[data-surface="party"] [class*="bg-gradient"] {
+[data-surface="party"] [class*="bg-gradient"],
+[data-surface="office"] [class*="bg-linear"],
+[data-surface="party"] [class*="bg-linear"],
+[data-surface="office"] [class*="bg-radial"],
+[data-surface="party"] [class*="bg-radial"],
+[data-surface="office"] [class*="bg-conic"],
+[data-surface="party"] [class*="bg-conic"] {
   background-image: none !important;
   background-color: #ffffff !important;
 }
@@ -81,8 +285,13 @@
  * opaque and retain the hairline border instead. */
 [data-surface="office"] [class*="backdrop-blur"],
 [data-surface="party"] [class*="backdrop-blur"] {
+  /* Standard property only, deliberately: Lightning CSS (which minifies CSS
+   * on the v4 build path) DROPS an unprefixed `backdrop-filter` that is
+   * followed by a hand-written `-webkit-backdrop-filter`, leaving the guard
+   * WebKit-only — the no-glass rule would stop working in Firefox. Written
+   * unprefixed, Lightning CSS emits both. Verified against lightningcss
+   * directly; do not re-add the prefixed line. */
   backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
   background-color: #ffffff !important;
 }
 
@@ -91,7 +300,7 @@
  * roles here so every office page has the same visual scale. */
 main[data-surface="office"] h1,
 main[data-surface="party"] h1 {
-  font-family: "Etna Sans Serif", "DM Sans", "Avenir Next", sans-serif !important;
+  font-family: var(--font-heading) !important;
   font-size: 24px !important;
   line-height: 32px !important;
   font-weight: 700 !important;
@@ -100,7 +309,7 @@ main[data-surface="party"] h1 {
 
 main[data-surface="office"] h2,
 main[data-surface="party"] h2 {
-  font-family: "Etna Sans Serif", "DM Sans", "Avenir Next", sans-serif !important;
+  font-family: var(--font-heading) !important;
   font-size: 24px !important;
   line-height: 32px !important;
   font-weight: 700 !important;
@@ -108,7 +317,7 @@ main[data-surface="party"] h2 {
 
 main[data-surface="office"] h3,
 main[data-surface="party"] h3 {
-  font-family: "Etna Sans Serif", "DM Sans", "Avenir Next", sans-serif !important;
+  font-family: var(--font-heading) !important;
   font-size: 20px !important;
   line-height: 28px !important;
   font-weight: 700 !important;
@@ -139,7 +348,13 @@ html[data-theme="dark"] main[data-surface] {
   color: #f8fafc;
 }
 
-html[data-theme="dark"] :is(.bg-background, .bg-surface, .bg-surface-white, .bg-surface-light-grey) {
+html[data-theme="dark"]
+  :is(
+    .bg-background,
+    .bg-surface,
+    .bg-surface-white,
+    .bg-surface-light-grey
+  ) {
   background-color: #1e293b;
 }
 
@@ -155,7 +370,8 @@ html[data-theme="dark"] :is(.border-border, .border-outline-variant) {
   border-color: #475569;
 }
 
-html[data-theme="dark"] :is(input, select, textarea):not([data-filter-control="true"]) {
+html[data-theme="dark"]
+  :is(input, select, textarea):not([data-filter-control="true"]) {
   background-color: #111c2e;
   color: #f8fafc;
   border-color: #334155;
@@ -172,31 +388,64 @@ html[data-theme="dark"] :is(.bg-white, .bg-surface, .bg-surface-white) {
   background-color: #162033 !important;
 }
 
-html[data-theme="dark"] :is(.bg-background, .bg-surface-light-grey, .bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-gray-100) {
+html[data-theme="dark"]
+  :is(
+    .bg-background,
+    .bg-surface-light-grey,
+    .bg-slate-50,
+    .bg-slate-100,
+    .bg-gray-50,
+    .bg-gray-100
+  ) {
   background-color: #111c2e !important;
 }
 
-html[data-theme="dark"] :is(.bg-slate-200, .bg-gray-200, .bg-blue-50, .bg-indigo-50) {
+html[data-theme="dark"]
+  :is(.bg-slate-200, .bg-gray-200, .bg-blue-50, .bg-indigo-50) {
   background-color: #22314a !important;
 }
 
-html[data-theme="dark"] :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800, .text-black) {
+html[data-theme="dark"]
+  :is(
+    .text-slate-950,
+    .text-slate-900,
+    .text-slate-800,
+    .text-gray-900,
+    .text-gray-800,
+    .text-black
+  ) {
   color: #f8fafc !important;
 }
 
-html[data-theme="dark"] :is(.text-slate-700, .text-slate-600, .text-gray-700, .text-gray-600) {
+html[data-theme="dark"]
+  :is(.text-slate-700, .text-slate-600, .text-gray-700, .text-gray-600) {
   color: #cbd5e1 !important;
 }
 
-html[data-theme="dark"] :is(.text-slate-500, .text-slate-400, .text-gray-500, .text-gray-400) {
+html[data-theme="dark"]
+  :is(.text-slate-500, .text-slate-400, .text-gray-500, .text-gray-400) {
   color: #94a3b8 !important;
 }
 
-html[data-theme="dark"] :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-200, .border-gray-300, .divide-slate-200 > :not([hidden]) ~ :not([hidden])) {
+html[data-theme="dark"]
+  :is(
+    .border-slate-100,
+    .border-slate-200,
+    .border-slate-300,
+    .border-gray-200,
+    .border-gray-300,
+    .divide-slate-200 > :not([hidden]) ~ :not([hidden])
+  ) {
   border-color: #334155 !important;
 }
 
-html[data-theme="dark"] :is(.hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-gray-50:hover, .hover\:bg-gray-100:hover) {
+html[data-theme="dark"]
+  :is(
+    .hover\:bg-slate-50:hover,
+    .hover\:bg-slate-100:hover,
+    .hover\:bg-gray-50:hover,
+    .hover\:bg-gray-100:hover
+  ) {
   background-color: #22314a !important;
 }
 
@@ -236,14 +485,22 @@ html[data-density="compact"] :is(table th, table td) {
 html:not([data-theme="dark"]) .inspection-page-header {
   border-bottom: 1px solid #dbe3ee;
 }
-html:not([data-theme="dark"]) .inspection-page :is(.inspection-page-header, [class~="bg-white/10"]) {
+html:not([data-theme="dark"])
+  .inspection-page
+  :is(.inspection-page-header, [class~="bg-white/10"]) {
   background-color: #ffffff;
   border-color: #dbe3ee;
 }
-html:not([data-theme="dark"]) .inspection-page :is(.inspection-page-header, [class~="bg-white/10"]) [class*="text-white"] {
+html:not([data-theme="dark"])
+  .inspection-page
+  :is(.inspection-page-header, [class~="bg-white/10"])
+  [class*="text-white"] {
   color: #0f172a;
 }
-html:not([data-theme="dark"]) .inspection-page :is(.inspection-page-header, [class~="bg-white/10"]) [class*="text-white/"] {
+html:not([data-theme="dark"])
+  .inspection-page
+  :is(.inspection-page-header, [class~="bg-white/10"])
+  [class*="text-white/"] {
   color: #64748b;
 }
 html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
@@ -257,10 +514,21 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
  */
 @layer base {
   h1 {
-    @apply font-heading text-headline-xl font-bold tracking-tight text-heading;
+    /* letter-spacing is written out rather than applied as `tracking-tight`
+     * on purpose. On v4 `tracking-*` sets the `--tw-tracking` variable, and
+     * every `text-<token>` utility reads that variable in preference to its
+     * own letter-spacing. Applying it here would therefore leak tight
+     * tracking into every heading that carries a `text-headline-*` class,
+     * overriding the `normal` those tokens declare — which is what v3 used.
+     * Written as a plain declaration, bare <h1> still gets -0.025em and a
+     * heading with a text-* token keeps the token's own value, matching v3.
+     * Same reasoning for h2 below. */
+    @apply font-heading text-headline-xl font-bold text-heading;
+    letter-spacing: -0.025em;
   }
   h2 {
-    @apply font-heading text-headline-lg font-bold tracking-tight text-heading;
+    @apply font-heading text-headline-lg font-bold text-heading;
+    letter-spacing: -0.025em;
   }
   h3 {
     @apply font-heading text-headline-md font-semibold text-heading;
@@ -285,16 +553,28 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
  */
 @layer components {
   /* Shared typography guardrail: labels and body UI must not fall back to
-   * legacy monospace styling. Codes and IDs continue to opt into font-mono. */
-  [data-surface="office"] :is(.font-body, .font-label):not(.font-mono),
-  [data-surface="party"] :is(.font-body, .font-label):not(.font-mono) {
-    font-family: "Glacial Indifference", Inter, "Helvetica Neue", Arial, sans-serif !important;
+   * legacy monospace styling. Codes and IDs continue to opt into font-mono.
+   *
+   * These rules carry `!important`, so they beat the `--font-*` theme tokens
+   * on the element. They must therefore name the tokens rather than spell a
+   * stack out, or they silently become the real font of the app. Body and
+   * label are kept as separate rules even though both tokens are Inter today,
+   * so that changing one token cannot quietly repoint the other role. */
+  [data-surface="office"] .font-body:not(.font-mono),
+  [data-surface="party"] .font-body:not(.font-mono) {
+    font-family: var(--font-body) !important;
+    letter-spacing: normal !important;
+  }
+
+  [data-surface="office"] .font-label:not(.font-mono),
+  [data-surface="party"] .font-label:not(.font-mono) {
+    font-family: var(--font-label) !important;
     letter-spacing: normal !important;
   }
 
   [data-surface="office"] :is(h1, h2, h3, h4, h5, h6),
   [data-surface="party"] :is(h1, h2, h3, h4, h5, h6) {
-    font-family: "Etna Sans Serif", "DM Sans", "Avenir Next", Arial, sans-serif !important;
+    font-family: var(--font-heading) !important;
   }
 
   /* Every authenticated route is wrapped by PageRoot. Keep page-level
@@ -322,7 +602,7 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
 
   main[data-surface="office"] :is(input, select, textarea):not([data-filter-control="true"]),
   main[data-surface="party"] :is(input, select, textarea):not([data-filter-control="true"]) {
-    @apply rounded-lg border border-border bg-surface font-body text-body-md text-text-primary shadow-sm outline-none placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/20;
+    @apply rounded-lg border border-border bg-surface font-body text-body-md text-text-primary shadow-xs outline-hidden placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/20;
   }
 
   /*
@@ -376,7 +656,7 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
   main[data-surface="party"] button:not(:disabled),
   button:focus-visible,
   a:focus-visible {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2;
+    @apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2;
   }
 }
 
@@ -473,7 +753,7 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
     content: attr(data-mobile-label);
     min-width: 0;
     color: #64748b;
-    font-family: var(--font-glacial, sans-serif);
+    font-family: var(--font-label);
     font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.25rem;

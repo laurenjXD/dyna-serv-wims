@@ -39,7 +39,7 @@ export function LotGroupCard({
       <h3
         id={headingId}
         data-testid="lot-group-number"
-        className="break-words font-mono text-mono-lg font-semibold text-heading"
+        className="wrap-break-word font-mono text-mono-lg font-semibold text-heading"
       >
         {lotNumber}
       </h3>
@@ -51,11 +51,11 @@ export function LotGroupCard({
       <dl className="grid grid-cols-1 gap-2">
         <div className="flex min-w-0 flex-wrap gap-x-2">
           <dt className="text-body-md font-bold text-text-primary">{floorLabels.destination}</dt>
-          <dd className="min-w-0 break-words text-body-md text-text-primary">{destination}</dd>
+          <dd className="min-w-0 wrap-break-word text-body-md text-text-primary">{destination}</dd>
         </div>
         <div className="flex min-w-0 flex-wrap gap-x-2">
           <dt className="text-body-md font-bold text-text-primary">{floorLabels.counted}</dt>
-          <dd data-testid="lot-group-blind-count" className="min-w-0 break-words text-body-md text-text-primary">
+          <dd data-testid="lot-group-blind-count" className="min-w-0 wrap-break-word text-body-md text-text-primary">
             {counted
               ? `${blindCount.count}${blindCount.unit ? ` ${blindCount.unit}` : ""}`
               : floorLabels.notCountedYet}
@@ -63,7 +63,7 @@ export function LotGroupCard({
         </div>
         <div className="flex min-w-0 flex-wrap gap-x-2">
           <dt className="text-body-md font-bold text-text-primary">{floorLabels.pallets}</dt>
-          <dd data-testid="lot-group-pallets" className="min-w-0 break-words text-body-md text-text-primary">
+          <dd data-testid="lot-group-pallets" className="min-w-0 wrap-break-word text-body-md text-text-primary">
             {pallets.total !== undefined
               ? `${pallets.scanned} of ${pallets.total} scanned`
               : `${pallets.scanned} scanned`}

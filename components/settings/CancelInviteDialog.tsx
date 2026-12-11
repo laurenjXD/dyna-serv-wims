@@ -35,7 +35,7 @@ export function CancelInviteDialog({
       aria-modal="true"
       aria-labelledby="cancel-invite-title"
       data-testid="cancel-invite-dialog"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
     >
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl border border-slate-200">
         <h2
@@ -70,7 +70,7 @@ export function CancelInviteDialog({
             data-testid="cancel-invite-confirm"
             onClick={handleConfirm}
             disabled={submitting}
-            className="min-h-11 rounded-xl bg-brand-navy px-3.5 py-2 font-label text-label font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-60"
+            className="min-h-11 rounded-xl bg-brand-navy px-3.5 py-2 font-label text-label font-bold text-white hover:bg-brand-navy/90 transition-colors disabled:opacity-60"
           >
             {submitting ? "Cancelling…" : "Cancel Invitation"}
           </button>

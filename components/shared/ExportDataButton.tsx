@@ -114,7 +114,7 @@ export function ExportDataButton<T extends object>({
         disabled={data.length === 0}
         aria-haspopup="true"
         aria-expanded={isOpen}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50 transition-all"
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50 transition-all"
       >
         <Download size={14} className="text-slate-500" />
         <span>{buttonLabel}</span>

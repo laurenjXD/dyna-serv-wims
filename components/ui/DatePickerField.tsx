@@ -146,7 +146,7 @@ export function DatePickerField({
         aria-expanded={open}
         data-required={required || undefined}
         onClick={openPicker}
-        className="mt-1 flex h-11 w-full items-center justify-between rounded-lg border border-slate-200 bg-surface-white px-3 text-left font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/20 disabled:cursor-not-allowed disabled:bg-surface-light-grey"
+        className="mt-1 flex h-11 w-full items-center justify-between rounded-lg border border-slate-200 bg-surface-white px-3 text-left font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20 disabled:cursor-not-allowed disabled:bg-surface-light-grey"
       >
         <span className={displayValue ? "text-on-surface" : "text-status-neutral"}>
           {displayValue || placeholder}
@@ -165,7 +165,7 @@ export function DatePickerField({
               type="button"
               aria-label="Previous month"
               onClick={() => shiftMonth(-1)}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-grey hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-grey hover:bg-slate-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -176,7 +176,7 @@ export function DatePickerField({
                   aria-label="Month"
                   value={viewMonthIndex}
                   onChange={(event) => setViewMonth(monthStart(viewYear, Number(event.target.value) + 1))}
-                  className="h-9 w-full min-w-0 appearance-none rounded-lg border border-slate-200 bg-surface-white px-2 pr-7 font-label text-sm font-bold text-on-surface focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+                  className="h-9 w-full min-w-0 appearance-none rounded-lg border border-slate-200 bg-surface-white px-2 pr-7 font-label text-sm font-bold text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
                 >
                   {MONTHS.map((month, index) => <option key={month} value={index}>{month}</option>)}
                 </select>
@@ -188,7 +188,7 @@ export function DatePickerField({
                   aria-label="Year"
                   value={viewYear}
                   onChange={(event) => setViewMonth(monthStart(Number(event.target.value), viewMonthIndex + 1))}
-                  className="h-9 w-full appearance-none rounded-lg border border-slate-200 bg-surface-white px-2 pr-7 font-label text-sm font-bold text-on-surface focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+                  className="h-9 w-full appearance-none rounded-lg border border-slate-200 bg-surface-white px-2 pr-7 font-label text-sm font-bold text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
                 >
                   {Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, index) => {
                     const year = MIN_YEAR + index;
@@ -202,7 +202,7 @@ export function DatePickerField({
               type="button"
               aria-label="Next month"
               onClick={() => shiftMonth(1)}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-grey hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-grey hover:bg-slate-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -223,7 +223,7 @@ export function DatePickerField({
                   role="gridcell"
                   aria-selected={isSelected}
                   onClick={() => chooseDay(day)}
-                  className={`h-9 rounded-lg font-body text-sm focus:outline-none focus:ring-2 focus:ring-brand-navy ${isSelected ? "bg-brand-navy font-bold text-surface-white" : "text-on-surface hover:bg-blue-50"}`}
+                  className={`h-9 rounded-lg font-body text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-navy ${isSelected ? "bg-brand-navy font-bold text-surface-white" : "text-on-surface hover:bg-blue-50"}`}
                 >
                   {day}
                 </button>

@@ -32,8 +32,8 @@ const columnLabels = {
   itemCode: "Item code", customerItemCode: "Customer item code", itemDescription: "Description",
   requestedQty: "Requested quantity", packageCount: "Boxes / cartons", spq: "SPQ", uom: "UOM", remarks: "Remarks",
 } as const;
-const inputClass = "h-11 w-full min-w-0 rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-base text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy";
-const buttonClass = "min-h-11 rounded-lg border border-outline-variant px-4 font-label text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50";
+const inputClass = "h-11 w-full min-w-0 rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-base text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy";
+const buttonClass = "min-h-11 rounded-lg border border-outline-variant px-4 font-label text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50";
 const boxUom = (value?: string) => /^(box(?:es)?|ctns?|cartons?|pkg|pkgs|packages?)$/i.test(value?.trim() ?? "");
 const positiveInteger = (value: number) => Number.isSafeInteger(value) && value > 0;
 
@@ -197,7 +197,7 @@ export function DraImportReview(props: Props) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 p-2 sm:p-6">
+    <div className="fixed inset-0 z-100 flex items-center justify-center bg-slate-900/60 p-2 sm:p-6">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="dra-review-title" aria-describedby="dra-review-description" tabIndex={-1}
         className="flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-surface-white text-on-surface shadow-elevation-2"
         onKeyDown={(event) => {
@@ -212,7 +212,7 @@ export function DraImportReview(props: Props) {
         }}>
         <div className="flex items-start justify-between gap-3 border-b border-outline-variant/30 p-4">
           <div className="min-w-0"><h2 id="dra-review-title" className="font-heading text-lg font-bold">Review DRA import</h2>
-            <p id="dra-review-description" className="mt-1 break-words font-body text-sm">{file.name} — review columns, Organization, items, and quantities before adding lines to the draft.</p></div>
+            <p id="dra-review-description" className="mt-1 wrap-break-word font-body text-sm">{file.name} — review columns, Organization, items, and quantities before adding lines to the draft.</p></div>
           <button type="button" onClick={onCancel} aria-label="Close DRA review" className={`${buttonClass} shrink-0 px-3`}><X size={20} /></button>
         </div>
         <div className="space-y-5 overflow-y-auto p-4 font-body text-sm" aria-busy={busy}>
@@ -254,7 +254,7 @@ export function DraImportReview(props: Props) {
             <div className="space-y-3">{details.map(({ row, original, item, boxes, issue, originalMismatch }, index) => {
               const rowNumber = original?.sourceRow ?? index + 1;
               return <section key={index} aria-label={`DRA row ${rowNumber}`} className="rounded-lg border border-outline-variant/50 p-3">
-                <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">Row {rowNumber}</h3><p className="break-all">{original?.customerItemCode || original?.itemCode || "No item code"}</p>{original?.itemDescription && <p className="break-words">{original.itemDescription}</p>}</div>
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">Row {rowNumber}</h3><p className="break-all">{original?.customerItemCode || original?.itemCode || "No item code"}</p>{original?.itemDescription && <p className="wrap-break-word">{original.itemDescription}</p>}</div>
                   <label className="flex min-h-11 items-center gap-2"><input type="checkbox" aria-label={`Exclude row ${rowNumber}`} checked={row.excluded} onChange={(e) => patchRow(index, { excluded: e.target.checked })} />Exclude this row</label></div>
                 {!row.excluded && <>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

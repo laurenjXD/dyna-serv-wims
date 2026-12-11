@@ -37,7 +37,7 @@ export function KpiGrid({
         {/* Top Action Hero: Active Operations Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Active Pick Lists to Execute */}
-          <div className="relative overflow-hidden rounded-2xl border-2 border-blue-500/80 bg-gradient-to-br from-blue-50 via-white to-blue-50/30 p-4 shadow-sm">
+          <div className="relative overflow-hidden rounded-2xl border-2 border-blue-500/80 bg-linear-to-br from-blue-50 via-white to-blue-50/30 p-4 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-2.5 py-0.5 font-label text-[11px] font-black uppercase tracking-wider text-white">
                 <ClipboardList size={13} />
@@ -67,7 +67,7 @@ export function KpiGrid({
           </div>
 
           {/* Pending Receiving WRRs */}
-          <div className="relative overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-amber-50 via-white to-amber-50/30 p-4 shadow-sm">
+          <div className="relative overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-linear-to-br from-amber-50 via-white to-amber-50/30 p-4 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-2.5 py-0.5 font-label text-[11px] font-black uppercase tracking-wider text-white">
                 <PackageCheck size={13} />
@@ -153,7 +153,7 @@ export function KpiGrid({
         {/* Valuation & Capacity: Responsive, non-scrolling card grid */}
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           {/* Card 1: Valuation */}
-          <div className="min-w-0 rounded-2xl border border-black/5 bg-white/90 p-4 shadow-sm backdrop-blur-md">
+          <div className="min-w-0 rounded-2xl border border-black/5 bg-white/90 p-4 shadow-xs backdrop-blur-md">
             <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">
               Total Stock Valuation
             </p>
@@ -177,7 +177,7 @@ export function KpiGrid({
           </div>
 
           {/* Card 2: Stock Health */}
-          <div className="min-w-0 rounded-2xl border border-black/5 bg-white/90 p-4 shadow-sm backdrop-blur-md">
+          <div className="min-w-0 rounded-2xl border border-black/5 bg-white/90 p-4 shadow-xs backdrop-blur-md">
             <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">
               Stock Health & QC Gate
             </p>
@@ -195,7 +195,7 @@ export function KpiGrid({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 shadow-sm">
+        <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 shadow-xs">
           <div className="flex items-center gap-2">
             <Layers size={17} className="text-teal-700" />
             <p className="font-label text-[11px] font-black uppercase tracking-wider text-teal-950">Current warehouse stock</p>
@@ -215,7 +215,7 @@ export function KpiGrid({
       {/* ─────────────────────────────────────────────────────────────────── */}
       <div className="hidden lg:grid grid-cols-4 gap-4">
         {/* ── CARD 1: Total Inventory Valuation ────────────────────────────── */}
-        <div className="relative min-w-0 overflow-hidden rounded-2xl border border-black/5 bg-white/80 dark:bg-zinc-900/80 p-5 shadow-sm backdrop-blur-md transition-all hover:shadow-md">
+        <div className="relative min-w-0 overflow-hidden rounded-2xl border border-black/5 bg-white/80 dark:bg-zinc-900/80 p-5 shadow-xs backdrop-blur-md transition-all hover:shadow-md">
           <div className="flex min-w-0 items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">
@@ -250,7 +250,7 @@ export function KpiGrid({
         </div>
 
         {/* ── CARD 2: Active Operations & Workflows ───────────────────────── */}
-        <div className="relative overflow-hidden rounded-2xl border-2 border-blue-400/80 bg-gradient-to-b from-blue-50/50 via-white to-white p-5 shadow-sm transition-all hover:shadow-md flex flex-col justify-between">
+        <div className="relative overflow-hidden rounded-2xl border-2 border-blue-400/80 bg-linear-to-b from-blue-50/50 via-white to-white p-5 shadow-xs transition-all hover:shadow-md flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <p className="font-label text-[11px] font-black uppercase tracking-wider text-blue-950">
@@ -270,7 +270,7 @@ export function KpiGrid({
                   <PackageCheck size={14} className="text-amber-700 group-hover:scale-110 transition-transform" />
                   <span>Pending WRRs</span>
                 </div>
-                <span className="font-mono font-black text-xs text-white bg-amber-600 px-2 py-0.5 rounded shadow-xs">
+                <span className="font-mono font-black text-xs text-white bg-amber-600 px-2 py-0.5 rounded">
                   {floorQueues.pendingReceivingWrrs}
                 </span>
               </Link>
@@ -283,7 +283,7 @@ export function KpiGrid({
                   <ClipboardList size={14} className="text-blue-700 group-hover:scale-110 transition-transform" />
                   <span>Active Pick Lists</span>
                 </div>
-                <span className="font-mono font-black text-xs text-white bg-blue-600 px-2 py-0.5 rounded shadow-xs">
+                <span className="font-mono font-black text-xs text-white bg-blue-600 px-2 py-0.5 rounded">
                   {floorQueues.activePickLists}
                 </span>
               </Link>
@@ -292,7 +292,7 @@ export function KpiGrid({
         </div>
 
         {/* ── CARD 3: Inventory Reorder & Risk Summary ──────────────────────── */}
-        <div className="relative overflow-hidden rounded-2xl border border-black/5 bg-white/80 dark:bg-zinc-900/80 p-5 shadow-sm backdrop-blur-md transition-all hover:shadow-md flex flex-col justify-between">
+        <div className="relative overflow-hidden rounded-2xl border border-black/5 bg-white/80 dark:bg-zinc-900/80 p-5 shadow-xs backdrop-blur-md transition-all hover:shadow-md flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">
@@ -328,7 +328,7 @@ export function KpiGrid({
         </div>
 
         {/* ── CARD 4: Settlement & Billing Summary ─────────────────────────── */}
-        <div className="relative overflow-hidden rounded-2xl border border-black/5 bg-white/80 dark:bg-zinc-900/80 p-5 shadow-sm backdrop-blur-md transition-all hover:shadow-md flex flex-col justify-between">
+        <div className="relative overflow-hidden rounded-2xl border border-black/5 bg-white/80 dark:bg-zinc-900/80 p-5 shadow-xs backdrop-blur-md transition-all hover:shadow-md flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <p className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">
@@ -365,7 +365,7 @@ export function KpiGrid({
         </div>
       </div>
 
-      <div className="hidden lg:block rounded-2xl border border-teal-200 bg-teal-50/60 p-5 shadow-sm">
+      <div className="hidden lg:block rounded-2xl border border-teal-200 bg-teal-50/60 p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Layers size={18} className="text-teal-700" />

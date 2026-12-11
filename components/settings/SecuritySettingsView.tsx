@@ -146,9 +146,9 @@ export function SecuritySettingsView({
     <div className="space-y-8 max-w-5xl">
       {/* ── 1. Network-Gated BYOD Access ──────────────────────── */}
       <form onSubmit={handleSaveSettings} className="space-y-8">
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
               <Wifi className="h-5 w-5" />
             </div>
             <div>
@@ -215,12 +215,12 @@ export function SecuritySettingsView({
                   placeholder="e.g. 192.168.20.0/24"
                   value={newIpInput}
                   onChange={(e) => setNewIpInput(e.target.value)}
-                  className="h-9 flex-1 rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                  className="h-9 flex-1 rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 outline-hidden focus:border-brand-navy"
                 />
                 <button
                   type="button"
                   onClick={handleAddIpRange}
-                  className="h-9 rounded-xl border border-slate-200 bg-white px-4 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs"
+                  className="h-9 rounded-xl border border-slate-200 bg-white px-4 font-label text-xs font-bold text-slate-700 hover:bg-slate-50"
                 >
                   Add Subnet
                 </button>
@@ -230,9 +230,9 @@ export function SecuritySettingsView({
         </section>
 
         {/* ── 2. Authentication & Access Rules ──────────────────── */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white">
               <KeyRound className="h-5 w-5" />
             </div>
             <div>
@@ -264,7 +264,7 @@ export function SecuritySettingsView({
                     },
                   })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy"
               />
             </div>
 
@@ -283,7 +283,7 @@ export function SecuritySettingsView({
                     },
                   })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
               >
                 <option value={30}>Every 30 Days</option>
                 <option value={60}>Every 60 Days</option>
@@ -308,7 +308,7 @@ export function SecuritySettingsView({
                     },
                   })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
               >
                 <option value="role_gated">Role-Gated (Admins &amp; Supervisors)</option>
                 <option value="enforced">Enforced for All Users</option>
@@ -362,10 +362,10 @@ export function SecuritySettingsView({
         </section>
 
         {/* ── 3. BYOD Session Management & Emergency Kill-Switch ── */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-700 text-white shadow-xs">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-700 text-white">
                 <Smartphone className="h-5 w-5" />
               </div>
               <div>
@@ -382,7 +382,7 @@ export function SecuritySettingsView({
               type="button"
               onClick={handleEmergencyKillSwitch}
               disabled={killSwitchLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 font-label text-xs font-bold text-rose-700 shadow-2xs hover:bg-rose-100 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors"
             >
               <Flame className="h-4 w-4 text-rose-600" />
               {killSwitchLoading ? "Terminating..." : "Force Terminate All Mobile Sessions"}
@@ -412,7 +412,7 @@ export function SecuritySettingsView({
                     },
                   })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
               >
                 <option value={10}>10 Minutes of Inactivity</option>
                 <option value={15}>15 Minutes of Inactivity (Recommended for Floor)</option>
@@ -435,7 +435,7 @@ export function SecuritySettingsView({
                     },
                   })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
               >
                 <option value={30}>30 Minutes of Inactivity</option>
                 <option value={60}>60 Minutes of Inactivity (Standard Office)</option>
@@ -449,7 +449,7 @@ export function SecuritySettingsView({
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-2 font-label">
               Active Connected BYOD Sessions ({sessions.length} live devices)
             </span>
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
               <table className="w-full text-left border-collapse text-xs min-w-[700px]">
                 <thead>
                   <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -529,7 +529,7 @@ export function SecuritySettingsView({
           <button
             type="submit"
             disabled={isSaving}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-6 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-6 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
             {isSaving ? "Saving..." : "Save Security & Access Rules"}
@@ -538,7 +538,7 @@ export function SecuritySettingsView({
       </form>
 
       {/* ── 4. Whole-System Audit Log & Event Ledger ──────────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-5">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
           <div>
             <div className="flex items-center gap-2.5">
@@ -557,7 +557,7 @@ export function SecuritySettingsView({
           <button
             type="button"
             onClick={handleExportAuditCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-label text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
           >
             <Download className="h-4 w-4 text-slate-500" />
             Export Full Audit Log (CSV)
@@ -573,7 +573,7 @@ export function SecuritySettingsView({
               placeholder="Search by Actor, Action, Target, or Device Context..."
               value={auditSearch}
               onChange={(e) => setAuditSearch(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
 
@@ -581,7 +581,7 @@ export function SecuritySettingsView({
             <select
               value={moduleFilter}
               onChange={(e) => setModuleFilter(e.target.value)}
-              className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
             >
               <option value="all">All Event Modules</option>
               <option value="Floor & Stock">Floor &amp; Stock</option>
@@ -593,7 +593,7 @@ export function SecuritySettingsView({
             <select
               value={severityFilter}
               onChange={(e) => setSeverityFilter(e.target.value)}
-              className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
             >
               <option value="all">All Severity Levels</option>
               <option value="info">Info</option>
@@ -604,7 +604,7 @@ export function SecuritySettingsView({
         </div>
 
         {/* System Audit Data Grid */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
               <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -668,7 +668,7 @@ export function SecuritySettingsView({
                       <button
                         type="button"
                         onClick={() => setDiffModalEvent(evt)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 font-label text-[11px] font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 font-label text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         <Eye className="h-3 w-3 text-slate-500" />
                         View Diff

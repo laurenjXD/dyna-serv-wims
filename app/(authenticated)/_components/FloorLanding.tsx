@@ -118,7 +118,7 @@ export function FloorLanding({
           <Link
             href="/receiving"
             data-testid="floor-card-wrrs"
-            className="group flex flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:shadow-elevation-2 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="group flex flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:shadow-elevation-2 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
@@ -138,7 +138,7 @@ export function FloorLanding({
           <Link
             href="/outgoing"
             data-testid="floor-card-picks"
-            className="group flex flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:shadow-elevation-2 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="group flex flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:shadow-elevation-2 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-brand-royal-blue border border-blue-200">
@@ -158,7 +158,7 @@ export function FloorLanding({
           <Link
             href="/transfers"
             data-testid="floor-card-transfers"
-            className="group flex flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:shadow-elevation-2 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="group flex flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:shadow-elevation-2 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 border border-sky-200">
@@ -178,7 +178,7 @@ export function FloorLanding({
           <Link
             href="/inspection"
             data-testid="floor-card-inspections"
-            className="group flex flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:shadow-elevation-2 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="group flex flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:shadow-elevation-2 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-status-available border border-emerald-200">
@@ -206,7 +206,7 @@ export function FloorLanding({
             <Link
               key={href}
               href={href}
-              className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-outline-variant/30 bg-surface-white p-3.5 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:bg-slate-50/70 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-outline-variant/30 bg-surface-white p-3.5 shadow-elevation-1 transition-all hover:border-brand-navy/30 hover:bg-slate-50/70 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-brand-navy">
                 <Icon size={18} />
@@ -276,7 +276,7 @@ export function FloorLanding({
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1 rounded-xl bg-brand-navy px-3 py-2 font-label text-xs sm:text-sm font-bold text-surface-white shadow-sm transition-transform group-hover:scale-105">
+              <div className="flex shrink-0 items-center gap-1 rounded-xl bg-brand-navy px-3 py-2 font-label text-xs sm:text-sm font-bold text-surface-white shadow-xs transition-transform group-hover:scale-105">
                 <span>{item.actionLabel}</span>
                 <ChevronRight size={14} />
               </div>
@@ -290,7 +290,7 @@ export function FloorLanding({
         <Link
           href="/receiving"
           data-testid="landing-work-queue-cta"
-          className="flex h-14 sm:h-16 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-heading text-sm sm:text-base font-bold uppercase tracking-wider text-surface-white shadow-md transition-all hover:bg-primary-hover active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-primary/20"
+          className="flex h-14 sm:h-16 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-heading text-sm sm:text-base font-bold uppercase tracking-wider text-surface-white shadow-md transition-all hover:bg-primary-hover active:scale-[0.98] focus:outline-hidden focus:ring-4 focus:ring-primary/20"
         >
           <span>View All Open Work</span>
           <ArrowRight size={18} />

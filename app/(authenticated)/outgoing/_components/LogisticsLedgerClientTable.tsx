@@ -153,7 +153,7 @@ export function LogisticsLedgerClientTable() {
   return (
     <div className="space-y-6">
       {/* Compact Daily Forex Rate Toolbar Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-surface-white px-3.5 py-2 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-surface-white px-3.5 py-2">
         <div className="flex items-center gap-2">
           <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
           <span className="font-heading text-xs font-bold text-brand-navy">
@@ -173,7 +173,7 @@ export function LogisticsLedgerClientTable() {
                 step="0.0001"
                 value={fxRate}
                 onChange={(e) => setFxRate(parseFloat(e.target.value) || 0)}
-                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50 pl-5 pr-2 font-mono text-xs font-bold text-brand-navy focus:bg-white focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy transition-all"
+                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50 pl-5 pr-2 font-mono text-xs font-bold text-brand-navy focus:bg-white focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy transition-all"
                 aria-label="USD to PHP exchange rate"
               />
             </div>
@@ -252,7 +252,7 @@ export function LogisticsLedgerClientTable() {
                 setPageIndex(0);
               }}
               placeholder="Filter by DR, plant, vehicle…"
-              className="h-8 w-52 rounded-lg border border-outline-variant/40 bg-white px-2.5 font-body text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+              className="h-8 w-52 rounded-lg border border-outline-variant/40 bg-white px-2.5 font-body text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
             />
             <span className="inline-flex items-center shrink-0 rounded-full bg-brand-navy/10 px-3 py-1 font-mono text-mono-xs font-bold text-brand-navy">
               Vehicle Rate Matrix Active
@@ -263,7 +263,7 @@ export function LogisticsLedgerClientTable() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-outline-variant/30 bg-surface-light-grey font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <tr className="border-b border-outline-variant/30 bg-surface-light-grey font-label text-label uppercase tracking-wider text-text-grey">
                 <th className="px-3.5 py-3">Date</th>
                 <th className="px-3.5 py-3">DR Reference #</th>
                 <th className="px-3.5 py-3">Consignee / Destination</th>

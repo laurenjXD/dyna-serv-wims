@@ -217,7 +217,7 @@ export function PdfPreviewModal({
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Share2 size={14} />
               Share
@@ -226,7 +226,7 @@ export function PdfPreviewModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Printer size={14} />
               Print PDF
@@ -235,7 +235,7 @@ export function PdfPreviewModal({
             <button
               type="button"
               onClick={handleDownload}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Download size={14} />
               Download CSV
@@ -244,7 +244,7 @@ export function PdfPreviewModal({
             <button
               type="button"
               onClick={onClose}
-              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               aria-label="Close preview modal"
             >
               <X size={18} />

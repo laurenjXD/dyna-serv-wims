@@ -43,7 +43,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
         </div>
         <Link
           href="/inventory"
-          className="inline-flex min-h-11 items-center justify-center rounded border border-outline-variant/30 bg-surface-white px-4 font-label text-label font-semibold text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+          className="inline-flex min-h-11 items-center justify-center rounded border border-outline-variant/30 bg-surface-white px-4 font-label text-label font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           Stock View
         </Link>

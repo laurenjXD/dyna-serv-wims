@@ -133,9 +133,9 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
   return (
     <form onSubmit={handleSave} className="space-y-8 max-w-4xl">
       {/* ── Section 1: Facility & Company Identity ─────────────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
             <Warehouse className="h-5 w-5" />
           </div>
           <div>
@@ -161,7 +161,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 })
               }
               placeholder="e.g. Dyna-Serv Logistics Philippines Inc."
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             />
           </div>
 
@@ -179,7 +179,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 })
               }
               placeholder="e.g. Main Logistics & Distribution Warehouse Hub"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             />
           </div>
 
@@ -197,7 +197,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 })
               }
               placeholder="e.g. Lot 14 Block 3, Laguna Technopark Special Economic Zone, Biñan, Laguna 4024, Philippines"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             />
           </div>
 
@@ -231,7 +231,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 })
               }
               placeholder="warehouse.ops@dyna-serv.com"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             />
           </div>
 
@@ -249,7 +249,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 })
               }
               placeholder="000-123-456-000"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             />
           </div>
 
@@ -265,7 +265,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   facility: { ...settings.facility, defaultZone: e.target.value },
                 })
               }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             >
               <option value="Zone A — Intake & Staging">Zone A — Intake &amp; Staging</option>
               <option value="Zone B — High-Density Pallet Racks">Zone B — High-Density Pallet Racks</option>
@@ -285,7 +285,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   facility: { ...settings.facility, timezone: e.target.value },
                 })
               }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             >
               <option value="Asia/Manila (GMT+8)">Asia/Manila (PHT, GMT+8)</option>
               <option value="UTC">Coordinated Universal Time (UTC)</option>
@@ -309,7 +309,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                     },
                   })
                 }
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                className="h-10 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
               >
                 <option value="12h">12-Hour (AM/PM)</option>
                 <option value="24h">24-Hour (Military)</option>
@@ -322,7 +322,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                     facility: { ...settings.facility, dateFormat: e.target.value },
                   })
                 }
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                className="h-10 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
               >
                 <option value="YYYY-MM-DD">YYYY-MM-DD</option>
                 <option value="DD/MM/YYYY">DD/MM/YYYY</option>
@@ -334,9 +334,9 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
       </section>
 
       {/* ── Section 2: BYOD Mobile Camera & Scanner Engine ────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white">
             <Camera className="h-5 w-5" />
           </div>
           <div>
@@ -411,7 +411,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
             ].map((sym) => (
               <label
                 key={sym.id}
-                className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-white shadow-2xs cursor-pointer hover:bg-slate-50"
+                className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50"
               >
                 <div className="flex items-center gap-2">
                   <Barcode className="h-4 w-4 text-slate-500" />
@@ -461,7 +461,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 type="button"
                 onClick={testHapticPulse}
                 className={`ml-3 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-label text-xs font-bold transition-colors ${
-                  hapticTested ? "bg-emerald-600 text-white" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 shadow-2xs"
+                  hapticTested ? "bg-emerald-600 text-white" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
                 }`}
               >
                 <Play className="h-3 w-3" />
@@ -485,7 +485,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 type="button"
                 onClick={testAudioAlertTone}
                 className={`ml-3 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-label text-xs font-bold transition-colors ${
-                  audioTested ? "bg-rose-600 text-white" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 shadow-2xs"
+                  audioTested ? "bg-rose-600 text-white" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
                 }`}
               >
                 <Play className="h-3 w-3" />
@@ -497,9 +497,9 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
       </section>
 
       {/* ── Section 3: Notification & Floor Alerts ─────────────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-600 text-white shadow-xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-600 text-white">
             <BellRing className="h-5 w-5" />
           </div>
           <div>
@@ -530,7 +530,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   },
                 })
               }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
 
@@ -552,7 +552,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   },
                 })
               }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
 
@@ -588,7 +588,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                     alerts: { ...settings.alerts, subscriptionEmail: e.target.value },
                   })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
               />
             </div>
 
@@ -629,10 +629,10 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
       </section>
 
       {/* ── Section 4: Master Printable Document Template & Layout Preview ─────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-6">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
               <Printer className="h-5 w-5" />
             </div>
             <div>
@@ -660,7 +660,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
               }
               className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
                 settings.printTemplate.previewOrientation === "portrait"
-                  ? "bg-white text-slate-900 shadow-xs border border-slate-200"
+                  ? "bg-white text-slate-900 border border-slate-200"
                   : "text-slate-500 hover:text-slate-900"
               }`}
             >
@@ -681,7 +681,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
               }
               className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
                 settings.printTemplate.previewOrientation === "landscape"
-                  ? "bg-white text-slate-900 shadow-xs border border-slate-200"
+                  ? "bg-white text-slate-900 border border-slate-200"
                   : "text-slate-500 hover:text-slate-900"
               }`}
             >
@@ -703,7 +703,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <label className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white shadow-xs cursor-pointer hover:bg-brand-navy/90 transition-all">
+              <label className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white cursor-pointer hover:bg-brand-navy/90 transition-all">
                 <Upload size={13} />
                 <span>Upload Logo Image</span>
                 <input
@@ -753,7 +753,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
           </div>
 
           <div className="flex items-center gap-4 pt-1">
-            <div className="flex h-12 w-28 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-2xs shrink-0">
+            <div className="flex h-12 w-28 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shrink-0">
               {settings.printTemplate.logoUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -781,7 +781,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   })
                 }
                 placeholder="Or specify image URL / path (e.g. /logo-hd.png)"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs text-slate-800 outline-none focus:border-brand-navy"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs text-slate-800 outline-hidden focus:border-brand-navy"
               />
             </div>
           </div>
@@ -805,7 +805,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   },
                 })
               }
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm font-semibold text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm font-semibold text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
 
@@ -825,7 +825,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   },
                 })
               }
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
 
@@ -845,7 +845,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   },
                 })
               }
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
 
@@ -865,7 +865,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   },
                 })
               }
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
 
@@ -886,7 +886,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 })
               }
               placeholder="e.g. PEZA Reg. 01-1234 | TIN 008-765-432 (Leave blank if not needed)"
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
             />
             <p className="mt-1 text-[11px] text-slate-500">
               Only needed for customs/billing documents crossing ecozone boundaries.
@@ -910,7 +910,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 })
               }
               placeholder="e.g. ISO 9001:2015 Certified (Leave blank to omit from header)"
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
             />
             <p className="mt-1 text-[11px] text-slate-500">
               Safe to leave empty for a clean, minimal header.
@@ -941,7 +941,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                     }
                     className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all ${
                       (settings.printTemplate.headerAlignment ?? "left") === "left"
-                        ? "bg-white text-slate-900 shadow-xs border border-slate-200"
+                        ? "bg-white text-slate-900 border border-slate-200"
                         : "text-slate-500 hover:text-slate-900"
                     }`}
                   >
@@ -961,7 +961,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                     }
                     className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all ${
                       settings.printTemplate.headerAlignment === "center"
-                        ? "bg-white text-slate-900 shadow-xs border border-slate-200"
+                        ? "bg-white text-slate-900 border border-slate-200"
                         : "text-slate-500 hover:text-slate-900"
                     }`}
                   >
@@ -989,7 +989,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                     }
                     className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all ${
                       (settings.printTemplate.titleAlignment ?? "left") === "left"
-                        ? "bg-white text-slate-900 shadow-xs border border-slate-200"
+                        ? "bg-white text-slate-900 border border-slate-200"
                         : "text-slate-500 hover:text-slate-900"
                     }`}
                   >
@@ -1009,7 +1009,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                     }
                     className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all ${
                       settings.printTemplate.titleAlignment === "center"
-                        ? "bg-white text-slate-900 shadow-xs border border-slate-200"
+                        ? "bg-white text-slate-900 border border-slate-200"
                         : "text-slate-500 hover:text-slate-900"
                     }`}
                   >
@@ -1196,7 +1196,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
         <button
           type="submit"
           disabled={isSaving}
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-6 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-6 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
           {isSaving ? "Saving Configuration..." : "Save General Settings"}

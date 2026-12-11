@@ -66,14 +66,14 @@ export function EditPickListClient({
           <Link
             href={`/pick-lists/${pickListId}/print`}
             target="_blank"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           >
             <FileText size={16} aria-hidden="true" />
             View PDF
           </Link>
           <Link
             href="/inventory?tab=pick-lists"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           >
             <RefreshCw size={16} aria-hidden="true" />
             Create replacement draft

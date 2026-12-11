@@ -83,13 +83,13 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 animate-in fade-in duration-150">
       <div className="absolute inset-y-0 right-0 flex max-w-full pl-10">
         <div className="w-screen max-w-xl bg-white shadow-2xl border-l border-slate-200 flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8FAFC] px-6 py-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white font-bold font-heading text-sm shadow-xs">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white font-bold font-heading text-sm">
                 {user.displayName.substring(0, 2).toUpperCase()}
               </div>
               <div>
@@ -158,7 +158,7 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
                   type="button"
                   onClick={handleRevoke}
                   disabled={revoking}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   {revoking ? "Revoking..." : "Revoke Device Session"}
@@ -176,7 +176,7 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <Download className="h-3.5 w-3.5 text-slate-500" />
                   Export Log (CSV)
@@ -196,7 +196,7 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
               ) : (
                 <div className="space-y-3">
                   {auditItems.map((item) => (
-                    <div key={item.id} className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs space-y-1.5">
+                    <div key={item.id} className="rounded-xl border border-slate-200/80 bg-white p-3.5 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-heading font-bold text-slate-900">{item.action}</span>
                         <span className="font-mono text-[11px] text-slate-400">
@@ -220,7 +220,7 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90"
+              className="rounded-xl bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white hover:bg-brand-navy/90"
             >
               Close Drawer
             </button>

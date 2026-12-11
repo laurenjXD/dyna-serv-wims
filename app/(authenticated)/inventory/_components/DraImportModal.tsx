@@ -97,7 +97,7 @@ export function DraImportModal({ itemCode, availableStock, onClose, onApplyQuant
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl bg-surface-white shadow-elevation-3">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-outline-variant/30 px-6 py-4">

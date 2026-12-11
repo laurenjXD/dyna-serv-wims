@@ -48,7 +48,7 @@ export function DateRangeFilterForm({
       {preset !== "all-time" && (
         <a
           href={action}
-          className="inline-flex h-12 items-center justify-center rounded-xl border border-border bg-surface px-5 font-label text-label font-bold text-text-primary transition-colors hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex h-12 items-center justify-center rounded-xl border border-border bg-surface px-5 font-label text-label font-bold text-text-primary transition-colors hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
         >
           Clear
         </a>

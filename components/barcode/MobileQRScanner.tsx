@@ -351,7 +351,7 @@ export function MobileQRScanner({
             id="scanner-camera-select"
             value={selectedCameraId ?? ""}
             onChange={(e) => setSelectedCameraId(e.target.value)}
-            className="rounded-lg border border-outline-variant/60 bg-surface-white px-2 py-1 font-body text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-brand-navy"
+            className="rounded-lg border border-outline-variant/60 bg-surface-white px-2 py-1 font-body text-xs text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
           >
             {cameras.map((cam, idx) => (
               <option key={cam.id} value={cam.id}>
@@ -369,7 +369,7 @@ export function MobileQRScanner({
 
         {/* Loading overlay */}
         {isLoading && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900/85 p-4 text-center text-white backdrop-blur-xs">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900/85 p-4 text-center text-white">
             <RefreshCw className="h-7 w-7 animate-spin text-blue-400" />
             <p className="mt-3 font-heading text-sm font-semibold">
               Connecting camera stream...
@@ -393,7 +393,7 @@ export function MobileQRScanner({
             <button
               type="button"
               onClick={() => setRetryCount((c) => c + 1)}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-label text-xs font-bold text-white shadow hover:bg-blue-500 active:scale-95 transition-all"
+              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-label text-xs font-bold text-white shadow-sm hover:bg-blue-500 active:scale-95 transition-all"
             >
               <RefreshCw size={14} /> Retry Camera
             </button>

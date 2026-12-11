@@ -136,7 +136,7 @@ export function Alert({
             {actionHref ? (
               <a
                 href={actionHref}
-                className={`inline-flex items-center gap-1.5 font-label font-bold uppercase tracking-wider underline ${isFloor ? "min-h-14 text-body-md active:opacity-80 motion-reduce:active:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" : "text-xs hover:opacity-80 transition-opacity"} ${
+                className={`inline-flex items-center gap-1.5 font-label font-bold uppercase tracking-wider underline ${isFloor ? "min-h-14 text-body-md active:opacity-80 motion-reduce:active:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" : "text-xs hover:opacity-80 transition-opacity"} ${
                   isFloor ? "text-text-primary" : config.officeTitle
                 }`}
               >
@@ -147,7 +147,7 @@ export function Alert({
               <button
                 type="button"
                 onClick={onAction}
-                className={`inline-flex items-center gap-1.5 font-label font-bold uppercase tracking-wider underline ${isFloor ? "min-h-14 text-body-md active:opacity-80 motion-reduce:active:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" : "text-xs hover:opacity-80 transition-opacity"} ${
+                className={`inline-flex items-center gap-1.5 font-label font-bold uppercase tracking-wider underline ${isFloor ? "min-h-14 text-body-md active:opacity-80 motion-reduce:active:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" : "text-xs hover:opacity-80 transition-opacity"} ${
                   isFloor ? "text-text-primary" : config.officeTitle
                 }`}
               >
@@ -165,7 +165,7 @@ export function Alert({
           onClick={onDismiss}
           className={`p-1 rounded-md transition-colors ${
             isFloor
-              ? "flex min-h-14 min-w-14 items-center justify-center text-text-primary active:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              ? "flex min-h-14 min-w-14 items-center justify-center text-text-primary active:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               : "text-text-secondary hover:text-text-primary hover:bg-black/5"
           }`}
           aria-label="Dismiss alert"

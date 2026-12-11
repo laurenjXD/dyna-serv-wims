@@ -140,7 +140,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
               setPageIndex(0);
             }}
             placeholder="Search by pick list #, organization, flow…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
           {searchQuery && (
             <button
@@ -212,7 +212,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
       <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
         {filteredAndSorted.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-10 text-center">
-            <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy shadow-2xs">
+            <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
               <Package size={24} aria-hidden="true" />
             </div>
             <h3 className="font-heading text-title-sm font-bold text-on-surface">No Matching Pick Lists</h3>
@@ -226,7 +226,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("number")}
@@ -236,7 +236,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("number")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("party")}
@@ -246,7 +246,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("party")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("itemsCount")}
@@ -256,7 +256,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("itemsCount")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("flow")}
@@ -266,7 +266,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("flow")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("status")}
@@ -276,7 +276,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("status")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("createdAt")}
@@ -303,14 +303,14 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${FLOW_CLASSES[pl.flow]}`}
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${FLOW_CLASSES[pl.flow]}`}
                         >
                           {pl.flow}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${PICK_STATUS_CLASSES[pl.status]}`}
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${PICK_STATUS_CLASSES[pl.status]}`}
                         >
                           {PICK_STATUS_LABELS[pl.status]}
                         </span>
@@ -429,7 +429,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
               setPageIndex(0);
             }}
             placeholder="Search by AR #, organization, pick list #…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
           {searchQuery && (
             <button
@@ -455,7 +455,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                 setSelectedStatus(e.target.value);
                 setPageIndex(0);
               }}
-              className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-none cursor-pointer"
+              className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-hidden cursor-pointer"
             >
               <option value="all">All Statuses</option>
               <option value="signed">Signed</option>
@@ -487,7 +487,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
       <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
         {filteredAndSorted.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-10 text-center">
-            <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy shadow-2xs">
+            <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
               <CheckCircle2 size={24} aria-hidden="true" />
             </div>
             <h3 className="font-heading text-title-sm font-bold text-on-surface">No Matching Acknowledgement Receipts</h3>
@@ -501,7 +501,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("number")}
@@ -511,7 +511,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("number")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("party")}
@@ -521,7 +521,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("party")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("pickListNumber")}
@@ -531,7 +531,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("pickListNumber")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("itemsCount")}
@@ -541,7 +541,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("itemsCount")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("status")}
@@ -551,7 +551,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("status")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("date")}
@@ -581,7 +581,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${AR_STATUS_CLASSES[ar.status]}`}
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${AR_STATUS_CLASSES[ar.status]}`}
                         >
                           {AR_STATUS_LABELS[ar.status]}
                         </span>

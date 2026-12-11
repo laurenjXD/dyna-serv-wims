@@ -115,7 +115,7 @@ function WrrMobileCards({
             </div>
             <dl className="grid grid-cols-2 gap-3 border-y border-outline-variant/30 py-3 font-body text-body-md">
               <div>
-                <dt className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <dt className="font-label text-label uppercase tracking-wider text-text-grey">
                   {secondaryLabel(row)}
                 </dt>
                 <dd className="mt-1 truncate font-mono text-mono-md text-on-surface">
@@ -123,13 +123,13 @@ function WrrMobileCards({
                 </dd>
               </div>
               <div>
-                <dt className="font-label text-label uppercase tracking-[0.05em] text-text-grey">Created</dt>
+                <dt className="font-label text-label uppercase tracking-wider text-text-grey">Created</dt>
                 <dd className="mt-1 text-on-surface">{row.createdAt.toLocaleString()}</dd>
               </div>
             </dl>
             <Link
               href={action.href}
-              className={`flex w-full items-center justify-center rounded px-4 font-label text-body-md uppercase tracking-wide focus:outline-none focus:ring-2 focus:ring-brand-navy focus:ring-offset-2 active:scale-[0.97] ${
+              className={`flex w-full items-center justify-center rounded px-4 font-label text-body-md uppercase tracking-wide focus:outline-hidden focus:ring-2 focus:ring-brand-navy focus:ring-offset-2 active:scale-[0.97] ${
                 action.primary
                   ? "min-h-16 bg-primary text-surface-white"
                   : "min-h-14 bg-brand-navy text-surface-white"
@@ -194,7 +194,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
         title="Inbound Management"
         description="Manage incoming shipments, WRRs, and dock scheduling."
         actions={canCreate ? (
-            <Link href="/receiving/new" className="inline-flex h-12 items-center justify-center gap-2 rounded bg-on-surface px-5 font-label text-body-md font-bold text-surface-white shadow-elevation-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">
+            <Link href="/receiving/new" className="inline-flex h-12 items-center justify-center gap-2 rounded bg-on-surface px-5 font-label text-body-md font-bold text-surface-white shadow-elevation-1 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
               <Plus size={19} aria-hidden="true" />
               Start New WRR
             </Link>
@@ -221,7 +221,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
               href={href}
               role="tab"
               aria-selected={isActive}
-              className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap border-b-2 px-0 font-label text-[11px] font-semibold leading-none sm:text-label focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${
+              className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap border-b-2 px-0 font-label text-[11px] font-semibold leading-none sm:text-label focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
                 isActive
                   ? "border-on-surface text-on-surface"
                   : "border-transparent text-text-grey hover:text-on-surface"
@@ -305,7 +305,7 @@ async function ReceiveTab({
 
       {/* Top Telemetry Summary Pills */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-2xs">
+        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4">
           <div className="flex items-center justify-between">
             <span className="font-label text-xs font-bold uppercase tracking-wider text-text-grey">
               Active Inbound Shipments
@@ -317,7 +317,7 @@ async function ReceiveTab({
           <p className="mt-2 font-mono text-2xl font-bold text-brand-navy">{total}</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-2xs">
+        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4">
           <div className="flex items-center justify-between">
             <span className="font-label text-xs font-bold uppercase tracking-wider text-text-grey">
               Intake In Progress
@@ -329,7 +329,7 @@ async function ReceiveTab({
           <p className="mt-2 font-mono text-2xl font-bold text-amber-700">{inProgressCount}</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-2xs">
+        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4">
           <div className="flex items-center justify-between">
             <span className="font-label text-xs font-bold uppercase tracking-wider text-text-grey">
               Staged Pending Arrival
@@ -360,7 +360,7 @@ async function ReceiveTab({
         {/* WRR cards — consistent modern card list */}
         <div className="space-y-3">
           {rows.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-surface-white px-6 py-12 text-center shadow-xs">
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-surface-white px-6 py-12 text-center">
               <ClipboardList className="mx-auto text-slate-400" size={32} aria-hidden="true" />
               <p className="mt-3 font-heading text-sm font-bold text-text-primary">
                 No WRRs currently in progress
@@ -373,7 +373,7 @@ async function ReceiveTab({
             rows.map((row: WrrDocumentRow) => (
               <article
                 key={row.id}
-                className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs transition-all duration-150 hover:border-slate-300 hover:shadow-sm"
+                className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 transition-all duration-150 hover:border-slate-300 hover:shadow-xs"
               >
                 <div className="grid items-center gap-4 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-brand-navy border border-blue-200/60">
@@ -406,7 +406,7 @@ async function ReceiveTab({
                   </div>
                   <Link
                     href={`/receiving/${row.id}/receive`}
-                    className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-2xs hover:bg-brand-navy/90 active:scale-98 transition-all"
+                    className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
                   >
                     Begin Receiving →
                   </Link>

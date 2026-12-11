@@ -34,7 +34,7 @@ export function MarkAllNotificationsReadButton({ disabled }: { disabled: boolean
         onClick={handleClick}
         disabled={disabled || isPending}
         title={disabled ? "There are no unread notifications" : undefined}
-        className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
       >
         <CheckCircle2 size={16} aria-hidden="true" />
         {isPending ? "Updating…" : "Mark all as read"}

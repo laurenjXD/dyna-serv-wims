@@ -188,7 +188,7 @@ export function PutawayLocationSelector({
       <section className="rounded-2xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-label text-label font-bold uppercase tracking-[0.1em] text-primary">Step 1 · Primary location</p>
+            <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 1 · Primary location</p>
             <label htmlFor="all-boxes-location" className="mt-1 block font-heading text-title-md font-bold text-on-surface">
               Put all {safeQuantity} declared boxes in
             </label>
@@ -332,7 +332,7 @@ export function PutawayLocationSelector({
                         );
                         updateSplitRows(rows);
                       }}
-                      className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-none focus:ring-4 focus:ring-brand-navy"
+                      className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
                     />
                   </div>
                   {splitRows.length > 1 && (
@@ -364,7 +364,7 @@ export function PutawayLocationSelector({
       <section className="rounded-2xl border border-primary/10 bg-[#EEF3FF] p-4 sm:p-5" aria-live="polite">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-label text-label font-bold uppercase tracking-[0.1em] text-primary">Step 3 · Review</p>
+            <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 3 · Review</p>
             <p className="mt-1 font-heading text-title-md font-bold text-on-surface">Placement summary</p>
           </div>
           <span className="font-mono text-mono-sm font-bold text-brand-navy">
@@ -460,7 +460,7 @@ export function PutawayLocationSelector({
           className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer disabled:cursor-not-allowed accent-primary"
         />
         <span>
-          <span className="block font-label text-label font-bold uppercase tracking-[0.1em] text-status-available">
+          <span className="block font-label text-label font-bold uppercase tracking-widest text-status-available">
             Step 4 · Confirm
           </span>
           <span className="mt-1 block">

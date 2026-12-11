@@ -256,7 +256,7 @@ export function ItemForm({
     `mt-1 block w-full rounded border ${state.fieldErrors?.[name]
       ? "border-brand-red"
       : "border-outline-variant/30"
-    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy`;
+    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -297,7 +297,7 @@ export function ItemForm({
         <input type="hidden" name="categoryId" value={categoryId} />
         
         {/* Real-time Category Hierarchy Breadcrumb Bar */}
-        <div className="mb-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 shadow-xs">
+        <div className="mb-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-bold uppercase tracking-wider text-brand-navy text-[10px]">
               Hierarchy Flow:
@@ -350,7 +350,7 @@ export function ItemForm({
                 }
               }}
               required
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">Select organization…</option>
               {supplierParties.map((p) => (
@@ -371,7 +371,7 @@ export function ItemForm({
               id="inventoryModel"
               value={inventoryModel}
               disabled
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">Select an Organization first</option>
               {inventoryModel && <option value={inventoryModel}>{INVENTORY_MODEL_LABELS[inventoryModel]}</option>}
@@ -422,7 +422,7 @@ export function ItemForm({
                   setParentCategoryId(e.target.value);
                   setSubcategoryId("");
                 }}
-                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">None (Select Category)</option>
                 {fgCategories.length > 0 && (
@@ -483,7 +483,7 @@ export function ItemForm({
               name="vmiMovementCategory"
               value={movementCategory}
               onChange={(e) => setMovementCategory(e.target.value)}
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="fg">Finished Goods (FG)</option>
               <option value="raw_material">Raw Materials (RAW)</option>
@@ -535,7 +535,7 @@ export function ItemForm({
                   setSubcategoryId(e.target.value);
                 }}
                 disabled={!parentCategoryId}
-                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-60"
+                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="">
                   {!parentCategoryId
@@ -776,7 +776,7 @@ export function ItemForm({
                     setCustomUomMode(false);
                     setUom("piece");
                   }}
-                  className="text-body-xs font-semibold text-brand-navy hover:underline focus:outline-none"
+                  className="text-body-xs font-semibold text-brand-navy hover:underline focus:outline-hidden"
                 >
                   Back to dropdown
                 </button>
@@ -810,7 +810,7 @@ export function ItemForm({
                     setUom(e.target.value);
                   }
                 }}
-                className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 {STANDARD_UOM_OPTIONS.map((u) => (
                   <option key={u} value={u}>
@@ -904,7 +904,7 @@ export function ItemForm({
                       step="any"
                       value={calcRolls}
                       onChange={(e) => handleRollsChange(e.target.value)}
-                      className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-1.5 font-mono text-mono-md font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                      className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-1.5 font-mono text-mono-md font-bold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                     />
                     <p className="mt-1.5 font-body text-body-xs text-text-grey">
                       Calculation: <span className="font-mono">{calcRolls || "0"} Roll(s) × {factor}m = </span>
@@ -923,7 +923,7 @@ export function ItemForm({
                       step="any"
                       value={calcMeters || String(parseFloat(calcRolls || "1") * factor)}
                       onChange={(e) => handleMetersChange(e.target.value)}
-                      className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-1.5 font-mono text-mono-md font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                      className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-1.5 font-mono text-mono-md font-bold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                     />
                     <p className="mt-1.5 font-body text-body-xs text-text-grey">
                       Calculation: <span className="font-mono">{calcMeters || String(factor)}m ÷ {factor}m = </span>
@@ -1115,7 +1115,7 @@ export function ItemForm({
               id="currency"
               name="currency"
               defaultValue={item?.currency ?? "USD"}
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               {CURRENCY_OPTIONS.map((c) => (
                 <option key={c} value={c}>
@@ -1264,14 +1264,14 @@ export function ItemForm({
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
         >
           {isPending ? "Saving…" : isEdit ? "Save Changes" : "Create Item"}
         </button>
@@ -1281,7 +1281,7 @@ export function ItemForm({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/60 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/60 p-4 backdrop-blur-xs animate-in fade-in duration-150"
         >
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-surface-white p-6 shadow-2xl animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1322,7 +1322,7 @@ export function ItemForm({
                     setCategoryModal((prev) => ({ ...prev, name: e.target.value }))
                   }
                   placeholder="e.g. Electrical Components, Packaging Materials"
-                  className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   autoFocus
                 />
               </div>
@@ -1337,7 +1337,7 @@ export function ItemForm({
                     onChange={(e) =>
                       setCategoryModal((prev) => ({ ...prev, flowType: e.target.value }))
                     }
-                    className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                    className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   >
                     <option value="">All Models</option>
                     <option value="vmi">VMI</option>

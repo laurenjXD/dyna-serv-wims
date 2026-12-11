@@ -108,9 +108,9 @@ export function OfflineReceivingScanForm({
             autoComplete="off"
             inputMode="text"
             placeholder="Scan or enter barcode"
-            className="h-16 flex-1 rounded border-2 border-outline-variant bg-surface-white px-4 font-mono text-mono-lg text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-4 focus:ring-brand-navy"
+            className="h-16 flex-1 rounded border-2 border-outline-variant bg-surface-white px-4 font-mono text-mono-lg text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
           />
-          <button type="submit" className="flex h-16 w-16 shrink-0 items-center justify-center rounded bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] focus:outline-none focus:ring-4 focus:ring-surface-white" aria-label="Submit scan">
+          <button type="submit" className="flex h-16 w-16 shrink-0 items-center justify-center rounded bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-surface-white" aria-label="Submit scan">
             <ArrowRight size={22} />
           </button>
         </div>

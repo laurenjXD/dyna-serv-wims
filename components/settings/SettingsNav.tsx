@@ -64,7 +64,7 @@ export function SettingsNav() {
             onClick={(e) => handleNav(item.href, e)}
             data-testid={`settings-nav-${item.id}`}
             aria-current={isActive ? "page" : undefined}
-            className={`relative flex min-h-16 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-1 font-heading text-base font-bold tracking-wide transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy sm:text-lg ${
+            className={`relative flex min-h-16 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-1 font-heading text-base font-bold tracking-wide transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy sm:text-lg ${
               isActive || isTargetPending ? "text-slate-950" : "text-slate-500 hover:text-slate-800"
             }`}
           >

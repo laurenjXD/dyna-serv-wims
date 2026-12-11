@@ -259,7 +259,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div className="flex max-h-[92vh] w-full max-w-6xl flex-col rounded-xl bg-surface-white shadow-elevation-3">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-outline-variant/30 px-6 py-4">
@@ -374,7 +374,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-outline-variant/40 max-h-[50vh]">
                   <table className="w-full text-left border-collapse text-body-xs min-w-[900px]">
-                    <thead className="sticky top-0 bg-surface-variant/80 backdrop-blur z-10">
+                    <thead className="sticky top-0 bg-surface-variant/80 backdrop-blur-sm z-10">
                       <tr className="border-b border-outline-variant/40 font-label text-label-xs text-text-grey">
                         <th className="p-2.5">Status</th>
                         <th className="p-2.5 min-w-[200px]">Item Code (Master Data)</th>

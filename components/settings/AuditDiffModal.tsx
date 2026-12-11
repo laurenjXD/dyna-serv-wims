@@ -12,12 +12,12 @@ export function AuditDiffModal({ event, onClose }: AuditDiffModalProps) {
   if (!event) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 animate-in fade-in duration-150">
       <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col max-h-[85vh]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8FAFC] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-white">
               <FileCode className="h-5 w-5" />
             </div>
             <div>
@@ -106,7 +106,7 @@ export function AuditDiffModal({ event, onClose }: AuditDiffModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90"
+            className="rounded-xl bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white hover:bg-brand-navy/90"
           >
             Close Viewer
           </button>

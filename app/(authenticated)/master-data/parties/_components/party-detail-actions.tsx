@@ -66,7 +66,7 @@ function RoleTag({
             type="submit"
             disabled={isPending}
             aria-label={`Remove ${role.role} role`}
-            className="ml-1 flex h-11 w-11 items-center justify-center rounded text-text-grey hover:text-status-held focus:outline-none focus:ring-2 focus:ring-status-held disabled:opacity-50"
+            className="ml-1 flex h-11 w-11 items-center justify-center rounded text-text-grey hover:text-status-held focus:outline-hidden focus:ring-2 focus:ring-status-held disabled:opacity-50"
           >
             ×
           </button>
@@ -113,7 +113,7 @@ function AddRoleForm({
           id="role-select"
           name="role"
           required
-          className="mt-1 h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+          className="mt-1 h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           <option value="">Select role…</option>
           {availableRoles.map(({ value, label }) => (
@@ -126,7 +126,7 @@ function AddRoleForm({
       <button
         type="submit"
         disabled={isPending}
-        className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red disabled:opacity-50"
+        className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red disabled:opacity-50"
       >
         {isPending ? "Adding…" : "Add"}
       </button>
@@ -352,7 +352,7 @@ function ContactPartyModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="contact-party-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in"
       onClick={onClose}
     >
       <div
@@ -440,7 +440,7 @@ function ContactPartyModal({
                     id="template-selector"
                     value={selectedTemplateId}
                     onChange={(e) => handleTemplateChange(e.target.value)}
-                     className="email-composer-field h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2.5 font-body text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                     className="email-composer-field h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2.5 font-body text-xs font-semibold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   >
                     {EMAIL_TEMPLATES.map((tmpl) => (
                       <option key={tmpl.id} value={tmpl.id}>
@@ -457,7 +457,7 @@ function ContactPartyModal({
                     onClick={() => setActiveTab("compose")}
                      className={`flex items-center gap-1 rounded px-2.5 py-1 font-label text-[10px] font-bold transition-colors ${
                       activeTab === "compose"
-                        ? "bg-brand-navy text-white shadow-xs"
+                        ? "bg-brand-navy text-white"
                         : "text-text-grey hover:text-on-surface"
                     }`}
                   >
@@ -469,7 +469,7 @@ function ContactPartyModal({
                     onClick={() => setActiveTab("preview")}
                      className={`flex items-center gap-1 rounded px-2.5 py-1 font-label text-[10px] font-bold transition-colors ${
                       activeTab === "preview"
-                        ? "bg-brand-navy text-white shadow-xs"
+                        ? "bg-brand-navy text-white"
                         : "text-text-grey hover:text-on-surface"
                     }`}
                   >
@@ -512,7 +512,7 @@ function ContactPartyModal({
                           value={cc}
                           onChange={(e) => setCc(e.target.value)}
                           placeholder="Add email addresses, separated by commas"
-                          className="email-composer-field h-9 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 font-body text-sm text-on-surface placeholder:text-text-grey focus:outline-none focus:ring-0"
+                          className="email-composer-field h-9 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 font-body text-sm text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-0"
                         />
                       </div>
                     )}
@@ -533,7 +533,7 @@ function ContactPartyModal({
                         value={subject}
                         onChange={(e) => setSubject(e.target.value)}
                         placeholder="Enter email subject line…"
-                         className="email-composer-field h-10 w-full rounded-none border-0 bg-transparent px-0 font-body text-sm font-semibold text-on-surface focus:outline-none focus:ring-0"
+                         className="email-composer-field h-10 w-full rounded-none border-0 bg-transparent px-0 font-body text-sm font-semibold text-on-surface focus:outline-hidden focus:ring-0"
                       />
                     </div>
 
@@ -563,7 +563,7 @@ function ContactPartyModal({
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="Write your operational message to the organization here…"
-                       className="email-composer-field mt-1 block min-h-[220px] w-full resize-y rounded-none border-0 bg-transparent p-0 font-body text-sm text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-0 leading-6"
+                       className="email-composer-field mt-1 block min-h-[220px] w-full resize-y rounded-none border-0 bg-transparent p-0 font-body text-sm text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-0 leading-6"
                     />
                   </div>
 
@@ -608,7 +608,7 @@ function ContactPartyModal({
                       {attachedFiles.map((file, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 font-body text-body-xs shadow-xs"
+                          className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 font-body text-body-xs"
                         >
                           <FileText size={13} className="text-brand-navy" />
                           <span className="max-w-[150px] truncate font-medium text-on-surface">
@@ -636,7 +636,7 @@ function ContactPartyModal({
                     <span>Live inbox preview</span>
                     <span className="text-emerald-700 font-bold">● Brand Compliant</span>
                   </div>
-                   <div className="max-h-[380px] overflow-y-auto overflow-hidden rounded-md border border-border bg-white shadow-xs">
+                   <div className="max-h-[380px] overflow-y-auto overflow-hidden rounded-md border border-border bg-white">
                     <iframe
                       srcDoc={previewHtml}
                       title="Email Preview"
@@ -673,7 +673,7 @@ function ContactPartyModal({
                 type="submit"
                 form="email-dispatch-form"
                 disabled={isPending}
-                 className="flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-4 font-label text-[11px] font-bold text-surface-white hover:bg-primary-hover active:scale-95 shadow-sm transition-all disabled:opacity-50"
+                 className="flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-4 font-label text-[11px] font-bold text-surface-white hover:bg-primary-hover active:scale-95 shadow-xs transition-all disabled:opacity-50"
               >
                 <Mail size={14} />
                 <span>{isPending ? "Sending…" : "Send"}</span>
@@ -726,7 +726,7 @@ export function PartyDetailActions({
             <button
               type="button"
               onClick={() => setShowContactModal(true)}
-              className="flex h-11 items-center gap-2 rounded-lg bg-brand-navy px-4 font-label text-label font-bold text-surface-white hover:bg-brand-royal-blue active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red transition-all shadow-xs"
+              className="flex h-11 items-center gap-2 rounded-lg bg-brand-navy px-4 font-label text-label font-bold text-surface-white hover:bg-brand-royal-blue active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red transition-all"
             >
               <Mail size={16} />
               <span>Contact Organization</span>
@@ -798,7 +798,7 @@ export function DeactivatePartySection({ partyId }: { partyId: string }) {
         <button
           type="button"
           onClick={() => setConfirmed(true)}
-          className="flex h-11 items-center justify-center rounded border border-status-held px-4 font-label text-label text-status-held hover:bg-status-held/5 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-status-held"
+          className="flex h-11 items-center justify-center rounded border border-status-held px-4 font-label text-label text-status-held hover:bg-status-held/5 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-status-held"
         >
           Deactivate Organization
         </button>
@@ -811,14 +811,14 @@ export function DeactivatePartySection({ partyId }: { partyId: string }) {
           <button
             type="button"
             onClick={() => setConfirmed(false)}
-            className="flex h-11 items-center px-2 font-label text-label text-text-grey underline focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center px-2 font-label text-label text-text-grey underline focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isPending}
-            className="flex h-11 items-center justify-center rounded-lg bg-primary px-5 font-label text-label font-semibold tracking-wide text-surface-white shadow-sm transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+            className="flex h-11 items-center justify-center rounded-lg bg-primary px-5 font-label text-label font-semibold tracking-wide text-surface-white shadow-xs transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-hidden focus:ring-2 focus:ring-primary focus:ring-offset-2"
           >
             {isPending ? "Deactivating…" : "Confirm Deactivate"}
           </button>

@@ -139,7 +139,7 @@ export function ColumnFilter<TData extends RowData>({
         title={`Filter by ${filterLabel}`}
         className={`flex h-6 w-6 items-center justify-center rounded-md transition-all ${
           isActive
-            ? "bg-brand-navy text-surface-white shadow-sm ring-1 ring-brand-navy/30"
+            ? "bg-brand-navy text-surface-white shadow-xs ring-1 ring-brand-navy/30"
             : "text-text-grey hover:bg-slate-200/80 hover:text-on-surface"
         }`}
       >
@@ -151,7 +151,7 @@ export function ColumnFilter<TData extends RowData>({
         <div
           ref={popoverRef}
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-[1000] w-[280px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 bg-surface-white p-4 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+          className="fixed z-1000 w-[280px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 bg-surface-white p-4 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
           style={{
             top: popoverPosition.top,
             left: popoverPosition.left,
@@ -239,7 +239,7 @@ function TextFilterContent<TData extends RowData>({
             type="button"
             onClick={() => setMode(m)}
             className={`flex-1 rounded-md py-1 capitalize transition-all ${
-              mode === m ? "bg-surface-white font-bold text-brand-navy shadow-sm" : "hover:text-on-surface"
+              mode === m ? "bg-surface-white font-bold text-brand-navy shadow-xs" : "hover:text-on-surface"
             }`}
           >
             {m === "startsWith" ? "Starts with" : m}
@@ -253,7 +253,7 @@ function TextFilterContent<TData extends RowData>({
           value={value}
           onChange={(e) => handleInputChange(e.target.value)}
           placeholder={`Search ${filterLabel}…`}
-          className="h-8 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-2.5 text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+          className="h-8 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-2.5 text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
           autoFocus
         />
       </div>
@@ -289,7 +289,7 @@ function NumericRangeFilterContent<TData extends RowData>({
             value={min}
             onChange={(e) => handleMinChange(e.target.value)}
             placeholder="0"
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
         <div>
@@ -299,7 +299,7 @@ function NumericRangeFilterContent<TData extends RowData>({
             value={max}
             onChange={(e) => handleMaxChange(e.target.value)}
             placeholder="Max"
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
       </div>
@@ -365,7 +365,7 @@ function DateRangeFilterContent<TData extends RowData>({
             type="date"
             value={startDate}
             onChange={(e) => handleStartChange(e.target.value)}
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
         <div>
@@ -376,7 +376,7 @@ function DateRangeFilterContent<TData extends RowData>({
             type="date"
             value={endDate}
             onChange={(e) => handleEndChange(e.target.value)}
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
       </div>
@@ -436,7 +436,7 @@ function MultiSelectFilterContent<TData extends RowData>({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search items…"
-          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-none"
+          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
         />
       )}
       <div className="flex justify-between text-[10px] font-bold text-brand-navy">
@@ -541,7 +541,7 @@ function DependentMultiSelectFilterContent<TData extends RowData>({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search subcategories…"
-          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-none"
+          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
         />
       )}
 
@@ -615,7 +615,7 @@ function StatusPillFilterContent<TData extends RowData>({
           onClick={() => column.setFilterValue(opt.value === "all" ? undefined : opt.value)}
           className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
             current === opt.value
-              ? "bg-brand-navy text-surface-white shadow-sm"
+              ? "bg-brand-navy text-surface-white shadow-xs"
               : "hover:bg-slate-100 text-slate-700"
           }`}
         >

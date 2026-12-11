@@ -28,7 +28,7 @@ export function LocationOccupancyChart({ initialData }: LocationOccupancyChartPr
   const overallPctLabel = overallPct === 0 && totalCbmUsed > 0 ? "<1" : overallPct.toString();
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-sm">
+    <div className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs">
       {/* Header */}
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-3">

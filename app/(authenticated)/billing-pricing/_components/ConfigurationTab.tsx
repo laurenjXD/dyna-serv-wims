@@ -45,7 +45,7 @@ export function ConfigurationTab({
             aria-selected={subTab === "contracts"}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 font-label text-label font-bold transition-colors ${
               subTab === "contracts"
-                ? "bg-brand-navy text-white shadow-sm"
+                ? "bg-brand-navy text-white shadow-xs"
                 : "border border-outline-variant/30 bg-surface-white text-text-grey hover:bg-surface-light-grey"
             }`}
           >
@@ -58,7 +58,7 @@ export function ConfigurationTab({
             aria-selected={subTab === "logistics"}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 font-label text-label font-bold transition-colors ${
               subTab === "logistics"
-                ? "bg-brand-navy text-white shadow-sm"
+                ? "bg-brand-navy text-white shadow-xs"
                 : "border border-outline-variant/30 bg-surface-white text-text-grey hover:bg-surface-light-grey"
             }`}
           >

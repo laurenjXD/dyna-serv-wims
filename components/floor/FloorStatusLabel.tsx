@@ -45,7 +45,7 @@ export function FloorStatusLabel({ tone, label, icon, testId }: FloorStatusLabel
       className={`inline-flex max-w-full min-w-0 items-center gap-2 rounded-full border-2 bg-surface px-3 py-1 font-label text-body-md font-bold uppercase text-text-primary ${toneBorder[tone]}`}
     >
       <Icon aria-hidden="true" className={`h-5 w-5 shrink-0 ${toneIconColor[tone]}`} />
-      <span className="min-w-0 break-words">{label}</span>
+      <span className="min-w-0 wrap-break-word">{label}</span>
     </span>
   );
 }

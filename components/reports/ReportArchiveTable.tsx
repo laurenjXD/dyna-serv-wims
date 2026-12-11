@@ -128,7 +128,7 @@ export function ReportArchiveTable({
                 type="button"
                 onClick={() => onPreviewReport(item)}
                 title="Preview PDF"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <ExternalLink size={14} />
                 <span>View</span>
@@ -137,7 +137,7 @@ export function ReportArchiveTable({
                 type="button"
                 onClick={() => onShareReport(item)}
                 title="Share Link"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant/40 bg-surface-white px-2.5 font-label text-label font-bold text-text-grey hover:text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-none"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant/40 bg-surface-white px-2.5 font-label text-label font-bold text-text-grey hover:text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-hidden"
               >
                 <Share2 size={14} />
               </button>
@@ -145,7 +145,7 @@ export function ReportArchiveTable({
                 type="button"
                 onClick={() => onDownloadReport(item)}
                 title="Download Document"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <Download size={14} />
               </button>
@@ -189,7 +189,7 @@ export function ReportArchiveTable({
   });
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+    <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs space-y-4">
       {/* ── Header & Filter Controls ────────────────────────── */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-border pb-4">
         <div>

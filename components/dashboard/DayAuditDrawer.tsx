@@ -35,7 +35,7 @@ export function DayAuditDrawer({ record, metricView, onClose }: DayAuditDrawerPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 transition-opacity animate-in fade-in">
       <div className="relative flex h-full w-full max-w-lg flex-col bg-surface-white shadow-elevation-5 animate-in slide-in-from-right duration-300">
         {/* Drawer Header */}
         <div className="flex items-start justify-between border-b border-slate-200 bg-slate-50/80 px-6 py-5">
@@ -79,7 +79,7 @@ export function DayAuditDrawer({ record, metricView, onClose }: DayAuditDrawerPr
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors focus:outline-none"
+            className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors focus:outline-hidden"
             aria-label="Close audit drawer"
           >
             <X size={18} />
@@ -89,7 +89,7 @@ export function DayAuditDrawer({ record, metricView, onClose }: DayAuditDrawerPr
         {/* Drawer Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Key Metric Spotlight */}
-          <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 shadow-2xs">
+          <div className="rounded-2xl border border-slate-200 bg-linear-to-br from-slate-50 to-white p-4">
             <span className="font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">
               {getMetricTitle()}
             </span>
@@ -142,7 +142,7 @@ export function DayAuditDrawer({ record, metricView, onClose }: DayAuditDrawerPr
               {record.activities.map((act, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-slate-200/80 bg-surface-white p-3.5 shadow-2xs hover:border-slate-300 transition-colors"
+                  className="rounded-xl border border-slate-200/80 bg-surface-white p-3.5 hover:border-slate-300 transition-colors"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>

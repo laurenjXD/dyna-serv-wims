@@ -126,7 +126,7 @@ export function MasterDocumentHeader({
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex h-6 items-center gap-1 rounded bg-slate-900 px-2 text-[11px] font-bold text-white shadow-xs hover:bg-slate-800"
+                    className="inline-flex h-6 items-center gap-1 rounded bg-slate-900 px-2 text-[11px] font-bold text-white hover:bg-slate-800"
                   >
                     <Printer size={11} />
                     <span>Print</span>
@@ -196,7 +196,7 @@ export function MasterDocumentHeader({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 text-[11px] font-bold text-white shadow-xs hover:bg-slate-800 transition-all active:scale-[0.98]"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 text-[11px] font-bold text-white hover:bg-slate-800 transition-all active:scale-[0.98]"
                 >
                   <Printer size={12} />
                   <span>Print Document</span>

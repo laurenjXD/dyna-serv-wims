@@ -122,11 +122,11 @@ export function ScanFlowShell({
     >
       <header className="flex w-full min-w-0 items-center justify-between gap-3 border-b border-border bg-surface p-4">
         <div className="min-w-0 flex-1">
-          <h1 className="break-words font-heading text-headline-sm font-semibold text-heading">
+          <h1 className="wrap-break-word font-heading text-headline-sm font-semibold text-heading">
             {title}
           </h1>
           {step ? (
-            <p data-testid="scan-flow-step" className="break-words text-body-md text-text-primary">
+            <p data-testid="scan-flow-step" className="wrap-break-word text-body-md text-text-primary">
               {step}
             </p>
           ) : null}
@@ -148,7 +148,7 @@ export function ScanFlowShell({
             className="mb-2 flex items-center gap-2 font-label text-body-md font-bold text-heading"
           >
             <ScanLine aria-hidden="true" className="h-5 w-5 shrink-0" />
-            <span className="min-w-0 break-words">{scanInput.label}</span>
+            <span className="min-w-0 wrap-break-word">{scanInput.label}</span>
           </label>
           <input
             id="scan-flow-input"
@@ -170,7 +170,7 @@ export function ScanFlowShell({
             aria-busy={checking ? true : undefined}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            className="min-h-14 w-full min-w-0 rounded-lg border-2 border-text-secondary bg-surface px-4 font-mono placeholder:text-text-secondary text-mono-md text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 read-only:bg-background disabled:bg-border disabled:text-text-primary"
+            className="min-h-14 w-full min-w-0 rounded-lg border-2 border-text-secondary bg-surface px-4 font-mono placeholder:text-text-secondary text-mono-md text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 read-only:bg-background disabled:bg-border disabled:text-text-primary"
           />
         </form>
 
@@ -187,7 +187,7 @@ export function ScanFlowShell({
               className="flex w-full min-w-0 items-start gap-2 rounded-2xl border-2 border-text-secondary bg-surface p-4 text-body-md text-text-primary"
             >
               <Clock aria-hidden="true" className="h-6 w-6 shrink-0 text-text-primary" />
-              <span className="min-w-0 break-words">{`Checking ${submitted.value}...`}</span>
+              <span className="min-w-0 wrap-break-word">{`Checking ${submitted.value}...`}</span>
             </p>
           ) : null}
           {!checking && result && result.kind === "error" ? (
@@ -207,7 +207,7 @@ export function ScanFlowShell({
               ) : (
                 <Clock aria-hidden="true" className="h-6 w-6 shrink-0 text-text-primary" />
               )}
-              <span className="min-w-0 break-words">{result.message}</span>
+              <span className="min-w-0 wrap-break-word">{result.message}</span>
             </p>
           ) : null}
         </div>
@@ -219,18 +219,18 @@ export function ScanFlowShell({
             data-testid="scan-flow-current-item"
             className="w-full min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-elevation-2"
           >
-            <h2 className="break-words font-heading text-headline-sm font-semibold text-heading">
+            <h2 className="wrap-break-word font-heading text-headline-sm font-semibold text-heading">
               {currentItem.title}
             </h2>
             {currentItem.subtitle ? (
-              <p className="break-words text-body-md text-text-primary">{currentItem.subtitle}</p>
+              <p className="wrap-break-word text-body-md text-text-primary">{currentItem.subtitle}</p>
             ) : null}
             {currentItem.details && currentItem.details.length > 0 ? (
               <dl className="mt-3 grid grid-cols-1 gap-2">
                 {currentItem.details.map((detail) => (
                   <div key={detail.label} className="flex min-w-0 flex-wrap gap-x-2">
                     <dt className="text-body-md font-bold text-text-primary">{detail.label}</dt>
-                    <dd className="min-w-0 break-words font-mono text-mono-md text-text-primary">
+                    <dd className="min-w-0 wrap-break-word font-mono text-mono-md text-text-primary">
                       {detail.value}
                     </dd>
                   </div>
@@ -249,7 +249,7 @@ export function ScanFlowShell({
           >
             <p
               data-testid="scan-flow-counter-text"
-              className="break-words font-heading text-data-display font-semibold text-heading"
+              className="wrap-break-word font-heading text-data-display font-semibold text-heading"
             >
               {`${counter.scanned} of ${counter.expected}${unit ? ` ${unit}` : ""}`}
             </p>
@@ -291,7 +291,7 @@ export function ScanFlowShell({
           >
             <p className="flex min-w-0 items-center gap-2 text-body-md text-text-primary">
               <MapPin aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span className="min-w-0 break-words">
+              <span className="min-w-0 wrap-break-word">
                 {floorLabels.location}:{" "}
                 <span className="font-mono text-mono-md">
                   {locationOverride.current ?? floorLabels.locationNotSet}

@@ -140,7 +140,7 @@ describe("EnrollmentPage (app/(authenticated)/enrollment/page.tsx)", () => {
     const source = pageSource();
     expect(source).toContain("bg-surface-white");
     expect(source).toContain("shadow-elevation-1");
-    expect(source).not.toContain("backdrop-blur");
+    expect(source).not.toContain("backdrop-blur-sm");
   });
 
   it("keeps map navigation focused on the map view", () => {

@@ -37,7 +37,7 @@ export function CiplDocumentLink({
         type="button"
         onClick={handleClick}
         disabled={status === "loading"}
-        className="inline-flex h-11 items-center justify-center rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+        className="inline-flex h-11 items-center justify-center rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
       >
         {status === "loading" ? "Opening…" : "View CIPL Document"}
       </button>

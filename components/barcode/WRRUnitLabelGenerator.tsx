@@ -88,7 +88,7 @@ export function WRRUnitLabelGenerator({
         type="button"
         onClick={() => { if (canGenerateLabels) setIsModalOpen(true); }}
         disabled={!canGenerateLabels}
-        className="inline-flex h-auto min-h-10 w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded border border-outline-variant bg-surface-white px-3 py-2 text-center font-heading font-semibold text-body-md text-brand-navy shadow-sm active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy sm:w-max sm:min-w-[172px] sm:whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-auto min-h-10 w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded border border-outline-variant bg-surface-white px-3 py-2 text-center font-heading font-semibold text-body-md text-brand-navy shadow-xs active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy sm:w-max sm:min-w-[172px] sm:whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span aria-hidden="true">&#128424;</span>
         <span>{canGenerateLabels ? `Print Carton Labels (${cartonCount})` : "Labels unavailable — resolve item/SPQ"}</span>
@@ -222,7 +222,7 @@ export function WRRUnitLabelGenerator({
                 <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
                   <h2
                     id="print-modal-title"
-                    className="break-words font-heading font-semibold text-headline-md text-brand-navy"
+                    className="wrap-break-word font-heading font-semibold text-headline-md text-brand-navy"
                   >
                     Carton Labels ({cartonCount} {cartonCount === 1 ? "label" : "labels"})
                   </h2>
@@ -242,7 +242,7 @@ export function WRRUnitLabelGenerator({
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded bg-primary px-4 py-2 text-center font-heading font-bold text-body-md leading-tight text-surface-white active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy sm:flex-none sm:whitespace-nowrap sm:px-5"
+                  className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded bg-primary px-4 py-2 text-center font-heading font-bold text-body-md leading-tight text-surface-white active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy sm:flex-none sm:whitespace-nowrap sm:px-5"
                 >
                   <span aria-hidden="true">&#128424;</span>
                   <span>Print 2&quot; × 2&quot; Carton Labels</span>
@@ -250,7 +250,7 @@ export function WRRUnitLabelGenerator({
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-white text-body-md font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-white text-body-md font-bold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   aria-label="Close modal"
                 >
                   &#10005;
@@ -268,7 +268,7 @@ export function WRRUnitLabelGenerator({
                   <div
                     key={unit.unitId}
                     style={{ breakInside: "avoid", pageBreakInside: "avoid" }}
-                    className="unit-thermal-label-card flex flex-col items-center justify-between rounded-xl border border-outline-variant/60 bg-surface-white p-3 text-center shadow-xs print:border-none print:shadow-none min-h-[210px] print:min-h-0"
+                    className="unit-thermal-label-card flex flex-col items-center justify-between rounded-xl border border-outline-variant/60 bg-surface-white p-3 text-center print:border-none print:shadow-none min-h-[210px] print:min-h-0"
                   >
                     {/* Header info */}
                     <div className="unit-thermal-label-header w-full text-black pb-0.5 border-b border-black">

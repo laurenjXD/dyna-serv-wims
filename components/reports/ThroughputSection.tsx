@@ -57,7 +57,7 @@ export function ThroughputSection({ initialData }: ThroughputSectionProps) {
                 onClick={() => setInterval("daily")}
                 className={`rounded-lg px-2.5 py-1 transition-all ${
                   interval === "daily"
-                    ? "bg-white text-brand-navy font-bold shadow-2xs"
+                    ? "bg-white text-brand-navy font-bold"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -68,7 +68,7 @@ export function ThroughputSection({ initialData }: ThroughputSectionProps) {
                 onClick={() => setInterval("weekly")}
                 className={`rounded-lg px-2.5 py-1 transition-all ${
                   interval === "weekly"
-                    ? "bg-white text-brand-navy font-bold shadow-2xs"
+                    ? "bg-white text-brand-navy font-bold"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -79,7 +79,7 @@ export function ThroughputSection({ initialData }: ThroughputSectionProps) {
                 onClick={() => setInterval("monthly")}
                 className={`rounded-lg px-2.5 py-1 transition-all ${
                   interval === "monthly"
-                    ? "bg-white text-brand-navy font-bold shadow-2xs"
+                    ? "bg-white text-brand-navy font-bold"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -92,11 +92,11 @@ export function ThroughputSection({ initialData }: ThroughputSectionProps) {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-1.5 font-label font-semibold text-slate-800">
-                <span className="h-3 w-3 rounded-xs bg-[#002060]"></span>
+                <span className="h-3 w-3 bg-[#002060]"></span>
                 <span>Inbound Receiving: <strong className="font-mono">{totalInbound.toLocaleString()}</strong></span>
               </div>
               <div className="flex items-center gap-1.5 font-label font-semibold text-slate-800">
-                <span className="h-3 w-3 rounded-xs bg-[#2563EB]"></span>
+                <span className="h-3 w-3 bg-[#2563EB]"></span>
                 <span>Outbound Dispatch: <strong className="font-mono">{totalOutbound.toLocaleString()}</strong></span>
               </div>
             </div>

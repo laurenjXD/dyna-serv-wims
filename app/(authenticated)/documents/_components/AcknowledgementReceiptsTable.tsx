@@ -42,8 +42,8 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
 
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center shadow-2xs">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy shadow-2xs">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
+        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
           <CheckCircle2 size={24} aria-hidden="true" />
         </div>
         <h3 className="font-heading text-title-sm font-bold text-on-surface">No Delivery Receipts or ARs</h3>
@@ -69,22 +69,22 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Doc #
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Date
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Customer
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Model
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Qty / Total
                 </th>
-                <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                   Actions
                 </th>
               </tr>
@@ -147,7 +147,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                             })
                           }
                           title="Preview Delivery Receipt"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                         >
                           <Eye size={14} /> Preview
                         </button>
@@ -170,7 +170,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                               })
                             }
                             title="Preview Signed Proof of Delivery"
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 sm:px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 sm:px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                           >
                             <Paperclip size={14} /> <span>POD</span>
                           </button>
@@ -179,7 +179,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                           type="button"
                           onClick={() => handleShare(r)}
                           title="Copy Link"
-                          className="inline-flex h-9 items-center justify-center rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-none transition-colors"
+                          className="inline-flex h-9 items-center justify-center rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden transition-colors"
                         >
                           <Share2 size={14} />
                         </button>
@@ -187,7 +187,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                           type="button"
                           onClick={() => handleDownload(r)}
                           title="Download Document"
-                          className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-navy px-2.5 text-surface-white hover:bg-brand-navy/90 focus:outline-none transition-colors"
+                          className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-navy px-2.5 text-surface-white hover:bg-brand-navy/90 focus:outline-hidden transition-colors"
                         >
                           <Download size={14} />
                         </button>

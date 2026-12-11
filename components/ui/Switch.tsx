@@ -56,7 +56,7 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
             className={`rounded-full bg-slate-200 transition-colors duration-200 peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/20 ${trackSizes[sizeVariant]}`}
           />
           <div
-            className={`absolute top-0.5 left-0 rounded-full bg-white shadow-xs transition-transform duration-200 ${thumbSizes[sizeVariant]}`}
+            className={`absolute top-0.5 left-0 rounded-full bg-white transition-transform duration-200 ${thumbSizes[sizeVariant]}`}
           />
         </div>
 

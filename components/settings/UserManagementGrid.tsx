@@ -246,12 +246,12 @@ export function UserManagementGrid({
               <button
                 type="button"
                 onClick={() => setAuditTarget(member)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
               >
                 Audit Log
               </button>
               {canManageAccess && (
-                <button type="button" className="min-h-11 rounded-lg border border-border bg-surface px-3 py-2 font-label text-label text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" onClick={() => setAccessTarget(member)}>Manage Access</button>
+                <button type="button" className="min-h-11 rounded-lg border border-border bg-surface px-3 py-2 font-label text-label text-brand-navy focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" onClick={() => setAccessTarget(member)}>Manage Access</button>
               )}
               {canManageAccess && member.status === "invited" && (
                 <>
@@ -260,7 +260,7 @@ export function UserManagementGrid({
                     data-testid={`resend-invite-${member.id}`}
                     disabled={resendingId === member.id}
                     onClick={() => handleResendInvite(member)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-brand-navy hover:bg-slate-50 shadow-2xs transition-colors disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-brand-navy hover:bg-slate-50 transition-colors disabled:opacity-50"
                     title="Resend invitation link"
                   >
                     {resendingId === member.id ? (
@@ -329,7 +329,7 @@ export function UserManagementGrid({
       {feedback && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-3 rounded-xl p-3.5 text-xs font-medium border shadow-2xs transition-all ${
+          className={`flex items-center justify-between gap-3 rounded-xl p-3.5 text-xs font-medium border transition-all ${
             feedback.type === "success"
               ? "bg-emerald-50 text-emerald-900 border-emerald-200"
               : "bg-rose-50 text-rose-900 border-rose-200"
@@ -354,7 +354,7 @@ export function UserManagementGrid({
       )}
 
       {/* Top Header Card */}
-      <section className="min-w-0 max-w-full rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-5">
+      <section className="min-w-0 max-w-full rounded-2xl border border-slate-200/80 bg-white p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -374,7 +374,7 @@ export function UserManagementGrid({
             <button
               type="button"
               onClick={() => setRolesModalOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 font-label text-label text-text-primary shadow-elevation-1 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 font-label text-label text-text-primary shadow-elevation-1 hover:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <Sliders className="h-4 w-4 text-slate-500" />
               {canManageAccess ? "Manage Roles" : "Role Capability Reference"}
@@ -383,7 +383,7 @@ export function UserManagementGrid({
               type="button"
               data-testid="open-invite-user"
               onClick={() => setInviteOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-4 py-2 font-label text-label text-white shadow-elevation-1 hover:bg-brand-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-4 py-2 font-label text-label text-white shadow-elevation-1 hover:bg-brand-navy/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <UserPlus className="h-4 w-4" />
               Invite Operator
@@ -401,7 +401,7 @@ export function UserManagementGrid({
               placeholder="Search by Name, Employee ID, Email, or Role..."
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             />
           </div>
 
@@ -409,7 +409,7 @@ export function UserManagementGrid({
             data-testid="team-status-filter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
           >
             <option value="all">All Account Statuses</option>
             <option value="active">active</option>
@@ -419,7 +419,7 @@ export function UserManagementGrid({
         </div>
 
         {/* TanStack Data Table */}
-        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
               <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-slate-600">

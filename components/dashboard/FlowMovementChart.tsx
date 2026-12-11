@@ -37,7 +37,7 @@ export function FlowMovementChart({ initialData }: FlowMovementChartProps) {
   ];
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs">
       {/* Header with Title & Inventory Model Filter Tabs */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
         <div>
@@ -63,7 +63,7 @@ export function FlowMovementChart({ initialData }: FlowMovementChartProps) {
               onClick={() => setActiveFlow(tab.key)}
               className={`min-h-11 rounded-lg px-2 py-2 text-center transition-all sm:px-2.5 sm:py-1 ${
                 activeFlow === tab.key
-                  ? "bg-white text-brand-navy font-bold shadow-2xs"
+                  ? "bg-white text-brand-navy font-bold"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -77,11 +77,11 @@ export function FlowMovementChart({ initialData }: FlowMovementChartProps) {
       <div className="mt-3 flex items-center justify-between text-xs">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-1.5 font-label font-semibold text-slate-800">
-            <span className="h-3 w-3 rounded-xs bg-[#002060]"></span>
+            <span className="h-3 w-3 bg-[#002060]"></span>
             <span>Inbound Receiving</span>
           </div>
           <div className="flex items-center gap-1.5 font-label font-semibold text-slate-800">
-            <span className="h-3 w-3 rounded-xs bg-[#2563EB]"></span>
+            <span className="h-3 w-3 bg-[#2563EB]"></span>
             <span>Outbound Dispatch</span>
           </div>
         </div>

@@ -43,7 +43,7 @@ export function ThreePartError({ what, why, next, icon = "warning", action }: Th
       {parts.map((part) => (
         <div key={part.testId} className="min-w-0">
           <p className="font-label text-body-md font-bold text-heading">{part.label}</p>
-          <p data-testid={part.testId} className="break-words text-body-md text-text-primary">
+          <p data-testid={part.testId} className="wrap-break-word text-body-md text-text-primary">
             {part.text}
           </p>
         </div>

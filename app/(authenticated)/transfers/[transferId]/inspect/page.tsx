@@ -178,7 +178,7 @@ export default async function InspectTransferPage({
           <li>
             <Link
               href="/transfers"
-              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               Transfer Queue
             </Link>
@@ -187,7 +187,7 @@ export default async function InspectTransferPage({
           <li>
             <Link
               href={`/transfers/${transferId}`}
-              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy font-mono text-mono-md"
+              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy font-mono text-mono-md"
             >
               {transferId}
             </Link>
@@ -323,7 +323,7 @@ export default async function InspectTransferPage({
                 id="sourceRefId"
                 name="sourceRefId"
                 required
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">Select a transfer line…</option>
                 {transfer.lines.map((line: TransferLineRow) => (
@@ -353,7 +353,7 @@ export default async function InspectTransferPage({
               type="text"
               required
               placeholder="UUID of the lot being inspected"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -375,7 +375,7 @@ export default async function InspectTransferPage({
               type="text"
               required
               placeholder="UUID of the item being inspected"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -397,7 +397,7 @@ export default async function InspectTransferPage({
               type="text"
               required
               placeholder="UUID of the associated party"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -406,7 +406,7 @@ export default async function InspectTransferPage({
 
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Open Inspection Case
           </button>
@@ -444,7 +444,7 @@ export default async function InspectTransferPage({
               // Pre-fill with just-opened case ID if available from searchParams.
               defaultValue={openedCaseId ?? ""}
               placeholder="UUID of the open inspection case"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -464,7 +464,7 @@ export default async function InspectTransferPage({
               id="dispositionType"
               name="dispositionType"
               required
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">Select disposition…</option>
               {TRANSFER_DISPOSITIONS.map((d) => (
@@ -495,7 +495,7 @@ export default async function InspectTransferPage({
               min="0.0001"
               step="0.0001"
               placeholder="Quantity subject to this disposition"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -512,13 +512,13 @@ export default async function InspectTransferPage({
               name="notes"
               rows={3}
               placeholder="Optional notes or reason for this disposition"
-              className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy resize-none"
+              className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy resize-none"
             />
           </div>
 
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Resolve Inspection Case
           </button>

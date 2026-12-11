@@ -166,7 +166,7 @@ export default async function PortalNotificationsPage({ searchParams }: PageProp
           href="/portal/notifications"
           role="tab"
           aria-selected={activeFilter === "all"}
-          className={`flex h-11 items-center px-4 font-label text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-none focus:ring-2 focus:ring-brand-navy ${activeFilter === "all"
+          className={`flex h-11 items-center px-4 font-label text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-hidden focus:ring-2 focus:ring-brand-navy ${activeFilter === "all"
               ? "border-b-2 border-brand-navy text-brand-navy"
               : "text-text-grey hover:text-on-surface"
             }`}
@@ -177,7 +177,7 @@ export default async function PortalNotificationsPage({ searchParams }: PageProp
           href="/portal/notifications?filter=unread"
           role="tab"
           aria-selected={activeFilter === "unread"}
-          className={`flex h-11 items-center gap-2 px-4 font-label text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-none focus:ring-2 focus:ring-brand-navy ${activeFilter === "unread"
+          className={`flex h-11 items-center gap-2 px-4 font-label text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-hidden focus:ring-2 focus:ring-brand-navy ${activeFilter === "unread"
               ? "border-b-2 border-brand-navy text-brand-navy"
               : "text-text-grey hover:text-on-surface"
             }`}
@@ -215,13 +215,13 @@ export default async function PortalNotificationsPage({ searchParams }: PageProp
               return (
                 <li
                   key={row.id}
-                  className={`flex gap-4 rounded-2xl border p-4 shadow-sm transition-all ${classes.border}`}
+                  className={`flex gap-4 rounded-2xl border p-4 shadow-xs transition-all ${classes.border}`}
                 >
                   <Icon size={22} className={`mt-0.5 shrink-0 ${classes.icon}`} aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-mono-sm uppercase tracking-[0.05em] ${classes.badge}`}
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-mono-sm uppercase tracking-wider ${classes.badge}`}
                       >
                         {row.category}
                       </span>

@@ -32,7 +32,7 @@ const DISPOSITION_OPTIONS: DispositionOption[] = [
       "Articles verified sound and conforming. Releases lot immediately to primary storage location.",
     icon: CheckCircle2,
     accentColor: "text-emerald-600 bg-emerald-50 border-emerald-200",
-    selectedClasses: "border-emerald-600 bg-emerald-50/50 shadow-sm ring-2 ring-emerald-600/20",
+    selectedClasses: "border-emerald-600 bg-emerald-50/50 shadow-xs ring-2 ring-emerald-600/20",
   },
   {
     value: "inspect_further",
@@ -42,7 +42,7 @@ const DISPOSITION_OPTIONS: DispositionOption[] = [
       "Requires in-depth technical inspection or supervisor test. Retains lot in quarantine holding bay.",
     icon: Clock,
     accentColor: "text-amber-600 bg-amber-50 border-amber-200",
-    selectedClasses: "border-amber-600 bg-amber-50/50 shadow-sm ring-2 ring-amber-600/20",
+    selectedClasses: "border-amber-600 bg-amber-50/50 shadow-xs ring-2 ring-amber-600/20",
   },
   {
     value: "flag_for_review",
@@ -52,7 +52,7 @@ const DISPOSITION_OPTIONS: DispositionOption[] = [
       "Defect or damage detected. Escalate to supervisor and vendor for disposition or RMA return.",
     icon: AlertTriangle,
     accentColor: "text-rose-600 bg-rose-50 border-rose-200",
-    selectedClasses: "border-rose-600 bg-rose-50/50 shadow-sm ring-2 ring-rose-600/20",
+    selectedClasses: "border-rose-600 bg-rose-50/50 shadow-xs ring-2 ring-rose-600/20",
   },
 ];
 
@@ -252,7 +252,7 @@ export function InspectionResolutionForm({
               max={qtyToInspect}
               value={inspectedQty}
               onChange={(e) => handleInspectedQtyChange(parseInt(e.target.value, 10) || 0)}
-              className="mt-1.5 h-12 w-full rounded-xl border border-border bg-surface px-3.5 font-mono text-body-md font-bold text-text-primary shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="mt-1.5 h-12 w-full rounded-xl border border-border bg-surface px-3.5 font-mono text-body-md font-bold text-text-primary shadow-xs transition-all focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -271,7 +271,7 @@ export function InspectionResolutionForm({
               min={0}
               value={passedQty}
               onChange={(e) => handlePassedQtyChange(parseInt(e.target.value, 10) || 0)}
-              className="mt-1.5 h-12 w-full rounded-xl border border-emerald-200 bg-emerald-50/40 px-3.5 font-mono text-body-md font-bold text-emerald-950 shadow-sm transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="mt-1.5 h-12 w-full rounded-xl border border-emerald-200 bg-emerald-50/40 px-3.5 font-mono text-body-md font-bold text-emerald-950 shadow-xs transition-all focus:border-emerald-500 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
@@ -290,7 +290,7 @@ export function InspectionResolutionForm({
               min={0}
               value={failedQty}
               onChange={(e) => handleFailedQtyChange(parseInt(e.target.value, 10) || 0)}
-              className="mt-1.5 h-12 w-full rounded-xl border border-rose-200 bg-rose-50/40 px-3.5 font-mono text-body-md font-bold text-rose-950 shadow-sm transition-all focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+              className="mt-1.5 h-12 w-full rounded-xl border border-rose-200 bg-rose-50/40 px-3.5 font-mono text-body-md font-bold text-rose-950 shadow-xs transition-all focus:border-rose-500 focus:outline-hidden focus:ring-2 focus:ring-rose-500/20"
             />
           </div>
         </div>
@@ -314,7 +314,7 @@ export function InspectionResolutionForm({
       {selectedDisposition === "store_as_is" && (
         <section
           aria-labelledby="putaway-heading"
-          className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-6 shadow-elevation-1"
+          className="rounded-2xl border border-primary/20 bg-primary/4 p-6 shadow-elevation-1"
         >
           <div className="mb-4 flex items-start justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -345,7 +345,7 @@ export function InspectionResolutionForm({
                     value={allocation.locationId}
                     required
                     onChange={(event) => updateAllocation(index, { locationId: event.target.value })}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-text-primary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="">Choose a storage location...</option>
                     {storageLocations.map((location) => (
@@ -364,7 +364,7 @@ export function InspectionResolutionForm({
                     max={passedQty}
                     value={allocation.qty}
                     onChange={(event) => updateAllocation(index, { qty: Math.max(0, parseInt(event.target.value, 10) || 0) })}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-surface px-3 font-mono text-body-md font-bold text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-surface px-3 font-mono text-body-md font-bold text-text-primary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 <button
@@ -383,7 +383,7 @@ export function InspectionResolutionForm({
           <button
             type="button"
             onClick={() => setAllocations((current) => [...current, { locationId: "", qty: 0 }])}
-            className="mt-3 rounded-xl border border-primary/30 bg-surface px-4 py-2.5 font-label text-sm font-bold text-primary transition-colors hover:bg-primary/[0.06]"
+            className="mt-3 rounded-xl border border-primary/30 bg-surface px-4 py-2.5 font-label text-sm font-bold text-primary transition-colors hover:bg-primary/6"
           >
             + Add another location
           </button>
@@ -423,7 +423,7 @@ export function InspectionResolutionForm({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Document visual check findings, package seal condition, test results, or RMA escalation notes..."
-            className="w-full rounded-xl border border-border bg-surface p-4 font-body text-body-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="w-full rounded-xl border border-border bg-surface p-4 font-body text-body-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
           />
         </div>
       </section>

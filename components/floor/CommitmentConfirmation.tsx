@@ -66,7 +66,7 @@ export function CommitmentConfirmation({
         <p
           role="note"
           data-testid="commitment-effect"
-          className="break-words text-body-md font-bold text-text-primary"
+          className="wrap-break-word text-body-md font-bold text-text-primary"
         >
           {effect}
         </p>

@@ -180,7 +180,7 @@ export function LocationMapView({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search label, item, lot, organization"
-              className="h-11 w-full rounded-xl border border-outline-variant bg-surface-white pl-9 pr-3 text-body-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-11 w-full rounded-xl border border-outline-variant bg-surface-white pl-9 pr-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </label>
           <label>
@@ -188,7 +188,7 @@ export function LocationMapView({
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="h-11 rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-11 rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               <option value="all">All statuses</option>
               {Object.entries(STATUS_META).filter(([value]) => value !== "unavailable").map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
@@ -199,7 +199,7 @@ export function LocationMapView({
             <select
               value={rackFilter}
               onChange={(event) => setRackFilter(event.target.value)}
-              className="h-11 rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-11 rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               <option value="all">All racks</option>
               {rackLabels.map((rack) => <option key={rack} value={rack}>Rack {rack}</option>)}
@@ -210,7 +210,7 @@ export function LocationMapView({
             <select
               value={organizationFilter}
               onChange={(event) => setOrganizationFilter(event.target.value)}
-              className="h-11 max-w-[240px] rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-11 max-w-[240px] rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               <option value="all">All organizations</option>
               {organizationOptions.map((organization) => (
@@ -243,7 +243,7 @@ export function LocationMapView({
         <section className="min-w-0 rounded-2xl bg-surface-white p-3 shadow-elevation-1 sm:p-5" aria-label="Interactive warehouse rack map">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <p className="font-label text-label uppercase tracking-[0.05em] text-text-grey">Layout {WAREHOUSE_MAP_LAYOUT_VERSION}</p>
+              <p className="font-label text-label uppercase tracking-wider text-text-grey">Layout {WAREHOUSE_MAP_LAYOUT_VERSION}</p>
               <p className="font-body text-body-sm text-text-grey">Select a cell to inspect its live details.</p>
               <p className="mt-1 font-body text-xs font-semibold text-brand-navy">{palletPositionDescription} · 1 cell = 1 pallet position</p>
               <p className="mt-1 font-body text-xs text-text-grey">Tip: Hold Shift and click to compare cells.</p>
@@ -278,7 +278,7 @@ export function LocationMapView({
                         selectLocation(row, cell.label, event.shiftKey);
                       }
                     }}
-                    className="cursor-pointer outline-none"
+                    className="cursor-pointer outline-hidden"
                     opacity={isFilteredOut ? 0.18 : 1}
                   >
                     <rect
@@ -376,7 +376,7 @@ export function LocationMapView({
         <aside className="rounded-2xl bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-live="polite">
           <section aria-label={`${mapSummaryScope} inventory summary`} className="mb-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
-              <h3 className="truncate font-label text-[11px] font-bold uppercase tracking-[0.05em] text-on-surface">{mapSummaryScope}</h3>
+              <h3 className="truncate font-label text-[11px] font-bold uppercase tracking-wider text-on-surface">{mapSummaryScope}</h3>
               <span className="shrink-0 font-body text-[10px] text-text-grey">Live totals</span>
             </div>
             <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 sm:grid-cols-4 sm:divide-y-0">
@@ -402,10 +402,10 @@ export function LocationMapView({
           {selectedRows.length > 1 && (
             <section aria-label="Selected locations summary" className="mb-5 overflow-hidden rounded-xl border border-brand-navy/20 bg-blue-50">
               <div className="flex items-center justify-between gap-2 border-b border-brand-navy/10 px-3 py-2">
-                <h3 className="font-label text-[11px] font-bold uppercase tracking-[0.05em] text-brand-navy">
+                <h3 className="font-label text-[11px] font-bold uppercase tracking-wider text-brand-navy">
                   {selectedRows.length} locations selected
                 </h3>
-                <button type="button" onClick={clearSelection} className="inline-flex items-center gap-1 rounded px-1.5 py-1 font-label text-[10px] font-bold text-brand-navy hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-navy/30">
+                <button type="button" onClick={clearSelection} className="inline-flex items-center gap-1 rounded px-1.5 py-1 font-label text-[10px] font-bold text-brand-navy hover:bg-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/30">
                   <X size={12} aria-hidden="true" /> Clear
                 </button>
               </div>
@@ -432,7 +432,7 @@ export function LocationMapView({
             <>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="font-label text-label uppercase tracking-[0.05em] text-text-grey">Selected location</p>
+                  <p className="font-label text-label uppercase tracking-wider text-text-grey">Selected location</p>
                   <h3 className="mt-1 font-mono text-data-display font-semibold text-brand-navy">{selectedRow.label}</h3>
                 </div>
                 <span className={`rounded-full border px-2.5 py-1 font-label text-label ${STATUS_META[getMapCellDisplayStatus(selectedRow.status, selectedRow.occupiedCbm)].className}`}>
@@ -452,19 +452,19 @@ export function LocationMapView({
                 <div><p className="text-text-grey">Lots</p><p className="mt-1 font-semibold text-on-surface">{selectedRow.lotNumbers.length ? selectedRow.lotNumbers.join(", ") : "No stock"}</p></div>
                 {selectedRow.organizationNames.length > 0 && <div><p className="text-text-grey">Organizations</p><p className="mt-1 font-semibold text-on-surface">{selectedRow.organizationNames.join(", ")}</p></div>}
               </div>
-              <Link href={`/master-data/locations/${selectedRow.id}`} className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-label text-label text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/30">
+              <Link href={`/master-data/locations/${selectedRow.id}`} className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-label text-label text-white hover:bg-primary/90 focus:outline-hidden focus:ring-2 focus:ring-primary/30">
                 Open location detail <ExternalLink size={15} aria-hidden="true" />
               </Link>
             </>
           ) : selectedRows.length > 1 ? (
             <div className="space-y-3">
               <div>
-                <p className="font-label text-label uppercase tracking-[0.05em] text-text-grey">Selected locations</p>
+                <p className="font-label text-label uppercase tracking-wider text-text-grey">Selected locations</p>
                 <p className="mt-1 font-body text-body-sm text-text-grey">Shift-click cells to add or remove them from this group.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {selectedRows.map((row) => (
-                  <button key={row.id} type="button" onClick={() => row.label && selectLocation(row, row.label, true)} className="inline-flex items-center gap-1 rounded-lg border border-brand-navy/20 bg-blue-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-brand-navy hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-brand-navy/30">
+                  <button key={row.id} type="button" onClick={() => row.label && selectLocation(row, row.label, true)} className="inline-flex items-center gap-1 rounded-lg border border-brand-navy/20 bg-blue-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-brand-navy hover:bg-blue-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy/30">
                     {row.label ?? row.zone.toUpperCase()}<X size={12} aria-hidden="true" />
                   </button>
                 ))}
@@ -486,7 +486,7 @@ export function LocationMapView({
           <p className="mt-1 font-body text-body-sm text-amber-900">These locations contain stock but are not part of the confirmed Rack A–I layout. Review them in Table View before assigning a rack location.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {unmappedRows.slice(0, 20).map((row) => (
-              <button key={row.id} type="button" onClick={(event) => row.label && selectLocation(row, row.label, event.shiftKey)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 font-mono text-xs font-semibold text-amber-950 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-400">
+              <button key={row.id} type="button" onClick={(event) => row.label && selectLocation(row, row.label, event.shiftKey)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 font-mono text-xs font-semibold text-amber-950 hover:bg-amber-100 focus:outline-hidden focus:ring-2 focus:ring-amber-400">
                 {row.label ?? row.zone.toUpperCase()}
               </button>
             ))}

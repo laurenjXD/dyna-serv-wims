@@ -50,7 +50,7 @@ export function ItemLookupPanel({ itemId, onClose }: { itemId: string; onClose: 
               {item && <p className="truncate font-body text-body-sm text-on-surface">{item.name}</p>}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close item details" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-grey hover:bg-surface-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-navy"><X size={21} aria-hidden="true" /></button>
+          <button type="button" onClick={onClose} aria-label="Close item details" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-grey hover:bg-surface-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-navy"><X size={21} aria-hidden="true" /></button>
         </header>
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">

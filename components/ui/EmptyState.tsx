@@ -44,7 +44,7 @@ export function EmptyState({
       } ${className}`}
     >
       <div
-        className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-4 shadow-2xs ${
+        className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-4 ${
           isFloor
             ? "bg-white/10 text-white border border-white/20"
             : "bg-primary/10 text-primary border border-primary/20"

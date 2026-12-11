@@ -40,7 +40,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
 
     const hoverStyles = hoverable
       ? isFloor
-        ? "cursor-pointer active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        ? "cursor-pointer active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         : "transition-colors duration-150 hover:border-primary/40 cursor-pointer active:scale-[0.99]"
       : "";
 

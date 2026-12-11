@@ -29,7 +29,7 @@ export function FilterSelect({ label, value, options, onChange, className = "", 
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-label={props["aria-label"] ?? label}
-          className="h-10 w-full min-w-0 appearance-none truncate !rounded-none !border-0 !bg-transparent !px-0 !shadow-none pr-8 font-body text-base font-semibold leading-5 text-text-primary outline-none focus:!border-0 focus:!ring-0 disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-10 w-full min-w-0 appearance-none truncate rounded-none! border-0! bg-transparent! px-0! shadow-none! pr-8 font-body text-base font-semibold leading-5 text-text-primary outline-hidden focus:border-0! focus:ring-0! disabled:cursor-not-allowed disabled:opacity-60"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>

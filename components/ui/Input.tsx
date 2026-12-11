@@ -110,7 +110,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
             aria-invalid={!!error}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
-            className={`w-full rounded-xl border font-body transition-all duration-150 outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs ${
+            className={`w-full rounded-xl border font-body transition-all duration-150 outline-hidden focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed ${
               sizeStyles[sizeVariant]
             } ${baseInputStyles} ${errorInputStyles} ${leftIcon ? "pl-10" : ""} ${
               rightIcon || clearable || error ? "pr-10" : ""

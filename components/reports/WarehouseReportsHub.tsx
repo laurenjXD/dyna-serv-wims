@@ -312,7 +312,7 @@ export function WarehouseReportsHub({
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-sm animate-in fade-in slide-in-from-top-2">
+        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-xs animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
             <span>{toastMessage}</span>
@@ -329,7 +329,7 @@ export function WarehouseReportsHub({
 
       {/* Error Toast */}
       {errorMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 shadow-sm animate-in fade-in slide-in-from-top-2">
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 shadow-xs animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center gap-2">
             <AlertCircle size={16} className="text-rose-600 shrink-0" />
             <span>{errorMessage}</span>
@@ -359,7 +359,7 @@ export function WarehouseReportsHub({
             onClick={() => handleSectionChange("all")}
             className={`rounded-xl px-3.5 py-1.5 transition-all ${
               activeSection === "all"
-                ? "bg-brand-navy text-white font-bold shadow-2xs"
+                ? "bg-brand-navy text-white font-bold"
                 : "text-slate-600 hover:text-slate-900 bg-slate-100"
             }`}
           >
@@ -372,7 +372,7 @@ export function WarehouseReportsHub({
               onClick={() => handleSectionChange("financial")}
               className={`rounded-xl px-3.5 py-1.5 transition-all flex items-center gap-1.5 ${
                 activeSection === "financial"
-                  ? "bg-brand-navy text-white font-bold shadow-2xs"
+                  ? "bg-brand-navy text-white font-bold"
                   : "text-slate-600 hover:text-slate-900 bg-slate-100"
               }`}
             >
@@ -386,7 +386,7 @@ export function WarehouseReportsHub({
             onClick={() => handleSectionChange("operations")}
             className={`rounded-xl px-3.5 py-1.5 transition-all flex items-center gap-1.5 ${
               activeSection === "operations"
-                ? "bg-brand-navy text-white font-bold shadow-2xs"
+                ? "bg-brand-navy text-white font-bold"
                 : "text-slate-600 hover:text-slate-900 bg-slate-100"
             }`}
           >
@@ -399,7 +399,7 @@ export function WarehouseReportsHub({
             onClick={() => handleSectionChange("heatmap")}
             className={`rounded-xl px-3.5 py-1.5 transition-all flex items-center gap-1.5 ${
               activeSection === "heatmap"
-                ? "bg-brand-navy text-white font-bold shadow-2xs"
+                ? "bg-brand-navy text-white font-bold"
                 : "text-slate-600 hover:text-slate-900 bg-slate-100"
             }`}
           >
@@ -412,7 +412,7 @@ export function WarehouseReportsHub({
             onClick={() => handleSectionChange("archive")}
             className={`rounded-xl px-3.5 py-1.5 transition-all flex items-center gap-1.5 ${
               activeSection === "archive"
-                ? "bg-brand-navy text-white font-bold shadow-2xs"
+                ? "bg-brand-navy text-white font-bold"
                 : "text-slate-600 hover:text-slate-900 bg-slate-100"
             }`}
           >
