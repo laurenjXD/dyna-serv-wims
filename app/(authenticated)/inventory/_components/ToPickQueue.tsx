@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import {
   Boxes,
   CheckCircle2,
@@ -37,6 +38,7 @@ interface ToPickQueueProps {
 }
 
 export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
+  const { formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredRows = useMemo(() => {
@@ -93,7 +95,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                 subtitle={row.endCustomerPartyName || row.endCustomerPartyId}
                 badge={<span className="rounded-full bg-surface-light-grey px-2 py-1 font-label text-xs font-bold uppercase text-text-secondary">{row.flowType}</span>}
                 fields={[
-                  { label: "Deleted", value: row.deletedAt ? new Date(row.deletedAt).toLocaleString() : "—" },
+                  { label: "Deleted", value: row.deletedAt ? formatDateTime(row.deletedAt) : "—" },
                 ]}
                 actions={<Link href={`/pick-lists/${row.id}/print`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 px-4 font-label text-sm font-bold text-on-surface"> <FileText size={15} /> View PDF</Link>}
               />
@@ -135,7 +137,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                       {row.endCustomerPartyName || row.endCustomerPartyId}
                     </td>
                     <td className="px-5 py-3.5 font-body text-body-sm text-text-grey">
-                      {row.deletedAt ? new Date(row.deletedAt).toLocaleString() : "—"}
+                      {row.deletedAt ? formatDateTime(row.deletedAt) : "—"}
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <Link
@@ -305,7 +307,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                   subtitle={<span className="flex items-center gap-1.5"><Building2 size={15} aria-hidden="true" />{row.endCustomerPartyName || row.endCustomerPartyId}</span>}
                   badge={<span className={`rounded-full border px-2 py-1 font-label text-xs font-bold uppercase ${flowConfig.style}`}>{flowConfig.label}</span>}
                   fields={[
-                    { label: "Created", value: row.createdAt ? new Date(row.createdAt).toLocaleString() : "—" },
+                    { label: "Created", value: row.createdAt ? formatDateTime(row.createdAt) : "—" },
                     { label: "Status", value: "Ready to Pick" },
                   ]}
                   actions={<>
@@ -398,7 +400,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-1.5 font-body text-body-sm text-text-grey">
                           <Clock size={13} className="shrink-0 text-text-grey/70" />
-                          <span>{row.createdAt ? new Date(row.createdAt).toLocaleString() : "—"}</span>
+                          <span>{row.createdAt ? formatDateTime(row.createdAt) : "—"}</span>
                         </div>
                       </td>
 
