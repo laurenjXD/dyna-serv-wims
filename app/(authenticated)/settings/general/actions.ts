@@ -9,113 +9,34 @@ import { eq } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { withSettingsTimeout } from "@/lib/user-settings/with-timeout";
-import { DEFAULT_DOCUMENT_TEMPLATE, type DocumentTemplate } from "@/lib/documents/document-template";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { generalSettingsSchema } from "@/lib/user-settings/settings-schemas";
-
-export interface GeneralSettingsData {
-  facility: {
-    companyName: string;
-    facilityName: string;
-    physicalAddress: string;
-    contactPhone: string;
-    contactEmail: string;
-    tinNumber: string;
-    defaultZone: string;
-    timezone: string;
-    dateFormat: string;
-    timeClockFormat: "12h" | "24h";
-  };
-  scanner: {
-    continuousStream: boolean;
-    torchDefault: boolean;
-    tapToFocus: boolean;
-    symbologies: {
-      code128: boolean;
-      qrCode: boolean;
-      dataMatrix: boolean;
-      gs1128: boolean;
-    };
-    hapticFeedback: boolean;
-    audioAlertTone: boolean;
-  };
-  alerts: {
-    lowStockThresholdUnits: number;
-    lowStockThresholdCbm: number;
-    emailAlertsEnabled: boolean;
-    qcQuarantineAlerts: boolean;
-    dailyPdfReportSubscription: boolean;
-    subscriptionEmail: string;
-  };
-  printTemplate: DocumentTemplate;
-}
-
-const DEFAULT_SETTINGS: GeneralSettingsData = {
-  facility: {
-    companyName: "Dyna-Serv Logistics Philippines Inc.",
-    facilityName: "Main Warehouse & Logistics Hub — Biñan",
-    physicalAddress: "Lot 14 Block 3, Laguna Technopark Special Economic Zone, Biñan, Laguna 4024, Philippines",
-    contactPhone: "+63 (49) 541-2345 / +63 917 555 8899",
-    contactEmail: "warehouse.ops@dyna-serv.com",
-    tinNumber: "008-765-432-000",
-    defaultZone: "Zone A — Intake & Staging",
-    timezone: "Asia/Manila (GMT+8)",
-    dateFormat: "YYYY-MM-DD",
-    timeClockFormat: "12h",
-  },
-  scanner: {
-    continuousStream: true,
-    torchDefault: false,
-    tapToFocus: true,
-    symbologies: {
-      code128: true,
-      qrCode: true,
-      dataMatrix: true,
-      gs1128: true,
-    },
-    hapticFeedback: true,
-    audioAlertTone: true,
-  },
-  alerts: {
-    lowStockThresholdUnits: 50,
-    lowStockThresholdCbm: 5.0,
-    emailAlertsEnabled: true,
-    qcQuarantineAlerts: true,
-    dailyPdfReportSubscription: true,
-    subscriptionEmail: "operations@dyna-serv.example",
-  },
-  printTemplate: {
-    companyName: DEFAULT_DOCUMENT_TEMPLATE.companyName,
-    subtitle: "Warehouse Inventory Management System (WIMS)",
-    facilityAddress: "Lot 14 Block 3, Laguna Technopark Special Economic Zone, Biñan, Laguna 4024",
-    contactInfo: "Tel: +63 (49) 541-2345 | Mobile: +63 917 555 8899 | Email: warehouse.ops@dyna-serv.com",
-    logoUrl: "/logo-hd.png",
-    taxOrPezaReg: "",
-    isoAccreditation: "",
-    headerAlignment: "left",
-    titleAlignment: "left",
-    showSignatures: true,
-    showDisclaimer: DEFAULT_DOCUMENT_TEMPLATE.showDisclaimer,
-    previewOrientation: "portrait",
-  },
-};
+import { toIanaTimeZone } from "@/lib/user-settings/format";
+import { DEFAULT_GENERAL_SETTINGS, type GeneralSettingsData } from "@/lib/user-settings/defaults";
 
 function mergeGeneralSettings(value: unknown): GeneralSettingsData {
   const stored = (value && typeof value === "object" ? value : {}) as Partial<GeneralSettingsData>;
+  const facility = { ...DEFAULT_GENERAL_SETTINGS.facility, ...(stored.facility ?? {}) };
   return {
-    ...DEFAULT_SETTINGS,
+    ...DEFAULT_GENERAL_SETTINGS,
     ...stored,
-    facility: { ...DEFAULT_SETTINGS.facility, ...(stored.facility ?? {}) },
+    facility: {
+      ...facility,
+      // Rows written before the timezone picker became data-driven hold a
+      // display label ("Asia/Manila (GMT+8)"). Normalize on read so every
+      // consumer sees a real IANA id without needing a data migration.
+      timezone: toIanaTimeZone(facility.timezone),
+    },
     scanner: {
-      ...DEFAULT_SETTINGS.scanner,
+      ...DEFAULT_GENERAL_SETTINGS.scanner,
       ...(stored.scanner ?? {}),
       symbologies: {
-        ...DEFAULT_SETTINGS.scanner.symbologies,
+        ...DEFAULT_GENERAL_SETTINGS.scanner.symbologies,
         ...(stored.scanner?.symbologies ?? {}),
       },
     },
-    alerts: { ...DEFAULT_SETTINGS.alerts, ...(stored.alerts ?? {}) },
-    printTemplate: { ...DEFAULT_SETTINGS.printTemplate, ...(stored.printTemplate ?? {}) },
+    alerts: { ...DEFAULT_GENERAL_SETTINGS.alerts, ...(stored.alerts ?? {}) },
+    printTemplate: { ...DEFAULT_GENERAL_SETTINGS.printTemplate, ...(stored.printTemplate ?? {}) },
   };
 }
 
@@ -133,18 +54,12 @@ export async function getGeneralSettings(): Promise<{ ok: true; data: GeneralSet
   return { ok: true, data: mergeGeneralSettings(stored?.value) };
 }
 
-/** Effective non-admin settings consumed by authenticated workflows. */
-export async function getEffectiveGeneralSettings(): Promise<GeneralSettingsData> {
-  try {
-    const [stored] = await withSettingsTimeout(
-      db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, "general")),
-      [],
-    );
-    return mergeGeneralSettings(stored?.value);
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
+// `getEffectiveGeneralSettings()` was removed with its last caller. The app
+// shell now reads only the three JSON paths it needs through
+// lib/user-settings/shell-settings.ts, rather than pulling the whole settings
+// row — including a possibly half-megabyte base64 logo — on every navigation
+// (specs/00-steering/settings-page-audit-2026-12-11.md findings X7 and G9).
+// Document rendering reads its own slice via lib/documents/document-template.ts.
 
 export async function saveGeneralSettings(settings: GeneralSettingsData): Promise<{ ok: true } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
@@ -175,7 +90,8 @@ export async function saveGeneralSettings(settings: GeneralSettingsData): Promis
         companyName: parsed.data.facility.companyName,
         facilityName: parsed.data.facility.facilityName,
         physicalAddress: parsed.data.facility.physicalAddress,
-        defaultZone: parsed.data.facility.defaultZone,
+        timezone: parsed.data.facility.timezone,
+        dateFormat: parsed.data.facility.dateFormat,
         scannerContinuous: parsed.data.scanner.continuousStream,
         lowStockUnits: parsed.data.alerts.lowStockThresholdUnits,
       },

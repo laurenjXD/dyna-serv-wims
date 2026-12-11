@@ -1,678 +1,659 @@
+// `/settings/security` — network gating, authentication policy, BYOD session
+// control, and the system audit ledger.
+//
+// Rebuilt against specs/00-steering/settings-page-audit-2026-12-11.md:
+//   A — the dead `shiftQrLoginEnabled` control is gone (no login path ever
+//       read it); `passwordExpiryDays` is now enforced via migration 0083 and
+//       surfaced on /profile, so the control here means something.
+//   C — components/ui primitives, one heading scale, neutral section accents.
+//   D — per-session disconnect (S4); the kill switch reports its failures and
+//       no longer uses a native confirm() (S5); the audit export writes the
+//       rows it promises via a Blob rather than a data: URI (S6, S7).
+
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
-  ShieldAlert,
   Wifi,
   KeyRound,
-  QrCode,
   Smartphone,
   History,
   Download,
-  CheckCircle2,
-  AlertTriangle,
-  AlertCircle,
-  Save,
   Search,
-  Sliders,
-  Trash2,
   Eye,
-  Lock,
   Flame,
-  Radio,
+  X,
+  Loader2,
 } from "@/components/ui/icons";
 import type {
-  SecuritySettingsData,
   ActiveSessionItem,
   SystemAuditEvent,
 } from "@/app/(authenticated)/settings/security/actions";
 import {
+  getSystemAuditEvents,
+  listActiveSessions,
   saveSecuritySettings,
   terminateAllMobileSessions,
+  terminateSession,
 } from "@/app/(authenticated)/settings/security/actions";
+import type { SecuritySettingsData } from "@/lib/user-settings/defaults";
+import { DEFAULT_SECURITY_SETTINGS } from "@/lib/user-settings/defaults";
+import { securitySettingsSchema } from "@/lib/user-settings/settings-schemas";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { AuditDiffModal } from "./AuditDiffModal";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
+import { Text } from "@/components/ui/Typography";
+import {
+  SettingsPageHeader,
+  SettingsSection,
+  SettingsGroup,
+  SettingsFieldGrid,
+} from "./SettingsLayoutPrimitives";
+import { SettingsSaveBar } from "./SettingsSaveBar";
+import { useSettingsForm } from "./useSettingsForm";
+
+const EXPIRY_OPTIONS = [
+  { value: 30, label: "Every 30 days" },
+  { value: 60, label: "Every 60 days" },
+  { value: 90, label: "Every 90 days (recommended)" },
+  { value: 180, label: "Every 180 days" },
+  { value: 0, label: "Never expire" },
+];
+
+const MFA_OPTIONS = [
+  { value: "role_gated", label: "Required for administrators & supervisors" },
+  { value: "enforced", label: "Required for everyone" },
+  { value: "optional", label: "Optional / self-service" },
+];
+
+const MOBILE_IDLE_OPTIONS = [
+  { value: 10, label: "10 minutes" },
+  { value: 15, label: "15 minutes (recommended for floor)" },
+  { value: 30, label: "30 minutes" },
+  { value: 60, label: "60 minutes" },
+];
+
+const DESKTOP_IDLE_OPTIONS = [
+  { value: 30, label: "30 minutes" },
+  { value: 60, label: "60 minutes (standard office)" },
+  { value: 120, label: "120 minutes" },
+  { value: 240, label: "240 minutes" },
+];
+
+const AUDIT_MODULES = ["Floor & Stock", "Financial & Billing", "RBAC & Admin", "Security & BYOD"];
 
 export function SecuritySettingsView({
   initialSettings,
   initialSessions,
   initialEvents,
+  initialEventTotal = 0,
 }: {
   initialSettings: SecuritySettingsData;
   initialSessions: ActiveSessionItem[];
   initialEvents: SystemAuditEvent[];
+  initialEventTotal?: number;
 }) {
-  const [settings, setSettings] = useState<SecuritySettingsData>(initialSettings);
-  const [sessions, setSessions] = useState<ActiveSessionItem[]>(initialSessions);
-  const [events] = useState<SystemAuditEvent[]>(initialEvents);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
-  const [diffModalEvent, setDiffModalEvent] = useState<SystemAuditEvent | null>(null);
-  const [newIpInput, setNewIpInput] = useState("");
-  const [killSwitchLoading, setKillSwitchLoading] = useState(false);
-  const [killSwitchMessage, setKillSwitchMessage] = useState<string | null>(null);
+  const form = useSettingsForm<SecuritySettingsData>({
+    initial: initialSettings,
+    defaults: DEFAULT_SECURITY_SETTINGS,
+    schema: securitySettingsSchema as never,
+    save: saveSecuritySettings,
+    successMessage: "Security policy saved. It applies to the next protected request from every device.",
+  });
+  const { draft, update, errorFor } = form;
+  const { formatDateTime } = useFormatSettings();
 
-  // Audit filter state
+  const [sessions, setSessions] = useState(initialSessions);
+  const [events, setEvents] = useState(initialEvents);
+  const [eventTotal, setEventTotal] = useState(initialEventTotal);
+  const [newIpInput, setNewIpInput] = useState("");
+  const [ipError, setIpError] = useState<string | null>(null);
+  const [diffModalEvent, setDiffModalEvent] = useState<SystemAuditEvent | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<{ variant: "success" | "error"; message: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [confirmKillSwitch, setConfirmKillSwitch] = useState(false);
+  const [confirmSession, setConfirmSession] = useState<ActiveSessionItem | null>(null);
+
   const [auditSearch, setAuditSearch] = useState("");
   const [moduleFilter, setModuleFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
 
-  async function handleSaveSettings(e: React.FormEvent) {
-    e.preventDefault();
-    setIsSaving(true);
-    setSaveStatus(null);
-    const res = await saveSecuritySettings(settings);
-    setIsSaving(false);
-    if (res.ok) {
-      setSaveStatus({ type: "success", message: "Security settings saved." });
+  const refreshSessions = useCallback(async () => {
+    setBusy("refresh");
+    const result = await listActiveSessions();
+    setBusy(null);
+    if (result.ok) {
+      setSessions(result.data);
+      setSessionNotice(null);
     } else {
-      setSaveStatus({ type: "error", message: res.error || "Failed to save security policies." });
+      setSessionNotice({ variant: "error", message: result.error });
     }
-  }
+  }, []);
 
   function handleAddIpRange() {
-    if (!newIpInput.trim()) return;
-    if (settings.network.allowedIpRanges.includes(newIpInput.trim())) return;
-    setSettings({
-      ...settings,
-      network: {
-        ...settings.network,
-        allowedIpRanges: [...settings.network.allowedIpRanges, newIpInput.trim()],
-      },
-    });
+    const candidate = newIpInput.trim();
+    if (!candidate) return;
+    if (draft.network.allowedIpRanges.includes(candidate)) {
+      setIpError("That range is already on the list.");
+      return;
+    }
+    // Validate the single entry before it joins the array, so the error names
+    // the value the administrator just typed.
+    const check = securitySettingsSchema.shape.network.shape.allowedIpRanges.safeParse([candidate]);
+    if (!check.success) {
+      setIpError(check.error.issues[0]?.message ?? "Enter a valid IPv4 address or CIDR range.");
+      return;
+    }
+    setIpError(null);
+    update("network", { allowedIpRanges: [...draft.network.allowedIpRanges, candidate] });
     setNewIpInput("");
   }
 
-  function handleRemoveIpRange(ip: string) {
-    setSettings({
-      ...settings,
-      network: {
-        ...settings.network,
-        allowedIpRanges: settings.network.allowedIpRanges.filter((item) => item !== ip),
-      },
-    });
-  }
-
-  async function handleEmergencyKillSwitch() {
-    if (confirm("EMERGENCY ACTION: Immediately terminate ALL connected BYOD mobile web sessions across the warehouse floor?")) {
-      setKillSwitchLoading(true);
-      setKillSwitchMessage(null);
-      const res = await terminateAllMobileSessions();
-      setKillSwitchLoading(false);
-      if (res.ok) {
-        setKillSwitchMessage(`Emergency termination complete. ${res.count} active mobile session(s) disconnected.`);
-        setSessions((prev) => prev.filter((s) => !s.deviceAlias.toLowerCase().includes("mobile")));
-      }
+  async function runKillSwitch() {
+    setConfirmKillSwitch(false);
+    setBusy("killswitch");
+    const result = await terminateAllMobileSessions();
+    setBusy(null);
+    if (result.ok) {
+      setSessionNotice({
+        variant: "success",
+        message: `${result.count} mobile session${result.count === 1 ? "" : "s"} disconnected.`,
+      });
+      await refreshSessions();
+    } else {
+      // Previously this branch showed nothing at all (finding S5).
+      setSessionNotice({ variant: "error", message: result.error });
     }
   }
 
-  const filteredEvents = events.filter((evt) => {
-    if (moduleFilter !== "all" && evt.module !== moduleFilter) return false;
-    if (severityFilter !== "all" && evt.severity !== severityFilter) return false;
+  async function runTerminateSession(session: ActiveSessionItem) {
+    setConfirmSession(null);
+    setBusy(session.id);
+    const result = await terminateSession(session.id);
+    setBusy(null);
+    if (result.ok) {
+      setSessions((current) => current.filter((item) => item.id !== session.id));
+      setSessionNotice({ variant: "success", message: `${session.userName}'s session was disconnected.` });
+    } else {
+      setSessionNotice({ variant: "error", message: result.error });
+    }
+  }
+
+  const filteredEvents = events.filter((event) => {
+    if (moduleFilter !== "all" && event.module !== moduleFilter) return false;
+    if (severityFilter !== "all" && event.severity !== severityFilter) return false;
     if (!auditSearch) return true;
     const query = auditSearch.toLowerCase();
     return (
-      evt.action.toLowerCase().includes(query) ||
-      evt.actor.toLowerCase().includes(query) ||
-      evt.targetEntity.toLowerCase().includes(query) ||
-      evt.deviceContext.toLowerCase().includes(query)
+      event.action.toLowerCase().includes(query) ||
+      event.actor.toLowerCase().includes(query) ||
+      event.targetEntity.toLowerCase().includes(query) ||
+      event.deviceContext.toLowerCase().includes(query)
     );
   });
 
-  function handleExportAuditCsv() {
-    if (filteredEvents.length === 0) return;
-    const headers = ["Timestamp", "Actor", "Action", "Target", "Module", "Severity", "Device Context", "Details"];
-    const rows = filteredEvents.map((e) => [
-      `"${e.timestamp}"`,
-      `"${e.actor}"`,
-      `"${e.action}"`,
-      `"${e.targetEntity}"`,
-      `"${e.module}"`,
-      `"${e.severity}"`,
-      `"${e.deviceContext}"`,
-      `"${e.rawDetails.replace(/"/g, '""')}"`,
-    ]);
+  async function loadAllEvents() {
+    setBusy("audit");
+    const result = await getSystemAuditEvents({ limit: 5000 });
+    setBusy(null);
+    if (result.ok) {
+      setEvents(result.data);
+      setEventTotal(result.total);
+    }
+  }
 
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
+  function exportAuditCsv() {
+    if (filteredEvents.length === 0) return;
+    const headers = ["Timestamp", "Actor", "Action", "Target", "Module", "Severity", "Device context", "Details"];
+    const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const rows = filteredEvents.map((event) =>
+      [
+        event.timestamp,
+        event.actor,
+        event.action,
+        event.targetEntity,
+        event.module,
+        event.severity,
+        event.deviceContext,
+        event.rawDetails,
+      ]
+        .map((value) => escape(String(value)))
+        .join(","),
+    );
+
+    // A Blob, not a data: URI — the old path ran the whole ledger through
+    // encodeURI, which breaks on large logs and mangles # and % (finding S7).
+    const blob = new Blob([`${headers.join(",")}\n${rows.join("\n")}`], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `system_audit_log_${new Date().toISOString().split("T")[0]}.csv`);
+    link.href = url;
+    link.download = `system_audit_log_${new Date().toISOString().split("T")[0]}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 
   return (
-    <div className="space-y-8 max-w-5xl">
-      {/* ── 1. Network-Gated BYOD Access ──────────────────────── */}
-      <form onSubmit={handleSaveSettings} className="space-y-8">
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
-          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
-              <Wifi className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-base font-bold text-slate-900">
-                Network-Gated BYOD Access (IP Whitelisting)
-              </h2>
-              <p className="font-body text-xs text-slate-500">
-                Restrict warehouse floor scanning and stock mutations strictly to the internal Wi-Fi network.
-              </p>
-            </div>
-          </div>
+    <div className="min-w-0 max-w-5xl space-y-8">
+      <SettingsPageHeader
+        title="Security"
+        description="Where floor work may be performed from, how accounts authenticate, which devices are connected, and an immutable record of everything that changed."
+      />
 
-          <div className="space-y-4">
-            <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-[#F8FAFC] cursor-pointer hover:bg-slate-50 transition-colors">
-              <input
-                type="checkbox"
-                checked={settings.network.wifiEnforcementEnabled}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    network: {
-                      ...settings.network,
-                      wifiEnforcementEnabled: e.target.checked,
-                    },
-                  })
-                }
-                className="h-4 w-4 mt-0.5 rounded text-brand-navy focus:ring-brand-navy"
-              />
-              <div>
-                <span className="font-heading text-xs font-bold text-slate-900 block">
-                  Enforce Warehouse Local Wi-Fi Network Restriction
-                </span>
-                <p className="text-xs text-slate-500 mt-0.5 font-body">
-                  When enabled, floor operators are blocked from receiving intake or picking stock while connected via external cellular data off-premises.
-                </p>
-              </div>
-            </label>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.submit();
+        }}
+        className="space-y-8"
+      >
+        {/* ── Network gating ───────────────────────────────────── */}
+        <SettingsSection
+          title="Network-gated floor access"
+          description="Restricts receiving, picking, and stock mutations to the warehouse network. Enforced server-side on every floor action and on offline sync."
+          icon={<Wifi className="h-5 w-5" aria-hidden="true" />}
+        >
+          <Switch
+            label="Require the warehouse network for floor operations"
+            description="When on, operators connected over cellular data off-premises cannot receive intake or pick stock."
+            checked={draft.network.wifiEnforcementEnabled}
+            onChange={(e) => update("network", { wifiEnforcementEnabled: e.target.checked })}
+          />
 
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-2 font-label">
-                Whitelisted Warehouse Subnets &amp; IP Ranges (CIDR)
-              </span>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {settings.network.allowedIpRanges.map((ip) => (
+          <SettingsGroup
+            title="Allowed subnets"
+            hint="IPv4 addresses or CIDR ranges. Loopback is always permitted so local development is never locked out."
+          >
+            <div className="flex flex-wrap gap-2">
+              {draft.network.allowedIpRanges.length === 0 ? (
+                <Text size="sm" variant="secondary">
+                  No ranges yet. Add at least one before turning enforcement on.
+                </Text>
+              ) : (
+                draft.network.allowedIpRanges.map((ip) => (
                   <span
                     key={ip}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1 font-mono text-xs font-semibold text-slate-700 border border-slate-200"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1 font-mono text-body-sm text-text-primary"
                   >
-                    <span>{ip}</span>
+                    {ip}
                     <button
                       type="button"
-                      onClick={() => handleRemoveIpRange(ip)}
-                      className="text-slate-400 hover:text-rose-600 ml-1"
+                      aria-label={`Remove ${ip}`}
+                      onClick={() =>
+                        update("network", {
+                          allowedIpRanges: draft.network.allowedIpRanges.filter((item) => item !== ip),
+                        })
+                      }
+                      className="rounded text-text-secondary hover:text-error"
                     >
-                      ×
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </span>
-                ))}
-              </div>
+                ))
+              )}
+            </div>
 
-              <div className="flex gap-2 max-w-md">
-                <input
-                  type="text"
-                  placeholder="e.g. 192.168.20.0/24"
+            <div className="flex max-w-md items-start gap-2">
+              <div className="flex-1">
+                <Input
+                  aria-label="New subnet or IP range"
+                  placeholder="192.168.20.0/24"
                   value={newIpInput}
-                  onChange={(e) => setNewIpInput(e.target.value)}
-                  className="h-9 flex-1 rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 outline-hidden focus:border-brand-navy"
+                  onChange={(e) => {
+                    setNewIpInput(e.target.value);
+                    setIpError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddIpRange();
+                    }
+                  }}
+                  error={ipError ?? errorFor("network.allowedIpRanges")}
+                  className="font-mono"
                 />
-                <button
-                  type="button"
-                  onClick={handleAddIpRange}
-                  className="h-9 rounded-xl border border-slate-200 bg-white px-4 font-label text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  Add Subnet
-                </button>
               </div>
+              <Button type="button" variant="secondary" onClick={handleAddIpRange}>
+                Add
+              </Button>
             </div>
-          </div>
-        </section>
+          </SettingsGroup>
+        </SettingsSection>
 
-        {/* ── 2. Authentication & Access Rules ──────────────────── */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
-          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white">
-              <KeyRound className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-base font-bold text-slate-900">
-                Authentication &amp; Access Rules
-              </h2>
-              <p className="font-body text-xs text-slate-500">
-                Password governance policies, Two-Factor Authentication (2FA), and Shift QR Check-In bindings.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-3">
-            <div>
-              <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-                Minimum Password Length
-              </label>
-              <input
-                type="number"
-                min="8"
-                max="32"
-                value={settings.authRules.passwordMinLength}
+        {/* ── Authentication ───────────────────────────────────── */}
+        <SettingsSection
+          title="Authentication policy"
+          description="Password rules are applied when anyone sets a password, and two-factor policy decides who must enrol."
+          icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
+        >
+          <SettingsFieldGrid>
+            <Input
+              label="Minimum password length"
+              type="number"
+              min={8}
+              max={64}
+              value={draft.authRules.passwordMinLength}
+              onChange={(e) =>
+                update("authRules", { passwordMinLength: Number.parseInt(e.target.value, 10) || 8 })
+              }
+              error={errorFor("authRules.passwordMinLength")}
+              className="font-mono"
+            />
+            <Select
+              label="Password expiry"
+              helperText="People are prompted on their profile once a password reaches this age."
+              value={draft.authRules.passwordExpiryDays}
+              onChange={(e) =>
+                update("authRules", { passwordExpiryDays: Number.parseInt(e.target.value, 10) })
+              }
+              error={errorFor("authRules.passwordExpiryDays")}
+              options={EXPIRY_OPTIONS}
+            />
+            <div className="sm:col-span-2">
+              <Select
+                label="Two-factor authentication"
+                value={draft.authRules.mfaPolicy}
                 onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    authRules: {
-                      ...settings.authRules,
-                      passwordMinLength: parseInt(e.target.value, 10) || 8,
-                    },
+                  update("authRules", {
+                    mfaPolicy: e.target.value as SecuritySettingsData["authRules"]["mfaPolicy"],
                   })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy"
+                error={errorFor("authRules.mfaPolicy")}
+                options={MFA_OPTIONS}
               />
             </div>
+          </SettingsFieldGrid>
 
-            <div>
-              <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-                Password Expiry Interval
-              </label>
-              <select
-                value={settings.authRules.passwordExpiryDays}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    authRules: {
-                      ...settings.authRules,
-                      passwordExpiryDays: parseInt(e.target.value, 10),
-                    },
-                  })
-                }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
+          <Switch
+            label="Require a special character"
+            description="Applies to password changes and to invitation acceptance."
+            checked={draft.authRules.requireSpecialChars}
+            onChange={(e) => update("authRules", { requireSpecialChars: e.target.checked })}
+          />
+        </SettingsSection>
+
+        {/* ── Sessions ─────────────────────────────────────────── */}
+        <SettingsSection
+          title="Device sessions"
+          description="Idle limits sign people out automatically. The list below is live from the authentication store."
+          icon={<Smartphone className="h-5 w-5" aria-hidden="true" />}
+          actions={
+            <>
+              <Button type="button" variant="secondary" onClick={() => void refreshSessions()} disabled={busy === "refresh"}>
+                {busy === "refresh" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                Refresh
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => setConfirmKillSwitch(true)}
+                disabled={busy === "killswitch"}
               >
-                <option value={30}>Every 30 Days</option>
-                <option value={60}>Every 60 Days</option>
-                <option value={90}>Every 90 Days (Recommended)</option>
-                <option value={180}>Every 180 Days</option>
-                <option value={0}>Never Expire</option>
-              </select>
-            </div>
+                <Flame className="h-4 w-4" aria-hidden="true" />
+                Disconnect all mobile
+              </Button>
+            </>
+          }
+        >
+          <SettingsFieldGrid>
+            <Select
+              label="Mobile idle timeout"
+              value={draft.sessionConfig.mobileIdleTimeoutMinutes}
+              onChange={(e) =>
+                update("sessionConfig", { mobileIdleTimeoutMinutes: Number.parseInt(e.target.value, 10) })
+              }
+              error={errorFor("sessionConfig.mobileIdleTimeoutMinutes")}
+              options={MOBILE_IDLE_OPTIONS}
+            />
+            <Select
+              label="Desktop idle timeout"
+              value={draft.sessionConfig.desktopIdleTimeoutMinutes}
+              onChange={(e) =>
+                update("sessionConfig", { desktopIdleTimeoutMinutes: Number.parseInt(e.target.value, 10) })
+              }
+              error={errorFor("sessionConfig.desktopIdleTimeoutMinutes")}
+              options={DESKTOP_IDLE_OPTIONS}
+            />
+          </SettingsFieldGrid>
 
-            <div>
-              <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-                Two-Factor Authentication (2FA)
-              </label>
-              <select
-                value={settings.authRules.mfaPolicy}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    authRules: {
-                      ...settings.authRules,
-                      mfaPolicy: e.target.value as "optional" | "enforced" | "role_gated",
-                    },
-                  })
-                }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
-              >
-                <option value="role_gated">Role-Gated (Admins &amp; Supervisors)</option>
-                <option value="enforced">Enforced for All Users</option>
-                <option value="optional">Optional / Self-Service</option>
-              </select>
-            </div>
+          {sessionNotice ? (
+            <Alert
+              variant={sessionNotice.variant === "success" ? "success" : "error"}
+              title={sessionNotice.variant === "success" ? "Sessions updated" : "That did not work"}
+              description={sessionNotice.message}
+              onDismiss={() => setSessionNotice(null)}
+            />
+          ) : null}
 
-            <div className="sm:col-span-3 space-y-2 pt-1">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.authRules.requireSpecialChars}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      authRules: {
-                        ...settings.authRules,
-                        requireSpecialChars: e.target.checked,
-                      },
-                    })
-                  }
-                  className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-                />
-                <span className="font-body text-xs font-semibold text-slate-800">
-                  Require at least one uppercase letter, number, and special character in passwords
-                </span>
-              </label>
-
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.authRules.shiftQrLoginEnabled}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      authRules: {
-                        ...settings.authRules,
-                        shiftQrLoginEnabled: e.target.checked,
-                      },
-                    })
-                  }
-                  className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-                />
-                <span className="font-body text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                  <QrCode className="h-3.5 w-3.5 text-emerald-600" />
-                  Enable Shift QR Check-In / Operator badge barcode scan login for floor devices
-                </span>
-              </label>
-            </div>
-          </div>
-        </section>
-
-        {/* ── 3. BYOD Session Management & Emergency Kill-Switch ── */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-700 text-white">
-                <Smartphone className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-heading text-base font-bold text-slate-900">
-                  BYOD Session Management &amp; Inspector
-                </h2>
-                <p className="font-body text-xs text-slate-500">
-                  Idle timeout boundaries, active session inspection, and emergency floor disconnection.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleEmergencyKillSwitch}
-              disabled={killSwitchLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors"
-            >
-              <Flame className="h-4 w-4 text-rose-600" />
-              {killSwitchLoading ? "Terminating..." : "Force Terminate All Mobile Sessions"}
-            </button>
-          </div>
-
-          {killSwitchMessage && (
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-800 border border-emerald-200">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>{killSwitchMessage}</span>
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-                Mobile Web Floor Idle Timeout
-              </label>
-              <select
-                value={settings.sessionConfig.mobileIdleTimeoutMinutes}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    sessionConfig: {
-                      ...settings.sessionConfig,
-                      mobileIdleTimeoutMinutes: parseInt(e.target.value, 10),
-                    },
-                  })
-                }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
-              >
-                <option value={10}>10 Minutes of Inactivity</option>
-                <option value={15}>15 Minutes of Inactivity (Recommended for Floor)</option>
-                <option value={30}>30 Minutes of Inactivity</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-                Desktop Office Idle Timeout
-              </label>
-              <select
-                value={settings.sessionConfig.desktopIdleTimeoutMinutes}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    sessionConfig: {
-                      ...settings.sessionConfig,
-                      desktopIdleTimeoutMinutes: parseInt(e.target.value, 10),
-                    },
-                  })
-                }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
-              >
-                <option value={30}>30 Minutes of Inactivity</option>
-                <option value={60}>60 Minutes of Inactivity (Standard Office)</option>
-                <option value={120}>120 Minutes of Inactivity</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Active Session Inspector Grid */}
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-2 font-label">
-              Active Connected BYOD Sessions ({sessions.length} live devices)
-            </span>
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-              <table className="w-full text-left border-collapse text-xs min-w-[700px]">
+          <SettingsGroup title={`Connected devices (${sessions.length})`}>
+            <div className="min-w-0 overflow-x-auto rounded-lg border border-border">
+              <table className="w-full min-w-[720px] border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                    <th className="py-2.5 px-3">Operator</th>
-                    <th className="py-2.5 px-3">Session UUID</th>
-                    <th className="py-2.5 px-3">Client Type</th>
-                    <th className="py-2.5 px-3">Network &amp; Access</th>
-                    <th className="py-2.5 px-3">Status</th>
+                  <tr className="border-b border-border bg-background font-label text-body-sm font-semibold text-text-secondary">
+                    <th className="px-3 py-2.5">Operator</th>
+                    <th className="px-3 py-2.5">Device</th>
+                    <th className="px-3 py-2.5">Network</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {sessions.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-500 font-body">
-                        No active device sessions connected.
+                      <td colSpan={5} className="px-3 py-8 text-center">
+                        <Text size="sm" variant="secondary">
+                          No devices are connected right now.
+                        </Text>
                       </td>
                     </tr>
                   ) : (
-                    sessions.map((s) => (
-                      <tr key={s.id} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3">
-                        <span className="font-heading font-bold text-slate-900 block">{s.userName}</span>
-                        <span className="font-mono text-[10px] text-slate-500">{s.employeeId}</span>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-brand-navy">
-                        {s.sessionUuid}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="font-body text-slate-700 block">{s.deviceAlias}</span>
-                        <span className="font-mono text-[10px] text-slate-400 block truncate max-w-[180px]" title={s.browserUserAgent}>
-                          {s.browserUserAgent}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="font-mono text-slate-700 block">{s.ipAddress}</span>
-                        <span className="font-body text-[10px] text-slate-500 block">{s.connectedZone}</span>
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold border ${
-                            s.status === "active"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-slate-100 text-slate-600 border-slate-200"
-                          }`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${s.status === "active" ? "bg-emerald-500" : "bg-slate-400"}`} />
-                          {s.status.toUpperCase()}
-                        </span>
-                      </td>
-                    </tr>
+                    sessions.map((session) => (
+                      <tr key={session.id} className="hover:bg-background">
+                        <td className="px-3 py-2.5">
+                          <Text size="sm" weight="semibold" className="block">
+                            {session.userName}
+                          </Text>
+                          <Text size="sm" variant="secondary" className="block font-mono">
+                            {session.employeeId}
+                          </Text>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <Text size="sm" className="block">
+                            {session.deviceAlias}
+                          </Text>
+                          <Text
+                            size="sm"
+                            variant="secondary"
+                            className="block max-w-[200px] truncate font-mono"
+                            title={session.browserUserAgent}
+                          >
+                            {session.browserUserAgent}
+                          </Text>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <Text size="sm" className="block font-mono">
+                            {session.ipAddress}
+                          </Text>
+                          <Text size="sm" variant="secondary" className="block">
+                            {session.connectedZone}
+                          </Text>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-label text-body-sm font-semibold ${
+                              session.status === "active"
+                                ? "border-success/30 bg-success/10 text-success"
+                                : "border-border bg-background text-text-secondary"
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                session.status === "active" ? "bg-success" : "bg-text-secondary"
+                              }`}
+                            />
+                            {session.status === "active" ? "Active" : "Idle"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setConfirmSession(session)}
+                            disabled={busy === session.id}
+                          >
+                            {busy === session.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                            ) : null}
+                            Disconnect
+                          </Button>
+                        </td>
+                      </tr>
                     ))
                   )}
                 </tbody>
               </table>
             </div>
-          </div>
-        </section>
+          </SettingsGroup>
+        </SettingsSection>
 
-        {saveStatus && (
-          <div
-            className={`flex items-center gap-2 rounded-xl p-4 text-xs font-medium border ${
-              saveStatus.type === "success"
-                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                : "bg-rose-50 text-rose-800 border-rose-200"
-            }`}
-          >
-            {saveStatus.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-            )}
-            <span>{saveStatus.message}</span>
-          </div>
-        )}
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-6 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
-          >
-            <Save className="h-4 w-4" />
-            {isSaving ? "Saving..." : "Save Security & Access Rules"}
-          </button>
-        </div>
+        <SettingsSaveBar
+          status={form.status}
+          isDirty={form.isDirty}
+          isDefault={form.isDefault}
+          onSave={() => void form.submit()}
+          onDiscard={form.discard}
+          onResetDefaults={form.resetToDefaults}
+          saveLabel="Save security policy"
+        />
       </form>
 
-      {/* ── 4. Whole-System Audit Log & Event Ledger ──────────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h2 className="font-heading text-lg font-bold text-slate-900">
-                Whole-System Audit Log &amp; Event Ledger
-              </h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-700">
-                {filteredEvents.length} events
-              </span>
-            </div>
-            <p className="mt-0.5 font-body text-xs text-slate-500">
-              Centralized, immutable ledger tracking floor mutations, financial events, RBAC modifications, and BYOD security events.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleExportAuditCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
-          >
-            <Download className="h-4 w-4 text-slate-500" />
-            Export Full Audit Log (CSV)
-          </button>
-        </div>
-
-        {/* Audit Search and Multi-Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[240px] flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by Actor, Action, Target, or Device Context..."
+      {/* ── Audit ledger ───────────────────────────────────────── */}
+      <SettingsSection
+        title="System audit ledger"
+        description="Every floor mutation, financial event, access change, and security action, retained permanently."
+        icon={<History className="h-5 w-5" aria-hidden="true" />}
+        actions={
+          <>
+            {eventTotal > events.length ? (
+              <Button type="button" variant="secondary" onClick={() => void loadAllEvents()} disabled={busy === "audit"}>
+                {busy === "audit" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                Load all {eventTotal.toLocaleString()}
+              </Button>
+            ) : null}
+            <Button type="button" variant="secondary" onClick={exportAuditCsv} disabled={filteredEvents.length === 0}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export {filteredEvents.length.toLocaleString()} rows (CSV)
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[240px] flex-1">
+            <Input
+              aria-label="Search the audit ledger"
+              placeholder="Search by actor, action, target, or device"
               value={auditSearch}
               onChange={(e) => setAuditSearch(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
+              leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
             />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={moduleFilter}
-              onChange={(e) => setModuleFilter(e.target.value)}
-              className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
-            >
-              <option value="all">All Event Modules</option>
-              <option value="Floor & Stock">Floor &amp; Stock</option>
-              <option value="Financial & Billing">Financial &amp; Billing</option>
-              <option value="RBAC & Admin">RBAC &amp; Admin</option>
-              <option value="Security & BYOD">Security &amp; BYOD</option>
-            </select>
-
-            <select
-              value={severityFilter}
-              onChange={(e) => setSeverityFilter(e.target.value)}
-              className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
-            >
-              <option value="all">All Severity Levels</option>
-              <option value="info">Info</option>
-              <option value="warning">Warning</option>
-              <option value="critical">Critical / Security</option>
-            </select>
-          </div>
+          <Select
+            aria-label="Filter by module"
+            value={moduleFilter}
+            onChange={(e) => setModuleFilter(e.target.value)}
+            options={[
+              { value: "all", label: "All modules" },
+              ...AUDIT_MODULES.map((module) => ({ value: module, label: module })),
+            ]}
+          />
+          <Select
+            aria-label="Filter by severity"
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value)}
+            options={[
+              { value: "all", label: "All severities" },
+              { value: "info", label: "Info" },
+              { value: "warning", label: "Warning" },
+              { value: "critical", label: "Critical" },
+            ]}
+          />
         </div>
 
-        {/* System Audit Data Grid */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left border-collapse min-w-[900px]">
+        <Text size="sm" variant="secondary">
+          Showing {filteredEvents.length.toLocaleString()} of {eventTotal.toLocaleString()} recorded events.
+        </Text>
+
+        <div className="min-w-0 overflow-x-auto rounded-lg border border-border">
+          <table className="w-full min-w-[900px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                <th className="py-3 px-3 w-32">Timestamp</th>
-                <th className="py-3 px-3 min-w-[150px]">Actor / Initiator</th>
-                <th className="py-3 px-3 min-w-[180px]">Action &amp; Target</th>
-                <th className="py-3 px-3 w-32">Module</th>
-                <th className="py-3 px-3 min-w-[180px]">Device Context</th>
-                <th className="py-3 px-3 text-center w-24">Delta Viewer</th>
+              <tr className="border-b border-border bg-background font-label text-body-sm font-semibold text-text-secondary">
+                <th className="w-40 px-3 py-3">When</th>
+                <th className="min-w-[150px] px-3 py-3">Actor</th>
+                <th className="min-w-[180px] px-3 py-3">Action &amp; target</th>
+                <th className="w-36 px-3 py-3">Module</th>
+                <th className="w-24 px-3 py-3 text-center">Detail</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-border">
               {filteredEvents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500">
-                    No system audit events match your query.
+                  <td colSpan={5} className="px-3 py-10 text-center">
+                    <Text size="sm" variant="secondary">
+                      No audit events match these filters.
+                    </Text>
                   </td>
                 </tr>
               ) : (
-                filteredEvents.map((evt) => (
-                  <tr key={evt.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3 px-3 font-mono text-[11px] text-slate-500 align-top">
-                      {new Date(evt.timestamp).toLocaleString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                filteredEvents.map((event) => (
+                  <tr key={event.id} className="hover:bg-background">
+                    <td className="px-3 py-3 align-top">
+                      <Text size="sm" variant="secondary" className="font-mono">
+                        {formatDateTime(event.timestamp)}
+                      </Text>
                     </td>
-                    <td className="py-3 px-3 align-top">
-                      <span className="font-heading font-bold text-slate-900 block">{evt.actor}</span>
+                    <td className="px-3 py-3 align-top">
+                      <Text size="sm" weight="semibold">
+                        {event.actor}
+                      </Text>
                     </td>
-                    <td className="py-3 px-3 align-top">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-heading font-semibold text-slate-800">{evt.action}</span>
-                        <span className="font-mono text-[10px] font-bold text-primary bg-blue-50 px-1 py-0.2 rounded border border-blue-100">
-                          {evt.targetEntity}
+                    <td className="px-3 py-3 align-top">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Text as="span" size="sm" weight="semibold">
+                          {event.action}
+                        </Text>
+                        <span className="rounded border border-border bg-background px-1 font-mono text-body-sm text-text-secondary">
+                          {event.targetEntity}
                         </span>
                       </div>
-                      <p className="font-body text-[11px] text-slate-500 mt-0.5 line-clamp-1">
-                        {evt.rawDetails}
-                      </p>
                     </td>
-                    <td className="py-3 px-3 align-top">
+                    <td className="px-3 py-3 align-top">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-label text-[10px] font-bold border ${
-                          evt.severity === "critical"
-                            ? "bg-rose-50 text-rose-800 border-rose-200"
-                            : evt.severity === "warning"
-                            ? "bg-amber-50 text-amber-800 border-amber-200"
-                            : "bg-slate-100 text-slate-700 border-slate-200"
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 font-label text-body-sm font-semibold ${
+                          event.severity === "critical"
+                            ? "border-error/30 bg-error/10 text-error"
+                            : event.severity === "warning"
+                              ? "border-warning/30 bg-warning/10 text-warning"
+                              : "border-border bg-background text-text-secondary"
                         }`}
                       >
-                        {evt.module}
+                        {event.module}
                       </span>
                     </td>
-                    <td className="py-3 px-3 font-mono text-[11px] text-slate-500 align-top truncate max-w-[200px]" title={evt.deviceContext}>
-                      {evt.deviceContext}
-                    </td>
-                    <td className="py-3 px-3 align-top text-center">
-                      <button
-                        type="button"
-                        onClick={() => setDiffModalEvent(evt)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 font-label text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <Eye className="h-3 w-3 text-slate-500" />
-                        View Diff
-                      </button>
+                    <td className="px-3 py-3 text-center align-top">
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setDiffModalEvent(event)}>
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                        View
+                      </Button>
                     </td>
                   </tr>
                 ))
@@ -680,13 +661,31 @@ export function SecuritySettingsView({
             </tbody>
           </table>
         </div>
-      </section>
+      </SettingsSection>
 
-      {/* JSON / Delta Diff Modal */}
-      <AuditDiffModal
-        event={diffModalEvent}
-        onClose={() => setDiffModalEvent(null)}
-      />
+      <AuditDiffModal event={diffModalEvent} onClose={() => setDiffModalEvent(null)} />
+
+      {confirmKillSwitch ? (
+        <ConfirmDialog
+          title="Disconnect every mobile session?"
+          description="All operators on handheld devices are signed out immediately and must sign in again. Work already committed is unaffected."
+          confirmLabel="Disconnect all mobile sessions"
+          destructive
+          onConfirm={() => void runKillSwitch()}
+          onCancel={() => setConfirmKillSwitch(false)}
+        />
+      ) : null}
+
+      {confirmSession ? (
+        <ConfirmDialog
+          title={`Disconnect ${confirmSession.userName}?`}
+          description={`${confirmSession.deviceAlias} is signed out immediately and must sign in again. Work already committed is unaffected.`}
+          confirmLabel="Disconnect session"
+          destructive
+          onConfirm={() => void runTerminateSession(confirmSession)}
+          onCancel={() => setConfirmSession(null)}
+        />
+      ) : null}
     </div>
   );
 }

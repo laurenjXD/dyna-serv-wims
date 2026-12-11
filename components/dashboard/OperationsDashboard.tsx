@@ -22,6 +22,7 @@ import {
   Activity,
 } from "@/components/ui/icons";
 import { WorkflowState } from "@/components/ui/WorkflowState";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export interface OperationsDashboardProps {
   kpis?: DashboardKpiData;
@@ -42,6 +43,7 @@ export function OperationsDashboard({
   recentActivity = [],
 }: OperationsDashboardProps) {
   const router = useRouter();
+  const { formatTime } = useFormatSettings();
   const [dateHorizon, setDateHorizon] = useState<DateHorizon>("30D MTD");
   const [reportSuccessMessage, setReportSuccessMessage] = useState<string | null>(null);
   const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
@@ -230,7 +232,7 @@ export function OperationsDashboard({
             {recentActivity.map((activity) => (
               <li key={activity.id} className="flex min-w-0 items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <span className="min-w-0 font-body text-body-sm text-on-surface">{activity.description}</span>
-                {activity.timestamp && <time dateTime={activity.timestamp} className="shrink-0 font-mono text-label-xs text-text-grey">{new Date(activity.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}
+                {activity.timestamp && <time dateTime={activity.timestamp} className="shrink-0 font-mono text-label-xs text-text-grey">{formatTime(activity.timestamp)}</time>}
               </li>
             ))}
           </ol>

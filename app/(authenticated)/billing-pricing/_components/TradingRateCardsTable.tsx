@@ -13,6 +13,7 @@ import {
 import type { TradingPolicyRow } from "@/lib/db/queries/trading-policies";
 import { PolicyFormModal } from "../trading/policies/_components/PolicyFormModal";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type Option = { id: string; name: string; code: string };
 
@@ -34,6 +35,7 @@ type SortField =
 type SortDirection = "asc" | "desc";
 
 export function TradingRateCardsTable({ rows, parties, items }: Props) {
+  const { formatDate } = useFormatSettings();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [marginTypeFilter, setMarginTypeFilter] = useState<string>("all");
@@ -332,8 +334,8 @@ export function TradingRateCardsTable({ rows, parties, items }: Props) {
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono text-mono-md text-text-grey">
-                      {new Date(row.effectiveFrom).toLocaleDateString()}
-                      {row.effectiveTo ? ` — ${new Date(row.effectiveTo).toLocaleDateString()}` : " — Present"}
+                      {formatDate(row.effectiveFrom)}
+                      {row.effectiveTo ? ` — ${formatDate(row.effectiveTo)}` : " — Present"}
                     </td>
                   </tr>
                 ))}

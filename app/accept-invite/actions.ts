@@ -142,6 +142,9 @@ export async function completeInvitationAcceptance(input: {
       status: "active",
       activated_at: new Date().toISOString(),
       activated_by_user_id: data.user.id,
+      // Accepting an invite sets the account's first password, so this is
+      // where its Settings > Security expiry clock starts (migration 0083).
+      password_changed_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })
     .eq("id", data.user.id)

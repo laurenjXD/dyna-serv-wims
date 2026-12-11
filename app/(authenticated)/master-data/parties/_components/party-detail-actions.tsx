@@ -19,6 +19,7 @@ import {
 } from "../_actions";
 import type { PartyFormState } from "../_actions";
 import type { PartyRoleRow } from "@/lib/db/queries/parties";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const PARTY_ROLES = [
   { value: "supplier", label: "Supplier" },
@@ -182,6 +183,7 @@ function ContactPartyModal({
   contactPerson?: string;
   onClose: () => void;
 }) {
+  const { formatTime } = useFormatSettings();
   const [state, formAction, isPending] = useActionState(
     contactPartyAction,
     {},
@@ -232,7 +234,7 @@ function ContactPartyModal({
     if (!message && !subject && !cc) return;
     const timer = setTimeout(() => {
       try {
-        const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const now = formatTime(new Date());
         localStorage.setItem(
           draftKey,
           JSON.stringify({

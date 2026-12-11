@@ -8,17 +8,28 @@ const ipv4Cidr = z.string().trim().refine((value) => {
   return prefix === undefined || (/^\d{1,2}$/.test(prefix) && Number(prefix) >= 0 && Number(prefix) <= 32);
 }, "Enter a valid IPv4 address or CIDR range.");
 
+// A timezone the runtime actually knows. Rejecting an unknown id here keeps a
+// bad value out of the store rather than letting every date render fall back.
+const ianaTimeZone = z.string().trim().min(1).refine((value) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}, "Choose a timezone this system recognizes.");
+
 export const securitySettingsSchema = z.object({
   network: z.object({
     wifiEnforcementEnabled: z.boolean(),
     allowedIpRanges: z.array(ipv4Cidr).max(100),
   }),
   authRules: z.object({
-    passwordMinLength: z.number().int().min(8).max(128),
+    // Upper bound matches the Minimum Password Length input's `max` attribute.
+    passwordMinLength: z.number().int().min(8).max(64),
     requireSpecialChars: z.boolean(),
     passwordExpiryDays: z.number().int().min(0).max(3650),
     mfaPolicy: z.enum(["optional", "enforced", "role_gated"]),
-    shiftQrLoginEnabled: z.boolean(),
   }),
   sessionConfig: z.object({
     mobileIdleTimeoutMinutes: z.number().int().min(1).max(1440),
@@ -34,8 +45,7 @@ export const generalSettingsSchema = z.object({
     contactPhone: nonEmptyText,
     contactEmail: z.string().trim().email(),
     tinNumber: z.string().trim().min(1),
-    defaultZone: nonEmptyText,
-    timezone: nonEmptyText,
+    timezone: ianaTimeZone,
     dateFormat: z.enum(["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"]),
     timeClockFormat: z.enum(["12h", "24h"]),
   }),

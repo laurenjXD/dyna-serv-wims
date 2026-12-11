@@ -2,10 +2,50 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { OwnProfile } from "@/app/(authenticated)/profile/actions";
+import type { PasswordExpiryStatus } from "@/lib/user-settings/password-expiry";
 import { changePassword } from "@/app/(authenticated)/profile/actions";
 import { changePasswordSchema } from "@/lib/user-settings/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { KeyRound, ShieldCheck, Smartphone, CheckCircle2, AlertCircle, QrCode, Lock, Check } from "@/components/ui/icons";
+
+/**
+ * Surfaces the Settings > Security "Password Expiry Interval" policy to the
+ * person who can act on it. Renders nothing when the policy is off ("Never
+ * Expire"), when this account has no recorded password change (migration
+ * 0083's NULL case), or when the credential is comfortably inside the window.
+ */
+function PasswordExpiryNotice({ status }: { status?: PasswordExpiryStatus }) {
+  if (!status || (!status.expired && !status.expiringSoon)) return null;
+
+  const expired = status.expired;
+  const days = status.daysRemaining ?? 0;
+
+  return (
+    <div
+      role={expired ? "alert" : "status"}
+      data-testid="password-expiry-notice"
+      className={`flex items-start gap-3 rounded-lg border p-4 ${
+        expired
+          ? "border-status-held/30 bg-status-held/5"
+          : "border-status-pending/30 bg-status-pending/5"
+      }`}
+    >
+      <AlertCircle
+        className={`mt-0.5 h-5 w-5 shrink-0 ${expired ? "text-status-held" : "text-status-pending"}`}
+      />
+      <div className="min-w-0">
+        <p className="font-heading text-body-md font-bold text-heading">
+          {expired ? "Your password has expired" : "Your password expires soon"}
+        </p>
+        <p className="mt-1 font-body text-body-sm text-text-primary">
+          {expired
+            ? "Set a new password below to stay within your warehouse's password policy."
+            : `Set a new password below within ${days} day${days === 1 ? "" : "s"} to stay within your warehouse's password policy.`}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function ChangePasswordForm() {
   const [newPassword, setNewPassword] = useState("");
@@ -331,9 +371,18 @@ function ActiveSessionsList({ profile }: { profile: OwnProfile }) {
   );
 }
 
-export function SecurityTab({ profile, mfaRequiredByPolicy = false }: { profile: OwnProfile; mfaRequiredByPolicy?: boolean }) {
+export function SecurityTab({
+  profile,
+  mfaRequiredByPolicy = false,
+  passwordExpiry,
+}: {
+  profile: OwnProfile;
+  mfaRequiredByPolicy?: boolean;
+  passwordExpiry?: PasswordExpiryStatus;
+}) {
   return (
     <div className="space-y-6">
+      <PasswordExpiryNotice status={passwordExpiry} />
       <ChangePasswordForm />
       <MfaSection mfaRequiredByPolicy={mfaRequiredByPolicy} />
       <ActiveSessionsList profile={profile} />

@@ -8,6 +8,7 @@ import { DataTable } from "@/components/tables/DataTable";
 import { LotQrViewer } from "./LotQrViewer";
 import { OpeningStockImportModal } from "./OpeningStockImportModal";
 import { ItemDetailModal } from "./ItemDetailModal";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export type AggregatedLot = {
   lotId: string;
@@ -54,6 +55,7 @@ export type GroupedItem = {
 };
 
 export function StockViewFilterableRegister({ items }: { items: GroupedItem[] }) {
+  const { formatCalendarDate } = useFormatSettings();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [selectedItemForView, setSelectedItemForView] = useState<GroupedItem | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -565,8 +567,8 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-text-grey font-mono">
-                        <span>Manufactured: {lot.manufactureDate ? new Date(lot.manufactureDate).toLocaleDateString() : "Not dated"}</span>
-                        <span>Expires: {lot.expiryDate ? new Date(lot.expiryDate).toLocaleDateString() : "Not dated"}</span>
+                        <span>Manufactured: {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "Not dated"}</span>
+                        <span>Expires: {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "Not dated"}</span>
                       </div>
                       <div className="pt-2 border-t border-slate-200/60 flex justify-end">
                         <LotQrViewer

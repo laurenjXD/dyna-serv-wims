@@ -1,711 +1,528 @@
+// `/settings/general` — Facility identity, localization, scanner engine,
+// floor alerts, and the master document template.
+//
+// Rebuilt against specs/00-steering/settings-page-audit-2026-12-11.md:
+//   A — `facility.timezone` / `dateFormat` / `timeClockFormat` now drive real
+//       rendering through lib/user-settings/format.ts; the fictional "Default
+//       Floor Intake Zone" control is gone (locations.zone is constrained to
+//       storage|rcv|hold and no receiving code ever read the setting); the
+//       daily report subscription is enabled now that
+//       app/api/internal/daily-inventory-report backs it.
+//   B — the timezone list comes from the runtime rather than three hardcoded
+//       options, and every tab can be reset to its defaults.
+//   C — components/ui primitives throughout (X1), one page>section>group
+//       heading scale (X2), neutral section accents (X3), nothing below the
+//       approved type scale (X4).
+//   D — field-level validation (G10) and a sticky save bar whose result is
+//       visible where the control is (G11, G12).
+
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  Warehouse,
-  Camera,
+  Building2,
+  Globe,
+  ScanLine,
+  BellRing,
+  Printer,
+  Barcode,
   Vibrate,
   Volume2,
-  BellRing,
-  CheckCircle2,
-  AlertCircle,
-  Save,
-  Barcode,
   Play,
-  Clock,
-  Sparkles,
-  Sliders,
-  Printer,
-  Layout,
-  FileText,
   Upload,
   RotateCcw,
   Trash2,
   AlignLeft,
   AlignCenter,
+  Layout,
 } from "@/components/ui/icons";
-import type { GeneralSettingsData } from "@/app/(authenticated)/settings/general/actions";
+import type { GeneralSettingsData } from "@/lib/user-settings/defaults";
+import { DEFAULT_GENERAL_SETTINGS } from "@/lib/user-settings/defaults";
+import { generalSettingsSchema } from "@/lib/user-settings/settings-schemas";
 import { saveGeneralSettings } from "@/app/(authenticated)/settings/general/actions";
+import { formatSample, type DateFormat, type TimeClockFormat } from "@/lib/user-settings/format";
 import { PhoneInputField } from "@/components/global/PhoneInputField";
 import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { MasterDocumentFooter } from "@/components/print/MasterDocumentFooter";
-import { DEFAULT_DOCUMENT_TEMPLATE } from "@/lib/documents/document-template";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
+import { Button } from "@/components/ui/Button";
+import { Text, Label } from "@/components/ui/Typography";
+import { Alert } from "@/components/ui/Alert";
+import {
+  SettingsPageHeader,
+  SettingsSection,
+  SettingsGroup,
+  SettingsFieldGrid,
+} from "./SettingsLayoutPrimitives";
+import { SettingsSaveBar } from "./SettingsSaveBar";
+import { useSettingsForm } from "./useSettingsForm";
+
+/** Zones the runtime knows, newest browsers first; a small list is the fallback. */
+function useTimeZoneOptions(current: string) {
+  return useMemo(() => {
+    let zones: string[] = [];
+    try {
+      const supported = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] })
+        .supportedValuesOf;
+      if (typeof supported === "function") zones = supported("timeZone");
+    } catch {
+      zones = [];
+    }
+    if (zones.length === 0) {
+      zones = ["Asia/Manila", "Asia/Singapore", "Asia/Hong_Kong", "Asia/Tokyo", "Asia/Shanghai", "UTC"];
+    }
+    // Keep a previously saved zone selectable even if this runtime omits it.
+    if (current && !zones.includes(current)) zones = [current, ...zones];
+    return zones.map((zone) => ({ value: zone, label: zone.replace(/_/g, " ") }));
+  }, [current]);
+}
+
+const DATE_FORMAT_OPTIONS: Array<{ value: DateFormat; label: string }> = [
+  { value: "YYYY-MM-DD", label: "2026-12-31 (YYYY-MM-DD)" },
+  { value: "DD/MM/YYYY", label: "31/12/2026 (DD/MM/YYYY)" },
+  { value: "MM/DD/YYYY", label: "12/31/2026 (MM/DD/YYYY)" },
+];
+
+const CLOCK_OPTIONS: Array<{ value: TimeClockFormat; label: string }> = [
+  { value: "12h", label: "12-hour (2:45 PM)" },
+  { value: "24h", label: "24-hour (14:45)" },
+];
+
+const SYMBOLOGIES = [
+  { id: "code128", label: "Code 128", hint: "Pallet and WRR labels" },
+  { id: "qrCode", label: "QR Code", hint: "Location and shift codes" },
+  { id: "dataMatrix", label: "DataMatrix", hint: "Electronics component reels" },
+  { id: "gs1128", label: "GS1-128", hint: "CIPL and outer box labels" },
+] as const;
+
+/** Data-URL logos live inside the settings row; keep them small. */
+const MAX_LOGO_BYTES = 512 * 1024;
 
 export function GeneralSettingsForm({ initialSettings }: { initialSettings: GeneralSettingsData }) {
-  const [settings, setSettings] = useState<GeneralSettingsData>(() => ({
-    ...initialSettings,
-    printTemplate: {
-      ...DEFAULT_DOCUMENT_TEMPLATE,
-      ...(initialSettings.printTemplate ?? {}),
-      facilityAddress:
-        initialSettings.printTemplate?.facilityAddress ?? initialSettings.facility.physicalAddress,
-      contactInfo:
-        initialSettings.printTemplate?.contactInfo ??
-        `Tel: ${initialSettings.facility.contactPhone} | Email: ${initialSettings.facility.contactEmail}`,
-      companyName:
-        initialSettings.printTemplate?.companyName === "DYNA-SERV GLOBAL CORPORATION"
-          ? DEFAULT_DOCUMENT_TEMPLATE.companyName
-          : initialSettings.printTemplate?.companyName ?? DEFAULT_DOCUMENT_TEMPLATE.companyName,
-    },
-  }));
-  const [isSaving, setIsSaving] = useState(false);
-  const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const form = useSettingsForm<GeneralSettingsData>({
+    initial: initialSettings,
+    defaults: DEFAULT_GENERAL_SETTINGS,
+    schema: generalSettingsSchema as never,
+    save: saveGeneralSettings,
+    successMessage: "General settings saved. They apply to new scans, alerts, and printed documents right away.",
+  });
+
+  const { draft, update, errorFor } = form;
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [hapticTested, setHapticTested] = useState(false);
   const [audioTested, setAudioTested] = useState(false);
 
-  // Handle Logo Upload via browser FileReader
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const timeZoneOptions = useTimeZoneOptions(draft.facility.timezone);
+  const preview = formatSample({
+    timezone: draft.facility.timezone,
+    dateFormat: draft.facility.dateFormat,
+    timeClockFormat: draft.facility.timeClockFormat,
+  });
+
+  function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      alert("Logo image size must be under 2MB.");
+    setLogoError(null);
+    if (file.size > MAX_LOGO_BYTES) {
+      setLogoError("That image is over 512 KB. Upload a smaller file, or point to an image URL instead.");
       return;
     }
     const reader = new FileReader();
     reader.onload = (uploadEvent) => {
       const result = uploadEvent.target?.result as string;
-      if (result) {
-        setSettings((prev) => ({
-          ...prev,
-          printTemplate: {
-            ...prev.printTemplate,
-            logoUrl: result,
-          },
-        }));
-      }
+      if (result) update("printTemplate", { logoUrl: result });
     };
+    reader.onerror = () =>
+      setLogoError("That image could not be read. Try a different file, or point to an image URL instead.");
     reader.readAsDataURL(file);
-  };
+  }
 
-  // Web Audio Synthesizer for Floor Alerts test
   function testAudioAlertTone() {
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-
       osc.type = "sine";
-      // Dual tone alert pattern (800Hz -> 400Hz quarantine tone)
       osc.frequency.setValueAtTime(880, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.2);
-
       gain.gain.setValueAtTime(0.3, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-
       osc.connect(gain);
       gain.connect(ctx.destination);
-
       osc.start();
       osc.stop(ctx.currentTime + 0.3);
-
       setAudioTested(true);
       setTimeout(() => setAudioTested(false), 2000);
     } catch {
-      // Audio not supported in environment
+      // Audio is unavailable in this environment; the toggle still saves.
     }
   }
 
-  // Web Vibration API test for mobile browser haptics
   function testHapticPulse() {
-    if (typeof window !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate([100, 50, 100]);
-    }
+    if (typeof window !== "undefined" && "vibrate" in navigator) navigator.vibrate([100, 50, 100]);
     setHapticTested(true);
     setTimeout(() => setHapticTested(false), 2000);
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    setIsSaving(true);
-    setStatus(null);
-
-    const res = await saveGeneralSettings(settings);
-    setIsSaving(false);
-    if (res.ok) {
-      setStatus({ type: "success", message: "Warehouse and scanner settings saved." });
-    } else {
-      setStatus({ type: "error", message: res.error || "Failed to save settings." });
-    }
-  }
-
   return (
-    <form onSubmit={handleSave} className="space-y-8 max-w-4xl">
-      {/* ── Section 1: Facility & Company Identity ─────────────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
-            <Warehouse className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="font-heading text-base font-bold text-slate-900">Company &amp; Warehouse Facility Identity</h2>
-            <p className="font-body text-xs text-slate-500">
-              Registered corporate identity, physical warehouse facility address, and localized operational defaults.
-            </p>
-          </div>
-        </div>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.submit();
+      }}
+      className="min-w-0 max-w-4xl space-y-8"
+    >
+      <SettingsPageHeader
+        title="General"
+        description="Your warehouse's identity, how dates and times are shown, the handheld scanner engine, floor alerts, and the template behind every printed document."
+      />
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Registered Company Name
-            </label>
-            <input
-              type="text"
-              value={settings.facility.companyName}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  facility: { ...settings.facility, companyName: e.target.value },
-                })
-              }
-              placeholder="e.g. Dyna-Serv Logistics Philippines Inc."
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
-            />
-          </div>
-
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Warehouse Facility Name
-            </label>
-            <input
-              type="text"
-              value={settings.facility.facilityName}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  facility: { ...settings.facility, facilityName: e.target.value },
-                })
-              }
-              placeholder="e.g. Main Logistics & Distribution Warehouse Hub"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
-            />
-          </div>
-
+      {/* ── Facility & company identity ─────────────────────────── */}
+      <SettingsSection
+        title="Company & facility identity"
+        description="Your registered corporate details. These print on every WRR, pick list, acknowledgement receipt, and statement of account."
+        icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
+      >
+        <SettingsFieldGrid>
+          <Input
+            label="Registered company name"
+            value={draft.facility.companyName}
+            onChange={(e) => update("facility", { companyName: e.target.value })}
+            error={errorFor("facility.companyName")}
+            placeholder="Dyna-Serv Logistics Philippines Inc."
+          />
+          <Input
+            label="Warehouse facility name"
+            value={draft.facility.facilityName}
+            onChange={(e) => update("facility", { facilityName: e.target.value })}
+            error={errorFor("facility.facilityName")}
+            placeholder="Main Logistics & Distribution Hub"
+          />
           <div className="sm:col-span-2">
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Physical Warehouse Address (Street, Barangay, City, Province, Postal Code)
-            </label>
-            <input
-              type="text"
-              value={settings.facility.physicalAddress}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  facility: { ...settings.facility, physicalAddress: e.target.value },
-                })
-              }
-              placeholder="e.g. Lot 14 Block 3, Laguna Technopark Special Economic Zone, Biñan, Laguna 4024, Philippines"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+            <Input
+              label="Physical warehouse address"
+              helperText="Street, barangay, city, province, postal code."
+              value={draft.facility.physicalAddress}
+              onChange={(e) => update("facility", { physicalAddress: e.target.value })}
+              error={errorFor("facility.physicalAddress")}
             />
           </div>
-
           <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Operational Contact Phone
-            </label>
-            <PhoneInputField
-              value={settings.facility.contactPhone}
-              onChange={(val) =>
-                setSettings({
-                  ...settings,
-                  facility: { ...settings.facility, contactPhone: val },
-                })
-              }
-              placeholder="e.g. 49 541 2345"
-            />
+            <Label htmlFor="facility-phone">Operational contact phone</Label>
+            <div className="mt-1.5">
+              <PhoneInputField
+                value={draft.facility.contactPhone}
+                onChange={(value) => update("facility", { contactPhone: value })}
+                placeholder="49 541 2345"
+              />
+            </div>
+            {errorFor("facility.contactPhone") ? (
+              <Text size="sm" variant="error" className="mt-1" role="alert">
+                {errorFor("facility.contactPhone")}
+              </Text>
+            ) : null}
           </div>
+          <Input
+            label="Official operational email"
+            type="email"
+            value={draft.facility.contactEmail}
+            onChange={(e) => update("facility", { contactEmail: e.target.value })}
+            error={errorFor("facility.contactEmail")}
+            placeholder="warehouse.ops@dyna-serv.com"
+          />
+          <Input
+            label="Company tax ID / TIN"
+            helperText="Printed in document headers unless the template below overrides it."
+            value={draft.facility.tinNumber}
+            onChange={(e) => update("facility", { tinNumber: e.target.value })}
+            error={errorFor("facility.tinNumber")}
+            placeholder="000-123-456-000"
+            className="font-mono"
+          />
+        </SettingsFieldGrid>
+      </SettingsSection>
 
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Official Operational Email
-            </label>
-            <input
-              type="email"
-              value={settings.facility.contactEmail}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  facility: { ...settings.facility, contactEmail: e.target.value },
-                })
-              }
-              placeholder="warehouse.ops@dyna-serv.com"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
-            />
-          </div>
-
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Company Tax ID / TIN (Document Header)
-            </label>
-            <input
-              type="text"
-              value={settings.facility.tinNumber}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  facility: { ...settings.facility, tinNumber: e.target.value },
-                })
-              }
-              placeholder="000-123-456-000"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
-            />
-          </div>
-
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Default Floor Intake Zone
-            </label>
-            <select
-              value={settings.facility.defaultZone}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  facility: { ...settings.facility, defaultZone: e.target.value },
-                })
-              }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+      {/* ── Localization ────────────────────────────────────────── */}
+      <SettingsSection
+        title="Dates, times & timezone"
+        description="How every timestamp in the application is written and which clock it is written in."
+        icon={<Globe className="h-5 w-5" aria-hidden="true" />}
+      >
+        <SettingsFieldGrid>
+          <Select
+            label="Operational timezone"
+            helperText="Timestamps are shown in this zone wherever the application formats them."
+            value={draft.facility.timezone}
+            onChange={(e) => update("facility", { timezone: e.target.value })}
+            error={errorFor("facility.timezone")}
+            options={timeZoneOptions}
+          />
+          <Select
+            label="Date format"
+            value={draft.facility.dateFormat}
+            onChange={(e) => update("facility", { dateFormat: e.target.value as DateFormat })}
+            error={errorFor("facility.dateFormat")}
+            options={DATE_FORMAT_OPTIONS}
+          />
+          <Select
+            label="Clock format"
+            value={draft.facility.timeClockFormat}
+            onChange={(e) => update("facility", { timeClockFormat: e.target.value as TimeClockFormat })}
+            error={errorFor("facility.timeClockFormat")}
+            options={CLOCK_OPTIONS}
+          />
+          <div className="flex flex-col justify-end">
+            <Label>Preview</Label>
+            <div
+              data-testid="localization-preview"
+              className="mt-1.5 flex h-10 items-center rounded-lg border border-border bg-background px-3.5 font-mono text-body-sm text-text-primary"
             >
-              <option value="Zone A — Intake & Staging">Zone A — Intake &amp; Staging</option>
-              <option value="Zone B — High-Density Pallet Racks">Zone B — High-Density Pallet Racks</option>
-              <option value="Zone C — Outbound Staging & Dispatch">Zone C — Outbound Staging &amp; Dispatch</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Operational Timezone
-            </label>
-            <select
-              value={settings.facility.timezone}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  facility: { ...settings.facility, timezone: e.target.value },
-                })
-              }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
-            >
-              <option value="Asia/Manila (GMT+8)">Asia/Manila (PHT, GMT+8)</option>
-              <option value="UTC">Coordinated Universal Time (UTC)</option>
-              <option value="Asia/Tokyo (GMT+9)">Asia/Tokyo (JST, GMT+9)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Shift Clock &amp; Date Formatting
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={settings.facility.timeClockFormat}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    facility: {
-                      ...settings.facility,
-                      timeClockFormat: e.target.value as "12h" | "24h",
-                    },
-                  })
-                }
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
-              >
-                <option value="12h">12-Hour (AM/PM)</option>
-                <option value="24h">24-Hour (Military)</option>
-              </select>
-              <select
-                value={settings.facility.dateFormat}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    facility: { ...settings.facility, dateFormat: e.target.value },
-                  })
-                }
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 outline-hidden focus:border-brand-navy"
-              >
-                <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-              </select>
+              {preview}
             </div>
           </div>
-        </div>
-      </section>
+        </SettingsFieldGrid>
+      </SettingsSection>
 
-      {/* ── Section 2: BYOD Mobile Camera & Scanner Engine ────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-royal-blue text-white">
-            <Camera className="h-5 w-5" />
+      {/* ── Scanner engine ──────────────────────────────────────── */}
+      <SettingsSection
+        title="Handheld scanner engine"
+        description="The in-browser camera decoder used on the floor: capture behavior, which symbologies are decoded, and scan feedback."
+        icon={<ScanLine className="h-5 w-5" aria-hidden="true" />}
+      >
+        <SettingsGroup title="Capture behavior">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Switch
+              label="Continuous stream"
+              description="Keep decoding without re-tapping between scans."
+              checked={draft.scanner.continuousStream}
+              onChange={(e) => update("scanner", { continuousStream: e.target.checked })}
+            />
+            <Switch
+              label="Torch on by default"
+              description="Open the scanner with the device light already on."
+              checked={draft.scanner.torchDefault}
+              onChange={(e) => update("scanner", { torchDefault: e.target.checked })}
+            />
+            <Switch
+              label="Tap to focus"
+              description="Let the operator tap the viewfinder to refocus."
+              checked={draft.scanner.tapToFocus}
+              onChange={(e) => update("scanner", { tapToFocus: e.target.checked })}
+            />
           </div>
-          <div>
-            <h2 className="font-heading text-base font-bold text-slate-900">
-              BYOD Mobile Camera &amp; Scanner Configuration
-            </h2>
-            <p className="font-body text-xs text-slate-500">
-              HTML5 native camera decoder engine, supported 1D/2D symbologies, and audio/haptic feedback.
-            </p>
-          </div>
-        </div>
+        </SettingsGroup>
 
-        {/* Engine Features */}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] cursor-pointer hover:bg-slate-50 transition-colors">
-            <span className="font-heading text-xs font-bold text-slate-800">Continuous Stream</span>
-            <input
-              type="checkbox"
-              checked={settings.scanner.continuousStream}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  scanner: { ...settings.scanner, continuousStream: e.target.checked },
-                })
-              }
-              className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-            />
-          </label>
-
-          <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] cursor-pointer hover:bg-slate-50 transition-colors">
-            <span className="font-heading text-xs font-bold text-slate-800">Torch / Flashlight by Default</span>
-            <input
-              type="checkbox"
-              checked={settings.scanner.torchDefault}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  scanner: { ...settings.scanner, torchDefault: e.target.checked },
-                })
-              }
-              className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-            />
-          </label>
-
-          <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] cursor-pointer hover:bg-slate-50 transition-colors">
-            <span className="font-heading text-xs font-bold text-slate-800">Tap-to-Focus Target</span>
-            <input
-              type="checkbox"
-              checked={settings.scanner.tapToFocus}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  scanner: { ...settings.scanner, tapToFocus: e.target.checked },
-                })
-              }
-              className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-            />
-          </label>
-        </div>
-
-        {/* Barcode Symbology Toggles */}
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-2.5 font-label">
-            Active Barcode Symbology Decoders
-          </span>
-          <div className="grid gap-3 sm:grid-cols-4">
-            {[
-              { id: "code128", label: "Code 128 (Pallet & WRR)" },
-              { id: "qrCode", label: "QR Code (Location & Shift)" },
-              { id: "dataMatrix", label: "DataMatrix (Electronics)" },
-              { id: "gs1128", label: "GS1-128 (CIPL & Outer Box)" },
-            ].map((sym) => (
+        <SettingsGroup
+          title="Active symbologies"
+          hint="Turning off an unused symbology speeds up decoding on older handsets."
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            {SYMBOLOGIES.map((symbology) => (
               <label
-                key={sym.id}
-                className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50"
+                key={symbology.id}
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 hover:bg-background"
               >
-                <div className="flex items-center gap-2">
-                  <Barcode className="h-4 w-4 text-slate-500" />
-                  <span className="font-body text-xs font-semibold text-slate-800">{sym.label}</span>
-                </div>
+                <span className="flex min-w-0 items-center gap-2">
+                  <Barcode className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <Text as="span" size="sm" weight="semibold" className="block">
+                      {symbology.label}
+                    </Text>
+                    <Text as="span" size="sm" variant="secondary" className="block">
+                      {symbology.hint}
+                    </Text>
+                  </span>
+                </span>
                 <input
                   type="checkbox"
-                  checked={settings.scanner.symbologies[sym.id as keyof typeof settings.scanner.symbologies]}
+                  aria-label={symbology.label}
+                  checked={draft.scanner.symbologies[symbology.id]}
                   onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      scanner: {
-                        ...settings.scanner,
-                        symbologies: {
-                          ...settings.scanner.symbologies,
-                          [sym.id]: e.target.checked,
-                        },
-                      },
+                    update("scanner", {
+                      symbologies: { ...draft.scanner.symbologies, [symbology.id]: e.target.checked },
                     })
                   }
-                  className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
+                  className="h-5 w-5 shrink-0 accent-primary"
                 />
               </label>
             ))}
           </div>
-        </div>
+          {errorFor("scanner.symbologies") ? (
+            <Text size="sm" variant="error" role="alert">
+              {errorFor("scanner.symbologies")}
+            </Text>
+          ) : null}
+        </SettingsGroup>
 
-        {/* Audio & Haptic Browser Feedback with Live Test Triggers */}
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-2.5 font-label">
-            Mobile Browser Sensory Feedback
-          </span>
+        <SettingsGroup title="Scan feedback" hint="Confirms a read without the operator looking at the screen.">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
-              <div className="flex items-start gap-3">
-                <Vibrate className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-heading text-xs font-bold text-slate-900 block">
-                    Web Vibration API (Haptics)
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4">
+              <Switch
+                label={
+                  <span className="flex items-center gap-2">
+                    <Vibrate className="h-4 w-4 text-text-secondary" aria-hidden="true" />
+                    Haptic buzz
                   </span>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Tactile confirmation buzz upon valid barcode scan match.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={testHapticPulse}
-                className={`ml-3 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-label text-xs font-bold transition-colors ${
-                  hapticTested ? "bg-emerald-600 text-white" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                <Play className="h-3 w-3" />
-                {hapticTested ? "Pulsed!" : "Test Haptic"}
-              </button>
+                }
+                description="Vibrates on a valid barcode match."
+                checked={draft.scanner.hapticFeedback}
+                onChange={(e) => update("scanner", { hapticFeedback: e.target.checked })}
+              />
+              <Button type="button" variant="secondary" size="sm" onClick={testHapticPulse}>
+                <Play className="h-3 w-3" aria-hidden="true" />
+                {hapticTested ? "Pulsed" : "Test"}
+              </Button>
             </div>
 
-            <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
-              <div className="flex items-start gap-3">
-                <Volume2 className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-heading text-xs font-bold text-slate-900 block">
-                    Web Audio Alert Synthesizer
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4">
+              <Switch
+                label={
+                  <span className="flex items-center gap-2">
+                    <Volume2 className="h-4 w-4 text-text-secondary" aria-hidden="true" />
+                    Audible alert tone
                   </span>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Audible dual-tone beep on invalid, quarantined, or mismatch lot.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={testAudioAlertTone}
-                className={`ml-3 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-label text-xs font-bold transition-colors ${
-                  audioTested ? "bg-rose-600 text-white" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                <Play className="h-3 w-3" />
-                {audioTested ? "Playing..." : "Play Tone"}
-              </button>
+                }
+                description="Dual-tone beep on an invalid or quarantined lot."
+                checked={draft.scanner.audioAlertTone}
+                onChange={(e) => update("scanner", { audioAlertTone: e.target.checked })}
+              />
+              <Button type="button" variant="secondary" size="sm" onClick={testAudioAlertTone}>
+                <Play className="h-3 w-3" aria-hidden="true" />
+                {audioTested ? "Playing" : "Test"}
+              </Button>
             </div>
           </div>
-        </div>
-      </section>
+        </SettingsGroup>
+      </SettingsSection>
 
-      {/* ── Section 3: Notification & Floor Alerts ─────────────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-600 text-white">
-            <BellRing className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="font-heading text-base font-bold text-slate-900">
-              Notification &amp; Floor Alerts
-            </h2>
-            <p className="font-body text-xs text-slate-500">
-              Configure low-stock thresholds, quarantine in-app alerts, and optional low-stock email delivery. Item-level reorder levels remain authoritative when present.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Low-Stock Unit Threshold (Pieces)
-            </label>
-            <input
+      {/* ── Alerts ──────────────────────────────────────────────── */}
+      <SettingsSection
+        title="Notifications & floor alerts"
+        description="When the system raises a low-stock or quarantine alert, and who hears about it. An item's own reorder level always wins when one is set."
+        icon={<BellRing className="h-5 w-5" aria-hidden="true" />}
+      >
+        <SettingsGroup title="Low-stock thresholds" hint="Used for any item without its own reorder level.">
+          <SettingsFieldGrid>
+            <Input
+              label="Unit threshold (pieces)"
               type="number"
-              min="1"
-              value={settings.alerts.lowStockThresholdUnits}
+              min={0}
+              value={draft.alerts.lowStockThresholdUnits}
               onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  alerts: {
-                    ...settings.alerts,
-                    lowStockThresholdUnits: parseInt(e.target.value, 10) || 0,
-                  },
-                })
+                update("alerts", { lowStockThresholdUnits: Number.parseInt(e.target.value, 10) || 0 })
               }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy"
+              error={errorFor("alerts.lowStockThresholdUnits")}
+              className="font-mono"
             />
-          </div>
-
-          <div>
-            <label className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Low-Stock Capacity Threshold (CBM)
-            </label>
-            <input
+            <Input
+              label="Capacity threshold (CBM)"
               type="number"
               step="0.1"
-              min="0.1"
-              value={settings.alerts.lowStockThresholdCbm}
+              min={0}
+              value={draft.alerts.lowStockThresholdCbm}
               onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  alerts: {
-                    ...settings.alerts,
-                    lowStockThresholdCbm: parseFloat(e.target.value) || 0,
-                  },
-                })
+                update("alerts", { lowStockThresholdCbm: Number.parseFloat(e.target.value) || 0 })
               }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy"
+              error={errorFor("alerts.lowStockThresholdCbm")}
+              className="font-mono"
             />
-          </div>
+          </SettingsFieldGrid>
+        </SettingsGroup>
 
-          <div className="sm:col-span-2 space-y-3 pt-2">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.alerts.emailAlertsEnabled}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    alerts: { ...settings.alerts, emailAlertsEnabled: e.target.checked },
-                  })
-                }
-                className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-              />
-              <span className="font-body text-xs font-semibold text-slate-800">
-                Send low-stock email alerts when a new in-app alert is created
-              </span>
-            </label>
-
-            <div>
-              <label className="block font-label text-xs font-bold text-slate-700 mb-1" htmlFor="settings-subscription-email">
-                Low-Stock Alert Email
-              </label>
-              <input
+        <SettingsGroup title="Delivery">
+          <div className="space-y-3">
+            <Switch
+              label="Email low-stock alerts"
+              description="Sends a message whenever a new in-app low-stock alert is created."
+              checked={draft.alerts.emailAlertsEnabled}
+              onChange={(e) => update("alerts", { emailAlertsEnabled: e.target.checked })}
+            />
+            <Switch
+              label="Alert supervisors on QC quarantine"
+              description="Notifies shift supervisors the moment a lot is placed on quarantine hold."
+              checked={draft.alerts.qcQuarantineAlerts}
+              onChange={(e) => update("alerts", { qcQuarantineAlerts: e.target.checked })}
+            />
+            <Switch
+              label="Daily inventory & valuation report"
+              description="Emails the previous day's figures with a link to the full Master Inventory PDF."
+              checked={draft.alerts.dailyPdfReportSubscription}
+              onChange={(e) => update("alerts", { dailyPdfReportSubscription: e.target.checked })}
+            />
+            <div className="max-w-md">
+              <Input
                 id="settings-subscription-email"
+                label="Alert recipient"
                 type="email"
-                value={settings.alerts.subscriptionEmail}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    alerts: { ...settings.alerts, subscriptionEmail: e.target.value },
-                  })
-                }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
+                helperText="Receives the low-stock emails and the daily report."
+                value={draft.alerts.subscriptionEmail}
+                onChange={(e) => update("alerts", { subscriptionEmail: e.target.value })}
+                error={errorFor("alerts.subscriptionEmail")}
               />
             </div>
-
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.alerts.qcQuarantineAlerts}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    alerts: {
-                      ...settings.alerts,
-                      qcQuarantineAlerts: e.target.checked,
-                    },
-                  })
-                }
-                className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-              />
-              <span className="font-body text-xs font-semibold text-slate-800">
-                Dispatch instant alerts to Shift Supervisors when a lot is placed on QC Quarantine Hold
-              </span>
-            </label>
-
-            <label className="flex items-center gap-3 cursor-not-allowed opacity-60">
-              <input
-                type="checkbox"
-                checked={settings.alerts.dailyPdfReportSubscription}
-                disabled
-                readOnly
-                className="h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-              />
-              <span className="font-body text-xs font-semibold text-slate-800">
-                Daily automated Master Inventory &amp; Valuation PDF report delivery (scheduler not configured)
-              </span>
-            </label>
           </div>
-        </div>
-      </section>
+        </SettingsGroup>
+      </SettingsSection>
 
-      {/* ── Section 4: Master Printable Document Template & Layout Preview ─────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
-              <Printer className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-base font-bold text-slate-900">
-                Master Document Print Template &amp; Orientation
-              </h2>
-              <p className="font-body text-xs text-slate-500">
-                Standardized master corporate header adopted across all warehouse printable slips, WRR, Pick Lists, and Statement of Accounts.
-              </p>
-            </div>
+      {/* ── Document template ───────────────────────────────────── */}
+      <SettingsSection
+        title="Master document template"
+        description="The shared masthead and footer behind every printable slip, WRR, pick list, and statement of account."
+        icon={<Printer className="h-5 w-5" aria-hidden="true" />}
+        actions={
+          <div className="flex items-center rounded-lg border border-border bg-background p-1">
+            {(["portrait", "landscape"] as const).map((orientation) => (
+              <button
+                key={orientation}
+                type="button"
+                onClick={() => update("printTemplate", { previewOrientation: orientation })}
+                aria-pressed={draft.printTemplate.previewOrientation === orientation}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-label text-body-sm font-semibold transition-colors ${
+                  draft.printTemplate.previewOrientation === orientation
+                    ? "bg-surface text-heading shadow-elevation-1"
+                    : "text-text-secondary hover:text-heading"
+                }`}
+              >
+                <Layout
+                  size={13}
+                  className={orientation === "portrait" ? "rotate-90" : undefined}
+                  aria-hidden="true"
+                />
+                <span className="capitalize">{orientation}</span>
+              </button>
+            ))}
           </div>
-
-          {/* Orientation Toggle: Portrait vs Landscape */}
-          <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                setSettings({
-                  ...settings,
-                  printTemplate: {
-                    ...settings.printTemplate,
-                    previewOrientation: "portrait",
-                  },
-                })
-              }
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                settings.printTemplate.previewOrientation === "portrait"
-                  ? "bg-white text-slate-900 border border-slate-200"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              <Layout size={13} className="rotate-90" />
-              <span>Portrait Preview</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setSettings({
-                  ...settings,
-                  printTemplate: {
-                    ...settings.printTemplate,
-                    previewOrientation: "landscape",
-                  },
-                })
-              }
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                settings.printTemplate.previewOrientation === "landscape"
-                  ? "bg-white text-slate-900 border border-slate-200"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              <Layout size={13} />
-              <span>Landscape Preview</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Brand Logo Upload & Management */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-800">
-                Official Corporate Brand Logo
-              </h3>
-              <p className="font-body text-xs text-slate-500">
-                Upload your company or warehouse logo. Displayed on official printable documents (WRR, Pick Lists, SOAs).
-              </p>
+        }
+      >
+        <SettingsGroup title="Brand logo" hint="Shown at the top of every printed document.">
+          {logoError ? (
+            <Alert variant="error" title="That logo could not be used" description={logoError} />
+          ) : null}
+          <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-background p-4">
+            <div className="flex h-12 w-28 shrink-0 items-center justify-center rounded-md border border-border bg-surface p-1">
+              {draft.printTemplate.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={draft.printTemplate.logoUrl}
+                  alt="Current document logo"
+                  className="h-full w-auto max-h-10 max-w-full object-contain"
+                />
+              ) : (
+                <Text size="sm" variant="secondary">
+                  No logo
+                </Text>
+              )}
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <label className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white cursor-pointer hover:bg-brand-navy/90 transition-all">
-                <Upload size={13} />
-                <span>Upload Logo Image</span>
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 font-label text-body-sm font-semibold text-white hover:bg-primary-hover">
+                <Upload size={13} aria-hidden="true" />
+                <span>Upload image</span>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/svg+xml,image/webp"
@@ -713,389 +530,126 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                   className="hidden"
                 />
               </label>
-              {settings.printTemplate.logoUrl && settings.printTemplate.logoUrl !== "/logo-hd.png" && (
-                <button
+              {draft.printTemplate.logoUrl !== DEFAULT_GENERAL_SETTINGS.printTemplate.logoUrl ? (
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() =>
-                    setSettings({
-                      ...settings,
-                      printTemplate: {
-                        ...settings.printTemplate,
-                        logoUrl: "/logo-hd.png",
-                      },
-                    })
+                    update("printTemplate", { logoUrl: DEFAULT_GENERAL_SETTINGS.printTemplate.logoUrl })
                   }
-                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 font-label text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors"
                 >
-                  <RotateCcw size={12} />
-                  <span>Reset Default</span>
-                </button>
-              )}
-              {settings.printTemplate.logoUrl && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSettings({
-                      ...settings,
-                      printTemplate: {
-                        ...settings.printTemplate,
-                        logoUrl: "",
-                      },
-                    })
-                  }
-                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 font-label text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors"
-                >
-                  <Trash2 size={12} />
-                  <span>Text Only</span>
-                </button>
-              )}
+                  <RotateCcw size={12} aria-hidden="true" />
+                  Use default
+                </Button>
+              ) : null}
+              {draft.printTemplate.logoUrl ? (
+                <Button type="button" variant="ghost" onClick={() => update("printTemplate", { logoUrl: "" })}>
+                  <Trash2 size={12} aria-hidden="true" />
+                  Text only
+                </Button>
+              ) : null}
             </div>
           </div>
+          <Input
+            label="Or use an image path"
+            helperText="Uploaded images are stored with the settings, so keep them under 512 KB. A path such as /logo-hd.png stays small."
+            value={draft.printTemplate.logoUrl ?? ""}
+            onChange={(e) => update("printTemplate", { logoUrl: e.target.value })}
+            error={errorFor("printTemplate.logoUrl")}
+            placeholder="/logo-hd.png"
+            className="font-mono"
+          />
+        </SettingsGroup>
 
-          <div className="flex items-center gap-4 pt-1">
-            <div className="flex h-12 w-28 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shrink-0">
-              {settings.printTemplate.logoUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={settings.printTemplate.logoUrl}
-                  alt="Logo Preview"
-                  className="h-full w-auto max-h-10 max-w-full object-contain"
-                />
-              ) : (
-                <span className="font-mono text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                  No Logo
-                </span>
-              )}
-            </div>
-            <div className="flex-1">
-              <input
-                type="text"
-                value={settings.printTemplate.logoUrl ?? ""}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    printTemplate: {
-                      ...settings.printTemplate,
-                      logoUrl: e.target.value,
-                    },
-                  })
-                }
-                placeholder="Or specify image URL / path (e.g. /logo-hd.png)"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs text-slate-800 outline-hidden focus:border-brand-navy"
+        <SettingsGroup title="Header content">
+          <SettingsFieldGrid>
+            <Input
+              label="Corporate header title"
+              value={draft.printTemplate.companyName}
+              onChange={(e) => update("printTemplate", { companyName: e.target.value })}
+              error={errorFor("printTemplate.companyName")}
+            />
+            <Input
+              label="Subtitle / department"
+              value={draft.printTemplate.subtitle}
+              onChange={(e) => update("printTemplate", { subtitle: e.target.value })}
+              error={errorFor("printTemplate.subtitle")}
+            />
+            <div className="sm:col-span-2">
+              <Input
+                label="Facility address on documents"
+                value={draft.printTemplate.facilityAddress}
+                onChange={(e) => update("printTemplate", { facilityAddress: e.target.value })}
+                error={errorFor("printTemplate.facilityAddress")}
               />
             </div>
-          </div>
-        </div>
+            <Input
+              label="Contact line"
+              value={draft.printTemplate.contactInfo}
+              onChange={(e) => update("printTemplate", { contactInfo: e.target.value })}
+              error={errorFor("printTemplate.contactInfo")}
+            />
+            <Input
+              label="PEZA registration / tax ID"
+              helperText="Leave blank to print the company TIN from the identity section above."
+              value={draft.printTemplate.taxOrPezaReg ?? ""}
+              onChange={(e) => update("printTemplate", { taxOrPezaReg: e.target.value })}
+              error={errorFor("printTemplate.taxOrPezaReg")}
+              placeholder="PEZA Reg. 01-1234"
+            />
+            <Input
+              label="ISO accreditation"
+              helperText="Leave blank for a cleaner header."
+              value={draft.printTemplate.isoAccreditation ?? ""}
+              onChange={(e) => update("printTemplate", { isoAccreditation: e.target.value })}
+              error={errorFor("printTemplate.isoAccreditation")}
+              placeholder="ISO 9001:2015 Certified"
+            />
+          </SettingsFieldGrid>
+        </SettingsGroup>
 
-        {/* Configuration Fields */}
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label className="block font-heading text-xs font-bold uppercase tracking-wider text-slate-700">
-              Corporate Header Title
-            </label>
-            <input
-              type="text"
-              value={settings.printTemplate.companyName}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  printTemplate: {
-                    ...settings.printTemplate,
-                    companyName: e.target.value,
-                  },
-                })
-              }
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm font-semibold text-slate-900 outline-hidden focus:border-brand-navy"
+        <SettingsGroup title="Layout & footer">
+          <SettingsFieldGrid>
+            <AlignmentToggle
+              label="Header position"
+              value={draft.printTemplate.headerAlignment ?? "left"}
+              leftLabel="Left (split)"
+              centerLabel="Centered"
+              onChange={(value) => update("printTemplate", { headerAlignment: value })}
+            />
+            <AlignmentToggle
+              label="Document title position"
+              value={draft.printTemplate.titleAlignment ?? "left"}
+              leftLabel="Left"
+              centerLabel="Centered"
+              onChange={(value) => update("printTemplate", { titleAlignment: value })}
+            />
+          </SettingsFieldGrid>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Switch
+              label="Signature blocks"
+              description="Prints handover lines for floor receiver, QC inspector, and supervisor."
+              checked={draft.printTemplate.showSignatures ?? true}
+              onChange={(e) => update("printTemplate", { showSignatures: e.target.checked })}
+            />
+            <Switch
+              label="Legal / retention notice"
+              description="Adds the standard retention statement to the document footer."
+              checked={draft.printTemplate.showDisclaimer ?? false}
+              onChange={(e) => update("printTemplate", { showDisclaimer: e.target.checked })}
             />
           </div>
+        </SettingsGroup>
 
-          <div>
-            <label className="block font-heading text-xs font-bold uppercase tracking-wider text-slate-700">
-              System Subtitle / Operations Department
-            </label>
-            <input
-              type="text"
-              value={settings.printTemplate.subtitle}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  printTemplate: {
-                    ...settings.printTemplate,
-                    subtitle: e.target.value,
-                  },
-                })
-              }
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block font-heading text-xs font-bold uppercase tracking-wider text-slate-700">
-              Facility Physical Address (Print Header)
-            </label>
-            <input
-              type="text"
-              value={settings.printTemplate.facilityAddress}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  printTemplate: {
-                    ...settings.printTemplate,
-                    facilityAddress: e.target.value,
-                  },
-                })
-              }
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
-            />
-          </div>
-
-          <div>
-            <label className="block font-heading text-xs font-bold uppercase tracking-wider text-slate-700">
-              Official Contact Numbers &amp; Email
-            </label>
-            <input
-              type="text"
-              value={settings.printTemplate.contactInfo}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  printTemplate: {
-                    ...settings.printTemplate,
-                    contactInfo: e.target.value,
-                  },
-                })
-              }
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
-            />
-          </div>
-
-          <div>
-            <label className="block font-heading text-xs font-bold uppercase tracking-wider text-slate-700">
-              PEZA Registration &amp; Tax ID / TIN (Optional)
-            </label>
-            <input
-              type="text"
-              value={settings.printTemplate.taxOrPezaReg ?? ""}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  printTemplate: {
-                    ...settings.printTemplate,
-                    taxOrPezaReg: e.target.value,
-                  },
-                })
-              }
-              placeholder="e.g. PEZA Reg. 01-1234 | TIN 008-765-432 (Leave blank if not needed)"
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
-            />
-            <p className="mt-1 text-[11px] text-slate-500">
-              Only needed for customs/billing documents crossing ecozone boundaries.
-            </p>
-          </div>
-
-          <div>
-            <label className="block font-heading text-xs font-bold uppercase tracking-wider text-slate-700">
-              ISO Accreditation (Optional)
-            </label>
-            <input
-              type="text"
-              value={settings.printTemplate.isoAccreditation ?? ""}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  printTemplate: {
-                    ...settings.printTemplate,
-                    isoAccreditation: e.target.value,
-                  },
-                })
-              }
-              placeholder="e.g. ISO 9001:2015 Certified (Leave blank to omit from header)"
-              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy"
-            />
-            <p className="mt-1 text-[11px] text-slate-500">
-              Safe to leave empty for a clean, minimal header.
-            </p>
-          </div>
-
-          {/* Header Layout & Text Alignment Controls */}
-          <div className="sm:col-span-2 pt-2 border-t border-slate-100 space-y-3">
-            <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700">
-              Header Layout &amp; Text Position Alignment
-            </h4>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block font-heading text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                  Corporate Header Position
-                </label>
-                <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        printTemplate: {
-                          ...settings.printTemplate,
-                          headerAlignment: "left",
-                        },
-                      })
-                    }
-                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all ${
-                      (settings.printTemplate.headerAlignment ?? "left") === "left"
-                        ? "bg-white text-slate-900 border border-slate-200"
-                        : "text-slate-500 hover:text-slate-900"
-                    }`}
-                  >
-                    <AlignLeft size={13} />
-                    <span>Left-Aligned (Split)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        printTemplate: {
-                          ...settings.printTemplate,
-                          headerAlignment: "center",
-                        },
-                      })
-                    }
-                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all ${
-                      settings.printTemplate.headerAlignment === "center"
-                        ? "bg-white text-slate-900 border border-slate-200"
-                        : "text-slate-500 hover:text-slate-900"
-                    }`}
-                  >
-                    <AlignCenter size={13} />
-                    <span>Centered (Letterhead)</span>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-heading text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                  Document Title Position
-                </label>
-                <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        printTemplate: {
-                          ...settings.printTemplate,
-                          titleAlignment: "left",
-                        },
-                      })
-                    }
-                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all ${
-                      (settings.printTemplate.titleAlignment ?? "left") === "left"
-                        ? "bg-white text-slate-900 border border-slate-200"
-                        : "text-slate-500 hover:text-slate-900"
-                    }`}
-                  >
-                    <AlignLeft size={13} />
-                    <span>Left-Aligned Title</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        printTemplate: {
-                          ...settings.printTemplate,
-                          titleAlignment: "center",
-                        },
-                      })
-                    }
-                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all ${
-                      settings.printTemplate.titleAlignment === "center"
-                        ? "bg-white text-slate-900 border border-slate-200"
-                        : "text-slate-500 hover:text-slate-900"
-                    }`}
-                  >
-                    <AlignCenter size={13} />
-                    <span>Centered Title</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer Controls */}
-          <div className="sm:col-span-2 pt-2 border-t border-slate-100 space-y-3">
-            <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700">
-              Master Document Footer Controls
-            </h4>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/50 p-3 cursor-pointer hover:bg-slate-50">
-                <input
-                  type="checkbox"
-                  checked={settings.printTemplate.showSignatures ?? true}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      printTemplate: {
-                        ...settings.printTemplate,
-                        showSignatures: e.target.checked,
-                      },
-                    })
-                  }
-                  className="mt-0.5 h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-                />
-                <div>
-                  <span className="block font-body text-xs font-bold text-slate-800">
-                    Include Physical Signature Blocks
-                  </span>
-                  <span className="block font-body text-[11px] text-slate-500">
-                    Prints signature lines for Floor Receiver / QC Inspector / Supervisor handover proof.
-                  </span>
-                </div>
-              </label>
-
-              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/50 p-3 cursor-pointer hover:bg-slate-50">
-                <input
-                  type="checkbox"
-                  checked={settings.printTemplate.showDisclaimer ?? false}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      printTemplate: {
-                        ...settings.printTemplate,
-                        showDisclaimer: e.target.checked,
-                      },
-                    })
-                  }
-                  className="mt-0.5 h-4 w-4 rounded text-brand-navy focus:ring-brand-navy"
-                />
-                <div>
-                  <span className="block font-body text-xs font-bold text-slate-800">
-                    Include Legal / Retention Notice
-                  </span>
-                  <span className="block font-body text-[11px] text-slate-500">
-                    Uses the standard 12pt document text size for consistent PDF output.
-                  </span>
-                </div>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        {/* Live Document Preview Container */}
-        <div className="space-y-2 pt-2 border-t border-slate-100">
-          <div className="flex items-center justify-between">
-            <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-500">
-              Live Printable Preview ({settings.printTemplate.previewOrientation.toUpperCase()} Layout)
-            </h3>
-            <span className="text-[11px] font-mono text-slate-400">
-              Format: {settings.printTemplate.previewOrientation === "portrait" ? "8.5 x 11 in (Portrait)" : "11 x 8.5 in (Landscape)"}
-            </span>
-          </div>
-
-          <div className="rounded-xl border border-slate-300 bg-slate-100/70 p-4 sm:p-6 overflow-x-auto flex justify-center">
+        <SettingsGroup
+          title="Live preview"
+          hint={`${draft.printTemplate.previewOrientation === "portrait" ? "8.5 × 11 in portrait" : "11 × 8.5 in landscape"} — sample data.`}
+        >
+          <div className="flex justify-center overflow-x-auto rounded-lg border border-border bg-background p-4 sm:p-6">
             <div
               data-pdf-template-preview
-              className={`bg-white rounded-lg border border-slate-300 shadow-elevation-1 p-6 transition-all duration-300 ${
-                settings.printTemplate.previewOrientation === "portrait"
+              className={`rounded-md border border-border bg-surface p-6 shadow-elevation-1 transition-all duration-300 ${
+                draft.printTemplate.previewOrientation === "portrait"
                   ? "w-full max-w-xl min-h-[500px]"
                   : "w-full max-w-3xl min-h-[380px]"
               }`}
@@ -1105,103 +659,131 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 documentNumber="WRR-2026-10-0042"
                 documentDate={new Date()}
                 status="VERIFIED"
-                warehouseName={settings.facility.facilityName}
-                companyName={settings.printTemplate.companyName}
-                logoUrl={settings.printTemplate.logoUrl}
-                subtitle={settings.printTemplate.subtitle}
-                facilityAddress={settings.printTemplate.facilityAddress}
-                contactInfo={settings.printTemplate.contactInfo}
-                taxOrPezaReg={settings.printTemplate.taxOrPezaReg}
-                isoAccreditation={settings.printTemplate.isoAccreditation}
-                headerAlignment={settings.printTemplate.headerAlignment ?? "left"}
-                titleAlignment={settings.printTemplate.titleAlignment ?? "left"}
-                orientation={settings.printTemplate.previewOrientation}
+                warehouseName={draft.facility.facilityName}
+                companyName={draft.printTemplate.companyName}
+                logoUrl={draft.printTemplate.logoUrl}
+                subtitle={draft.printTemplate.subtitle}
+                facilityAddress={draft.printTemplate.facilityAddress}
+                contactInfo={draft.printTemplate.contactInfo}
+                taxOrPezaReg={
+                  draft.printTemplate.taxOrPezaReg?.trim()
+                    ? draft.printTemplate.taxOrPezaReg
+                    : draft.facility.tinNumber
+                      ? `TIN ${draft.facility.tinNumber}`
+                      : ""
+                }
+                isoAccreditation={draft.printTemplate.isoAccreditation}
+                headerAlignment={draft.printTemplate.headerAlignment ?? "left"}
+                titleAlignment={draft.printTemplate.titleAlignment ?? "left"}
+                orientation={draft.printTemplate.previewOrientation}
                 showPrintButton={false}
               />
 
-              {/* Sample Document Body Content */}
               <div className="space-y-2.5 pt-1.5">
                 <div className="grid grid-cols-2 gap-2.5 text-[9px]">
-                  <div className="rounded border border-slate-200 p-2 bg-slate-50/50">
-                    <span className="font-bold text-slate-500 block uppercase text-[8px]">Supplier / Principal</span>
-                    <strong className="text-slate-900 text-[9px]">UNIVERSAL COMPONENTS ASIA LTD.</strong>
-                    <p className="text-slate-500 text-[8px]">Ecozone Logistics Supplier</p>
+                  <div className="rounded border border-border bg-background p-2">
+                    <span className="block text-[8px] font-bold uppercase text-text-secondary">
+                      Organization / Principal
+                    </span>
+                    <strong className="text-[9px] text-heading">UNIVERSAL COMPONENTS ASIA LTD.</strong>
                   </div>
-                  <div className="rounded border border-slate-200 p-2 bg-slate-50/50">
-                    <span className="font-bold text-slate-500 block uppercase text-[8px]">Storage Model &amp; Terms</span>
-                    <strong className="text-slate-900 text-[9px]">VMI Bonded Storage (Zone A)</strong>
-                    <p className="text-slate-500 text-[8px]">LOA Reference: PEZA-LOA-2026-0891</p>
+                  <div className="rounded border border-border bg-background p-2">
+                    <span className="block text-[8px] font-bold uppercase text-text-secondary">
+                      Inventory Model &amp; Terms
+                    </span>
+                    <strong className="text-[9px] text-heading">VMI Bonded Storage</strong>
                   </div>
                 </div>
 
-                <div className="overflow-hidden border border-slate-200">
+                <div className="overflow-hidden border border-border">
                   <table data-document-table className="w-full text-left text-[9px]">
-                    <thead className="bg-slate-100 text-[8px] font-bold uppercase tracking-wider text-slate-700">
+                    <thead className="bg-background text-[8px] font-bold uppercase tracking-wider text-text-primary">
                       <tr>
-                        <th className="p-2">Item Code</th>
+                        <th className="p-2">Item code</th>
                         <th className="p-2">Description</th>
-                        <th className="p-2">Lot Number</th>
+                        <th className="p-2">Lot number</th>
                         <th className="p-2 text-right">Quantity</th>
                         <th className="p-2 text-right">Volume (CBM)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 font-mono text-[9px]">
+                    <tbody className="divide-y divide-border font-mono text-[9px]">
                       <tr>
-                        <td className="p-2 font-bold text-slate-900">RES-10K-0805</td>
-                        <td className="p-2 font-sans font-medium text-slate-700">SMD Resistor 10K Ohm 0805 Reel</td>
-                        <td className="p-2 text-slate-600">LOT-20261013-01</td>
+                        <td className="p-2 font-bold text-heading">RES-10K-0805</td>
+                        <td className="p-2 font-sans text-text-primary">SMD Resistor 10K Ohm 0805 Reel</td>
+                        <td className="p-2 text-text-secondary">LOT-20261013-01</td>
                         <td className="p-2 text-right font-bold">5,000 PCS</td>
-                        <td className="p-2 text-right">0.024 CBM</td>
+                        <td className="p-2 text-right">0.024</td>
                       </tr>
                       <tr>
-                        <td className="p-2 font-bold text-slate-900">CAP-100U-16V</td>
-                        <td className="p-2 font-sans font-medium text-slate-700">Aluminum Electrolytic Capacitor</td>
-                        <td className="p-2 text-slate-600">LOT-20261013-02</td>
+                        <td className="p-2 font-bold text-heading">CAP-100U-16V</td>
+                        <td className="p-2 font-sans text-text-primary">Aluminum Electrolytic Capacitor</td>
+                        <td className="p-2 text-text-secondary">LOT-20261013-02</td>
                         <td className="p-2 text-right font-bold">2,500 PCS</td>
-                        <td className="p-2 text-right">0.048 CBM</td>
+                        <td className="p-2 text-right">0.048</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
 
-                {/* Standardized Master Document Footer in Sandbox */}
                 <MasterDocumentFooter
-                  showSignatures={settings.printTemplate.showSignatures ?? true}
-                  showDisclaimer={settings.printTemplate.showDisclaimer ?? false}
+                  showSignatures={draft.printTemplate.showSignatures ?? true}
+                  showDisclaimer={draft.printTemplate.showDisclaimer ?? false}
                 />
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </SettingsGroup>
+      </SettingsSection>
 
-      {status && (
-        <div
-          className={`flex items-center gap-2 rounded-xl p-4 text-xs font-medium border ${
-            status.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
-          }`}
-        >
-          {status.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          ) : (
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-          )}
-          <span>{status.message}</span>
-        </div>
-      )}
-
-      <div className="flex justify-end pt-2">
-        <button
-          type="submit"
-          disabled={isSaving}
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-6 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
-        >
-          <Save className="h-4 w-4" />
-          {isSaving ? "Saving Configuration..." : "Save General Settings"}
-        </button>
-      </div>
+      <SettingsSaveBar
+        status={form.status}
+        isDirty={form.isDirty}
+        isDefault={form.isDefault}
+        onSave={() => void form.submit()}
+        onDiscard={form.discard}
+        onResetDefaults={form.resetToDefaults}
+        saveLabel="Save general settings"
+      />
     </form>
+  );
+}
+
+function AlignmentToggle({
+  label,
+  value,
+  leftLabel,
+  centerLabel,
+  onChange,
+}: {
+  label: string;
+  value: "left" | "center";
+  leftLabel: string;
+  centerLabel: string;
+  onChange: (value: "left" | "center") => void;
+}) {
+  const options = [
+    { key: "left" as const, label: leftLabel, Icon: AlignLeft },
+    { key: "center" as const, label: centerLabel, Icon: AlignCenter },
+  ];
+  return (
+    <div>
+      <Label>{label}</Label>
+      <div className="mt-1.5 flex items-center rounded-lg border border-border bg-background p-1">
+        {options.map(({ key, label: optionLabel, Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onChange(key)}
+            aria-pressed={value === key}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 font-label text-body-sm font-semibold transition-colors ${
+              value === key ? "bg-surface text-heading shadow-elevation-1" : "text-text-secondary hover:text-heading"
+            }`}
+          >
+            <Icon size={13} aria-hidden="true" />
+            <span>{optionLabel}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

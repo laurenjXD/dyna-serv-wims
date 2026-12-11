@@ -21,6 +21,7 @@ const ROLE_FILTER_OPTIONS = Object.entries(ROLE_BADGE_STYLES).map(([value, style
 }));
 
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export function OrganizationsEnrollmentTable({
   data,
@@ -29,6 +30,7 @@ export function OrganizationsEnrollmentTable({
   data: PartyListRow[];
   canManage?: boolean;
 }) {
+  const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<PartyListRow, unknown>[]>(() => [
     // 1. Organization Code
     {
@@ -152,7 +154,7 @@ export function OrganizationsEnrollmentTable({
       },
       cell: (info) => (
         <span className="font-mono text-sm text-text-grey font-medium">
-          {new Date(info.getValue() as string | Date).toLocaleDateString()}
+          {formatDate(info.getValue() as string | Date)}
         </span>
       ),
     },
@@ -178,7 +180,7 @@ export function OrganizationsEnrollmentTable({
         );
       },
     },
-  ], []);
+  ], [formatDate]);
 
   return (
     <DataTable
