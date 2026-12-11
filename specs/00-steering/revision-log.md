@@ -2355,3 +2355,15 @@ Recorded from the Product Owner's answers in conversation. Applies to the shared
 - **Write access:** per-transition, existing capability keys only (placement and split: `receiving.confirm`; location moves also `transfers.execute` or `inspection.perform`; release, consume and count decrease: `pick_list.execute` or `dispatch.execute`). Pallets cannot be deleted; Pallet IDs are never reused and are unique ignoring case and surrounding spaces. A live pallet's ID, item, lot and parent never change.
 - **Review:** an RLS review and an independent real-Postgres verification found and closed three blockers in the first draft (identity rewritable, delete allowing ID reuse, unconstrained insert). Pallet ID format remains proposed and is not enforced in the database yet.
 - Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-11 — Phase 2/3 receiving line loop backend: open questions resolved (Product Owner: "go ahead with your recommended answers")
+
+- **Pallet ID issuing:** the server issues `DSGC-PLT-YYYYMMDD-NNNNNN` from a database sequence **when a pallet is counted** (scan time), not only at commit, because the line loop and the label need an ID as soon as a pallet exists. Clients may not supply IDs in this format; vendor or pre-printed labels go in `external_reference`. Phase 4 label printing reads this ID; it does not issue a new one.
+- **Splits across destinations:** a child pallet stays in its parent's lot group (the pallets guard requires the same lot). A carton that goes to a different destination is counted as its own pallet in the other lot group, not split off. No guard change.
+- **Unwrap count mismatch:** a split whose children plus remainder do not equal the original count is refused and writes nothing; the operator recounts. Discrepancies are recorded at line level on commit, not per split.
+- **Over-quantity:** rejected at scan time, with a next action (recount or ask a supervisor). Supervisor disposition of an over-count stays with the existing disposition flow.
+- **Undeclared shortage:** a counted shortage not declared as a Missing group commits like a declared one: presence attestation is required and a `receiving_discrepancies` row is written. A line where every counted pallet is Missing commits as an OS&D shortage with no stock.
+- **Carton scan mode (R-SP-9):** every item uses pallet mode until the Product Owner lists the carton-mode items (still open).
+- **Not built, still open:** loose cartons in a position (R-PP-9), blocked-line handling. An unplaceable line stays open (R-RL-10).
+- **Staged scans on a cancelled WRR:** cannot be discarded by the counter; they are left as history. Accepted.
+- Second sign-off: not separately recorded for these decisions.
