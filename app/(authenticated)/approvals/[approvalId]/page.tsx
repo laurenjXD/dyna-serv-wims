@@ -27,6 +27,8 @@ import { approveRequest, rejectRequest, archiveExpiredApprovalRequest } from "@/
 import { listStockView, buildStockAllocationPreview } from "@/lib/db/queries/inventory";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateTime } from "@/lib/user-settings/format";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -171,6 +173,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   const snapshot = request.targetSnapshot as FifoOverrideSnapshot | null;
   const status = request.status as ApprovalStatus;
 
+  const formatPreferences = await getFormatPreferences();
   const now = new Date();
   const isExpired = request.expiryAt.getTime() <= now.getTime();
   const isDeleted = Boolean(request.deletedAt);
@@ -378,13 +381,13 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           <div>
             <dt className="font-label text-label text-text-grey">Created</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.createdAt.toLocaleString()}
+              {formatDateTime(request.createdAt, formatPreferences)}
             </dd>
           </div>
           <div>
             <dt className="font-label text-label text-text-grey">Expires</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.expiryAt.toLocaleString()}
+              {formatDateTime(request.expiryAt, formatPreferences)}
             </dd>
           </div>
           <div>
@@ -414,7 +417,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           <div>
             <dt className="font-label text-label text-text-grey">Requested At</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.createdAt.toLocaleString()}
+              {formatDateTime(request.createdAt, formatPreferences)}
             </dd>
           </div>
           {snapshot?.actor_user_id && (
@@ -795,7 +798,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   </span>
                   <span className="inline-flex items-center gap-1 font-body text-body-sm text-text-grey">
                     <Clock size={16} aria-hidden="true" />
-                    {dec.decidedAt.toLocaleString()}
+                    {formatDateTime(dec.decidedAt, formatPreferences)}
                   </span>
                 </div>
                 {dec.reason && (
@@ -805,7 +808,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                 )}
                 {dec.consumedAt && (
                   <p className="mt-1 font-body text-body-sm text-status-neutral">
-                    Consumed at {dec.consumedAt.toLocaleString()}
+                    Consumed at {formatDateTime(dec.consumedAt, formatPreferences)}
                   </p>
                 )}
               </li>

@@ -11,6 +11,8 @@ import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
 import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateMedium, formatTime } from "@/lib/user-settings/format";
 
 export default async function DeliveryReceiptPage({
   params,
@@ -50,6 +52,7 @@ export default async function DeliveryReceiptPage({
   const totalQty = lines.reduce((sum, line) => sum + line.qty, 0);
   const totalBoxes = lines.reduce((sum, line) => sum + line.numberOfBoxes, 0);
   const template = await getDocumentTemplate(db);
+  const formatPreferences = await getFormatPreferences();
 
   return (
     <main data-document-root className="min-h-screen bg-[#EEF2F8] p-4 text-[#111827] print:bg-white print:p-0">
@@ -142,9 +145,9 @@ export default async function DeliveryReceiptPage({
             <div>
               <p className="text-[9px] font-bold uppercase text-slate-500">Delivery Date</p>
               <p className="mt-0.5 font-bold text-slate-900">
-                {pickList.createdAt.toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}
+                {formatDateMedium(pickList.createdAt, formatPreferences)}
               </p>
-              <p className="text-[10px] text-slate-500">GEN: {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+              <p className="text-[10px] text-slate-500">GEN: {formatTime(new Date(), formatPreferences)}</p>
             </div>
           </div>
         </header>
