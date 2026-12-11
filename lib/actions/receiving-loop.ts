@@ -585,6 +585,8 @@ export async function scanReceivingPallet(
     };
   }, (error) => {
     const pg = pgError(error);
+    // Scan-only holders cannot open a Missing group (receiving.confirm is required).
+    if (pg.code === "42501") return fail("forbidden");
     if (pg.code === "23505" && (pg.constraint ?? "").includes("pallet_id")) return fail("duplicate_pallet");
     if (pg.code === "23505" && (pg.constraint ?? "").includes("client_request")) return fail("stale_state");
     if (pg.code === "23505" && (pg.constraint ?? "").includes("lot_destination")) return fail("stale_state");
@@ -904,6 +906,11 @@ export async function confirmReceivingLinePlacement(
     const groupInputs: LotGroupInput[] = groups.map((g) => ({ lotNumber: g.lotNumber, cartonCount: g.cartonCount, quantity: g.quantity, destination: g.destination }));
     const groupCheck = validateLotGroups(groupInputs, ctx.line.expectedQty);
     if (!groupCheck.ok) return fail("lot_groups_invalid");
+    // Each group's stored carton count must equal the sum of its staged scans
+    // (Missing groups included: their count is their Missing scans).
+    const scanSumByGroup = new Map<string, number>();
+    for (const sc of scans) scanSumByGroup.set(sc.lotGroupId, (scanSumByGroup.get(sc.lotGroupId) ?? 0) + sc.cartonCount);
+    if (groups.some((g) => (scanSumByGroup.get(g.id) ?? 0) !== g.cartonCount)) return fail("lot_group_counts_mismatch");
 
     const destOf = new Map(groups.map((g) => [g.id as string, g.destination as LoopDestination]));
     const received = scans.filter((s) => destOf.get(s.lotGroupId) !== "missing");

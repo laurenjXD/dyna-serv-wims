@@ -15,6 +15,12 @@
 // FK (lot_group_id, wrr_item_id), receiving_line_commits written only by the transaction that
 // claims the line, wrr_items expected_qty/committed_at guarded, issue_pallet_id owned by postgres.
 //
+// Second contract round: receiving_line_commits needs the real claim marker + the commit's lots (or
+// a Missing-only shortage row); wrr_items committed_at is write-once and a committed line is read-only
+// to API roles; scan-only holders cannot open Missing groups, change destinations or delete groups that
+// have staged scans; API inserts of receiving_pallet_scans need an id issued in the same transaction;
+// staged positions must suit the lot group destination.
+//
 // Needs TEST_DATABASE_URL (disposable Postgres). Skipped without it.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -43,7 +49,7 @@ const PALLET = (n: number) => `DSGC-PLT-20261210-${String(n).padStart(6, "0")}`;
 
 describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_pallet_id (real Postgres)", () => {
   let sql: Sql;
-  let wrrId: string, lineId: string, groupId: string, scanId: string, itemId: string, locA: string, locInactive: string;
+  let wrrId: string, lineId: string, groupId: string, scanId: string, itemId: string, locA: string, locInactive: string, locInspect: string;
   let doneLineId: string, doneGroupId: string, doneScanId: string;
   let cancelledLineId: string, cancelledGroupId: string;
 
@@ -74,6 +80,8 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
     const [li] = await sql`INSERT INTO locations (zone, rack, level, position, label, location_type, max_cbm_capacity, is_active) VALUES ('storage', 'A', '1', '02', 'DB-02', 'storage', 100, false) RETURNING id`;
     locA = la.id as string;
     locInactive = li.id as string;
+    const [lh] = await sql`INSERT INTO locations (zone, label, location_type, is_active) VALUES ('hold', NULL, 'inspection', true) RETURNING id`;
+    locInspect = lh.id as string;
     const mk = async (status: string, committed: boolean) => {
       const [w] = await sql`
         INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id)
@@ -100,6 +108,18 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
 
   const as = (user: string | "anon", statement: string) =>
     user === "anon" ? attempt(sql, "anon", statement) : attempt(sql, "authenticated", statement, user);
+
+  /** Rows returned by one statement run as an API user (always rolled back). */
+  async function asRows(user: string, statement: string): Promise<Record<string, unknown>[]> {
+    let rows: Record<string, unknown>[] = [];
+    await sql.begin(async (tx) => {
+      await tx.unsafe(`SET LOCAL ROLE authenticated`);
+      await tx.unsafe(`SELECT set_config('request.jwt.claims', '${JSON.stringify({ sub: user })}', true)`);
+      rows = [...(await tx.unsafe(statement))] as Record<string, unknown>[];
+      throw new Error("__rollback__");
+    }).catch((e: Error) => { if (e.message !== "__rollback__") throw e; });
+    return rows;
+  }
 
   /** Real committed pallet row for a line (trusted insert), for committed-marker tests. */
   async function mkPallet(line: string, palletId: string): Promise<string> {
@@ -275,8 +295,11 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
     });
 
     // API roles must stamp counted_by with their own user id (0081), so the default counter is the scanner.
-    const newScan = (line: string, group: string, n: number, status = "staged", by: string | null = SCANNER) =>
-      `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, status, counted_by) VALUES ('${line}', '${group}', '${PALLET(n)}', 2, '${status}', ${by ? `'${by}'` : "NULL"})`;
+    // The id is issued by issue_pallet_id() in the same statement (same transaction): API-role inserts may
+    // only use ids the system issued in that transaction (0081). `n` is kept only to keep call sites readable.
+    const newScan = (line: string, group: string, _n: number, status = "staged", by: string | null = SCANNER) =>
+      `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, status, counted_by)
+       SELECT '${line}', '${group}', public.issue_pallet_id(), 2, '${status}', ${by ? `'${by}'` : "NULL"}`;
 
     it("a user with no capability sees nothing and anon is refused", async () => {
       expect((await as(NOBODY, `SELECT * FROM receiving_pallet_scans`)).rows).toBe(0);
@@ -309,7 +332,8 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
         expect((await as(SCANNER, newScan(lineId, groupId, 83, "staged", SCANNER))).ok).toBe(true);
       });
       it("a new row cannot arrive with a position, placer, placed_at or committed pallet", async () => {
-        const base = (cols: string, vals: string) => `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by, ${cols}) VALUES ('${lineId}', '${groupId}', '${PALLET(84)}', 1, '${SCANNER}', ${vals})`;
+        const base = (cols: string, vals: string) => `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by, ${cols})
+          SELECT '${lineId}', '${groupId}', public.issue_pallet_id(), 1, '${SCANNER}', ${vals}`;
         expect((await as(SCANNER, base("location_id, placed_by, placed_at", `'${locA}', '${SCANNER}', now()`))).ok).toBe(false);
         expect((await as(SCANNER, base("placed_by", `'${SCANNER}'`))).ok).toBe(false);
         expect((await as(SCANNER, base("placed_at", `now()`))).ok).toBe(false);
@@ -317,19 +341,50 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
       it("a child scan must sit on the same line and lot group as its staged parent (API roles and trusted connections alike)", async () => {
         const [g2] = await sql`INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination) VALUES (${lineId}, 'LOT-2', 1, 10, 'storage') RETURNING id`;
         const child = (group: string, line: string, parent: string, n: number) =>
-          `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by, parent_scan_id) VALUES ('${line}', '${group}', '${PALLET(n)}', 1, '${SCANNER}', '${parent}')`;
+          `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by, parent_scan_id)
+           SELECT '${line}', '${group}', public.issue_pallet_id(), 1, '${SCANNER}', '${parent}' /* ${n} */`;
         expect((await as(SCANNER, child(groupId, lineId, scanId, 85))).ok).toBe(true);
         expect((await as(SCANNER, child(g2.id as string, lineId, scanId, 86))).ok).toBe(false); // other group, same line
         expect((await as(SCANNER, child(doneGroupId, doneLineId, scanId, 87))).ok).toBe(false); // other line
-        await expect(sql.unsafe(child(g2.id as string, lineId, scanId, 88))).rejects.toThrow(/same line and lot group/);
-        await expect(sql.unsafe(child(groupId, lineId, "cccccccc-0000-4000-8000-0000000000ff", 89))).rejects.toThrow();
+        // trusted connections have no user claim for issue_pallet_id(), so they supply literal ids
+        const lit = (group: string, parent: string, id: string) => `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, parent_scan_id) VALUES ('${lineId}', '${group}', '${id}', 1, '${parent}')`;
+        await expect(sql.unsafe(lit(g2.id as string, scanId, PALLET(88)))).rejects.toThrow(/same line and lot group/);
+        await expect(sql.unsafe(lit(groupId, "cccccccc-0000-4000-8000-0000000000ff", PALLET(89)))).rejects.toThrow(/same line and lot group/);
       });
       it("the composite FK (lot_group_id, wrr_item_id) refuses a lot group from another line, even for a trusted connection", async () => {
         await expect(
           sql`INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count) VALUES (${lineId}, ${doneGroupId}, ${PALLET(90)}, 1)`,
         ).rejects.toThrow(/lot_group_line_fk|foreign key/);
       });
-      it("trusted roles (postgres / superuser) skip the identity pins: a backfill may set any counter", async () => {
+      it("an API role may only insert a pallet_id that issue_pallet_id() issued in the same transaction: a literal DSGC-PLT id is refused", async () => {
+        const lit = (id: string) => `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by) VALUES ('${lineId}', '${groupId}', '${id}', 1, '${SCANNER}')`;
+        expect((await as(SCANNER, lit(PALLET(300)))).ok).toBe(false);
+        expect((await as(CONFIRMER, lit(PALLET(301)).replace(SCANNER, CONFIRMER))).ok).toBe(false);
+        expect((await as(SCANNER, lit("VENDOR-LABEL-1"))).ok).toBe(false);
+      });
+      it("an id issued in ANOTHER transaction is refused, even if it is a genuine issued id", async () => {
+        let issued = "";
+        await sql.begin(async (tx) => {
+          await tx.unsafe(`SET LOCAL ROLE authenticated`);
+          await tx.unsafe(`SELECT set_config('request.jwt.claims', '${JSON.stringify({ sub: SCANNER })}', true)`);
+          issued = (await tx.unsafe(`SELECT public.issue_pallet_id() AS id`))[0].id as string;
+        });
+        expect(issued).toMatch(/^DSGC-PLT-/);
+        const reuse = `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by) VALUES ('${lineId}', '${groupId}', '${issued}', 1, '${SCANNER}')`;
+        expect((await as(SCANNER, reuse)).ok).toBe(false);
+      });
+      it("an id issued in the same transaction is accepted, also in lower case or with padding (matched case-insensitively and trimmed)", async () => {
+        const stmt = `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by)
+                      SELECT '${lineId}', '${groupId}', ' ' || lower(public.issue_pallet_id()) || ' ', 1, '${SCANNER}'`;
+        expect((await as(SCANNER, stmt)).ok).toBe(true);
+      });
+      it("counted_at and created_at are forced to now() on insert, whatever the caller supplies", async () => {
+        const rows = await asRows(SCANNER, `INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by, counted_at, created_at)
+          SELECT '${lineId}', '${groupId}', public.issue_pallet_id(), 1, '${SCANNER}', now() - interval '30 days', now() + interval '30 days'
+          RETURNING counted_at = now() AS counted_now, created_at = now() AS created_now`);
+        expect(rows).toEqual([{ counted_now: true, created_now: true }]);
+      });
+      it("trusted roles (postgres / superuser) skip the identity and issued-id pins: a backfill may set any counter and id", async () => {
         await sql`INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by) VALUES (${lineId}, ${groupId}, ${PALLET(91)}, 1, ${CONFIRMER})`;
         await sql`INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count, counted_by) VALUES (${lineId}, ${groupId}, ${PALLET(92)}, 1, NULL)`;
       });
@@ -405,9 +460,39 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
           expect((await as(SCANNER, upd(`location_id = NULL`))).ok).toBe(false);
           expect((await as(SCANNER, upd(`placed_at = now()`))).ok).toBe(false);
         });
+        async function scanInGroup(dest: string, n: number) {
+          const [g] = await sql`INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination) VALUES (${lineId}, ${"LOT-D" + n}, 1, 10, ${dest}) RETURNING id`;
+          const [sc] = await sql`INSERT INTO receiving_pallet_scans (wrr_item_id, lot_group_id, pallet_id, carton_count) VALUES (${lineId}, ${g.id as string}, ${PALLET(n)}, 1) RETURNING id`;
+          return sc.id as string;
+        }
+        it("the position must suit the lot group destination: a Storage pallet needs a storage-zone storage position (an inspection position is refused)", async () => {
+          expect((await as(SCANNER, place(locInspect))).ok).toBe(false);
+          expect((await as(CONFIRMER, place(locInspect, CONFIRMER))).ok).toBe(false);
+          expect((await as(SCANNER, place(locA))).rows).toBe(1);
+        });
+        it("a storage-type location outside the storage zone does not suit a Storage pallet", async () => {
+          const [l] = await sql`INSERT INTO locations (zone, label, location_type, is_active) VALUES ('hold', NULL, 'storage', true) RETURNING id`;
+          expect((await as(SCANNER, place(l.id as string))).ok).toBe(false);
+        });
+        it("an Inspection pallet needs an inspection position (a storage position is refused)", async () => {
+          const id = await scanInGroup("inspection", 310);
+          expect((await as(SCANNER, upd(`location_id = '${locA}', placed_by = '${SCANNER}', placed_at = now()`, id))).ok).toBe(false);
+          expect((await as(SCANNER, upd(`location_id = '${locInspect}', placed_by = '${SCANNER}', placed_at = now()`, id))).rows).toBe(1);
+        });
+        it("a Missing pallet can never be given a position, by an API role or a trusted connection", async () => {
+          const id = await scanInGroup("missing", 311);
+          for (const loc of [locA, locInspect]) {
+            expect((await as(SCANNER, upd(`location_id = '${loc}', placed_by = '${SCANNER}', placed_at = now()`, id))).ok).toBe(false);
+            expect((await as(CONFIRMER, upd(`location_id = '${loc}', placed_by = '${CONFIRMER}', placed_at = now()`, id))).ok).toBe(false);
+            await expect(sql.unsafe(`UPDATE receiving_pallet_scans SET location_id = '${loc}' WHERE id = '${id}'`)).rejects.toThrow(/does not suit the destination/);
+          }
+        });
+        it("trusted connections are held to the destination rule too (storage group, inspection location)", async () => {
+          await expect(sql`UPDATE receiving_pallet_scans SET location_id = ${locInspect} WHERE id = ${scanId}`).rejects.toThrow(/does not suit the destination/);
+        });
         it("trusted connections may stage an active location without a user claim, but still not an inactive one", async () => {
           await sql`UPDATE receiving_pallet_scans SET location_id = ${locA} WHERE id = ${scanId}`;
-          await expect(sql`UPDATE receiving_pallet_scans SET location_id = ${locInactive} WHERE id = ${scanId}`).rejects.toThrow(/not active|does not exist/);
+          await expect(sql`UPDATE receiving_pallet_scans SET location_id = ${locInactive} WHERE id = ${scanId}`).rejects.toThrow(/not active|does not exist|does not suit/);
         });
       });
 
@@ -487,19 +572,48 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
 
   // ---------------------------------------------------------------------------
   describe("receiving_line_commits (R-RL-6)", () => {
-    const record = (line: string, key: string, by: string) =>
-      `INSERT INTO receiving_line_commits (wrr_item_id, idempotency_key, result, committed_by) VALUES ('${line}', '${key}', '{"ok":true}', '${by}')`;
-    // The proper claim path: wrr_items.committed_at is written by the SAME transaction as the record.
+    const record = (line: string, key: string, by: string, result = `'{"ok":true}'`) =>
+      `INSERT INTO receiving_line_commits (wrr_item_id, idempotency_key, result, committed_by) VALUES ('${line}', '${key}', ${result}, '${by}')`;
+    // The real claim: wrr_items.committed_at goes NULL -> value (the guard trigger leaves the transaction marker).
     const claim = (line: string) => `UPDATE wrr_items SET committed_at = now() WHERE id = '${line}'`;
+    const mkLot = (line: string) => `INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type) VALUES ('LOT-R', '${line}', '${itemId}', 'vmi')`;
+    const mkShortage = (wrr: string, line: string) =>
+      `INSERT INTO receiving_discrepancies (wrr_id, wrr_item_id, expected_cartons, received_cartons, missing_cartons) VALUES ('${wrr}', '${line}', 10, 0, 10)`;
+
+    /**
+     * Runs `trusted` statements as the connection owner, then (optionally) switches to an API user for `asUser`,
+     * checks the deferred commit-record constraint, and rolls back. ok = the whole transaction would commit.
+     */
+    async function trial(trusted: string[], user: string | null, asUser: string[] = []): Promise<{ ok: boolean; error?: string }> {
+      try {
+        await sql.begin(async (tx) => {
+          for (const st of trusted) await tx.unsafe(st);
+          if (user) {
+            await tx.unsafe(`SET LOCAL ROLE authenticated`);
+            await tx.unsafe(`SELECT set_config('request.jwt.claims', '${JSON.stringify({ sub: user })}', true)`);
+          }
+          for (const st of asUser) await tx.unsafe(st);
+          await tx.unsafe(`SET CONSTRAINTS ALL IMMEDIATE`);
+          throw new Error("__rollback__");
+        });
+      } catch (e) {
+        const m = (e as Error).message;
+        return m === "__rollback__" ? { ok: true } : { ok: false, error: m };
+      }
+      return { ok: true };
+    }
+    // A complete, genuine line commit written by `user`: claim + lot (setup as the owner) + the record as the user.
+    const goodCommit = (line: string, key: string, user: string, by = user) => trial([claim(line), mkLot(line)], user, [record(line, key, by)]);
 
     let seedLine: string;
     beforeEach(async () => {
-      // wrr_items.committed_at cannot be changed once set, so the seeded record uses its own open line,
-      // claimed and recorded in one transaction (the proper claim path).
+      // committed_at is write-once, so the seeded record uses its own open line, claimed, given its lot and
+      // recorded in one transaction (the real commit shape).
       const [l] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom) VALUES (${wrrId}, ${itemId}, NULL, 10, 0.01, 'CTN') RETURNING id`;
       seedLine = l.id as string;
       await sql.begin(async (tx) => {
         await tx.unsafe(claim(seedLine));
+        await tx.unsafe(mkLot(seedLine));
         await tx.unsafe(record(seedLine, "seed-key", STAFF));
       });
     });
@@ -513,38 +627,92 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
       expect((await as("anon", `SELECT * FROM receiving_line_commits`)).ok).toBe(false);
     });
 
-    it("insert: a confirm holder can record a commit in the same transaction that claims the line, with committed_by = themselves", async () => {
-      expect((await asTx(CONFIRMER, claim(lineId), record(lineId, "k-new", CONFIRMER))).ok).toBe(true);
-      expect((await asTx(STAFF, claim(lineId), record(lineId, "k-staff", STAFF))).ok).toBe(true);
+    describe("a genuine commit is accepted", () => {
+      it("claim + lot in this transaction, record written by a confirm holder as themselves", async () => {
+        const r = await goodCommit(lineId, "k-new", CONFIRMER);
+        expect(r.error).toBeUndefined();
+        expect(r.ok).toBe(true);
+        expect((await goodCommit(lineId, "k-staff", STAFF)).ok).toBe(true);
+      });
+      it("the whole commit written as the API user (claim, lot and record by warehouse staff)", async () => {
+        const r = await trial([], STAFF, [claim(lineId), mkLot(lineId), record(lineId, "k-all-user", STAFF)]);
+        expect(r.error).toBeUndefined();
+        expect(r.ok).toBe(true);
+      });
+      it("a Missing-only line (no Storage/Inspection group) commits with claim + a shortage row created in this transaction", async () => {
+        const [w] = await sql`INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id) SELECT 'W-MISS', vendor_party_id, 'vmi', 'receiving_in_progress', ${NOBODY} FROM wrr_documents WHERE id = ${wrrId} RETURNING id`;
+        const [l] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom) VALUES (${w.id as string}, ${itemId}, NULL, 100, 0.01, 'CTN') RETURNING id`;
+        await sql`INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination) VALUES (${l.id as string}, 'LOT-M', 10, 100, 'missing')`;
+        const r = await trial([claim(l.id as string), mkShortage(w.id as string, l.id as string)], CONFIRMER, [record(l.id as string, "k-missing-only", CONFIRMER)]);
+        expect(r.error).toBeUndefined();
+        expect(r.ok).toBe(true);
+      });
     });
 
-    it("insert: a record with no claim in the same transaction is refused when the transaction commits (forgery proof), for API and trusted roles", async () => {
-      expect((await asTx(CONFIRMER, record(lineId, "k-noclaim", CONFIRMER))).ok).toBe(false);
-      await expect(sql.unsafe(record(lineId, "k-trusted-noclaim", STAFF))).rejects.toThrow(/only be written by the commit that claims the line/);
-      await expect(sql.unsafe(record(lineId, "k-trusted-noclaim2", STAFF))).rejects.toThrow();
+    describe("forgery negatives (rejected when the transaction commits)", () => {
+      it("a record with no claim in this transaction, API role or trusted", async () => {
+        expect((await trial([mkLot(lineId)], CONFIRMER, [record(lineId, "k-noclaim", CONFIRMER)])).ok).toBe(false);
+        await expect(sql.unsafe(record(lineId, "k-trusted-noclaim", STAFF))).rejects.toThrow(/only be written by the commit that claims the line/);
+      });
+      it("claiming the line without creating its lots, then inserting the record", async () => {
+        const r = await trial([claim(lineId)], CONFIRMER, [record(lineId, "k-nolots", CONFIRMER)]);
+        expect(r.ok).toBe(false);
+        expect(r.error).toMatch(/needs the commit's lots|Missing-only/);
+      });
+      it("an open line's committed_at updated by a confirm holder (no lots), then the record", async () => {
+        const r = await trial([], CONFIRMER, [claim(lineId), record(lineId, "k-confirm-claim", CONFIRMER)]);
+        expect(r.ok).toBe(false);
+      });
+      it("touching an already-committed line (no NULL -> value transition) then inserting, even with a fresh lot", async () => {
+        const r = await trial([`UPDATE wrr_items SET scanned_qty = scanned_qty, committed_at = committed_at WHERE id = '${doneLineId}'`, mkLot(doneLineId)], STAFF, [record(doneLineId, "k-touch", STAFF)]);
+        expect(r.ok).toBe(false);
+        expect(r.error).toMatch(/only be written by the commit that claims the line/);
+      });
+      it("a line committed in an EARLIER transaction does not authorise a new record", async () => {
+        const [w] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom, committed_at) VALUES (${wrrId}, ${itemId}, NULL, 10, 0.01, 'CTN', now()) RETURNING id`;
+        expect((await trial([mkLot(w.id as string)], CONFIRMER, [record(w.id as string, "k-old-claim", CONFIRMER)])).ok).toBe(false);
+      });
+      it("the claim marker is per line: claiming line A and giving line B a lot does not authorise B's record", async () => {
+        const [b] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom, committed_at) VALUES (${wrrId}, ${itemId}, NULL, 10, 0.01, 'CTN', now()) RETURNING id`;
+        const r = await trial([claim(lineId), mkLot(lineId), mkLot(b.id as string)], CONFIRMER, [record(b.id as string, "k-wrong-line", CONFIRMER)]);
+        expect(r.ok).toBe(false);
+      });
+      it("a lot created in an EARLIER transaction does not count as this commit's lot", async () => {
+        await sql.unsafe(mkLot(lineId));
+        const r = await trial([claim(lineId)], CONFIRMER, [record(lineId, "k-old-lot", CONFIRMER)]);
+        expect(r.ok).toBe(false);
+      });
+      it("a lot for a different line does not count", async () => {
+        const r = await trial([claim(lineId), mkLot(cancelledLineId)], CONFIRMER, [record(lineId, "k-other-lot", CONFIRMER)]);
+        expect(r.ok).toBe(false);
+      });
+      it("a shortage row alone does not authorise a line that still has a Storage/Inspection group", async () => {
+        // lineId has the storage group 'LOT-1' from the fixture
+        const r = await trial([claim(lineId), mkShortage(wrrId, lineId)], CONFIRMER, [record(lineId, "k-disc-with-stock", CONFIRMER)]);
+        expect(r.ok).toBe(false);
+      });
+      it("a shortage row created in an earlier transaction does not count for a Missing-only line", async () => {
+        const [w] = await sql`INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id) SELECT 'W-MISS2', vendor_party_id, 'vmi', 'receiving_in_progress', ${NOBODY} FROM wrr_documents WHERE id = ${wrrId} RETURNING id`;
+        const [l] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom) VALUES (${w.id as string}, ${itemId}, NULL, 100, 0.01, 'CTN') RETURNING id`;
+        await sql.unsafe(mkShortage(w.id as string, l.id as string));
+        const r = await trial([claim(l.id as string)], CONFIRMER, [record(l.id as string, "k-old-disc", CONFIRMER)]);
+        expect(r.ok).toBe(false);
+      });
+      it("committed_by must be the signed-in user (another user's id is refused)", async () => {
+        expect((await goodCommit(lineId, "k-other", CONFIRMER, STAFF)).ok).toBe(false);
+        expect((await goodCommit(lineId, "k-null", CONFIRMER, NOBODY)).ok).toBe(false);
+      });
     });
 
-    it("insert: an old claim does not authorise a new record (line committed in an earlier transaction)", async () => {
-      const [w] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom, committed_at) VALUES (${wrrId}, ${itemId}, NULL, 10, 0.01, 'CTN', now()) RETURNING id`;
-      expect((await asTx(CONFIRMER, record(w.id as string, "k-old-claim", CONFIRMER))).ok).toBe(false);
-    });
-
-    it("insert: committed_by must be the signed-in user (another user's id is refused)", async () => {
-      expect((await asTx(CONFIRMER, claim(lineId), record(lineId, "k-other", STAFF))).ok).toBe(false);
-    });
-
-    it("insert: only receiving.confirm may record a commit (scan, view, no capability, anon refused)", async () => {
-      for (const u of [SCANNER, VIEWER, NOBODY, "anon"]) expect((await as(u, record(lineId, "k-new2", NOBODY))).ok, u).toBe(false);
-      for (const u of [SCANNER, VIEWER, NOBODY]) expect((await asTx(u, claim(lineId), record(lineId, "k-new3", u))).ok, u).toBe(false);
+    it("insert: only receiving.confirm may record a commit (scan, view, no capability, anon refused), even with a genuine claim and lot", async () => {
+      for (const u of [SCANNER, VIEWER, NOBODY]) expect((await goodCommit(lineId, "k-denied", u)).ok, u).toBe(false);
+      expect((await as("anon", record(lineId, "k-anon", NOBODY))).ok).toBe(false);
     });
 
     it.each([["array", "'[]'"], ["string", "'\"x\"'"], ["number", "'1'"], ["null json", "'null'"]])("the result must be a JSON object (%s is refused)", async (_n, literal) => {
-      await expect(
-        sql.begin(async (tx) => {
-          await tx.unsafe(claim(lineId));
-          await tx.unsafe(`INSERT INTO receiving_line_commits (wrr_item_id, idempotency_key, result, committed_by) VALUES ('${lineId}', 'k-bad', ${literal}, '${STAFF}')`);
-        }),
-      ).rejects.toThrow(/result_object/);
+      const r = await trial([claim(lineId), mkLot(lineId)], STAFF, [record(lineId, "k-bad", STAFF, literal)]);
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(/result_object/);
     });
 
     it("the record is immutable to API roles: no update, no delete (no grant)", async () => {
@@ -556,15 +724,21 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
 
     it("one commit record per line and one line per key", async () => {
       await expect(sql.unsafe(record(seedLine, "other-key", STAFF))).rejects.toThrow(/line_unique|duplicate key/);
-      await expect(sql.begin(async (tx) => { await tx.unsafe(claim(lineId)); await tx.unsafe(record(lineId, "seed-key", STAFF)); })).rejects.toThrow(/key_unique|duplicate key/);
+      const r = await trial([claim(lineId), mkLot(lineId)], STAFF, [record(lineId, "seed-key", STAFF)]);
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(/key_unique|duplicate key/);
     });
 
     it("rejects a blank idempotency key", async () => {
-      await expect(sql.begin(async (tx) => { await tx.unsafe(claim(lineId)); await tx.unsafe(record(lineId, "   ", STAFF)); })).rejects.toThrow(/key_nonblank/);
+      const r = await trial([claim(lineId), mkLot(lineId)], STAFF, [record(lineId, "   ", STAFF)]);
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(/key_nonblank/);
     });
 
     it("requires a real committing user", async () => {
-      await expect(sql.begin(async (tx) => { await tx.unsafe(claim(lineId)); await tx.unsafe(record(lineId, "k-ghost", U(999))); })).rejects.toThrow(/foreign key|violates/);
+      const r = await trial([claim(lineId), mkLot(lineId)], null, [record(lineId, "k-ghost", U(999))]);
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(/foreign key|violates/);
     });
   });
 
@@ -614,10 +788,26 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
       expect((await as("anon", `SELECT * FROM receiving_lot_groups`)).ok).toBe(false);
     });
 
-    it("a scan holder can create, change and delete a group on an open line", async () => {
+    it("a scan holder can create (Storage/Inspection), change counts of, and delete an EMPTY group on an open line", async () => {
       expect((await as(SCANNER, insGroup(lineId, "LOT-NEW") + " RETURNING id")).rows).toBe(1);
+      expect((await as(SCANNER, `INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination, created_by) VALUES ('${lineId}', 'LOT-ST', 1, 10, 'storage', '${SCANNER}') RETURNING id`)).rows).toBe(1);
       expect((await as(SCANNER, `UPDATE receiving_lot_groups SET carton_count = 6, quantity = 60 WHERE id = '${groupId}' RETURNING id`)).rows).toBe(1);
-      expect((await as(SCANNER, `DELETE FROM receiving_lot_groups WHERE id = '${groupId}' RETURNING id`)).rows).toBe(1);
+      const [empty] = await sql`INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination) VALUES (${lineId}, 'LOT-EMPTY', 1, 10, 'storage') RETURNING id`;
+      expect((await as(SCANNER, `DELETE FROM receiving_lot_groups WHERE id = '${empty.id as string}' RETURNING id`)).rows).toBe(1);
+    });
+
+    it("a scan-only holder cannot open a Missing group; a confirm holder can", async () => {
+      const miss = (by: string) => `INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination, created_by) VALUES ('${lineId}', 'LOT-MISS', 1, 10, 'missing', '${by}') RETURNING id`;
+      expect((await as(SCANNER, miss(SCANNER))).ok).toBe(false);
+      expect((await as(CONFIRMER, miss(CONFIRMER))).rows).toBe(1);
+      expect((await as(STAFF, miss(STAFF))).rows).toBe(1);
+    });
+
+    it("deleting a group that still has staged scans needs receiving.confirm (scan-only is refused, confirm holders may)", async () => {
+      const del = `DELETE FROM receiving_lot_groups WHERE id = '${groupId}' RETURNING id`;
+      // groupId has the staged scan from the fixture; the FK cascade would otherwise silently drop it
+      expect((await as(SCANNER, del)).ok).toBe(false);
+      expect((await as(CONFIRMER, del)).rows).toBe(1);
     });
 
     it("receiving.confirm holders keep their original (0077) write access", async () => {
@@ -682,29 +872,109 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
   });
 
   // ---------------------------------------------------------------------------
-  describe("wrr_items guard: expected_qty and committed_at (0081)", () => {
-    const upd = (set: string) => `UPDATE wrr_items SET ${set} WHERE id = '${lineId}' RETURNING id`;
-    it("a scan-only holder (who passes the 0012 row policy) cannot change expected_qty or set committed_at", async () => {
-      expect((await as(SCANNER, upd("scanned_qty = scanned_qty"))).rows, "baseline: policy lets the scanner update the row").toBe(1);
-      expect((await as(SCANNER, upd("expected_qty = 1"))).ok).toBe(false);
-      expect((await as(SCANNER, upd("committed_at = now()"))).ok).toBe(false);
-      expect((await as(SCANNER, upd("expected_qty = 1, committed_at = now()"))).ok).toBe(false);
+  describe("wrr_items guard (0081): write-once committed_at, committed-line lock, scan-only column limits", () => {
+    let openId: string, otherWrrId: string, otherItemId: string;
+    beforeEach(async () => {
+      const [i2] = await sql`INSERT INTO items (code, name, barcode, volume_cbm, spq) VALUES ('I-DB2', 'Item 2', 'BC-DB2', 0.5, 10) RETURNING id`;
+      otherItemId = i2.id as string;
+      otherWrrId = wrrId; // same open document is enough for a wrr_id value that differs per line
+      const [w2] = await sql`INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id) SELECT 'W-OTHER', vendor_party_id, 'vmi', 'receiving_in_progress', ${NOBODY} FROM wrr_documents WHERE id = ${wrrId} RETURNING id`;
+      otherWrrId = w2.id as string;
+      const [l] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom, scanned_qty) VALUES (${wrrId}, ${itemId}, 'L0', 100, 0.01, 'CTN', 5) RETURNING id`;
+      openId = l.id as string;
     });
-    it("a scan-only holder cannot clear committed_at on a claimed line either (only receiving.confirm may)", async () => {
-      expect((await as(SCANNER, `UPDATE wrr_items SET committed_at = NULL WHERE id = '${doneLineId}' RETURNING id`)).ok).toBe(false);
+    const updOpen = (set: string) => `UPDATE wrr_items SET ${set} WHERE id = '${openId}' RETURNING id`;
+
+    describe("open line, scan-only holder (passes the 0012 row policy)", () => {
+      it("baseline: can still advance scanned_qty and leave other columns alone", async () => {
+        expect((await as(SCANNER, updOpen("scanned_qty = scanned_qty + 3"))).rows).toBe(1);
+        expect((await as(SCANNER, updOpen("scanned_qty = scanned_qty"))).rows).toBe(1);
+      });
+      it("cannot decrease scanned_qty", async () => {
+        expect((await as(SCANNER, updOpen("scanned_qty = 4"))).ok).toBe(false);
+        expect((await as(SCANNER, updOpen("scanned_qty = 0"))).ok).toBe(false);
+      });
+      it.each([
+        ["wrr_id", () => `wrr_id = '${otherWrrId}'`],
+        ["item_id", () => `item_id = '${otherItemId}'`],
+        ["lot_number", () => `lot_number = 'L9'`],
+        ["unit_cbm", () => `unit_cbm = 0.02`],
+        ["expiry_date", () => `expiry_date = '2030-01-01'`],
+        ["manufacture_date", () => `manufacture_date = '2020-01-01'`],
+        ["expected_qty", () => `expected_qty = 1`],
+        ["uom", () => `uom = 'PCS'`],
+        ["disposition", () => `disposition = 'inspect'`],
+        ["committed_at", () => `committed_at = now()`],
+      ])("cannot change %s", async (_n, set) => {
+        expect((await as(SCANNER, updOpen(set()))).ok).toBe(false);
+        // and the value really is unchanged
+        const row = (await sql`SELECT expected_qty, committed_at, disposition FROM wrr_items WHERE id = ${openId}`)[0];
+        expect(row).toMatchObject({ expected_qty: 100, committed_at: null, disposition: "store" });
+      });
     });
-    it("a confirm holder may change expected_qty and claim the line", async () => {
-      expect((await as(CONFIRMER, upd("expected_qty = 120"))).rows).toBe(1);
-      expect((await as(CONFIRMER, upd("committed_at = now()"))).rows).toBe(1);
-      expect((await as(STAFF, upd("expected_qty = 130"))).rows).toBe(1);
+
+    describe("open line, confirm holder", () => {
+      it("may edit the core columns and the disposition until the line is committed", async () => {
+        for (const set of [`expected_qty = 120`, `lot_number = 'L2'`, `unit_cbm = 0.03`, `uom = 'PCS'`, `expiry_date = '2030-01-01'`, `manufacture_date = '2020-01-01'`, `disposition = 'inspect'`, `scanned_qty = 2`]) {
+          expect((await as(CONFIRMER, updOpen(set))).rows, set).toBe(1);
+          expect((await as(STAFF, updOpen(set))).rows, set).toBe(1);
+        }
+      });
+      it("may claim the line (committed_at NULL -> value)", async () => {
+        expect((await as(CONFIRMER, updOpen("committed_at = now()"))).rows).toBe(1);
+      });
     });
+
+    describe("committed_at is write-once for everyone", () => {
+      it("is never cleared or changed once set, by API roles or trusted connections", async () => {
+        await sql`UPDATE wrr_items SET committed_at = now() WHERE id = ${openId}`; // the one allowed transition (trusted)
+        for (const set of ["committed_at = NULL", "committed_at = now() + interval '1 day'"]) {
+          expect((await as(CONFIRMER, updOpen(set))).ok, `confirm ${set}`).toBe(false);
+          expect((await as(STAFF, updOpen(set))).ok, `staff ${set}`).toBe(false);
+          expect((await as(SCANNER, updOpen(set))).ok, `scan ${set}`).toBe(false);
+          await expect(sql.unsafe(updOpen(set))).rejects.toThrow(/committed_at cannot be changed once/);
+        }
+        expect((await sql`SELECT committed_at FROM wrr_items WHERE id = ${openId}`)[0].committed_at).not.toBeNull();
+      });
+      it("re-writing the same value is not a change", async () => {
+        await sql`UPDATE wrr_items SET committed_at = now() WHERE id = ${openId}`;
+        await sql.unsafe(updOpen("committed_at = committed_at"));
+      });
+    });
+
+    describe("committed line is read-only to API roles (confirm holders included)", () => {
+      beforeEach(async () => {
+        await sql`UPDATE wrr_items SET committed_at = now() WHERE id = ${openId}`;
+      });
+      it.each([
+        ["expected_qty", () => `expected_qty = 1`],
+        ["lot_number", () => `lot_number = 'L9'`],
+        ["unit_cbm", () => `unit_cbm = 0.02`],
+        ["uom", () => `uom = 'PCS'`],
+        ["expiry_date", () => `expiry_date = '2030-01-01'`],
+        ["manufacture_date", () => `manufacture_date = '2020-01-01'`],
+        ["item_id", () => `item_id = '${otherItemId}'`],
+        ["wrr_id", () => `wrr_id = '${otherWrrId}'`],
+        ["disposition", () => `disposition = 'inspect'`],
+        ["scanned_qty (increase)", () => `scanned_qty = scanned_qty + 1`],
+        ["scanned_qty (decrease)", () => `scanned_qty = scanned_qty - 1`],
+      ])("%s cannot be changed", async (_n, set) => {
+        expect((await as(CONFIRMER, updOpen(set()))).ok, "confirm").toBe(false);
+        expect((await as(STAFF, updOpen(set()))).ok, "staff").toBe(false);
+        expect((await as(SCANNER, updOpen(set()))).ok, "scan").toBe(false);
+      });
+      it("writing back the identical values is allowed (no change)", async () => {
+        expect((await as(CONFIRMER, updOpen("expected_qty = expected_qty, disposition = disposition, scanned_qty = scanned_qty"))).rows).toBe(1);
+      });
+      it("trusted connections (operators, seeding, repair) are not restricted on the core columns", async () => {
+        await sql.unsafe(updOpen("expected_qty = 77, disposition = 'inspect'"));
+        expect((await sql`SELECT expected_qty FROM wrr_items WHERE id = ${openId}`)[0].expected_qty).toBe(77);
+      });
+    });
+
     it("a view-only or capability-less user updates nothing", async () => {
-      expect((await as(VIEWER, upd("expected_qty = 1"))).rows).toBe(0);
-      expect((await as(NOBODY, upd("expected_qty = 1"))).rows).toBe(0);
-    });
-    it("trusted connections are not restricted", async () => {
-      await sql`UPDATE wrr_items SET expected_qty = 77 WHERE id = ${lineId}`;
-      expect((await sql`SELECT expected_qty FROM wrr_items WHERE id = ${lineId}`)[0].expected_qty).toBe(77);
+      expect((await as(VIEWER, updOpen("expected_qty = 1"))).rows).toBe(0);
+      expect((await as(NOBODY, updOpen("expected_qty = 1"))).rows).toBe(0);
     });
   });
 });
