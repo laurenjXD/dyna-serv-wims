@@ -5,8 +5,6 @@ import {
   DollarSign,
   Activity,
   Archive,
-  CheckCircle2,
-  AlertCircle,
   Flame,
 } from "@/components/ui/icons";
 import type {
@@ -35,6 +33,7 @@ import { ReportArchiveTable } from "./ReportArchiveTable";
 import { PdfPreviewModal } from "./PdfPreviewModal";
 import { CustomReportBuilderModal } from "./CustomReportBuilderModal";
 import { VmiAuditModal } from "./VmiAuditModal";
+import { toast, Toaster } from "@/components/ui/boardui/Toast";
 import { exportRawTransactionsCsvAction, generateCustomReportAction } from "@/lib/actions/reports";
 import type { DocumentTemplate } from "@/lib/documents/document-template";
 
@@ -156,25 +155,14 @@ export function WarehouseReportsHub({
   const [auditRow, setAuditRow] = useState<VmiBillingRow | null>(null);
 
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const isReportOverlayOpen = isPdfPreviewOpen || isBuilderOpen || isAuditModalOpen;
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setErrorMessage(null);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 4500);
-  };
-
-  const showError = (msg: string) => {
-    setErrorMessage(msg);
-    setToastMessage(null);
-    setTimeout(() => {
-      setErrorMessage(null);
-    }, 4500);
-  };
+  // BoardUI slice 9: these used to be two pieces of local state plus inline
+  // banner markup, with a copy of the same markup in OperationsDashboard that
+  // had already drifted. They are the shared toast region now; this screen is
+  // an office surface, which is the only kind that raises a toast.
+  const showToast = (msg: string) => toast.success(msg);
+  const showError = (msg: string) => toast.error(msg);
 
   // Quick PDF Generator
   const handleQuickGeneratePdf = () => {
@@ -217,7 +205,8 @@ export function WarehouseReportsHub({
     document.body.appendChild(link);
     link.click();
     link.remove();
-    showToast(`Download started for ${item.reportName}.`);
+    // Started, not finished: the guide's pending row, not its success row.
+    toast.info(`Download started for ${item.reportName}. It will finish in your browser.`);
   };
 
   const handleShareReport = async (item: ReportArchiveItem) => {
@@ -310,39 +299,7 @@ export function WarehouseReportsHub({
         onExportRawData={handleExportRawData}
       />
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-xs animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-mono text-[11px] underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Error Toast */}
-      {errorMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 shadow-xs animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="text-rose-600 shrink-0" />
-            <span>{errorMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setErrorMessage(null)}
-            className="text-rose-700 hover:text-rose-950 font-mono text-[11px] underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      <Toaster />
 
       {/* ── 2. Executive Reporting & Settlement KPIs (Bento Row) ───────────── */}
       {!isReportOverlayOpen && <>

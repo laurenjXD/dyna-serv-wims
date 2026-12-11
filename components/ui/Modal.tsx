@@ -62,8 +62,12 @@ export function Modal({
   if (!isOpen) return null;
 
   return (
+    /* The modal rung of the slice 9 stacking ladder (app/globals.css,
+       "BoardUI slice 9"): above the app chrome, below the menu, tooltip and
+       toast layers, so a dropdown opened inside a modal is not trapped behind
+       it. */
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-(--z-modal) flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >

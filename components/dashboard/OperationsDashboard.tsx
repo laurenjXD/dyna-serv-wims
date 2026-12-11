@@ -164,39 +164,7 @@ export function OperationsDashboard({
 
       <DashboardOmniSearch />
 
-      {/* Report Generation Notification Toast */}
-      {reportSuccessMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-xs animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-            <span>{reportSuccessMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReportSuccessMessage(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-mono text-[11px] underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Error Message Toast */}
-      {reportErrorMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 shadow-xs animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="text-rose-600 shrink-0" />
-            <span>{reportErrorMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReportErrorMessage(null)}
-            className="text-rose-700 hover:text-rose-950 font-mono text-[11px] underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      <Toaster />
 
       {/* ── 2. Top Metric & KPI Cards (Bento Row) ─────────────────────────── */}
       {kpis ? (

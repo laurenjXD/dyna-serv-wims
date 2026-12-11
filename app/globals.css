@@ -282,6 +282,45 @@
    */
   --spacing-office-control: 44px;
   --spacing-floor-control: 56px;
+
+  /* BoardUI slice 9 (toast + tooltip), 2026-12-12.
+   *
+   * The stacking order for every surface that floats over the page, named
+   * once. Slice 4 found the clash this replaces and left it: `menu-styles.ts`
+   * claimed `z-110` cleared the modal layer while
+   * `components/tables/ColumnFilter.tsx` floated its filter panel at `z-1000`,
+   * so a dropdown opened over that filter rendered underneath it. Slice 9 adds
+   * two more floating layers, so the order is settled here rather than guessed
+   * at each call site.
+   *
+   * Lowest first, and why each sits where it does:
+   *
+   *   --z-shell    app chrome — header, sidebar, floor bottom tab bar. Above
+   *                the page, below everything that opens over the page.
+   *   --z-modal    modal and drawer surfaces and their backdrops. Above the
+   *                chrome, because a modal takes the whole screen's attention.
+   *   --z-menu     dropdown, select and column-filter panels. Above a modal:
+   *                a menu opened inside a modal must not fall behind it.
+   *   --z-tooltip  tooltips. Above a menu, because a menu row can carry one.
+   *   --z-toast    the toast region. The top layer: a confirmation the user is
+   *                waiting on is never covered by anything.
+   *
+   * Tailwind v4 has no z-index theme namespace, so these are read with the
+   * `z-(--z-name)` shorthand rather than generating a `z-toast` utility.
+   * The values are spaced by 10 so a future layer can be slotted between two
+   * of them without renumbering the ones already in use. Order is asserted in
+   * components/ui/boardui/__tests__/z-layers.test.ts.
+   *
+   * Not yet migrated: the ad-hoc dialogs that paint their own `z-50`
+   * (settings dialogs, report modals, drawers). They sit below --z-modal and
+   * therefore below every floating layer above it, so the order still holds;
+   * moving them onto the token belongs with slice 8's retirement pass.
+   */
+  --z-shell: 40;
+  --z-modal: 100;
+  --z-menu: 110;
+  --z-tooltip: 120;
+  --z-toast: 130;
 }
 
 /*
