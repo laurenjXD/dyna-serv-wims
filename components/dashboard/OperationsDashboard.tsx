@@ -16,8 +16,6 @@ import type {
   LocationOccupancyDatum,
 } from "./types";
 import {
-  CheckCircle2,
-  AlertCircle,
   PieChart,
   Activity,
 } from "@/components/ui/icons";
@@ -25,6 +23,7 @@ import { WorkflowState } from "@/components/ui/WorkflowState";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import type { DashboardConfiguration } from "@/lib/dashboard/config";
 import { CustomizableDashboard } from "./CustomizableDashboard";
+import { toast, Toaster } from "@/components/ui/boardui/Toast";
 
 export interface OperationsDashboardProps {
   kpis?: DashboardKpiData;
@@ -63,8 +62,6 @@ export function OperationsDashboard({
   const router = useRouter();
   const { formatTime } = useFormatSettings();
   const [dateHorizon, setDateHorizon] = useState<DateHorizon>("30D MTD");
-  const [reportSuccessMessage, setReportSuccessMessage] = useState<string | null>(null);
-  const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
   const [mobilePerfTab, setMobilePerfTab] = useState<"otif" | "occupancy">("otif");
   const [activeStockFilter, setActiveStockFilter] = useState<"all" | "low_stock" | "held">("all");
   const [editingDashboard, setEditingDashboard] = useState(false);
@@ -91,7 +88,10 @@ export function OperationsDashboard({
 
   const handleGenerateReport = async () => {
     try {
-      setReportErrorMessage(null);
+      // BoardUI slice 9: this screen used to carry its own copy of the inline
+      // banner markup, which had already drifted from the one in
+      // WarehouseReportsHub. Both now raise the shared toast.
+      toast.dismiss();
       const res = await fetch("/api/dashboard/inventory-pdf");
       if (!res.ok) {
         throw new Error(`Failed to generate PDF (${res.statusText})`);
@@ -105,13 +105,10 @@ export function OperationsDashboard({
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      setReportSuccessMessage("Inventory report generated. Check your downloads.");
-      setTimeout(() => {
-        setReportSuccessMessage(null);
-      }, 5000);
+      toast.success("Inventory report generated. Check your downloads.");
     } catch (err) {
       console.error(err);
-      setReportErrorMessage("Failed to generate and download PDF report.");
+      toast.error("The inventory report could not be generated. Try generating it again.");
     }
   };
 
@@ -129,6 +126,7 @@ export function OperationsDashboard({
           onEdit={() => setEditingDashboard(true)}
         />
         <DashboardOmniSearch />
+        <Toaster />
         <CustomizableDashboard
           configuration={dashboardConfiguration}
           updatedAt={dashboardConfigurationUpdatedAt ?? null}
