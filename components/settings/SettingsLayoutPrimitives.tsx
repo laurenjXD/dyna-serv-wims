@@ -12,10 +12,18 @@
 //   SettingsPageHeader   h1 + one-line purpose          (once per tab)
 //   SettingsSection      h2 + description, in a Card    (major grouping)
 //   SettingsGroup        h3 + optional hint             (within a section)
+//
+// BoardUI adoption slice 6 (2026-12-11): the three levels this file defined
+// for Settings alone were generalised into `components/ui/PageHeadings.tsx`,
+// so the rest of the app shares them instead of running a second hierarchy.
+// These wrappers keep their names and their Settings-specific layout (the
+// Card, the accent, the description) and delegate the heading itself. The
+// scale is now the app's scale; this is where it is arranged, not defined.
 
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card";
-import { Heading, Text } from "@/components/ui/Typography";
+import { GroupHeading, PageHeading, SectionHeading } from "@/components/ui/PageHeadings";
+import { Text } from "@/components/ui/Typography";
 
 export function SettingsPageHeader({
   title,
@@ -29,9 +37,7 @@ export function SettingsPageHeader({
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <Heading as="h1" size="md">
-          {title}
-        </Heading>
+        <PageHeading>{title}</PageHeading>
         <Text size="sm" variant="secondary" className="mt-1 max-w-2xl">
           {description}
         </Text>
@@ -69,9 +75,7 @@ export function SettingsSection({
             </span>
           ) : null}
           <div className="min-w-0">
-            <Heading as="h2" size="sm">
-              {title}
-            </Heading>
+            <SectionHeading>{title}</SectionHeading>
             {description ? (
               <Text size="sm" variant="secondary" className="mt-1">
                 {description}
@@ -98,9 +102,7 @@ export function SettingsGroup({
   return (
     <section className="space-y-3">
       <div>
-        <Heading as="h3" size="xs">
-          {title}
-        </Heading>
+        <GroupHeading>{title}</GroupHeading>
         {hint ? (
           <Text size="sm" variant="secondary" className="mt-0.5">
             {hint}

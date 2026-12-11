@@ -111,9 +111,17 @@ export function Alert({
       </div>
 
       <div className="flex-1 min-w-0">
+        {/* Slice 6: the office title was `text-sm` (14px) — a heading below
+            the scale's smallest heading step — and now takes the 18px
+            subgroup step. The floor title keeps the 16px `body-md` contract
+            an earlier slice pinned for this component. */}
         <h4
-          className={`font-heading font-bold tracking-tight ${isFloor ? "text-body-md" : "text-sm"} ${
-            isFloor ? "text-text-primary" : config.officeTitle
+          className={`font-heading ${
+            // `body-md` is a body token and carries no weight, so the floor
+            // title keeps an explicit one; `subgroup-title` bakes 600 in.
+            isFloor
+              ? "text-body-md font-bold text-text-primary"
+              : `text-subgroup-title ${config.officeTitle}`
           }`}
         >
           {title}

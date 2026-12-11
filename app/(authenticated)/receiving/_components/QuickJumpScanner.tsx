@@ -18,7 +18,7 @@ export function QuickJumpScanner({ action }: { action: (formData: FormData) => v
     <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-1.5">
+          <h3 className="font-heading text-eyebrow uppercase text-brand-navy flex items-center gap-1.5">
             <Barcode size={15} /> Quick Barcode / WRR Scanner
           </h3>
           <p className="mt-0.5 font-body text-xs text-text-grey">

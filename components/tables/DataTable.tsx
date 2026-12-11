@@ -253,7 +253,7 @@ export function DataTable<TData>({
                 </div>
               )}
               <div>
-                {title && <h2 className="font-heading text-sm font-bold text-brand-navy leading-tight">{title}</h2>}
+                {title && <h2 className="font-heading text-subgroup-title text-brand-navy">{title}</h2>}
                 {subtitle && <p className="font-body text-[11px] text-text-grey mt-0.5">{subtitle}</p>}
               </div>
             </div>

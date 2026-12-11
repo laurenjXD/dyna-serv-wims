@@ -181,6 +181,9 @@ describe("Alert office variant", () => {
     expect(alert.className).toMatch(/border-red-200/);
     expect(tokens(alert)).not.toContain("border-2");
     expect(container.innerHTML).toMatch(/hover:/);
-    expect(screen.getByText("T").className).toContain("text-sm");
+    // BoardUI slice 6: the office alert title was `text-sm` (14px), a heading
+    // below the type scale's smallest heading step. It now takes the 18px
+    // subgroup step; the floor title keeps its 16px contract above.
+    expect(screen.getByText("T").className).toContain("text-subgroup-title");
   });
 });
