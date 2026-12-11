@@ -146,12 +146,16 @@ export function ColumnFilter<TData extends RowData>({
         <Filter size={11} className={isActive ? "fill-current stroke-current" : ""} />
       </button>
 
-      {/* Glassmorphic Popover Menu */}
+      {/* Filter popover. It is a menu, so it sits on the slice 9 ladder's
+          --z-menu rung with the dropdown and select panels — it used to float
+          at a bare z-1000, which put it above every menu in the app and made a
+          dropdown opened over it render underneath. See app/globals.css,
+          "BoardUI slice 9". The backdrop blur went with it: §10 retires glass. */}
       {isOpen && popoverPosition && typeof document !== "undefined" && createPortal(
         <div
           ref={popoverRef}
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-1000 w-[280px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 bg-surface-white p-4 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+          className="fixed z-(--z-menu) w-[280px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 bg-surface-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
           style={{
             top: popoverPosition.top,
             left: popoverPosition.left,
