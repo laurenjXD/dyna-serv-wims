@@ -6,8 +6,9 @@
 // Used by any floor scan page that needs camera input (receiving, pick).
 
 import { useState } from "react";
-import { Camera, X } from "@/components/ui/icons";
 import { MobileQRScanner } from "@/components/barcode/MobileQRScanner";
+import { FloorActionButton } from "./FloorActionButton";
+import { FloorStatusLabel } from "./FloorStatusLabel";
 
 interface FloorCameraScannerProps {
   onScanSubmitted: (barcode: string) => void;
@@ -43,34 +44,22 @@ export function FloorCameraScanner({ onScanSubmitted }: FloorCameraScannerProps)
   return (
     <div className="mb-4">
       {!isOpen ? (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-surface-white font-heading font-semibold text-xs text-brand-navy hover:bg-slate-50 active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-        >
-          <Camera size={16} className="text-brand-navy" aria-hidden="true" />
-          <span>Open Camera Barcode / QR Scanner</span>
-        </button>
+        <FloorActionButton
+          variant="secondary"
+          label="Open Camera Barcode / QR Scanner"
+          onPress={() => setIsOpen(true)}
+          testId="floor-camera-open"
+        />
       ) : (
-        <div className="rounded-2xl border border-slate-200 bg-surface-white p-4 shadow-xs">
-          <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span className="font-heading font-bold text-xs text-brand-navy">
-                Live Camera Scanner Active
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-200 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-            >
-              <X size={13} />
-              <span>Close Camera</span>
-            </button>
+        <div className="rounded-2xl border-2 border-border bg-surface p-4">
+          <div className="mb-3 flex flex-col gap-3 border-b-2 border-border pb-3">
+            <FloorStatusLabel tone="success" label="Live camera scanner active" testId="floor-camera-status" />
+            <FloorActionButton
+              variant="secondary"
+              label="Close Camera"
+              onPress={() => setIsOpen(false)}
+              testId="floor-camera-close"
+            />
           </div>
           <MobileQRScanner onScan={handleScan} />
         </div>
