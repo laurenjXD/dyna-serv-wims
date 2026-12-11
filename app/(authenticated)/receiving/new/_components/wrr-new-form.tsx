@@ -72,6 +72,10 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
   const [wrrId] = useState(() => crypto.randomUUID());
   const [showImportModal, setShowImportModal] = useState(false);
   const [importedLines, setImportedLines] = useState<ImportedWrrLine[]>([]);
+  // Storage path of the CIPL this form's lines were parsed from. Submitted
+  // with the WRR so wrr_documents.cipl_file_url points at the source document
+  // instead of the object being left unreferenced in the private bucket.
+  const [ciplFileUrl, setCiplFileUrl] = useState<string | null>(null);
   const { connectivity } = useOfflineStatus();
   const offline = connectivity === "offline";
 
@@ -96,6 +100,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
     <form action={action} className="mt-6 space-y-6">
       {/* Client-generated WRR id */}
       <input type="hidden" name="id" value={wrrId} />
+      <input type="hidden" name="ciplFileUrl" value={ciplFileUrl ?? ""} />
 
       {/* ── Top Option: Fast Intake via Auto-Parse CIPL (Excel / PDF) ── */}
       <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs">
@@ -140,6 +145,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
               type="button"
               onClick={() => {
                 setImportedLines([]);
+                setCiplFileUrl(null);
               }}
               className="text-emerald-800 underline hover:text-emerald-950 font-bold"
             >
@@ -154,7 +160,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
           wrrId={wrrId}
           itemOptions={itemOptions}
           onClose={() => setShowImportModal(false)}
-          onApply={(header, lines) => {
+          onApply={(header, lines, ciplFilePath) => {
             if (header.ciplReference) {
               const ciplInput = document.getElementById("commercialInvoiceNo") as HTMLInputElement | null;
               if (ciplInput) ciplInput.value = header.ciplReference;
@@ -168,6 +174,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
               if (mawbInput) mawbInput.value = header.mawbMbl;
             }
             setImportedLines(lines);
+            setCiplFileUrl(ciplFilePath);
           }}
         />
       )}

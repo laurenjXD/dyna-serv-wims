@@ -68,6 +68,10 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
       (formData.get("flowType") as string | null) ?? "",
     commercialInvoiceNo:
       (formData.get("commercialInvoiceNo") as string | null) || null,
+    // Storage path of the CIPL the lines were parsed from, when the form was
+    // filled by the auto-parse import. Empty when no document was imported.
+    ciplFileUrl:
+      (formData.get("ciplFileUrl") as string | null) || null,
     // PEZA Number is no longer collected on this form (2026-08-19 user
     // request) — wrr_documents.peza_number stays nullable and unset here.
     pezaNumber: null,

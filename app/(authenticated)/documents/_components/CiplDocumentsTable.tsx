@@ -23,8 +23,14 @@ export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
     return rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
   }, [rows, pageIndex, pageSize]);
 
+  // `ciplFileUrl` holds a private Storage object path
+  // (`cipl/{wrr_id}/{upload_uuid}/{file}`, specs/04 §10.2), not a URL. It is
+  // only readable through a signed URL, which the WRR detail page mints behind
+  // its own `receiving.view` gate (getCiplSignedUrl). So every action here
+  // routes to that page rather than putting the raw path in an href — which
+  // would be a broken same-origin link and would publish the object path.
   const handleShare = async (row: CiplArchiveRow) => {
-    const url = row.ciplFileUrl || (typeof window !== "undefined" ? `${window.location.origin}/receiving/${row.id}` : "");
+    const url = typeof window !== "undefined" ? `${window.location.origin}/receiving/${row.id}` : "";
     if (url && typeof navigator !== "undefined") {
       const documentNumber = row.commercialInvoiceNo || row.wrrNumber;
       const copied = await copyTextToClipboard(url);
@@ -35,17 +41,8 @@ export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
   };
 
   const handleDownload = (row: CiplArchiveRow) => {
-    if (row.ciplFileUrl) {
-      const link = document.createElement("a");
-      link.href = row.ciplFileUrl;
-      link.download = `${row.commercialInvoiceNo || "CIPL"}_${row.wrrNumber}.pdf`;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else if (typeof window !== "undefined") {
-      window.open(`/receiving/${row.id}`, "_blank");
+    if (typeof window !== "undefined") {
+      window.open(`/receiving/${row.id}`, "_blank", "noopener,noreferrer");
     }
   };
 
@@ -150,8 +147,9 @@ export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
                               documentType: "cipl",
                               status: row.status,
                               organizationName: row.vendorPartyName,
-                              previewUrl: row.ciplFileUrl || null,
-                              downloadUrl: row.ciplFileUrl || null,
+                              // Not the object path — see handleShare above.
+                              previewUrl: null,
+                              downloadUrl: null,
                               snapshotHash: null,
                               generatedAt: row.confirmedAt ?? row.createdAt,
                               actorName: null,

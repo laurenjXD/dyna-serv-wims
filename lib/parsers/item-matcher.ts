@@ -300,6 +300,27 @@ function evaluateItem<T extends MatchableItem>(
 }
 
 /**
+ * True when a match may stand as the row's identity with no operator
+ * confirmation. The single predicate both import review surfaces apply.
+ *
+ * A fuzzy or description match is a suggestion, never an automatic identity:
+ * the Levenshtein band tops out at 85 and description overlap at 75, so a
+ * score of 95 admits only the exact and canonical tiers. `name` is excluded
+ * because a description can resemble several catalog items equally well.
+ *
+ * Uniqueness is checked here rather than left to each caller: `evaluateItem`
+ * returns 100 on its first exact field hit, so two catalog rows carrying the
+ * same code both score 100 and the sort order alone decides which one
+ * `bestMatch` is. Requiring a single top-scorer turns that silent pick back
+ * into a choice the operator makes.
+ */
+export function isAutomaticIdentity<T extends MatchableItem>(result: MatchResult<T>): boolean {
+  const best = result.bestMatch;
+  if (!best || best.score < 95 || best.matchedField === "name") return false;
+  return result.candidates.filter((candidate) => candidate.score === best.score).length === 1;
+}
+
+/**
  * Matches extracted document query terms against an active items catalog.
  *
  * @param query.itemCode Extracted primary item code or part number.

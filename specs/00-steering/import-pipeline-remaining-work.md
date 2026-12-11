@@ -4,7 +4,10 @@ Status: Open work items. Not an approval document — no decision is recorded he
 Date: 2026-12-11
 Parent: `specs/00-steering/import-pipeline-audit-2026-12-11.md`
 Owning specs: `07-incoming-receiving` (CIPL), `08-outgoing-withdrawal-and-two-stage-commitment` (DRA)
-Landed so far: commit `5edb8e31` — A1–A7, A11, A12 closed.
+Landed so far: commit `5edb8e31` — A1–A7, A11, A12 closed. Then, 2026-12-11,
+**W1, W2, W3, W4 and W5 closed** (audit A8, A10, §C, A9 and B1): see the dated
+resolution notes in the parent audit. **W6 and the watch items W7–W9 remain**,
+along with the verification listed at the end of this file.
 
 This is the backlog left after the 2026-12-11 CIPL correction. Each item states
 what is wrong, where it lives, what "done" means, and what has to be true before
@@ -14,7 +17,14 @@ it can be ticked. Items are independent of each other unless noted.
 
 ## Priority 1 — correctness and data integrity
 
-### W1 (was A8) — The uploaded CIPL object is orphaned
+### W1 (was A8) — The uploaded CIPL object is orphaned ✅ CLOSED 2026-12-11
+
+Closed by linking the returned path through to `wrr_documents.cipl_file_url` and
+writing a `wrr_imported_from_cipl` audit row. On the "not written until submit, or
+reclaimable" choice: **reclaimable**, recorded in `07` §5.1b — objects live under
+`cipl/{wrr_id}/`, so one whose id matches no row is sweepable; no sweep job is
+scheduled yet. The client-supplied path is confined to the WRR's own prefix in
+`validateCreateWrr`. Original text below.
 
 **Severity:** Medium · **Spec:** `07` §5.1b · **Touches:** `wrr_documents`, `audit_log`
 
@@ -50,7 +60,11 @@ to.
 
 ---
 
-### W2 (was A10) — Auto-populating the catalog item on a medium-confidence match
+### W2 (was A10) — Auto-populating the catalog item on a medium-confidence match ✅ CLOSED 2026-12-11
+
+Closed with one shared predicate, `isAutomaticIdentity` in
+`lib/parsers/item-matcher.ts`, applied by both review surfaces. Original text
+below.
 
 **Severity:** Medium · **Spec:** `07` §5.1b · **Touches:** `CiPlImportModal.tsx:109`,
 `lib/parsers/item-matcher.ts`
@@ -76,7 +90,12 @@ neither.
 
 ---
 
-### W3 (was C note) — Duplicate catalog codes resolve silently
+### W3 (was C note) — Duplicate catalog codes resolve silently ✅ CLOSED 2026-12-11
+
+Folded into W2 as that entry anticipated: the uniqueness condition lives in the
+shared predicate, so a tie is refused at both surfaces rather than each having to
+detect it. `evaluateItem`'s short-circuit is unchanged — two items with the same
+code each score 100, and the tie is what the predicate tests. Original text below.
 
 **Severity:** Medium · **Touches:** `lib/parsers/item-matcher.ts:191-199`
 
@@ -96,7 +115,12 @@ surface it as a choice rather than a silent pick.
 
 ## Priority 2 — validation and operator messaging
 
-### W4 (was A9) — Validation gaps on the CIPL upload
+### W4 (was A9) — Validation gaps on the CIPL upload ✅ CLOSED 2026-12-11
+
+All four closed: extension-based validation with separate parse/attach format
+sets, the DRA action's wording for the rejection, thousands separators stripped
+plus a per-row warning for an unreadable quantity, and the summary-row test
+anchored to the first populated cell. Original text below.
 
 **Severity:** Medium / Low · **Spec:** `07` §5.1b,
 `specs/00-steering/error-message-writing-guide.md` · **Touches:**
@@ -135,7 +159,10 @@ the anchored summary-row test.
 
 ## Priority 3 — dead code and cleanup
 
-### W5 (was B1) — Delete the unreferenced single-item DRA path
+### W5 (was B1) — Delete the unreferenced single-item DRA path ✅ CLOSED 2026-12-11
+
+Both files deleted; no code reference and no test referenced either. Original text
+below.
 
 **Severity:** Medium · **Spec:** `08` §3.2 · **Touches:**
 `app/(authenticated)/inventory/_components/DraImportModal.tsx`,
@@ -213,6 +240,20 @@ These are not defects — they are gaps in what has been *proven* about the
 - **`07/tasks.md`'s implementation item is deliberately unchecked.** It stays
   unchecked until W1, W2 and W4 are closed and the verification above is done.
   Checking it off is the Product Owner's call, not an implementer's.
+- **`0094_cipl_documents_bucket_spreadsheet_types.sql` is unverified against a
+  real Supabase `storage` schema.** It widens the `cipl-documents` bucket's
+  `allowed_mime_types` so spreadsheet CIPLs can be stored at all (A8a). A plain
+  Postgres harness has no `storage.buckets`, so the project's real-Postgres
+  verification cannot prove the bucket's post-state. Confirm it against the
+  hosted project, or against a Supabase container, before this is relied on.
+- **No sweep job exists for unreferenced bucket objects.** W1 decided they are
+  reclaimable (objects live under `cipl/{wrr_id}/`), but nothing sweeps them yet.
+  Note the caveat the RBAC review raised: because `0030`'s INSERT policy is
+  capability-level, an object planted under a *real* WRR id would not look
+  unreferenced to such a sweep.
+- **The storage policies are capability-level, not per-WRR.** See the A8a/A8b
+  block in the parent audit for the four items raised by `rbac-rls-reviewer` and
+  deliberately left for their own work.
 - **Only the CIPL PDF path is mock-tested.** The three new PDF tests mock the
   `PDFParse` class, which locks the call shape against the v1 regression but proves
   nothing about a real PDF. A genuine sample CIPL PDF has never been run through
@@ -240,12 +281,16 @@ editing shared config this week.
 
 ## Suggested order
 
-1. **W5**, **W6** — deletions, no behavior change, clears the field.
-2. **W1** — decide upload-on-submit vs. reclaim first; it changes the shape of the
-   rest.
-3. **W2** + **W3** — one shared match-confidence predicate, both surfaces.
-4. **W4** — four small validation fixes in one pass.
-5. Verification: `design-system-auditor` on the modal, then UAT, then the
-   `07/tasks.md` checkbox.
+1. ~~**W5**, **W6** — deletions, no behavior change, clears the field.~~ W5 done
+   2026-12-11; **W6 still open**.
+2. ~~**W1** — decide upload-on-submit vs. reclaim first.~~ Done 2026-12-11:
+   reclaim, recorded in `07` §5.1b.
+3. ~~**W2** + **W3** — one shared match-confidence predicate, both surfaces.~~
+   Done 2026-12-11.
+4. ~~**W4** — four small validation fixes in one pass.~~ Done 2026-12-11.
+5. **W6**, then verification: `design-system-auditor` on the modal, then UAT, then
+   the `07/tasks.md` checkbox.
 
-W7, W8, W9 need no work now.
+W7, W8, W9 need no work now. One item was added to the verification list by this
+round: no sweep job exists yet for bucket objects belonging to abandoned staging
+forms (W1's decided-but-unscheduled housekeeping).
