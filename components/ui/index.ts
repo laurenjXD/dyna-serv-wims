@@ -30,8 +30,13 @@ export * from "./FilterDateInput";
 export * from "./FilterSearchInput";
 export * from "./MobileDataCard";
 
+// BoardUI leaf components (adoption slice 2, 2026-12-11). Provenance and
+// deviations are recorded in each file's header.
+export * from "./Counter";
+export * from "./Kbd";
+
 // BoardUI slice 4 (table + pagination). `TablePagination` above is the one
-// these replace; it stays until every caller has moved (slice 8).
+// these stand beside; it stays until every caller has moved (slice 8).
 export * from "./table";
 export * from "./pagination";
 export * from "./TableSkeleton";

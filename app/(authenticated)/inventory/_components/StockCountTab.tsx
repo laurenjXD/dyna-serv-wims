@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { CycleCountLineRow, CycleCountSessionRow } from "@/lib/db/queries/cycle-count";
 import { LocationCountSelector } from "./LocationCountSelector";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type FormAction = (formData: FormData) => Promise<void>;
 type ActiveCount = {
@@ -49,6 +52,8 @@ export function StockCountTab({
   recountAction: FormAction;
   postAction: FormAction;
 }) {
+  const { formatDateTime } = useFormatSettings();
+
   return (
     <div className="mt-6 space-y-6">
       {error && (
@@ -91,7 +96,7 @@ export function StockCountTab({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="font-mono text-body-md font-bold text-brand-navy">{active.session.countNumber}</p>
-              <p className="mt-1 font-body text-body-sm text-text-grey">{active.session.locationLabel ?? active.session.locationId} · Snapshot {new Date(active.session.snapshotAt).toLocaleString()}</p>
+              <p className="mt-1 font-body text-body-sm text-text-grey">{active.session.locationLabel ?? active.session.locationId} · Snapshot {formatDateTime(active.session.snapshotAt)}</p>
             </div>
             <span className="inline-flex w-fit rounded-full bg-status-pending/10 px-3 py-1 font-label text-label font-semibold text-status-pending">{STATUS_LABELS[active.session.status] ?? active.session.status}</span>
           </div>

@@ -38,15 +38,18 @@ function parseResultWith(row: ParsedCiplRow) {
   return { ok: true, fileName: "cipl.xlsx", header: { ciplReference: "INV-1" }, rows: [row], errors: [], warnings: [] };
 }
 
-async function importRow(row: ParsedCiplRow): Promise<{ onApply: ReturnType<typeof vi.fn> }> {
+async function importRow(
+  row: ParsedCiplRow,
+  options: { path?: string | null; catalog?: (typeof item)[] } = {},
+): Promise<{ onApply: ReturnType<typeof vi.fn> }> {
   vi.mocked(uploadAndParseCiplDocument).mockResolvedValue(
-    { ok: true, path: null, parseResult: parseResultWith(row) } as never,
+    { ok: true, path: options.path ?? null, parseResult: parseResultWith(row) } as never,
   );
   const onApply = vi.fn();
   render(
     <CiPlImportModal
       wrrId="11111111-1111-1111-1111-111111111111"
-      itemOptions={[item]}
+      itemOptions={options.catalog ?? [item]}
       onClose={vi.fn()}
       onApply={onApply}
     />,
@@ -138,5 +141,81 @@ describe("CIPL import quantity reconciliation", () => {
     await waitFor(() => expect(screen.getByText("80 units")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));
     expect(applied(onApply)).toMatchObject({ expectedQty: "80", packageCount: "4" });
+  });
+});
+
+// A8 — the WRR form needs the stored object's path to write
+// wrr_documents.cipl_file_url; the modal used to drop it.
+describe("CIPL import document link", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("hands the stored object's path to the WRR form with the applied lines", async () => {
+    const path = "cipl/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/cipl.xlsx";
+    const { onApply } = await importRow(
+      { itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store" },
+      { path },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));
+    expect(onApply.mock.calls[0][2]).toBe(path);
+  });
+
+  it("applies the lines with no path when the object could not be stored", async () => {
+    const { onApply } = await importRow(
+      { itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store" },
+      { path: null },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));
+    expect(onApply.mock.calls[0][2]).toBeNull();
+  });
+});
+
+// A10 — the modal used to commit `itemId` for any score ≥ 65, which includes
+// Levenshtein fuzzy hits and pure description overlap. The row was labelled
+// "Suggested" while Apply was already enabled against it.
+describe("CIPL import match confidence", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("auto-populates a unique exact code match", async () => {
+    const { onApply } = await importRow({
+      itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store",
+    });
+
+    expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue(item.id);
+    fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));
+    expect(applied(onApply)).toMatchObject({ itemId: item.id });
+  });
+
+  it("leaves a fuzzy code match unselected and blocks apply", async () => {
+    await importRow({
+      itemCode: "ITEM-1O1", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store",
+    });
+
+    expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue("");
+    expect(screen.getByText(/Unmapped/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Apply Lines to WRR Form/i })).toBeDisabled();
+  });
+
+  it("leaves a description-only match unselected", async () => {
+    await importRow({
+      description: "Carrier tape", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store",
+    });
+
+    expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue("");
+  });
+
+  // evaluateItem returns 100 on its first exact hit without looking for a
+  // second, so uniqueness is what keeps a duplicated catalog code from
+  // resolving to whichever row the query returned first.
+  it("auto-populates neither of two catalog items carrying the same code", async () => {
+    const twin = { ...item, id: "item-2", name: "Carrier tape (second enrolment)" };
+    await importRow(
+      { itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store" },
+      { catalog: [item, twin] },
+    );
+
+    expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue("");
+    expect(screen.getByText(/candidate/i)).toBeInTheDocument();
   });
 });

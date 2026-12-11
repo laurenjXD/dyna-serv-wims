@@ -1,6 +1,7 @@
 # Import Pipeline Audit — CIPL (WRR) and DRA (Pick Lists tab)
 
-Status: Audit — **A1–A7, A11 and A12 closed 2026-12-11**; A8–A10 and B1–B4 open
+Status: Audit — **A1–A12 and B1 closed 2026-12-11**; B2–B4 open (two are
+watch-only, one is a one-line deletion)
 Date: 2026-12-11
 Scope: `lib/parsers/cipl-parser.ts`, `lib/parsers/dra-parser.ts`, `lib/parsers/item-matcher.ts`,
 `lib/receiving/cipl-upload.ts`, `lib/actions/receiving.ts` (`uploadAndParseCiplDocument`),
@@ -218,7 +219,7 @@ carton count parsed from the CIPL is thrown away.
 the quantity is in cartons, otherwise the base-unit total divided by SPQ where it
 divides evenly. `wrr-line-items.tsx:113`'s existing branch now receives a value.
 
-### A8. The uploaded file is orphaned — MEDIUM
+### A8. The uploaded file is orphaned — MEDIUM ✅ FIXED 2026-12-11
 
 `uploadAndParseCiplDocument` returns `path`, and `CiPlImportModal.handleFileSelect`
 (`:79-87`) ignores it. Nothing writes `wrr_documents.ciplFileUrl`. The object is
@@ -227,7 +228,91 @@ submitted — so the bucket accumulates unreferenced files and the WRR has no li
 to the document it was parsed from. There is also no `audit_log` entry for an import
 that populates a receiving document.
 
-### A9. Validation gaps — MEDIUM / LOW
+**Resolution (2026-12-11):** the path now travels modal → `onApply` → a hidden
+field on the staging form → `createWrr`, which writes it to
+`wrr_documents.ciplFileUrl` in the same insert that creates the header. Because
+the path is client-supplied and the WRR detail page later signs it for download,
+`validateCreateWrr` confines it to this WRR's own `cipl/{wrr_id}/` prefix —
+without that check a caller could point a WRR it owns at any object in the private
+bucket and read another organization's document through the signed-URL route.
+
+`createWrr` then writes one `audit_log` row (`wrr_imported_from_cipl` on
+`wrr_documents`) naming the actor, the object path, the invoice reference and the
+line count. It is written outside the RLS transaction deliberately: `audit_log`
+has FORCE RLS and its only `INSERT` policy for `authenticated` is `0039`'s
+trading-price-override one, so the transaction-bound client cannot write there.
+That is the path `receiving-discrepancies.ts` and `trading-pricing.ts` already
+take. A failed audit write is logged, not returned — the WRR is already committed
+and a returned error would invite a retry into a duplicate.
+
+On the orphan question this finding left open ("not written until submit, or
+reclaimable — decide which"): **reclaimable**, recorded in `07` §5.1b. Every object
+is written under `cipl/{wrr_id}/`, so one whose `wrr_id` segment matches no
+`wrr_documents` row is unreferenced by construction and can be swept. Deferring the
+upload to submit was considered and not taken — the parse needs the bytes on the
+server anyway, and holding a 10 MB workbook in the browser across the staging
+session to re-send it at submit costs more than the sweep. No sweep job is
+scheduled yet; that is housekeeping, not correctness.
+
+Covered by `lib/actions/__tests__/cipl-import-link.test.ts` (6 tests: the
+`ciplFileUrl` write, the audit row's contents, no audit row for a keyed-in WRR,
+and three refused path shapes — another WRR's prefix, a traversal segment, another
+bucket's object), two new tests in `cipl-import-action.test.ts` for the returned
+path and the null-path fallback, and two in `CiPlImportModal.test.tsx` for the
+hand-off to the form.
+
+**A8a — the bucket rejected every spreadsheet CIPL.** Found by the
+`rbac-rls-reviewer` pass on this change, not in the original audit, and it made
+A8 inert for the common case. `0030` created `cipl-documents` with
+`allowed_mime_types = ['application/pdf','image/png','image/jpeg']` while the
+parser reads `.xlsx`/`.xls`/`.csv` as well — the production sample in
+`test-samples/` is an `.xls`. Storage therefore refused the upload, and
+`uploadAndParseCiplDocument` swallowed the rejection without logging: the parse
+still returned, so the operator saw a successful import while nothing was stored,
+`cipl_file_url` stayed null and no audit row was written. Fixed by
+`0094_cipl_documents_bucket_spreadsheet_types.sql`, which adds the three
+spreadsheet/CSV types and changes nothing else about the bucket or `0030`'s two
+policies; the swallowed storage error is now logged server-side with the WRR id
+and the declared content type.
+
+**A8b — `ciplFileUrl` is an object path, not a URL.** `CiplDocumentsTable.tsx`
+assigned it to `link.href` and to the preview/download URLs. That code was dead
+while nothing wrote the column; A8 makes it live, and it would have produced a
+broken same-origin link and published the private object path into the DOM. Its
+share, download and preview actions now route to `/receiving/{id}`, which mints
+the signed URL behind its own `receiving.view` gate (`getCiplSignedUrl`); the
+"Uploaded Document" badge, which only tests presence, is unchanged.
+
+**Not fixed here, raised by the same review and worth their own work** — none is
+introduced by this change, and each predates it:
+
+- `0030`'s storage policies are capability-level only: `cipl_documents_select`
+  grants read of **every** object in the bucket to any holder of
+  `receiving.view`, and `cipl_documents_insert` lets any holder of
+  `receiving.confirm` write into another WRR's prefix. `0030`'s own header admits
+  this. Today the role seed keeps parties out (`party_user` has no
+  `receiving.view`), so the protection is the role model rather than the policy —
+  and the day `receiving.view` reaches a party role, or a portal surface reuses
+  `getCiplSignedUrl`, it is gone. A per-WRR predicate on the object's `wrr_id`
+  path segment is the fix.
+- `getCiplSignedUrl` takes a caller-supplied `objectPath` and checks only
+  `receiving.view`; the detail page binds it from the loaded row, but that is the
+  caller's discipline, not an enforced constraint. Taking a `wrr_id` and resolving
+  the path server-side would close it.
+- `app/(authenticated)/receiving/[wrrId]/page.tsx` reads the WRR through the plain
+  `db` client, so `wrr_documents_select_party` (`0008`) never evaluates on that
+  path — a correct policy routed around.
+- The `wrr_imported_from_cipl` audit write uses the owner client outside RLS, as
+  `receiving-discrepancies.ts` and `trading-pricing.ts` do. `0093` shows the
+  better shape for a new writer: move the write inside `withRlsTransaction` and
+  add a narrow `audit_log` INSERT policy for this action. Not done here because it
+  is a migration and a transactionality change beyond closing A8, and because a
+  policy would be inert while the write stays on the owner connection. The
+  current write is best-effort — a failure is logged, not returned.
+- Also note `0094` itself has not been verified against a Supabase `storage`
+  schema; see the verification list in `import-pipeline-remaining-work.md`.
+
+### A9. Validation gaps — MEDIUM / LOW ✅ FIXED 2026-12-11
 
 - `validateCiplFile` checks only the **client-declared** MIME type, while
   `parseCiplDocument` dispatches on the **file extension** (`:39`). A `.pdf` file
@@ -245,7 +330,38 @@ that populates a receiving document.
   silently discarded. `dra-parser.ts:124-126` anchors the same test to the first
   populated cell.
 
-### A10. Auto-populating on medium confidence — MEDIUM
+**Resolution (2026-12-11):** all four, one per bullet.
+
+`validateCiplFile` now takes the file's **name** and tests the extension — the
+same signal `parseCiplDocument` dispatches on, as `_actions.ts:92` does for DRA.
+Because the two call sites accept different things, there are two sets: `parse`
+(`.xlsx`, `.xls`, `.csv`, `.pdf`) for the import action, and `attach`
+(plus `.png`, `.jpg`, `.jpeg`) for `uploadCiplFile`, which only stores a reference
+copy and should still take a photographed CIPL — that set matches the bucket's own
+allowed types (`04` §10.1, `0030`). The rejection message names what is actually
+accepted: *"This file format is not supported. Choose an Excel (.xlsx or .xls),
+CSV, or searchable PDF file."* — the DRA action's wording, so the two imports say
+the same thing for the same reason.
+
+Quantity, carton count, SPQ and CBM now go through one `numberFrom()` that strips
+thousands separators first (as `dra-parser.ts` does, so `"1,200"` reads as 1200)
+and, when the cell still is not a number, pushes `Row N: <field> is not a number.
+Correct this quantity in the import review.` — the per-row shape
+`dra-parser.ts:111-117` uses, naming the source row so the review surface can point
+at it. The `!isNaN` guards further down became dead and are gone.
+
+The summary-row test is extracted into `isSummaryRow()` and anchored to the first
+populated cell, matching `dra-parser.ts:124-126`. A row headed `Total` is still
+dropped; a line whose description reads "TOTAL MIX CAP" is kept.
+
+Covered by three new tests in `cipl-parser.test.ts` (unreadable quantity warns and
+leaves the field unset; `"1,200"` reads as 1200 with no warning; the "TOTAL MIX
+CAP" line survives while the real summary row does not), a rewritten
+`validateCiplFile` block in `cipl-upload.test.ts` (extension not MIME, the two
+format sets, and the message naming `.xlsx`/CSV/PDF), and one in
+`cipl-import-action.test.ts` asserting validation and dispatch now agree.
+
+### A10. Auto-populating on medium confidence — MEDIUM ✅ FIXED 2026-12-11
 
 `CiPlImportModal.tsx:109` auto-selects the catalog item when confidence is `high`
 **or `medium`**, i.e. any score ≥ 65 — which includes Levenshtein fuzzy hits (81–85)
@@ -256,6 +372,25 @@ labelled "Suggested", but `itemId` is already committed and Apply is enabled.
 comment: *"A fuzzy or description match is a suggestion, never an automatic
 identity"* — it requires score ≥ 95, a non-`name` matched field, **and** a unique
 top-scorer.
+
+**Resolution (2026-12-11):** the rule is extracted into one exported predicate,
+`isAutomaticIdentity` (`lib/parsers/item-matcher.ts`), and both review surfaces now
+call it — `DraImportReview` had the rule inline, `CiPlImportModal` had none, and a
+shared predicate is what keeps them from drifting apart a second time. Anything
+weaker renders as an unselected suggestion the operator must confirm; Apply stays
+blocked while a row has no item.
+
+This also closes the `item-matcher.ts` caveat in §C. The uniqueness condition lives
+in the predicate rather than in each caller precisely because `evaluateItem`
+returns 100 on its first exact field hit without looking for a second: two catalog
+rows carrying the same code both score 100, so requiring a single top-scorer turns
+that silent pick back into a choice.
+
+Covered by six new tests in `item-matcher.test.ts` (unique exact and canonical hits
+accepted; fuzzy, description-only, tied-duplicate and no-match refused) and four in
+`CiPlImportModal.test.tsx` (an exact unique hit still auto-populates; a fuzzy hit
+leaves the row unmapped and blocks Apply; a description-only hit leaves it unmapped;
+duplicate catalog codes auto-populate neither).
 
 ### A11. The feature contradicts its own approved design — PROCESS ✅ RECONCILED 2026-12-11
 
@@ -324,7 +459,7 @@ precedence are locked against a silent narrowing.
 The surface in question is `MultiItemPickListDraft` → `DraImportReview` →
 `parseDraDocumentAction` → `dra-parser.ts`. This path is sound; findings are smaller.
 
-### B1. `DraImportModal.tsx` + `GeneratePickListForm.tsx` are unreferenced — MEDIUM
+### B1. `DraImportModal.tsx` + `GeneratePickListForm.tsx` are unreferenced — MEDIUM ✅ FIXED 2026-12-11
 
 `GeneratePickListForm` is imported nowhere outside its own file and a stale worktree
 copy; `inventory/page.tsx` renders only `MultiItemPickListDraft`. `DraImportModal` is
@@ -341,6 +476,13 @@ weaker contract this audit would otherwise flag:
 
 Recommendation: delete both rather than repair them. If the single-item import is
 wanted again, it should route through `DraImportReview`'s contract.
+
+**Resolution (2026-12-11):** both files deleted. A repository-wide search for
+`GeneratePickListForm|DraImportModal` outside `.claude/` now returns only this
+audit, `import-pipeline-remaining-work.md` and `revision-log.md` — no code, and no
+tests referenced either file, so nothing else needed removing. Typecheck and the
+suite are clean afterwards. The single-item import, if wanted again, routes through
+`DraImportReview`.
 
 ### B2. `parseDraDocumentAction` does not revalidate the file on remap — LOW
 
@@ -369,11 +511,15 @@ risk is contained by the review step rather than by the parser. Noted, not a def
 
 Used by both pipelines. No defects found in the scoring logic itself. Two notes:
 
-- `evaluateItem` returns `score: 100` on the **first** exact hit without checking
+- ~~`evaluateItem` returns `score: 100` on the **first** exact hit without checking
   whether a second catalog item also matches exactly (`:191-199`). `DraImportReview`
   compensates by requiring a unique top-scorer (`:46`); `CiPlImportModal` does not,
   so a duplicate code in the catalog silently resolves to whichever item the query
-  returned first.
+  returned first.~~ **Closed 2026-12-11 with A10**: the uniqueness condition moved
+  into the shared `isAutomaticIdentity` predicate, so both surfaces refuse a tie
+  rather than each having to detect it. `evaluateItem`'s short-circuit is unchanged
+  and harmless — two items with the same code each score 100, and the tie is what
+  the predicate tests.
 - Matching runs client-side over the whole catalog for every parsed row
   (O(rows × catalog × fields), with Levenshtein inside). Fine at current catalog size;
   a 100-row CIPL against a few thousand items will block the main thread.
@@ -389,6 +535,16 @@ Used by both pipelines. No defects found in the scoring logic itself. Two notes:
 5. ~~**A6**, **A7** — box/unit + SPQ reconciliation; carry the package count
    through. Plus the line-number `itemCode` mis-mapping and **A12**.~~ Done 2026-12-11.
 6. ~~**A11** — amend `07/design.md` §5 and reconcile `tasks.md:40`.~~ Done 2026-12-11.
-7. **B1** — delete the dead single-item DRA path.
-8. **A8**–**A10** — link the stored object to the WRR, tighten validation messages,
-   raise the auto-populate threshold.
+7. ~~**B1** — delete the dead single-item DRA path.~~ Done 2026-12-11.
+8. ~~**A8**–**A10** — link the stored object to the WRR, tighten validation messages,
+   raise the auto-populate threshold.~~ Done 2026-12-11, with §C's duplicate-code
+   note folded into A10.
+
+Nothing on this list is open. What remains of the audit is **B3** (a one-line
+deletion of the `header.customerOrganization` alias, tracked as W6 in
+`import-pipeline-remaining-work.md`) and the watch items **B2** and **B4**, which
+need no work now. The verification still owed on the 2026-12-11 CIPL work —
+`design-system-auditor` on the rebuilt review modal, a browser/UAT pass over it, a
+real CIPL PDF run end to end, and a sweep for unreferenced bucket objects — is
+listed in `import-pipeline-remaining-work.md` and is the reason
+`07/tasks.md`'s implementation item stays unchecked.

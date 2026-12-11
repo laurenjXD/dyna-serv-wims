@@ -219,17 +219,64 @@ The modal emits `expected_qty` as a base-unit total in every case, with the cart
 count carried separately to the line form (§5.1's table: `expected_qty` is
 authoritative total base units; no expected-carton field is persisted).
 
+**File validation.** The accepted-format check is by **file extension**, the same
+signal `parseCiplDocument` dispatches on, mirroring the DRA action
+(`app/(authenticated)/inventory/_actions.ts`). The browser's declared MIME type is
+not the deciding signal: it is absent or wrong often enough that checking it both
+rejected legitimate `.csv` uploads and admitted a `.pdf` declared `text/csv` that
+was then routed to the PDF reader. Two sets exist — the parsing path accepts
+`.xlsx`, `.xls`, `.csv` and `.pdf`; the reference-attachment path (`uploadCiplFile`)
+additionally accepts `.png` and `.jpeg`, matching the bucket's own allowed types
+(`04` §10.1). A quantity cell that cannot be read as a number produces a per-row
+warning naming the source row rather than a silently absent quantity, and thousands
+separators are stripped before the read. Summary and footer rows are identified
+from the **first populated cell**, so a line whose description reads "TOTAL MIX CAP"
+is kept.
+
 **Item resolution.** Catalog matching is a suggestion surface only. A resolved
 `item_id` remains the operator's decision, and the staging and commit paths repeat
-every organization-scope and activation check on the submitted ids (§5.1a).
+every organization-scope and activation check on the submitted ids (§5.1a). A match
+is committed to the row without confirmation only when it is a **unique** scorer at
+**95 or above on a field other than the item name** — the rule `08`'s DRA review
+already applied, now the single shared predicate `isAutomaticIdentity`
+(`lib/parsers/item-matcher.ts`) so the two review surfaces cannot drift apart.
+Uniqueness is part of the rule because the matcher returns 100 on its first exact
+field hit: without it, two catalog rows carrying the same code resolve to whichever
+the query returned first. Anything weaker renders as an unselected suggestion.
+
+**Document link and audit.** The action returns the stored object's path, the modal
+carries it to the staging form, and `createWrr` persists it to
+`wrr_documents.cipl_file_url` in the same insert that creates the header — so a WRR
+populated from a CIPL links back to the file it was parsed from. The path is
+client-supplied, so `validateCreateWrr` confines it to this WRR's own
+`cipl/{wrr_id}/` prefix before it is stored; the detail page later signs that path
+for download, and an unconfined value would let a caller read another
+organization's document. On success `createWrr` writes one `audit_log` row
+(`action = 'wrr_imported_from_cipl'`, `entity_type = 'wrr_documents'`) naming the
+actor, the object path, the invoice reference and the line count. It is written
+outside the RLS transaction deliberately: `audit_log` has FORCE RLS and its only
+`INSERT` policy for `authenticated` is `0039`'s trading-price-override one, so the
+transaction-bound client cannot write there — the same path
+`lib/actions/receiving-discrepancies.ts` and `lib/actions/trading-pricing.ts`
+already take. A failed audit write is logged and does not fail the WRR, which is
+already committed.
+
+**Orphaned objects — decided 2026-12-11.** The file is uploaded at parse time,
+before the `wrr_documents` row exists, so a staging form the operator abandons
+leaves an object no row references. Those objects are **reclaimable rather than
+prevented**: every one is written under `cipl/{wrr_id}/`, so an object whose
+`wrr_id` segment matches no `wrr_documents` row is unreferenced by construction and
+can be swept. Deferring the upload to submit was considered and not taken — the
+parse needs the bytes on the server anyway, and holding a 10 MB workbook in the
+browser across the whole staging session to re-send it at submit costs more than
+the sweep. No sweep job is scheduled yet; it is a housekeeping task, not a
+correctness one.
 
 **Open items at the time of writing** (tracked in
 `specs/00-steering/import-pipeline-audit-2026-12-11.md`, none of which change this
-contract): the stored object is not yet linked to `wrr_documents.cipl_file_url` and
-an abandoned staging form leaves it unreferenced; the import writes no `audit_log`
-entry; file validation checks the declared MIME type while the parser dispatches on
-the extension; and catalog matches auto-populate at medium confidence, where
-`08`'s DRA review requires a unique near-exact match.
+contract): no browser or UAT verification of the rebuilt review modal, no
+`design-system-auditor` pass over it, no real CIPL PDF run end to end, and no
+scheduled sweep for unreferenced objects.
 
 ### 5.2 Scan-line state and discrepancy
 

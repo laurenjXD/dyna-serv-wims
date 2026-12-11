@@ -70,6 +70,50 @@ function isoDateFrom(value: unknown): string | undefined {
   return String(value).trim() || undefined;
 }
 
+/**
+ * Reads a numeric cell, warning the operator instead of dropping the value.
+ *
+ * A quantity written "1,200" used to become NaN and leave `expectedQty`
+ * undefined with nothing on screen to say a number had been lost. Thousands
+ * separators are stripped first (as lib/parsers/dra-parser.ts does), and a
+ * cell that still is not a number produces a per-row warning naming the
+ * source row, so the review surface can point at it.
+ */
+function numberFrom(
+  value: unknown,
+  field: string,
+  sourceRow: number,
+  warnings: string[],
+): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const parsed = typeof value === "number" ? value : Number(String(value).trim().replace(/,/g, ""));
+  if (Number.isFinite(parsed)) return parsed;
+  warnings.push(`Row ${sourceRow}: ${field} is not a number. Correct this quantity in the import review.`);
+  return undefined;
+}
+
+/**
+ * True when a row is a summary, footer, or HS-code breakdown line rather than
+ * a line item.
+ *
+ * Anchored to the first populated cell, the way lib/parsers/dra-parser.ts
+ * anchors the same test. Testing every cell dropped any row that merely
+ * contained one of these words — a description reading "TOTAL MIX CAP" was
+ * silently discarded.
+ */
+function isSummaryRow(row: unknown[]): boolean {
+  const first = row.find((cell) => String(cell ?? "").trim() !== "");
+  const label = String(first ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!label) return false;
+  return (
+    /^(?:sub)?total\b/.test(label) ||
+    /^page\b/.test(label) ||
+    label.startsWith("hs code") ||
+    label.startsWith("incoterms") ||
+    label.includes("computer-generated")
+  );
+}
+
 export type CiplColumn =
   | "lineNo" | "itemCode" | "customerItemCode" | "description" | "lotNumber"
   | "mfgDate" | "expiryDate" | "cbm" | "spq" | "noOfPackages" | "expectedQty"
@@ -380,17 +424,7 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       const cbmRaw = colMap["cbm"] !== undefined ? row[colMap["cbm"]] : undefined;
 
       // Skip summary, footer, or HS Code breakdown rows
-      const rowStr = row.map((c) => String(c ?? "")).join(" ").toLowerCase();
-      if (
-        rowStr.includes("total") ||
-        rowStr.includes("subtotal") ||
-        rowStr.includes("page ") ||
-        rowStr.includes("hs code") ||
-        rowStr.includes("incoterms") ||
-        rowStr.includes("computer-generated")
-      ) {
-        continue;
-      }
+      if (isSummaryRow(row)) continue;
 
       if (!itemCodeRaw && !custItemCodeRaw) continue;
 
@@ -398,10 +432,11 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       // If itemCode is just a header word like "Item Code" from a multi-row header or line number, skip
       if (/^(p\/n|pn|item|item code|item no|part no|part number|sku|cust p\/n|customer part|descriptions?|qty|quantity|uom|#)$/i.test(itemCode)) continue;
 
-      let expectedQty = qtyRaw !== undefined && qtyRaw !== null && qtyRaw !== "" ? Number(qtyRaw) : undefined;
-      const packageCount = packageCountRaw !== undefined && packageCountRaw !== null && packageCountRaw !== "" ? Number(packageCountRaw) : undefined;
-      const spq = spqRaw !== undefined && spqRaw !== null && spqRaw !== "" ? Number(spqRaw) : undefined;
-      const cbm = cbmRaw !== undefined && cbmRaw !== null && cbmRaw !== "" ? Number(cbmRaw) : undefined;
+      const sourceRow = r + 1;
+      let expectedQty = numberFrom(qtyRaw, "quantity", sourceRow, result.warnings);
+      const packageCount = numberFrom(packageCountRaw, "carton count", sourceRow, result.warnings);
+      const spq = numberFrom(spqRaw, "units per carton", sourceRow, result.warnings);
+      const cbm = numberFrom(cbmRaw, "unit CBM", sourceRow, result.warnings);
 
       const lotNumber = colMap["lotNumber"] !== undefined && row[colMap["lotNumber"]] ? String(row[colMap["lotNumber"]]).trim() : undefined;
       // No default unit of measure. "BOX" used to be assumed for every row with
@@ -416,7 +451,7 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       // as units. An explicit carton UOM means the document counts cartons, so
       // the derived base-unit total must not be filed under it either — the same
       // guard lib/parsers/dra-parser.ts applies.
-      if ((!expectedQty || isNaN(expectedQty)) && !isCartonUom(uom) && packageCount && spq && !isNaN(packageCount) && !isNaN(spq)) {
+      if (!expectedQty && !isCartonUom(uom) && packageCount && spq) {
         expectedQty = packageCount * spq;
       }
 
@@ -442,10 +477,10 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
           lotNumber,
           mfgDate,
           expiryDate,
-          expectedQty: expectedQty && !isNaN(expectedQty) ? expectedQty : undefined,
-          packageCount: packageCount && !isNaN(packageCount) ? packageCount : undefined,
-          spq: spq && !isNaN(spq) ? spq : undefined,
-          cbm: cbm && !isNaN(cbm) ? cbm : undefined,
+          expectedQty: expectedQty || undefined,
+          packageCount: packageCount || undefined,
+          spq: spq || undefined,
+          cbm: cbm || undefined,
           uom,
           remarks,
           disposition,

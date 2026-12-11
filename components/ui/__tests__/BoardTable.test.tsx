@@ -241,6 +241,9 @@ describe("Pagination — cells resized up from BoardUI's 32px", () => {
     expect(onChange).toHaveBeenCalledWith(4);
   });
 
+  // The control is the shared `Select`, not a second one: the data-table
+  // proposal §2 says not to duplicate inputs for tables. Its tallest tier,
+  // `lg`, is 48px — clear of the 44px office minimum.
   it("keeps the rows-per-page control TablePagination had, at the office minimum", () => {
     const onPageSizeChange = vi.fn();
     render(
@@ -253,9 +256,29 @@ describe("Pagination — cells resized up from BoardUI's 32px", () => {
       />,
     );
     const select = screen.getByLabelText("Rows per page");
-    expect(select.className.split(/\s+/)).toContain("h-control-office");
+    expect(select.tagName).toBe("SELECT");
+    expect(select.className.split(/\s+/)).toContain("h-12");
+    expect(select.className.split(/\s+/)).toContain("text-body-md");
     fireEvent.change(select, { target: { value: "20" } });
     expect(onPageSizeChange).toHaveBeenCalledWith(20);
+  });
+
+  // `Select` has no floor tier yet (slice 3's to add); until it does, the
+  // floor height is raised here rather than by forking the primitive.
+  it("raises the rows-per-page control to the floor minimum on a floor surface", () => {
+    render(
+      <Pagination
+        page={1}
+        totalPages={4}
+        onChange={vi.fn()}
+        surface="floor"
+        pageSize={10}
+        onPageSizeChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText("Rows per page").className.split(/\s+/)).toContain(
+      "h-control-floor",
+    );
   });
 
   it("still offers rows-per-page when there is only one page of results", () => {

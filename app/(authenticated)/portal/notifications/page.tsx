@@ -38,6 +38,8 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { resolveActivePartyScope } from "@/lib/portal/resolve-party-scope";
 import { listRecentNotifications } from "@/lib/db/queries/notifications";
 import { MarkAllNotificationsReadButton } from "./MarkAllNotificationsReadButton";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateMedium, formatTime, type FormatPreferences } from "@/lib/user-settings/format";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Field shape mirrors specs/14-notifications-and-alerts/design.md §3's
@@ -84,13 +86,11 @@ const SEVERITY_CLASSES: Record<Severity, { border: string; icon: string; badge: 
   },
 };
 
-function formatTimestamp(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+// `created_at` is a timestamptz instant, so it resolves into the facility zone.
+// The helper sits outside the component, so it takes the preferences as a
+// parameter — same shape as ShellChrome's `formatTimeAgo`.
+function formatTimestamp(iso: string, preferences: FormatPreferences): string {
+  return `${formatDateMedium(iso, preferences)} ${formatTime(iso, preferences)}`;
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -109,6 +109,7 @@ export default async function PortalNotificationsPage({ searchParams }: PageProp
     return <PermissionDenied />;
   }
 
+  const formatPreferences = await getFormatPreferences();
   const partyScope = resolveActivePartyScope(resolution.context);
   if (!partyScope) {
     return <NoPartyScope />;
@@ -239,7 +240,7 @@ export default async function PortalNotificationsPage({ searchParams }: PageProp
                       {row.body}
                     </p>
                     <p className="mt-2 font-body text-body-sm text-text-grey">
-                      {formatTimestamp(row.createdAt)}
+                      {formatTimestamp(row.createdAt, formatPreferences)}
                     </p>
                   </div>
                 </li>

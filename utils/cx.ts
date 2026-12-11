@@ -1,64 +1,33 @@
-/*
- * Copied from the BoardUI free registry.
- *   Source: https://www.boardui.com/r/cx.json  (file: utils/cx.ts)
- *   Fetched: 2026-12-11 with plain `curl`; no BoardUI CLI was run.
- *   Registry item version: the registry JSON carries no version field, so the
- *     fetch date above is the provenance marker. Free tier; the component
- *     licence text is still unrecorded (open item C4 in the slice plan).
- * Owner: jaime.t.quidit.jr.
+/**
+ * BoardUI registry item `cx` (registry:lib), copied for BoardUI adoption slice 7.
  *
- * Created by BoardUI slice 4 (table + pagination) because the `table` registry
- * item imports `@/utils/cx` and nothing on `v1` provided it yet. Slice 7
- * (buttons / inputs) owns this helper from here on.
+ *   Source:   https://www.boardui.com/r/cx.json
+ *   File:     utils/cx.ts
+ *   Fetched:  2026-12-11 (plain curl; the BoardUI CLI was not run)
+ *   Registry: https://www.boardui.com/r/registry.json carries no `version`
+ *             field; each item declares `$schema`
+ *             https://ui.shadcn.com/schema/registry-item.json. Free tier —
+ *             the item has no `pro` flag. Licence text still unrecorded (C4).
+ *   Owner:    jaime.t.quidit.jr
  *
- * Deviation from the registry copy, marked inline below: the registry's
- * TEXT_FAMILIES list names BoardUI's own typography scale. Dyna-Serv's scale
- * lives in `app/globals.css`'s `@theme` block under different names, and
- * tailwind-merge has no view of our theme either — so our `text-*` size
- * utilities are appended to the same list. Without that, `cx("text-body-md",
- * "text-text-primary")` silently drops the size.
+ * Adapted from the registry copy in exactly one place, as decision C5 requires
+ * us to record: the TEXT_STYLES list. BoardUI's list names its own typography
+ * scale (`body-medium`, `title-1-semibold`, …). Ours is the `--text-*` scale in
+ * app/globals.css's `@theme` block. The list has to match whatever `text-*`
+ * utilities the theme actually defines, because tailwind-merge has no view of
+ * the Tailwind theme and would otherwise read `text-body-md` as a text-colour
+ * utility and silently drop it whenever a real colour (`text-text-primary`)
+ * appears in the same className.
  */
-
 import { extendTailwindMerge } from "tailwind-merge";
 
 /**
- * Text-style classes from styles/typography.css.
+ * Every `--text-*` token defined in app/globals.css's `@theme` block.
  *
- * IMPORTANT: every text-* utility we define via @theme (e.g. `text-body-medium`,
- * `text-title-1-semibold`) must be listed here. Otherwise tailwind-merge — which
- * has no view of our Tailwind theme — treats them as text-color utilities and
- * silently drops them when they appear in the same className as a real color
- * (`text-foreground-full`, `text-text-primary`, etc).
- *
- * If you add or rename a text style in typography.css, mirror the change here.
+ * If you add, rename or remove a `--text-*` token there, mirror the change
+ * here or the utility will be dropped next to a colour class.
  */
-const TEXT_FAMILIES = [
-  "large-title",
-  "display-1",
-  "display-2",
-  "display-3",
-  "display-4",
-  "title-1",
-  "title-2",
-  "title-3",
-  "headline",
-  "body",
-  "body-2",
-  "caption-1",
-  "caption-2",
-] as const;
-
-const TEXT_WEIGHTS = ["regular", "medium", "semibold", "bold"] as const;
-
-const TEXT_STYLE_SUFFIXES = TEXT_FAMILIES.flatMap((family) =>
-  TEXT_WEIGHTS.map((weight) => `${family}-${weight}`),
-);
-
-/**
- * Dyna-Serv addition (BoardUI slice 4). The font-size names declared in
- * `app/globals.css`'s `@theme` block. Keep in step with that block.
- */
-const DYNASERV_TEXT_SIZES = [
+const TEXT_STYLES = [
   "headline-xl",
   "headline-lg",
   "headline-md",
@@ -84,7 +53,7 @@ const DYNASERV_TEXT_SIZES = [
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
-      "font-size": [{ text: [...TEXT_STYLE_SUFFIXES, ...DYNASERV_TEXT_SIZES] }],
+      "font-size": [{ text: TEXT_STYLES }],
     },
   },
 });

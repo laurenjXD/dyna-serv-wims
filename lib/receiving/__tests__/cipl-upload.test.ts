@@ -38,32 +38,56 @@ describe("sanitizeFilename", () => {
 });
 
 describe("validateCiplFile", () => {
-  it("accepts a valid PDF within size limits", () => {
-    expect(validateCiplFile({ type: "application/pdf", size: 1024 })).toEqual({ ok: true });
+  it("accepts every format the parser dispatches on", () => {
+    for (const name of ["cipl.pdf", "cipl.xlsx", "cipl.xls", "cipl.csv", "CIPL.PDF"]) {
+      expect(validateCiplFile({ name, size: 1024 })).toEqual({ ok: true });
+    }
   });
 
-  it("accepts PNG and JPEG", () => {
-    expect(validateCiplFile({ type: "image/png", size: 1024 })).toEqual({ ok: true });
-    expect(validateCiplFile({ type: "image/jpeg", size: 1024 })).toEqual({ ok: true });
+  it("accepts PNG and JPEG for an attachment, but not for parsing", () => {
+    expect(validateCiplFile({ name: "cipl.png", size: 1024 }, "attach")).toEqual({ ok: true });
+    expect(validateCiplFile({ name: "cipl.jpeg", size: 1024 }, "attach")).toEqual({ ok: true });
+    expect(validateCiplFile({ name: "cipl.png", size: 1024 }).ok).toBe(false);
   });
 
-  it("rejects an unsupported MIME type", () => {
-    const result = validateCiplFile({ type: "application/zip", size: 1024 });
+  // The validator used to check the client-declared MIME type while
+  // parseCiplDocument dispatched on the extension, so a PDF declared text/csv
+  // passed validation and was routed to the PDF reader.
+  it("decides on the extension, not on a declared MIME type", () => {
+    expect(validateCiplFile({ name: "cipl.pdf", size: 1024 })).toEqual({ ok: true });
+    expect(validateCiplFile({ name: "cipl", size: 1024 }).ok).toBe(false);
+    expect(validateCiplFile({ name: "cipl.pdf.zip", size: 1024 }).ok).toBe(false);
+  });
+
+  it("rejects an unsupported format", () => {
+    const result = validateCiplFile({ name: "cipl.zip", size: 1024 });
     expect(result.ok).toBe(false);
   });
 
+  // The old wording named PDF/PNG/JPEG only — the formats a .csv uploader
+  // would be told to use instead of the one that actually works.
+  it("names the accepted formats in its rejection", () => {
+    const result = validateCiplFile({ name: "cipl.zip", size: 1024 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain(".xlsx");
+      expect(result.error).toContain("CSV");
+      expect(result.error).toContain("PDF");
+    }
+  });
+
   it("rejects an empty file", () => {
-    const result = validateCiplFile({ type: "application/pdf", size: 0 });
+    const result = validateCiplFile({ name: "cipl.pdf", size: 0 });
     expect(result.ok).toBe(false);
   });
 
   it("rejects a file exceeding the 10MB limit", () => {
-    const result = validateCiplFile({ type: "application/pdf", size: CIPL_MAX_BYTES + 1 });
+    const result = validateCiplFile({ name: "cipl.pdf", size: CIPL_MAX_BYTES + 1 });
     expect(result.ok).toBe(false);
   });
 
   it("accepts a file exactly at the size limit", () => {
-    expect(validateCiplFile({ type: "application/pdf", size: CIPL_MAX_BYTES })).toEqual({ ok: true });
+    expect(validateCiplFile({ name: "cipl.pdf", size: CIPL_MAX_BYTES })).toEqual({ ok: true });
   });
 });
 

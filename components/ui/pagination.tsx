@@ -16,12 +16,11 @@
  *      puts the minimum at 44px on office surfaces and 56px on floor ones, so
  *      the cells size from --spacing-control-office / --spacing-control-floor
  *      and the text is --text-body-md (16px) rather than BoardUI's 14px.
- *   2. BUTTONS. BoardUI's registry `button` belongs to slice 7, which is being
- *      built in parallel; this uses the repo's existing `components/ui/Button`
- *      instead of forking it. Its `md` size is 40px — below the 44px office
- *      minimum — so previous/next use `lg` (48px) on office surfaces and
- *      `floor` (64px) on floor ones. Slice 7 should decide whether `md` itself
- *      moves to 44px; see the hand-over note for slice 4.
+ *   2. BUTTONS. BoardUI's registry `button` is not copied in. Previous/Next use
+ *      the repo's own `components/ui/Button` as slice 7 rebuilt it, which
+ *      already enforces the floor tiers (`md` 48px office, clamped up to 56px
+ *      when `surface="floor"`), so this component passes its own `surface`
+ *      straight through rather than hand-picking sizes.
  *   3. ICONS. `@/components/ui/icons` rather than `@remixicon/react`, so the
  *      app keeps one icon set.
  *   4. `template-copy` (BoardUI's locale/RTL wrapper) is dropped — the app has
@@ -30,9 +29,13 @@
  *      line the table design proposal (§6) requires.
  *   6. An optional rows-per-page control was added. BoardUI's pagination has
  *      none, but `TablePagination` — the component this stands beside — does,
- *      and a caller that moved over would otherwise lose it. It is a native
- *      `<select>` on purpose: BoardUI's select belongs to slice 3, which is
- *      being built in parallel.
+ *      and a caller that moved over would otherwise lose it. It reuses the
+ *      shared `components/ui/Select` rather than introducing a second select
+ *      (data-table-design-proposal §2: do not duplicate inputs for tables).
+ *      Its tallest tier, `lg`, is 48px — over the 44px office minimum but
+ *      under the 56px floor one — so a floor surface raises the height and
+ *      text through `className`. Slice 3 should give `Select` a floor tier;
+ *      until it does, that override is the honest workaround, not a fork.
  *
  * Presentation only: which page is current, how many there are and what
  * happens on a change all stay with the caller.
@@ -43,6 +46,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { Button } from "./Button";
+import { Select } from "./Select";
 import { cx } from "@/utils/cx";
 
 export interface PaginationProps {
@@ -132,6 +136,7 @@ export function Pagination({
   "aria-label": ariaLabel = "Pagination",
 }: PaginationProps) {
   const [navRef, isCompact] = useIsCompact();
+  const pageSizeLabelId = React.useId();
 
   const showPages = totalPages > 1;
   const showPageSize = pageSize !== undefined && onPageSizeChange !== undefined;
@@ -167,31 +172,34 @@ export function Pagination({
           </p>
         )}
         {showPageSize && (
-          <label className="flex items-center gap-2 font-body text-body-md text-text-secondary">
-            Rows per page
-            <select
-              value={pageSize}
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
-              className={cx(
-                "rounded-lg border border-border bg-surface px-3 font-body text-body-md text-text-primary",
-                "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
-                isFloor ? "h-control-floor" : "h-control-office",
-              )}
-            >
-              {pageSizeOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex items-center gap-2">
+            <span id={pageSizeLabelId} className="font-body text-body-md text-text-secondary">
+              Rows per page
+            </span>
+            <div className="w-24">
+              <Select
+                aria-labelledby={pageSizeLabelId}
+                sizeVariant="lg"
+                value={pageSize}
+                onChange={(event) => onPageSizeChange(Number(event.target.value))}
+                options={pageSizeOptions.map((option) => ({
+                  value: option,
+                  label: String(option),
+                }))}
+                className={cx(
+                  "text-body-md",
+                  isFloor && "h-control-floor",
+                )}
+              />
+            </div>
+          </div>
         )}
       </div>
 
       <div className={cx("flex items-center gap-2", !showPages && "hidden")}>
         <Button
           variant="secondary"
-          size={isFloor ? "floor" : "lg"}
+          surface={surface}
           aria-label="Previous page"
           disabled={page <= 1}
           onClick={() => onChange(page - 1)}
@@ -238,7 +246,7 @@ export function Pagination({
 
         <Button
           variant="secondary"
-          size={isFloor ? "floor" : "lg"}
+          surface={surface}
           aria-label="Next page"
           disabled={page >= totalPages}
           onClick={() => onChange(page + 1)}

@@ -243,6 +243,54 @@ describe("cipl-parser", () => {
     expect(result.warnings.join(" ")).toMatch(/column header|line item table/i);
   });
 
+  // A9 — a quantity that cannot be read used to become `undefined` with
+  // nothing on screen to say a number had been lost.
+  it("warns per row when a quantity cannot be read as a number", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item Code", "Lot Number", "Expected Qty"]);
+    worksheet.addRow(["ITEM-101", "LOT-A1", "about a dozen"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "unreadable-qty-cipl.xlsx");
+
+    expect(result.rows[0].expectedQty).toBeUndefined();
+    expect(result.warnings.join(" ")).toMatch(/Row 2: quantity is not a number/i);
+  });
+
+  it("reads a quantity written with thousands separators", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item Code", "Lot Number", "Expected Qty"]);
+    worksheet.addRow(["ITEM-101", "LOT-A1", "1,200"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "separator-qty-cipl.xlsx");
+
+    expect(result.rows[0].expectedQty).toBe(1200);
+    expect(result.warnings).toEqual([]);
+  });
+
+  // A9 — the summary filter tested every cell, so any row merely containing
+  // the word was dropped. It is anchored to the first populated cell now.
+  it("keeps a line whose description contains a summary word, and still drops the summary row", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+
+    worksheet.addRow(["Item Code", "Description", "Expected Qty"]);
+    worksheet.addRow(["ITEM-101", "TOTAL MIX CAP", 100]);
+    worksheet.addRow(["ITEM-102", "Carrier tape", 50]);
+    worksheet.addRow(["Total", "", 150]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "summary-row-cipl.xlsx");
+
+    expect(result.rows.map((row) => row.itemCode)).toEqual(["ITEM-101", "ITEM-102"]);
+    expect(result.rows[0]).toMatchObject({ description: "TOTAL MIX CAP", expectedQty: 100 });
+  });
+
   describe("PDF extraction", () => {
     beforeEach(() => {
       vi.clearAllMocks();

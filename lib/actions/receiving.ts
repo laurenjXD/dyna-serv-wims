@@ -59,6 +59,8 @@ import { validateCiplFile, buildCiplObjectPath } from "@/lib/receiving/cipl-uplo
 import { createHash, randomUUID } from "node:crypto";
 import { boxesToPieces, exactCartonCount, positiveInteger } from "@/lib/inventory/quantities";
 import { resolveReceivingInventoryModel, validateReceivingOrganization } from "@/lib/organizations/relationship-contract";
+import { db } from "@/lib/db/client";
+import { auditLog } from "@/lib/db/schema/audit";
 
 // Every action below binds its DB work to the caller's RLS-claimed
 // transaction (specs/02-rbac-roles/design.md §6.3) rather than an
@@ -526,7 +528,40 @@ export async function createWrr(
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
   }
-  if (rlsResult.value.ok) await emitLowStockAlerts();
+  if (rlsResult.value.ok) {
+    // A WRR staged from a parsed CIPL is a document populated by machine, not
+    // keyed in. Record who imported it, which object it came from, and how
+    // many lines it carried, so a later dispute over an expected quantity can
+    // be traced back to the source file (01 §1.2's cross-entity record).
+    //
+    // Written outside the RLS transaction deliberately: `audit_log` has FORCE
+    // RLS and its only INSERT policy for `authenticated` is 0039's
+    // trading-price-override one, so the transaction-bound client cannot write
+    // here. Same path lib/actions/receiving-discrepancies.ts and
+    // lib/actions/trading-pricing.ts already use.
+    const createdWrrId = rlsResult.value.wrrId;
+    if (data.ciplFileUrl) {
+      await db.insert(auditLog).values({
+        actorUserId: userId,
+        actorRole: perm.context.activeRoleKeys[0] ?? "unknown",
+        action: "wrr_imported_from_cipl",
+        entityType: "wrr_documents",
+        entityId: createdWrrId,
+        afterData: {
+          ciplFileUrl: data.ciplFileUrl,
+          lineCount: data.lines.length,
+          commercialInvoiceNo: data.commercialInvoiceNo ?? null,
+        },
+        correlationId: randomUUID(),
+      }).catch((error: unknown) => {
+        // The WRR itself is committed. A failed audit write is logged for
+        // follow-up rather than returned as a creation failure the operator
+        // would retry into a duplicate.
+        console.error("Unable to record CIPL import in the audit log", { wrrId: createdWrrId, error });
+      });
+    }
+    await emitLowStockAlerts();
+  }
   return rlsResult.value;
 }
 
@@ -771,7 +806,9 @@ export async function uploadCiplFile(
     return { ok: false, error: "forbidden" };
   }
 
-  const validation = validateCiplFile(file);
+  // "attach": this path only stores the file as a reference, so a
+  // photographed CIPL is acceptable here where the parsing path refuses it.
+  const validation = validateCiplFile(file, "attach");
   if (!validation.ok) {
     return { ok: false, error: validation.error };
   }
@@ -1500,7 +1537,8 @@ export async function uploadAndParseCiplDocument(
     return { ok: false, error: "No file was uploaded." };
   }
 
-  const validation = validateCiplFile({ type: file.type, size: file.size });
+  // Validated by extension, the same signal parseCiplDocument dispatches on.
+  const validation = validateCiplFile({ name: file.name, size: file.size });
   if (!validation.ok) {
     return { ok: false, error: validation.error };
   }
@@ -1521,11 +1559,22 @@ export async function uploadAndParseCiplDocument(
         .from("cipl-documents")
         .upload(objectPath, buffer, { contentType: file.type, upsert: false });
 
-      if (!error) {
+      if (error) {
+        // The parse still succeeds, so the operator is not blocked — but the
+        // object is then unstored and the WRR gets no cipl_file_url and no
+        // import audit row. Silence here is what hid the bucket rejecting
+        // every spreadsheet CIPL until 0094 widened its allowed_mime_types.
+        console.error("CIPL import: the parsed document could not be stored", {
+          wrrId,
+          contentType: file.type,
+          error,
+        });
+      } else {
         storagePath = objectPath;
       }
-    } catch {
-      // Storage upload optional/graceful fallback if bucket not present in local dev
+    } catch (error) {
+      // Graceful fallback when the bucket is absent (local dev), still logged.
+      console.error("CIPL import: storage was unavailable for the parsed document", { wrrId, error });
     }
 
     return {

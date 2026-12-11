@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "@/components/ui/icons";
-import { matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
+import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import type { DraParseOptions, DraParseResult, ParsedDraRow } from "@/lib/parsers/dra-parser";
 import { parseDraDocumentAction } from "../_actions";
 
@@ -40,12 +40,12 @@ const positiveInteger = (value: number) => Number.isSafeInteger(value) && value 
 function initialRow(row: ParsedDraRow, catalog: Source[]): ReviewRow {
   const match = matchItemAgainstCatalog({ itemCode: row.itemCode, customerItemCode: row.customerItemCode, description: row.itemDescription },
     catalog.map((item) => ({ ...item, id: item.itemId, code: item.itemCode, name: item.itemName })));
-  const best = match.bestMatch;
   // A fuzzy or description match is a suggestion, never an automatic identity.
-  const unique = best && best.score >= 95 && best.matchedField !== "name"
-    && match.candidates.filter((candidate) => candidate.score === best.score).length === 1;
+  // The rule itself lives in item-matcher.ts so the CIPL review surface
+  // applies exactly the same one.
+  const identified = isAutomaticIdentity(match) ? match.bestMatch : null;
   return {
-    itemId: unique ? best.item.id : "",
+    itemId: identified ? identified.item.id : "",
     customerItemCode: row.customerItemCode?.trim() ?? "",
     quantity: String(row.packageCount ?? row.requestedQty ?? ""),
     unit: row.packageCount !== undefined || boxUom(row.uom) ? "boxes" : "units",

@@ -5,7 +5,7 @@ import { Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, X, Check, Sparkle
 import type { WrrItemOption } from "@/lib/db/queries/items";
 import type { CiplParseResult } from "@/lib/parsers/cipl-parser";
 import { isCartonUom } from "@/lib/parsers/cipl-parser";
-import { matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
+import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import { uploadAndParseCiplDocument } from "@/lib/actions/receiving";
 
 export interface ImportedCiplLine {
@@ -86,7 +86,13 @@ interface CiPlImportModalProps {
   onClose: () => void;
   onApply: (
     header: CiplParseResult["header"],
-    lines: ImportedCiplLine[]
+    lines: ImportedCiplLine[],
+    /**
+     * Storage path of the uploaded CIPL object, so the WRR this import
+     * populates records the document it was parsed from. Null when the object
+     * could not be stored — the lines still apply; only the link is missing.
+     */
+    ciplFilePath: string | null,
   ) => void;
 }
 
@@ -106,6 +112,10 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
     mawbMbl: "",
   });
   const [editedRows, setEditedRows] = useState<EditedRow[]>([]);
+  // The uploaded object's Storage path, carried to the WRR form so the created
+  // document links back to the file it was parsed from instead of leaving the
+  // object unreferenced in the private bucket.
+  const [ciplFilePath, setCiplFilePath] = useState<string | null>(null);
 
   async function handleFileSelect(selectedFile: File) {
     setLoading(true);
@@ -123,6 +133,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
     }
 
     setParseResult(res.parseResult);
+    setCiplFilePath(res.path ?? null);
     setEditedHeader({
       ciplReference: res.parseResult.header.ciplReference || "",
       invoiceDate: res.parseResult.header.invoiceDate || "",
@@ -143,8 +154,10 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
 
       const best = matchRes.bestMatch;
       const matchedItem = best?.item;
-      // High or medium confidence matches auto-populate
-      const autoPopulate = Boolean(matchedItem && (matchRes.confidenceLevel === "high" || matchRes.confidenceLevel === "medium"));
+      // A fuzzy or description match is a suggestion, never an automatic
+      // identity — the same rule DraImportReview applies, now shared so the
+      // two review surfaces cannot drift apart again.
+      const autoPopulate = isAutomaticIdentity(matchRes);
 
       // A carton UOM means the document's quantity column counts cartons.
       // Where the document gave only a carton count, that is the quantity.
@@ -253,7 +266,8 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
           remarks: r.remarks,
           disposition: r.disposition,
         };
-      })
+      }),
+      ciplFilePath,
     );
     onClose();
   }
@@ -601,7 +615,10 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
         {parseResult && (
           <div className="flex items-center justify-between border-t border-outline-variant/30 px-6 py-4 bg-surface-variant/10">
             <button
-              onClick={() => setParseResult(null)}
+              onClick={() => {
+                setParseResult(null);
+                setCiplFilePath(null);
+              }}
               className="rounded-lg px-4 py-2 font-label text-label-sm text-text-grey hover:bg-surface-variant"
             >
               Upload Different File
