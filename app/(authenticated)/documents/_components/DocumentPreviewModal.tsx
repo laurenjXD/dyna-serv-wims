@@ -13,6 +13,7 @@ import {
   RotateCw,
 } from "@/components/ui/icons";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export interface PreviewDocData {
   id: string;
@@ -44,6 +45,7 @@ export function DocumentPreviewModal({
   onClose,
   onReprint,
 }: DocumentPreviewModalProps) {
+  const { formatDateTime } = useFormatSettings();
   const [showMetadata, setShowMetadata] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [activeTab, setActiveTab] = useState<"primary" | "secondary">("primary");
@@ -410,7 +412,7 @@ export function DocumentPreviewModal({
                   <div>
                     <dt className="font-label text-label text-text-grey">Generated Date (Asia/Manila)</dt>
                     <dd className="font-mono text-mono-sm text-on-surface">
-                      {doc.generatedAt ? new Date(doc.generatedAt).toLocaleString("en-PH") : "N/A"}
+                      {doc.generatedAt ? formatDateTime(doc.generatedAt) : "N/A"}
                     </dd>
                   </div>
                 </dl>

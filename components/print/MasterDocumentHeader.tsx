@@ -3,6 +3,7 @@
 import React from "react";
 import { Printer } from "@/components/ui/icons";
 import QRCode from "react-qr-code";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export interface MasterDocumentHeaderProps {
   documentTitle: string;
@@ -43,10 +44,22 @@ export function MasterDocumentHeader({
   headerAlignment = "left",
   titleAlignment = "left",
 }: MasterDocumentHeaderProps) {
+  const { formatDate, formatCalendarDate } = useFormatSettings();
+
+  // The "Date:" line on every printed document. A `Date` here is always a
+  // timestamptz instant (`confirmedAt`, `createdAt`), and it used to be printed
+  // as `toISOString().split("T")[0]` — the UTC day. At 00:30 Manila that put
+  // yesterday's date on the header while the document body carried today's, so
+  // one receipt handed to a driver contradicted itself. Resolve it into the
+  // facility zone instead.
+  //
+  // A string is a calendar date (`soa`'s `YYYY-MM-DD` issue date), so it takes
+  // the no-timezone-math path and only follows `dateFormat`'s ordering. An
+  // unrecognized string is still rendered verbatim rather than blanked.
   const formattedDate =
     typeof documentDate === "string"
-      ? documentDate
-      : documentDate.toISOString().split("T")[0];
+      ? formatCalendarDate(documentDate) || documentDate
+      : formatDate(documentDate);
 
   const hasSubMeta = Boolean(taxOrPezaReg?.trim() || isoAccreditation?.trim());
 

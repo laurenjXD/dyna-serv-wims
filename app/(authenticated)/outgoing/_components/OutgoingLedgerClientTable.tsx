@@ -88,7 +88,7 @@ export function OutgoingLedgerClientTable({
   const selectedRows = selectedDrNumber ? drGroups[selectedDrNumber] ?? [] : [];
   const activeDrMeta = selectedRows[0];
 
-  const { formatDate, formatDateMedium, formatTime } = useFormatSettings();
+  const { formatDate, formatDateMedium, formatTime, formatDateTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<OutgoingLedgerRow, unknown>[]>(() => [
     // 1. Date / Time (Date Range Filter)
     {
@@ -544,7 +544,7 @@ export function OutgoingLedgerClientTable({
                   {selectedReceipt.pickListNumber ? `DR-${selectedReceipt.pickListNumber.replace(/^PL-/, "")}` : `Pick List #${selectedReceipt.pickListId}`}
                 </h2>
                 <p className="mt-1 font-body text-body-sm text-text-grey">
-                  Uploaded: {selectedReceipt.deliveryReceiptUploadedAt ? new Date(selectedReceipt.deliveryReceiptUploadedAt).toLocaleString() : "Date unavailable"}
+                  Uploaded: {selectedReceipt.deliveryReceiptUploadedAt ? formatDateTime(selectedReceipt.deliveryReceiptUploadedAt) : "Date unavailable"}
                 </p>
               </div>
               <button

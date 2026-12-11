@@ -2583,6 +2583,27 @@ Recorded from the Product Owner's answers in conversation. Applies to the shared
 - **Review:** an RLS review and an independent real-Postgres verification found and closed three blockers in the first draft (identity rewritable, delete allowing ID reuse, unconstrained insert). Pallet ID format remains proposed and is not enforced in the database yet.
 - Second sign-off: not separately recorded for these decisions.
 
+## 2026-12-11 — One visual style on floor and office; BoardUI slice 2 scope (sidebar / shell)
+
+**Status: Product Owner direction, given in conversation on 2026-12-11 and recorded here by the implementing session. No second sign-off taken; this governs the visual layer only.** It sits under the BoardUI adoption amendment (`boardui-adoption-amendment.md`, Approved 2026-12-11) and the C1–C5 entry below.
+
+**Decision 1 — mobile uses the same visual style as desktop.** Floor and office surfaces share one style: the same colours, type family, radii, borders, shadows and component styling. They differ only in sizing and density, which continue to follow `ui-ux-design-plan.md` §3 — floor targets ≥ 56px (primary ≥ 64px), floor text ≥ 16px, no `backdrop-blur` or glass, skeletons rather than spinners. This replaces the earlier working assumption that the floor surface carried a visual language of its own.
+
+**Decision 2 — the floor bottom tab bar stays.** BoardUI's sidebar replaces only the office/party desktop sidebar (`data-testid="desktop-sidebar"`) and its narrow-screen navigation sheet. The bottom tab bar's structure and behaviour (`data-testid="floor-tab-bar"`, its primary entries, the "More" sheet, scroll-hide, scan-loop suppression) do not change; it is restyled with the same tokens and nothing more. Spec 05's floor/office presentation split is unaffected.
+
+**What slice 2 did with that direction.** The BoardUI `sidebar` registry item (~62 KB, 13 registry dependencies, tabs/team menu/user menu/settings modal/theme toggle) was trimmed to its panel and nav-row styling in `components/global/BoardUiSidebar.tsx`; the leaf items `cx`, `counter` and `kbd` were copied with the C5 header (source URL, fetch date 2026-12-11, registry schema). BoardUI's token names are mapped onto existing brand tokens in `app/globals.css`'s `@theme` block (`accent` → brand blue `#0A2FAE`, hover `#08248A`, navy `#071A63`, error `#D40007`); no new colour value was introduced and no raw hex sits outside that block. Two registry behaviours were dropped on brand grounds: the selected row's gradient (gradients are disallowed on application surfaces, and the brand-blue tint plus accent ring keeps the non-colour active signal spec 05 R3.7 requires) and the collapse `blur-[3px]` (replaced by opacity and max-width, honouring `prefers-reduced-motion`). `react-aria-components` and `@remixicon/react` were **not** installed — the shell keeps its own tooltip and brand icon set — so the only new dependency is `tailwind-merge`.
+
+**Design-system audit of the slice (`design-system-auditor`, 2026-12-11).** Acted on in this slice: brand blue removed from nav-row *text* (it stays on the fill, ring, rail marker and icon, §6); `font-medium` raised to `font-semibold` and the unused `--text-body-medium` token dropped (§7 weights); the copied `Kbd`'s `font-sans` corrected to `font-label`, which would otherwise have resolved to Tailwind's stock stack rather than Inter (decision D1); `--shadow-sidebar` retinted from literal black to the slate the brand uses for elevation (§10); press feedback (`active:`) added to nav rows and the trailing chevron made permanently visible on floor-reachable rows, since floor surfaces must not depend on hover (§12); unused bridge tokens removed so the token surface did not widen; and dark-theme rules added for the shell, without which the new brand-blue selected row sat at about 1.6:1 on the dark panel (it was white on navy before).
+
+**Deviations from `ui-ux-design-plan.md` §11 that this slice knowingly carries, for the Product Owner to confirm or reject.** §11 describes the active nav item as a *full-radius pill* in Vibrant Blue at *10%* opacity. The adopted BoardUI row is a 10px-radius row at 8% (the 8% is what the shell already used and what spec 05's tests pin), and idle rows take a hover/press fill where §11 says "no background". §11 pre-dates the BoardUI amendment; if BoardUI's row shape is accepted, §11 needs amending to match.
+
+**Open floor-rule findings that pre-date this slice and were left alone:** the floor tab bar's labels are 11px (`text-[11px]`, pinned by `ShellNavigation.test.tsx`) against §7's 16px floor minimum; idle tab labels sit at about 5.6:1 against §13's AAA requirement; the nav labels use `text-mono-*` tokens for prose (also test-pinned); and the pending-approval count is styled Error red where §6 maps "pending attention" to Amber. Each needs a decision rather than a quiet edit, because approved tests encode the current values.
+
+**Known documentation gap, not fixed here:** `specs/05-ui-shell-and-navigation/requirements.md` still states that design tokens live in `tailwind.config.ts`, a file removed by the Tailwind v4 slice (`61733a8f`). Tokens now live in `app/globals.css`'s `@theme` block. Correcting an approved requirements document needs a Product Owner amendment, so it is flagged rather than edited.
+
+**Product Owner sign-off:** pending — recorded from conversation, not yet countersigned.
+**Second approver sign-off:** not taken.
+
 ## 2026-12-11 — BoardUI adoption: decisions C1–C5 (all approved)
 
 **Status: C1–C5 approved on 2026-12-11 by Lauren (Product Owner) and Andj (Second approver), in conversation. C4 remains limited to free-tier components until the component licence text is recorded here.** Per `boardui-adoption-amendment.md`, no BoardUI source may be copied, no `boardui` CLI run, and no Tailwind change made until this entry is completed and the amendment is `Approved` with both sign-offs. Recommendations come from the amendment (§4) and its probe findings (§7, §9); all were accepted as written.
@@ -2653,6 +2674,42 @@ section before the item is marked resolved.
 **Sign-off:** not required and not recorded — reconciling documentation to the
 already-approved 2026-08-28 decision. Checking off the `tasks.md` implementation
 item, and any decision on the four open findings, remain the Product Owner's.
+
+### Follow-up, same day — the four open findings and the dead DRA path closed
+
+**Still no new decision and no approval status changed.** The four findings the
+entry above left open (audit A8, A9, A10 and §C) are fixed, together with B1, the
+unreferenced single-item DRA import. Resolution notes are dated in the audit
+document; `07/design.md` §5.1b now records file validation, item resolution, the
+document link and audit record, and the orphan decision as part of the implemented
+contract.
+
+- **A8** — the stored object's path reaches `wrr_documents.cipl_file_url`, and
+  `createWrr` writes a `wrr_imported_from_cipl` `audit_log` row naming the actor,
+  the object, the invoice reference and the line count. The path is
+  client-supplied, so `validateCreateWrr` confines it to the WRR's own
+  `cipl/{wrr_id}/` prefix — the detail page signs that path for download, and an
+  unconfined value would read another organization's document.
+- **Orphan decision (new, implementer's call, recorded for the Product Owner's
+  awareness):** objects are left **reclaimable** rather than deferred to submit.
+  Every object lives under `cipl/{wrr_id}/`, so one whose id matches no row is
+  unreferenced by construction. No sweep job is scheduled yet; it is housekeeping,
+  not correctness. Say so if upload-on-submit is preferred instead.
+- **A9** — validation is by file extension, the signal the parser dispatches on,
+  with the rejection naming the formats that actually work; unreadable quantities
+  warn per row instead of vanishing; the summary-row filter is anchored to the
+  first populated cell, so a line described "TOTAL MIX CAP" survives.
+- **A10 and §C** — one shared `isAutomaticIdentity` predicate, applied by both
+  import review surfaces: a unique scorer at 95+ on a field other than the item
+  name. Fuzzy, description-only and tied-duplicate matches are suggestions the
+  operator confirms.
+- **B1** — `DraImportModal.tsx` and `GeneratePickListForm.tsx` deleted.
+
+`07/tasks.md`'s implementation item **stays unchecked**. What is still owed is
+verification, not defects: no browser or UAT pass over the rebuilt review modal, no
+`design-system-auditor` review of it, no real CIPL PDF run end to end, and no sweep
+job for unreferenced objects. Listed in `import-pipeline-remaining-work.md`, where
+W6 (the deprecated `header.customerOrganization` alias) is also still open.
 
 ## Pending cross-track request: personal dashboard configuration (2026-12-10)
 

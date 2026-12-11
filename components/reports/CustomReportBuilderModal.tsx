@@ -29,6 +29,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import type { CustomReportPreviewRow, ReportCategory, ReportFormat } from "./types";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 interface CustomReportBuilderModalProps {
   isOpen: boolean;
@@ -49,6 +50,8 @@ export function CustomReportBuilderModal({
   onBuildComplete,
   previewData = {},
 }: CustomReportBuilderModalProps) {
+  const { formatDateTime } = useFormatSettings();
+
   // Configuration State
   const [reportTitle, setReportTitle] = useState(
     "Custom Warehouse Analytics & Operational Position Report"
@@ -74,9 +77,10 @@ export function CustomReportBuilderModal({
     return `DS-CUST-${category.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-6)}`;
   }, [category]);
 
-  const generationTimestamp = useMemo(() => {
-    return new Date().toLocaleString();
-  }, []);
+  // Pinned when the builder mounts, then rendered in the facility's zone and
+  // clock format rather than the viewer's browser locale.
+  const generatedAt = useMemo(() => new Date(), []);
+  const generationTimestamp = formatDateTime(generatedAt);
 
   if (!isOpen) return null;
 

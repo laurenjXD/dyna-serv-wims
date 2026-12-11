@@ -10,6 +10,8 @@ import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
 import { loadDocumentLogo } from "@/lib/documents/logo-image";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDate } from "@/lib/user-settings/format";
 
 const { width: PAGE_WIDTH, height: PAGE_HEIGHT } = PDF_PAGE.landscape;
 const { margin: MARGIN, ink: INK, muted: MUTED, grid: GRID, headerFill: HEADER_FILL } = PDF_THEME;
@@ -121,6 +123,7 @@ export async function GET(
   const pezaPermitNo = permitRows[0]?.permitNumber ?? null;
   const drNumber = `DR-${pickList.pickListNumber.replace(/^PL-/, "")}`;
   const template = await getDocumentTemplate(db);
+  const formatPreferences = await getFormatPreferences();
 
   let logoImage: PDFImage | undefined;
   try {
@@ -157,7 +160,7 @@ export async function GET(
       ["DELIVERY RECEIPT NO.", drNumber],
       ["PICK LIST NO.", nonNullPickList.pickListNumber],
       ["PEZA PERMIT NO.", pezaPermitNo || "—"],
-      ["DELIVERY DATE", nonNullPickList.createdAt.toLocaleDateString()],
+      ["DELIVERY DATE", formatDate(nonNullPickList.createdAt, formatPreferences)],
     ];
     meta.forEach(([label, value], index) => {
       page.drawText(label, { x: 580, y: 544 - index * 11, size: RECEIPT_FONT_SIZE, font: bold, color: INK });

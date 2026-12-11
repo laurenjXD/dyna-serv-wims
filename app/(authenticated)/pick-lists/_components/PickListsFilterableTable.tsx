@@ -99,7 +99,7 @@ export function PickListsFilterableTable({
   isDeleted,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
-  const { formatDate } = useFormatSettings();
+  const { formatDate, formatDateTime } = useFormatSettings();
   const [selectedFlow, setSelectedFlow] = useState<string>("all");
   const [sortField, setSortField] = useState<SortField>("createdAt");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
@@ -348,7 +348,7 @@ export function PickListsFilterableTable({
                       </td>
                       <td className="px-5 py-4 font-body text-body-md text-on-surface">{FLOW_LABELS[row.flowType] ?? row.flowType}</td>
                       <td className="px-5 py-4 font-mono text-mono-md text-on-surface">{row.endCustomerPartyName ?? row.endCustomerPartyId}</td>
-                      <td className="px-5 py-4 font-body text-body-md text-text-grey">{row.createdAt.toLocaleString()}</td>
+                      <td className="px-5 py-4 font-body text-body-md text-text-grey">{formatDateTime(row.createdAt)}</td>
                       <td className="px-5 py-4 text-right"><PickListAction row={row} canExecute={canExecute} deleted={isDeleted} /></td>
                     </tr>
                   ))}
