@@ -38,8 +38,22 @@ Owner) and Andj. **All three are unsigned** — every sign-off line is blank and
 
 ### Found, not fixed
 
-Three pre-existing documentation inaccuracies surfaced while drafting. None is
-corrected in this package; the Product Owner decides whether they ride along.
+Four pre-existing defects surfaced while drafting. None is corrected in this
+package; the Product Owner decides whether they ride along.
+
+- **A failed audit write on an administrator credential reset is swallowed.**
+  `resendInvite`'s audit insert ends in `.catch(() => {})`
+  (`app/(authenticated)/settings/team/actions.ts`), so if the row fails to
+  write, the credential reset still completes and nothing records that it
+  happened. This is not a documentation issue and it is the one item here with
+  a security consequence: now that the action is correctly named as a
+  credential reset (§F.2 of the `01` amendment), an **unrecorded** reset is
+  worse than a mis-named one. It is left alone deliberately — changing it
+  alters the action's failure behaviour, since the alternative is failing a
+  credential reset the auth provider has already accepted, and that trade is a
+  decision rather than a fix. The same `.catch(() => {})` pattern appears on
+  other audit writes in this file and in `security/actions.ts`, so a decision
+  here should be applied consistently rather than to this one call site.
 
 - **Wrong migration number in `01`** — the 2026-12-10 section proposes migration
   `0083` for item scan mode, but `0083` is actually

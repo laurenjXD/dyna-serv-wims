@@ -93,7 +93,6 @@ export function brandingObjectPath(assetUuid: string, filename: string): string 
  * guessed on download.
  */
 export function sanitizeAssetFilename(filename: string): string {
-  // eslint-disable-next-line no-control-regex
   const stripped = filename.replace(/[\u0000-\u001f\u007f-￿]/g, "").replace(/[\\/]/g, "");
   const cleaned = stripped.replace(/[^A-Za-z0-9._-]/g, "-").replace(/^[.-]+/, "");
   if (cleaned === "") return "logo";
