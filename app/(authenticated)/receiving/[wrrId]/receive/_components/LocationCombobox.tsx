@@ -111,10 +111,10 @@ export function LocationCombobox({
                   disabled={option.disabled}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose(option)}
-                  className={`w-full px-3 py-3 text-left focus:outline-hidden ${option.id === selectedValue ? "bg-[#EEF3FF] font-bold" : ""} ${option.disabled ? "cursor-not-allowed bg-surface-light-grey text-text-grey opacity-60" : "hover:bg-surface-light-grey focus:bg-surface-light-grey"}`}
+                  className={`min-h-14 w-full px-3 py-3 text-left focus:outline-hidden ${option.id === selectedValue ? "bg-[#EEF3FF] font-bold" : ""} ${option.disabled ? "cursor-not-allowed bg-surface-light-grey text-text-grey opacity-60" : "hover:bg-surface-light-grey focus:bg-surface-light-grey"}`}
                 >
                   <span className="block font-mono text-body-md text-on-surface">{option.label}</span>
-                  {option.detail && <span className="block font-body text-body-sm text-text-grey">{option.detail}</span>}
+                  {option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
                   {option.capacity && (
                     <span className="mt-2 block" aria-label={`${occupied.toFixed(2)} of ${maximum.toFixed(2)} CBM occupied`}>
                       <span className="mb-1 flex justify-between font-label text-mono-sm text-text-grey">
@@ -138,7 +138,7 @@ export function LocationCombobox({
         </ul>
       )}
       {open && query.trim() && filtered.length === 0 && (
-        <p className="absolute z-30 mt-1 w-full rounded-lg border border-outline-variant bg-surface-white px-3 py-3 font-body text-body-sm text-text-grey shadow-elevation-3">No matching locations</p>
+        <p className="absolute z-30 mt-1 w-full rounded-lg border border-outline-variant bg-surface-white px-3 py-3 font-body text-body-md text-text-grey shadow-elevation-3">No matching locations</p>
       )}
     </div>
   );

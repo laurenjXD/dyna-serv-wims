@@ -320,3 +320,17 @@ instructions.
 Focused FloorLanding and dispatch suites pass 13 tests. TypeScript passes and
 scoped ESLint reports zero errors; the previously unused `ShieldCheck` and
 `CheckCircle2` imports in FloorLanding were removed during this pass.
+
+## 16. Receiving floor readability and opaque action surface — 2026-12-12
+
+The receiving reconciliation flow and its putaway controls now follow the
+floor contract for this pass:
+
+- receiving and putaway helper copy uses the 16px body or floor-label step;
+- location suggestions, camera open/close, shortage finalization, and putaway
+  acknowledgement/add-location controls use at least 56px targets; and
+- the sticky carton-placement action surface is opaque and no longer uses
+  `backdrop-blur`.
+
+This pass leaves the existing receiving state machine and server actions
+unchanged. Focused receive-page and putaway suites pass 21 tests.

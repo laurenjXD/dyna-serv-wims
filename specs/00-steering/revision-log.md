@@ -52,6 +52,12 @@ controls to at least 56px, and removed two unused landing icon imports.
 Focused FloorLanding and dispatch suites pass 13 tests; typecheck is clean and
 scoped lint has zero errors.
 
+The receiving floor readability pass then raised receiving/putaway helper copy
+to the 16px floor step, raised location, camera, acknowledgement, and shortage
+controls to at least 56px, and removed blur from the sticky carton-placement
+surface. Receiving state transitions and server actions were unchanged.
+Focused receive-page and putaway suites pass 21 tests.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to

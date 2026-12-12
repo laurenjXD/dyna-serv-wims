@@ -589,7 +589,7 @@ export default async function ReceiveFloorPage({
                     </div>
 
                     {/* Item Code and Name */}
-                    <p className="mt-1 font-body text-body-sm text-text-grey">
+                    <p className="mt-1 font-body text-body-md text-text-grey">
                       <span className="font-mono font-semibold text-brand-navy">{item.itemCode ?? "—"}</span>
                       {item.itemName ? ` · ${item.itemName}` : ""}
                     </p>
@@ -658,13 +658,13 @@ export default async function ReceiveFloorPage({
       {/* Primary action — bottom third of screen, full-width */}
       {isReceivable && hasShortage && !hasUncommittedReceivedLines && (
         <div className="mx-auto mt-4 flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 px-4 pt-4">
-          <p className="font-body text-body-sm text-text-grey">
+          <p className="font-body text-body-md text-text-grey">
             Missing boxes will be recorded in the WRR&apos;s OS&amp;D summary.
           </p>
           <form action={handleCloseShortage}>
             <button
               type="submit"
-              className="inline-flex h-11 items-center justify-center rounded-lg border border-status-held/40 bg-surface-white px-4 font-label text-label font-bold text-status-held hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex min-h-14 items-center justify-center rounded-lg border border-status-held/40 bg-surface-white px-4 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               Finalize WRR with Shortage
             </button>
@@ -724,7 +724,7 @@ export default async function ReceiveFloorPage({
                   } : undefined}
                 />
 
-                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 bg-surface-white/95 p-4 backdrop-blur-sm border-t border-outline-variant/30 sm:static sm:mx-0 sm:mb-0 sm:p-0 sm:border-0 sm:bg-transparent">
+                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 border-t border-outline-variant/30 bg-surface-white p-4 sm:static sm:mx-0 sm:mb-0 sm:p-0 sm:border-0 sm:bg-transparent">
                   <OnlineOnlySubmitButton
                     type="submit"
                     className="flex h-16 w-full items-center justify-center rounded-xl bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"

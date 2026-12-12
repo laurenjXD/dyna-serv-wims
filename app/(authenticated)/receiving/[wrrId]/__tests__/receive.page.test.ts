@@ -153,6 +153,13 @@ describe(
       expect(source).not.toContain("PageBreadcrumb");
     });
 
+    it("keeps the receiving floor action surface opaque and readable", () => {
+      const source = pageSource();
+      expect(source).not.toMatch(/className="[^"]*backdrop-blur/);
+      expect(source).not.toMatch(/className="[^"]*text-body-sm/);
+      expect(source).toContain("min-h-14");
+    });
+
     // ── Test 5 (source-content) ──────────────────────────────────────────────
     // ui-ux-design-plan.md §3 — barcode scanner input must have autoFocus so
     // it captures keyboard-emulated scanner events immediately on mount without

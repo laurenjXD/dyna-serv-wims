@@ -33,6 +33,11 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     expect(screen.getByLabelText("Put all 3 declared boxes in")).toBeInTheDocument();
     expect(screen.queryByText(/How many boxes are physically present/)).not.toBeInTheDocument();
 
+    const classNames = Array.from(container.querySelectorAll("[class]"), (node) => node.className);
+    expect(classNames.some((value) => /(?:^|\s)text-(?:xs|sm|body-xs|body-sm)(?:\s|$)/.test(String(value)))).toBe(false);
+    expect(classNames.some((value) => String(value).includes("text-[11px]"))).toBe(false);
+    expect(classNames.some((value) => String(value).includes("min-h-11"))).toBe(false);
+
     const unitLocationIds = container.querySelector<HTMLInputElement>(
       'input[name="unitLocationIds"]',
     );
@@ -44,6 +49,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     expect(JSON.parse(allocations?.value ?? "null")).toEqual([]);
 
     fireEvent.focus(screen.getByLabelText("Put all 3 declared boxes in"));
+    expect(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }).className).toContain("min-h-14");
     fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
 
     expect(screen.getByText(/3\/3 Boxes Assigned/)).toBeInTheDocument();

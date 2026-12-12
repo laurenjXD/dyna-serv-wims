@@ -181,7 +181,7 @@ export function PutawayLocationSelector({
         <p className="mt-1 font-body text-body-md text-on-surface">Storage placement is allowed by this item’s policy after review. Inspection placements remain quarantined.</p>
         <ul className="mt-2 space-y-1 font-body text-body-md text-on-surface">{expiryLines.map((line) => <li key={`${line.locationId}:${line.qty}`}>Lot {line.lotNumber}: {line.qty.toLocaleString()} units to {allLocationOptions.find((option) => option.id === line.locationId)?.label}; expiry {line.expiryDate}, {expiryState?.daysPastExpiry} days past expiry.</li>)}</ul>
         <input type="hidden" name="expiryReviewKey" value={reviewKey} />
-        <label className="mt-3 flex min-h-11 items-center gap-3 font-body text-body-md text-on-surface"><input type="checkbox" name="expiryAcknowledged" value="yes" required className="h-5 w-5" />I acknowledge the Storage placements listed above.</label>
+        <label className="mt-3 flex min-h-14 items-center gap-3 font-body text-body-md text-on-surface"><input type="checkbox" name="expiryAcknowledged" value="yes" required className="h-5 w-5" />I acknowledge the Storage placements listed above.</label>
         <label className="mt-2 block font-body text-body-md text-on-surface">Reason for accepting past-expiry material<textarea name="expiryReason" required maxLength={1000} rows={2} className="mt-1 block w-full rounded-lg border border-outline-variant bg-surface-white p-3" /></label>
       </section>}
 
@@ -192,7 +192,7 @@ export function PutawayLocationSelector({
             <label htmlFor="all-boxes-location" className="mt-1 block font-heading text-title-md font-bold text-on-surface">
               Put all {safeQuantity} declared boxes in
             </label>
-            <p className="mt-0.5 font-body text-body-sm text-text-grey">
+            <p className="mt-0.5 font-body text-body-md text-text-grey">
               One valid QR scan identified this line. Assign each declared carton to Storage, Inspection, or Missing{safeSpq > 1 ? ` (${(safeQuantity * safeSpq).toLocaleString()} ${safeUom})` : ""}. Scan confirmations: <strong>{safeScannedQuantity}</strong>.
             </p>
           </div>
@@ -233,9 +233,9 @@ export function PutawayLocationSelector({
                 key={index}
                 className="grid grid-cols-[7.5rem_1fr] items-center gap-2 rounded-lg bg-surface-light-grey p-2.5"
               >
-                <span className="font-mono text-body-sm font-bold text-on-surface leading-tight">
+                <span className="font-mono text-body-md font-bold text-on-surface leading-tight">
                   {lotNumber ? `${lotNumber} · ` : ""}CTN-{String(index + 1).padStart(2, "0")}
-                  <span className="block text-text-grey font-label text-[11px] font-normal">Box {index + 1} of {safeQuantity}</span>
+                  <span className="block text-text-grey font-label text-label-xs font-normal">Box {index + 1} of {safeQuantity}</span>
                 </span>
                 <LocationCombobox
                   id={`box-location-${index + 1}`}
@@ -350,7 +350,7 @@ export function PutawayLocationSelector({
             <button
               type="button"
               onClick={() => setSplitRows((rows) => [...rows, { locationId: "", qty: "" }])}
-              className="min-h-11 rounded-lg border border-primary/30 bg-surface-white px-4 font-label text-label font-bold text-primary hover:bg-[#EEF3FF]"
+              className="min-h-14 rounded-lg border border-primary/30 bg-surface-white px-4 font-label text-label-xs font-bold text-primary hover:bg-[#EEF3FF]"
             >
               + Add another location
             </button>
@@ -374,10 +374,10 @@ export function PutawayLocationSelector({
 
         {missingBoxesCount > 0 && (
           <div className="mt-3 rounded-xl border border-status-pending/40 bg-[#FFF9EB] p-3">
-            <p className="font-label text-body-sm font-bold text-amber-900">
+            <p className="font-label text-body-md font-bold text-amber-900">
               OS&amp;D shortage: {missingBoxesCount} declared box{missingBoxesCount === 1 ? "" : "es"} marked Missing{safeSpq > 1 ? ` (${(missingBoxesCount * safeSpq).toLocaleString()} ${safeUom})` : ""}
             </p>
-            <p className="mt-0.5 font-body text-body-xs text-amber-800">
+            <p className="mt-0.5 font-body text-body-md text-amber-800">
               Only the {assignedBoxesCount} assigned boxes will be posted to inventory.
             </p>
           </div>

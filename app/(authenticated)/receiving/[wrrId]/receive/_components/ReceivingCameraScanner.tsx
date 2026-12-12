@@ -49,7 +49,7 @@ export function ReceivingCameraScanner({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-surface-white font-heading font-semibold text-xs text-brand-navy hover:bg-slate-50 active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-surface-white font-heading font-semibold text-body-md text-brand-navy hover:bg-slate-50 active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           <Camera size={16} className="text-brand-navy" aria-hidden="true" />
           <span>Open Camera Barcode / QR Scanner</span>
@@ -62,14 +62,14 @@ export function ReceivingCameraScanner({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
               </span>
-              <span className="font-heading font-bold text-xs text-brand-navy">
+              <span className="font-heading font-bold text-body-md text-brand-navy">
                 Live Camera Scanner Active
               </span>
             </div>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-200 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex min-h-14 items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-label text-label-xs font-semibold text-slate-700 hover:bg-slate-200 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <X size={13} />
               <span>Close Camera</span>
