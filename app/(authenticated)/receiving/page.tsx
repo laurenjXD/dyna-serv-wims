@@ -16,19 +16,18 @@
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ClipboardList, FileSpreadsheet, Plus, Truck, Warehouse } from "@/components/ui/icons";
+import { ClipboardList, Plus, Truck, Warehouse } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listWrrDocuments, findWrrDocumentByNumber } from "@/lib/db/queries/receiving";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
-import { AutoSubmitSelect } from "./_components/AutoSubmitSelect";
 import { QuickJumpScanner } from "./_components/QuickJumpScanner";
 import { WrrFilterableTable } from "./_components/WrrFilterableTable";
 import { WrrLedgerFilterableTable } from "./_components/WrrLedgerFilterableTable";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
-import { formatDate, formatDateTime, type FormatPreferences } from "@/lib/user-settings/format";
+import { formatDate } from "@/lib/user-settings/format";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -39,7 +38,7 @@ function ReceivingDataError() {
     <section className="mt-6 rounded-2xl border border-status-held/30 bg-surface-white p-6 text-center shadow-elevation-1" role="alert">
       <h2 className="font-heading text-lg font-bold text-on-surface">Receiving data could not be loaded</h2>
       <p className="mt-2 font-body text-sm text-text-grey">The receiving queue is temporarily unavailable. Try again; if it continues, contact a supervisor.</p>
-      <Link href="/receiving" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-brand-navy px-4 font-body text-sm font-semibold text-surface-white">Try again</Link>
+      <Link href="/receiving" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-brand-navy px-4 font-body text-body-sm font-semibold text-surface-white">Try again</Link>
     </section>
   );
 }
@@ -54,26 +53,11 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: "CANCELLED",
 };
 
-const STATUS_CLASSES: Record<string, string> = {
-  staged_pending_arrival: "bg-status-pending/10 text-status-pending",
-  receiving_in_progress: "bg-status-pending/10 text-status-pending",
-  confirmed: "bg-status-available/10 text-status-available",
-  cancelled: "bg-status-held/10 text-status-held",
-};
-
 const FLOW_LABELS: Record<string, string> = {
   vmi: "VMI",
   trading: "Trading",
   supplies: "Supplies",
 };
-
-const STATUS_FILTER_OPTIONS = [
-  { value: "", label: "All" },
-  { value: "staged_pending_arrival", label: "Staged" },
-  { value: "receiving_in_progress", label: "In Progress" },
-  { value: "confirmed", label: "Confirmed" },
-  { value: "cancelled", label: "Cancelled" },
-];
 
 type TabKey = "receive" | "wrrs" | "ledger";
 
@@ -82,72 +66,6 @@ const TABS: Array<{ key: TabKey; label: string; mobileLabel: string }> = [
   { key: "receive", label: "Receive", mobileLabel: "Receive" },
   { key: "ledger", label: "Incoming Ledger", mobileLabel: "Incoming" },
 ];
-
-function WrrMobileCards({
-  rows,
-  actionForRow,
-  secondaryLabel,
-  secondaryValue,
-  formatPreferences,
-}: {
-  rows: WrrDocumentRow[];
-  actionForRow: (row: WrrDocumentRow) => { href: string; label: string; primary?: boolean };
-  secondaryLabel: (row: WrrDocumentRow) => string;
-  secondaryValue: (row: WrrDocumentRow) => string;
-  // Synchronous component, so the caller resolves the facility preferences.
-  formatPreferences: FormatPreferences;
-}) {
-  return (
-    <div className="divide-y divide-outline-variant/30 md:hidden">
-      {rows.map((row) => {
-        const action = actionForRow(row);
-        return (
-          <article key={row.id} className="space-y-4 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-mono text-mono-md font-bold text-on-surface">
-                  {row.wrrNumber}
-                </p>
-                <p className="mt-1 font-body text-body-md text-text-grey">
-                  {FLOW_LABELS[row.flowType] ?? row.flowType}
-                </p>
-              </div>
-              <span
-                className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 font-label text-label uppercase ${STATUS_CLASSES[row.status] ?? "bg-status-neutral/10 text-status-neutral"}`}
-              >
-                {STATUS_LABELS[row.status] ?? row.status.toUpperCase()}
-              </span>
-            </div>
-            <dl className="grid grid-cols-2 gap-3 border-y border-outline-variant/30 py-3 font-body text-body-md">
-              <div>
-                <dt className="font-label text-label uppercase tracking-wider text-text-grey">
-                  {secondaryLabel(row)}
-                </dt>
-                <dd className="mt-1 truncate font-mono text-mono-md text-on-surface">
-                  {secondaryValue(row)}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-label text-label uppercase tracking-wider text-text-grey">Created</dt>
-                <dd className="mt-1 text-on-surface">{formatDateTime(row.createdAt, formatPreferences)}</dd>
-              </div>
-            </dl>
-            <Link
-              href={action.href}
-              className={`flex w-full items-center justify-center rounded px-4 font-label text-body-md uppercase tracking-wide focus:outline-hidden focus:ring-2 focus:ring-brand-navy focus:ring-offset-2 active:scale-[0.97] ${
-                action.primary
-                  ? "min-h-16 bg-primary text-surface-white"
-                  : "min-h-14 bg-brand-navy text-surface-white"
-              }`}
-            >
-              {action.label}
-            </Link>
-          </article>
-        );
-      })}
-    </div>
-  );
-}
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -226,7 +144,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
               href={href}
               role="tab"
               aria-selected={isActive}
-              className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap border-b-2 px-0 font-label text-[11px] font-semibold leading-none sm:text-label focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
+              className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap border-b-2 px-0 font-label text-label-xs font-semibold leading-none sm:text-label focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
                 isActive
                   ? "border-on-surface text-on-surface"
                   : "border-transparent text-text-grey hover:text-on-surface"
@@ -354,7 +272,7 @@ async function ReceiveTab({
             <h2 className="font-heading text-title-md font-bold text-on-surface">
               Active Warehouse Receipt Requests
             </h2>
-            <p className="text-xs font-body text-text-grey">
+            <p className="font-body text-body-sm text-text-grey">
               Operational intake work queue for scanning, pallet verification, and physical receiving.
             </p>
           </div>
@@ -400,19 +318,19 @@ async function ReceiveTab({
                         {STATUS_LABELS[row.status] ?? row.status.toUpperCase()}
                       </span>
                     </div>
-                    <p className="mt-1 truncate font-body text-xs font-semibold text-text-primary">
+                    <p className="mt-1 truncate font-body text-body-sm font-semibold text-text-primary">
                       {row.vendorPartyName ?? row.vendorPartyId} · <span className="font-mono font-normal text-text-secondary">{FLOW_LABELS[row.flowType] ?? row.flowType}</span>
                     </p>
                   </div>
                   <div className="md:text-right">
-                    <p className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">Created</p>
-                    <p className="mt-0.5 font-mono text-xs font-semibold text-text-primary">
+                    <p className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Created</p>
+                    <p className="mt-0.5 font-mono text-body-sm font-semibold text-text-primary">
                       {formatDate(row.createdAt, formatPreferences)}
                     </p>
                   </div>
                   <Link
                     href={`/receiving/${row.id}/receive`}
-                    className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-label-xs font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
                   >
                     Begin Receiving →
                   </Link>
@@ -424,7 +342,7 @@ async function ReceiveTab({
 
         {/* Pagination controls */}
         {totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-between font-body text-xs text-text-grey">
+          <div className="mt-4 flex items-center justify-between font-body text-body-sm text-text-grey">
             <span>
               Page {currentPage} of {totalPages} ({total} total)
             </span>
@@ -432,7 +350,7 @@ async function ReceiveTab({
               {currentPage > 1 && (
                 <Link
                   href={`/receiving?page=${currentPage - 1}`}
-                  className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-surface-white px-3 font-label text-xs font-semibold text-on-surface hover:bg-slate-50 transition-colors"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-surface-white px-3 font-label text-label-xs font-semibold text-on-surface hover:bg-slate-50 transition-colors"
                 >
                   Previous
                 </Link>
@@ -440,7 +358,7 @@ async function ReceiveTab({
               {currentPage < totalPages && (
                 <Link
                   href={`/receiving?page=${currentPage + 1}`}
-                  className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-surface-white px-3 font-label text-xs font-semibold text-on-surface hover:bg-slate-50 transition-colors"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-surface-white px-3 font-label text-label-xs font-semibold text-on-surface hover:bg-slate-50 transition-colors"
                 >
                   Next
                 </Link>
@@ -470,9 +388,8 @@ async function WrrsTab({
     statusFilter && statusFilter !== "" ? statusFilter : undefined;
 
   let rows: WrrDocumentRow[];
-  let total: number;
   try {
-    ({ rows, total } = await listWrrDocuments(db, {
+    ({ rows } = await listWrrDocuments(db, {
       limit: QUEUE_PAGE_SIZE,
       offset,
       status,
@@ -481,8 +398,6 @@ async function WrrsTab({
     console.error("[receiving] WRR tab data failed", error);
     return <ReceivingDataError />;
   }
-
-  const totalPages = Math.ceil(total / QUEUE_PAGE_SIZE);
 
   return (
     <div className="mt-6">

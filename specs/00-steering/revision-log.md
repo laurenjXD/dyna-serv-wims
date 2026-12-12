@@ -9,6 +9,15 @@ Stock View export suites pass 7 tests. The planning notes now record those
 items as complete; Receiving visual polish/floor validation and broader QA
 remain separate work.
 
+The shared Receiving queue then received a readability/target pass: section
+tabs, operational metadata, empty/pagination copy, and recovery text now use
+the declared typography tokens, queue actions and pagination controls meet
+the 44px office target, and unused local queue helpers/imports were removed.
+Focused Receiving suites pass 23 tests; TypeScript, scoped ESLint, and the
+production build pass. The existing `print:hidden` CSS optimizer warning
+remains. Live 375px/430px browser validation is still pending because no
+connected browser was available in this session.
+
 ## BoardUI slice 11 floor-state pass (2026-12-12)
 
 The decision-free floor-state portion of BoardUI slice 11 was implemented on

@@ -396,3 +396,17 @@ Focused Pick Lists route, inventory-page, and Stock View export suites pass 7
 tests. The stale planning statements were corrected in the Track A plan,
 `ui-implementation-plan.md`, and `multi-agent-work-division.md`. Receiving
 visual polish/floor validation and broader QA remain separate work.
+
+## 23. Receiving queue readability and target pass — 2026-12-12
+
+The shared Receiving queue now uses the declared label/body tokens for its
+section tabs, operational metadata, empty/pagination copy, and recovery
+action. Queue actions and pagination controls use at least the 44px office
+target; no receiving data flow, permission gate, or server action changed.
+Unused local helpers/imports from the prior queue composition were removed,
+leaving the page warning-free under scoped ESLint.
+
+Focused Receiving suites pass 23 tests; TypeScript, scoped ESLint, and the
+production build pass. The build retains the existing CSS optimizer warning
+for `print:hidden`. Live 375px/430px browser validation remains pending
+because no connected browser was available in this session.
