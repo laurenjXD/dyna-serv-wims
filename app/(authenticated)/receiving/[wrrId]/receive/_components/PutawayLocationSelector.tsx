@@ -238,15 +238,15 @@ export function PutawayLocationSelector({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 1 · Lot groups</p>
-              <p className="mt-1 font-body text-body-md text-on-surface">Enter the lot number for each carton group before choosing its location. A line may contain multiple lots; the same lot may also appear on another line.</p>
+              <p className="mt-1 font-body text-body-md text-on-surface">Enter the lot number for each carton group before choosing its location. A line may contain multiple lots; the same lot may also appear on another line. The item code/barcode shown above is not the lot number.</p>
             </div>
             <span className="font-mono text-mono-sm text-text-grey">{lotGroupsTotal} / {safeQuantity} cartons grouped</span>
           </div>
           <div className="mt-3 space-y-3">
             {lotGroups.map((group, index) => (
               <div key={index} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
-                <label className="block font-label text-label font-bold text-on-surface">Lot number {index + 1}
-                  <input value={group.lotNumber} onChange={(event) => setLotGroups((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, lotNumber: event.target.value } : item))} placeholder="e.g. LOT-2026-001" className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />
+                <label className="block font-label text-label font-bold text-on-surface">Lot number {index + 1} <span className="font-normal text-text-grey">(not item code/barcode)</span>
+                  <input aria-label={`Lot number ${index + 1}`} value={group.lotNumber} onChange={(event) => setLotGroups((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, lotNumber: event.target.value } : item))} placeholder="e.g. LOT-2026-001" className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />
                 </label>
                 <label className="block font-label text-label font-bold text-on-surface">Cartons
                   <input type="number" min="1" max={Math.max(0, safeQuantity - lotGroups.reduce((sum, item, itemIndex) => itemIndex === index ? sum : sum + Math.max(0, Math.floor(Number(item.cartonCount) || 0)), 0))} step="1" value={group.cartonCount} onChange={(event) => updateLotGroupCartonCount(index, event.target.value)} className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />

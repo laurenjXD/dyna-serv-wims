@@ -117,6 +117,12 @@ function getCommitErrorMessage(reason: string): string {
       return "This receiving action is restricted to the configured warehouse network. Connect to approved warehouse Wi-Fi and try again; nothing was stored.";
     case "forbidden":
       return "You do not have permission to confirm receipt for this line.";
+    case "receiving_write_forbidden":
+      return "Your receiving role cannot save this placement. Sign in with a receiving-confirm role or ask a supervisor to update your access.";
+    case "receiving_write_conflict":
+      return "This line has a conflicting receiving record. Refresh the page before retrying so the latest line state is loaded.";
+    case "receiving_reference_changed":
+      return "The item, lot, or location changed while this line was open. Refresh the page, reselect the lot groups and locations, then retry.";
     case "not_found":
       return "This line could not be found.";
     case "commit_failed":
@@ -593,6 +599,7 @@ export default async function ReceiveFloorPage({
                   <div className="min-w-0 flex-1">
                     {/* Lot number & SPQ Badge */}
                     <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Lot number</span>
                       <p className="font-mono text-mono-lg font-bold text-on-surface">
                         {item.lotNumber || "Lot assigned at receiving"}
                       </p>
@@ -603,6 +610,7 @@ export default async function ReceiveFloorPage({
 
                     {/* Item Code and Name */}
                     <p className="mt-1 font-body text-body-md text-text-grey">
+                      <span className="mr-1 font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Item code / barcode:</span>
                       <span className="font-mono font-semibold text-brand-navy">{item.itemCode ?? "—"}</span>
                       {item.itemName ? ` · ${item.itemName}` : ""}
                     </p>
@@ -695,6 +703,7 @@ export default async function ReceiveFloorPage({
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/30 pb-3">
                   <div>
                     <p className="font-label text-label-xs font-bold uppercase tracking-wider text-primary">Active Line For Putaway</p>
+                    <p className="mt-1 font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Lot number</p>
                     <p className="font-mono text-headline-sm font-bold text-on-surface">
                       {primaryReadyLine.lotNumber || "Lot assigned at receiving"}
                     </p>
@@ -710,6 +719,9 @@ export default async function ReceiveFloorPage({
                   <div>
                     <p className="font-label text-body-md font-bold text-on-surface">
                       Item verified
+                    </p>
+                    <p className="mt-1 font-body text-body-md text-text-grey">
+                      Item code / barcode: <span className="font-mono font-semibold text-brand-navy">{primaryReadyLine.itemCode ?? "—"}</span>
                     </p>
                     <p className="mt-1 font-body text-body-md text-text-grey">
                       Assign locations for derived carton labels (Expected: {primaryReadyLine.cartonCount} cartons / {Number(primaryReadyLine.expectedQty).toLocaleString()} {primaryLineUom}). Mark cartons that did not arrive as Missing.
