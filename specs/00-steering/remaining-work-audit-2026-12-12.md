@@ -8,7 +8,7 @@ notes in the shared notes folder, read directly — nothing here is inferred.
 Typecheck clean.
 
 The first seven sections are the baseline snapshot that this audit consolidated.
-Follow-up implementation and verification entries in §§8–15 supersede the
+Follow-up implementation and verification entries in §§8–21 supersede the
 corresponding stale findings where they explicitly say an item landed; open
 decisions and environment-blocked checks remain open until separately resolved.
 
