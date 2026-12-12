@@ -15,7 +15,7 @@ export function Skeleton({
   return (
     <div
       className={`animate-pulse rounded-lg ${
-        isFloor ? "bg-white/10" : "bg-slate-200/80"
+        isFloor ? "bg-surface-light-grey" : "bg-slate-200/80"
       } ${className}`}
       {...props}
     />
@@ -57,7 +57,7 @@ export function SkeletonCard({
     <div
       className={`p-6 rounded-2xl border space-y-4 ${
         isFloor
-          ? "bg-white/10 border-white/20"
+          ? "bg-surface-light-grey border-outline-variant"
           : "bg-surface border-border shadow-elevation-1"
       } ${className}`}
     >
@@ -87,10 +87,10 @@ export function SkeletonTable({
   return (
     <div
       className={`rounded-2xl border overflow-hidden ${
-        isFloor ? "border-white/20 bg-white/10" : "border-border bg-surface shadow-elevation-1"
+        isFloor ? "border-outline-variant bg-surface-light-grey" : "border-border bg-surface shadow-elevation-1"
       } ${className}`}
     >
-      <div className={`p-4 border-b ${isFloor ? "border-white/10 bg-white/5" : "border-border bg-slate-50"}`}>
+      <div className={`p-4 border-b ${isFloor ? "border-outline-variant bg-surface-white" : "border-border bg-slate-50"}`}>
         <div className="flex gap-4">
           {Array.from({ length: cols }).map((_, i) => (
             <Skeleton key={i} surface={surface} className="h-4 flex-1" />

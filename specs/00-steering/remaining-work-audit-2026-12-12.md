@@ -343,3 +343,12 @@ mobile label overrides keep the wording compact, while the 56px navigation
 targets and office sidebar typography remain unchanged.
 
 Focused ShellNavigation suites pass 57 tests.
+
+## 18. Floor skeleton contrast — 2026-12-12
+
+The shared `Skeleton`, `SkeletonCard`, and `SkeletonTable` primitives now use
+visible light-surface tokens for floor loading states instead of white
+translucency (`bg-white/10` and `border-white/20`). Office skeleton colors and
+the route-level skeleton structure remain unchanged.
+
+Focused skeleton and floor-boundary suites pass 8 tests.

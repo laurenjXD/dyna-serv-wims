@@ -46,6 +46,11 @@ its breadcrumb because its page contract is Office and its header has no safe
 replacement yet. Focused receiving, pick approval, and dispatch suites pass 28
 tests.
 
+The shared floor skeleton primitives were then corrected for the light
+warehouse surface: `Skeleton`, `SkeletonCard`, and `SkeletonTable` use visible
+surface/border tokens rather than white translucency. Office skeleton styling
+is unchanged. Focused skeleton and floor-boundary suites pass 8 tests.
+
 The final floor readability slice raised landing-dashboard and dispatch
 checklist copy to the 16px floor minimum, raised checklist and shortage
 controls to at least 56px, and removed two unused landing icon imports.
