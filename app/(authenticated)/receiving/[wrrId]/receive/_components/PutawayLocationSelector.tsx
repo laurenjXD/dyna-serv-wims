@@ -134,6 +134,8 @@ export function PutawayLocationSelector({
 
   const lotGroupsTotal = lotGroups.reduce((sum, group) => sum + Math.max(0, Math.floor(Number(group.cartonCount) || 0)), 0);
   const lotGroupsReady = lotGroupsTotal === safeQuantity && lotGroups.every((group) => group.lotNumber.trim() !== "");
+  const lotGroupsRemaining = Math.max(0, safeQuantity - lotGroupsTotal);
+  const canAddLotGroup = lotGroups.some((group) => Math.max(0, Math.floor(Number(group.cartonCount) || 0)) > 1) || lotGroupsRemaining > 0;
   const lotGroupDestinations = lotGroups.map((_, groupIndex) => {
     const groupSlots = lotGroupSlots.filter((slot) => slot.groupIndex === groupIndex);
     const types = new Set(groupSlots.filter((slot) => slot.locationId).map((slot) => allLocationOptions.find((option) => option.id === slot.locationId)?.locationType));
@@ -172,6 +174,44 @@ export function PutawayLocationSelector({
     const rows = [{ locationId, qty: String(safeQuantity) }];
     setSplitRows(rows);
     setLocationsBySlot(expandedLocations(rows));
+  }
+
+  function updateLotGroupCartonCount(groupIndex: number, value: string) {
+    setLotGroups((current) => {
+      const otherCartons = current.reduce((sum, group, index) => {
+        if (index === groupIndex) return sum;
+        return sum + Math.max(0, Math.floor(Number(group.cartonCount) || 0));
+      }, 0);
+      const remainingCapacity = Math.max(0, safeQuantity - otherCartons);
+      if (value.trim() === "") {
+        return current.map((group, index) => index === groupIndex ? { ...group, cartonCount: "" } : group);
+      }
+      const requested = Math.max(0, Math.floor(Number(value) || 0));
+      const capped = Math.min(requested, remainingCapacity);
+      return current.map((group, index) => index === groupIndex ? { ...group, cartonCount: String(capped) } : group);
+    });
+  }
+
+  function addLotGroup() {
+    setLotGroups((current) => {
+      const total = current.reduce((sum, group) => sum + Math.max(0, Math.floor(Number(group.cartonCount) || 0)), 0);
+      const remaining = Math.max(0, safeQuantity - total);
+      if (remaining > 0) {
+        return [...current, { lotNumber: "", cartonCount: String(remaining) }];
+      }
+
+      // Keep the control total at the line's declared carton count when a
+      // new group is added to a full line. Move one carton from the first
+      // group that has room instead of temporarily creating an overage.
+      const donorIndex = current.findIndex((group) => Math.max(0, Math.floor(Number(group.cartonCount) || 0)) > 1);
+      if (donorIndex < 0) return current;
+      return [
+        ...current.map((group, index) => index === donorIndex
+          ? { ...group, cartonCount: String(Math.max(0, Math.floor(Number(group.cartonCount) || 0) - 1)) }
+          : group),
+        { lotNumber: "", cartonCount: "1" },
+      ];
+    });
   }
 
   const assignedCounts = useMemo(() => {
@@ -248,14 +288,17 @@ export function PutawayLocationSelector({
                   <input value={group.lotNumber} onChange={(event) => setLotGroups((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, lotNumber: event.target.value } : item))} placeholder="e.g. LOT-2026-001" className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />
                 </label>
                 <label className="block font-label text-label font-bold text-on-surface">Cartons
-                  <input type="number" min="1" step="1" value={group.cartonCount} onChange={(event) => setLotGroups((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, cartonCount: event.target.value } : item))} className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />
+                  <input type="number" min="1" max={Math.max(0, safeQuantity - lotGroups.reduce((sum, item, itemIndex) => itemIndex === index ? sum : sum + Math.max(0, Math.floor(Number(item.cartonCount) || 0)), 0))} step="1" value={group.cartonCount} onChange={(event) => updateLotGroupCartonCount(index, event.target.value)} className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />
                 </label>
                 {lotGroups.length > 1 && <button type="button" onClick={() => setLotGroups((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="h-14 rounded-lg border border-status-held/40 px-3 font-label text-label font-bold text-status-held">Remove</button>}
               </div>
             ))}
-            <button type="button" onClick={() => setLotGroups((current) => [...current, { lotNumber: "", cartonCount: "1" }])} className="min-h-14 rounded-lg border border-primary/30 bg-surface-white px-4 font-label text-label-xs font-bold text-primary">+ Add another lot group</button>
+            <button type="button" onClick={addLotGroup} disabled={!canAddLotGroup} className="min-h-14 rounded-lg border border-primary/30 bg-surface-white px-4 font-label text-label-xs font-bold text-primary disabled:cursor-not-allowed disabled:opacity-50">+ Add another lot group</button>
           </div>
-          {!lotGroupsReady && <p role="alert" className="mt-3 font-body text-body-md text-status-held">Enter every lot number and make the lot-group carton total equal {safeQuantity}.</p>}
+          <p aria-live="polite" className="mt-3 font-body text-body-md text-text-grey">
+            {lotGroupsTotal} / {safeQuantity} cartons grouped{lotGroupsRemaining > 0 ? ` · ${lotGroupsRemaining} remaining` : ""}.
+            {!lotGroups.every((group) => group.lotNumber.trim() !== "") && " Enter the lot number for each group to continue."}
+          </p>
           {lotGroupsReady && lotGroupDestinations.some((destination) => destination === null) && <p role="alert" className="mt-3 font-body text-body-md text-status-held">Keep each lot group in one destination. Split a lot group if its cartons go to both Storage and Inspection.</p>}
         </div>
 

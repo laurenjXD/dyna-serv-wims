@@ -7,6 +7,31 @@ import { PutawayLocationSelector } from "./PutawayLocationSelector";
 afterEach(() => cleanup());
 
 describe("PutawayLocationSelector whole-line receiving", () => {
+  it("keeps lot-group cartons within the declared total and rebalances when adding a lot", () => {
+    render(
+      <PutawayLocationSelector
+        candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
+        contents={{}}
+        quantity={7}
+        scannedQuantity={1}
+        unitCbm={1}
+      />,
+    );
+
+    const cartons = screen.getByLabelText("Cartons") as HTMLInputElement;
+    fireEvent.change(cartons, { target: { value: "99" } });
+    expect(cartons.value).toBe("7");
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add another lot group" }));
+    expect((screen.getAllByLabelText("Cartons")[0] as HTMLInputElement).value).toBe("6");
+    expect((screen.getAllByLabelText("Cartons")[1] as HTMLInputElement).value).toBe("1");
+    expect(screen.queryByText(/make the lot-group carton total equal/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/7 \/ 7 cartons grouped/).length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getAllByLabelText("Cartons")[1], { target: { value: "9" } });
+    expect((screen.getAllByLabelText("Cartons")[1] as HTMLInputElement).value).toBe("1");
+  });
+
   it("captures multiple lot groups before location assignment", () => {
     const { container } = render(
       <PutawayLocationSelector
