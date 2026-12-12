@@ -62,14 +62,14 @@ Testing: Documentation review; no implementation tests.
 
 Testing: Unit tests for token/config contracts; Playwright visual assertions at 375px, 430px, 768px, 1280px; manual design-system review.
 
-- [ ] Map approved design-system tokens into `tailwind.config.ts`: Primary (`#2563EB`), Primary Hover (`#1E3A8A`), Secondary (`#7C3AED`), Neutral (`#94A3B8`), Background (`#FFF7ED`), Surface (`#FFFFFF`), Text Primary (`#0F172A`), Text Secondary (`#64748B`), Border (`#E2E8F0`), Success (`#10B981`), Warning (`#F59E0B`), Error (`#EF4444`).
-- [x] Load **Etna Sans Serif** (Bold/SemiBold for headings) and **Glacial Indifference** (Bold/Regular for body/UI/nav/buttons/badges). Ensure legacy/monospaced fonts (Epilogue, Inter, JetBrains Mono) are completely retired. (Neither font is on Google Fonts — loaded via `next/font/local` from `app/fonts/` instead of `/google` as originally written here; `app/layout.tsx` updated, `var(--font-inter)` swapped to `var(--font-glacial)` in the 4 recharts components that referenced it, production build verified. Only one Etna weight file was supplied — it currently backs both the 600 and 700 weight requests until a dedicated SemiBold file is provided.)
-- [ ] Define solid Level 0 Cream White (`#FFF7ED`) base background and Level 1 Solid White (`#FFFFFF`) surface utilities with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Strictly eliminate backdrop blur and glassmorphism across all components.
+- [ ] Map approved design-system tokens into `tailwind.config.ts`: Primary (`#0A2FAE`), Primary Hover (`#1E3A8A`), Secondary (`#7C3AED`), Neutral (`#94A3B8`), Background (`#F3F6FE`), Surface (`#FFFFFF`), Text Primary (`#33414F`), Text Secondary (`#64748B`), Border (`#E2E8F0`), Success (`#10B981`), Warning (`#F59E0B`), Error (`#EF4444`).
+- [x] Load Inter (400, 700) and JetBrains Mono (600) via `@fontsource`, as imported in `app/layout.tsx`. Decision D1, 2026-12-10.
+- [ ] Define solid Level 0 Cream White (`#F3F6FE`) base background and Level 1 Solid White (`#FFFFFF`) surface utilities with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Strictly eliminate backdrop blur and glassmorphism across all components.
 - [ ] Define shape and corner radius tokens: `radius-sm` (4px), `radius-default` (8px), `radius-md` (12px), `radius-lg` (16px), and `radius-full` (9999px). Primary buttons use standard rounded corners (diagonal cuts strictly prohibited).
 - [ ] Define mobile-first responsive rules: floor defaults at 375–430px portrait base breakpoint, `md`/`lg` enhancements for desktop/office layouts.
 - [ ] Define touch-target minimums: 64px height full-width floor primary CTA (positioned in bottom-third thumb zone), 56×56px floor default controls, 44×44px office controls.
 - [x] Ensure no text below 16px (`body-md` minimum) is rendered on floor screens.
-- [ ] Verify 2px visible Vibrant Blue (`#2563EB`) focus ring on all interactive elements, keyboard/scanner-as-keyboard navigation, screen-reader landmarks, and AAA contrast for time-critical floor content.
+- [ ] Verify 2px visible Vibrant Blue (`#0A2FAE`) focus ring on all interactive elements, keyboard/scanner-as-keyboard navigation, screen-reader landmarks, and AAA contrast for time-critical floor content.
 
 ### 3. Implement authenticated route and layout boundaries
 
@@ -87,7 +87,7 @@ Testing: Unit tests for route classification and redirect helpers; E2E tests for
 Testing: Unit tests for registry filtering, ordering, active-route matching, and capability handling; E2E tests for navigation and deep links.
 
 - [ ] Implement typed central navigation registry using approved terminology (Organization, Inventory Model, Organization Portal, Inspection).
-- [ ] Implement desktop sidebar using White or Cream White background, Deep Navy (`#0F172A`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#2563EB`) active indicator line, Glacial Indifference Bold 14px labels, and real letter-mark logo asset (no diagonal cut). (Logo piece done 2026-08-16 — `public/logo.svg` wired into both `ShellChrome.tsx` mobile header and `ShellNavigation.tsx` sidebar, confirmed no diagonal-cut motif. Known follow-up, not blocking: the file is a 1.8MB base64-raster-in-SVG, not true vector — a real vector export is pending from the user. Box stays unchecked: "active indicator line" was flagged earlier this session as a full pill background rather than a distinct line, still unverified/unresolved.)
+- [ ] Implement desktop sidebar using White or Cream White background, Deep Navy (`#33414F`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#0A2FAE`) active indicator line, Inter Bold 14px labels, and real letter-mark logo asset (no diagonal cut). (Logo piece done 2026-08-16 — `public/logo.svg` wired into both `ShellChrome.tsx` mobile header and `ShellNavigation.tsx` sidebar, confirmed no diagonal-cut motif. Known follow-up, not blocking: the file is a 1.8MB base64-raster-in-SVG, not true vector — a real vector export is pending from the user. Box stays unchecked: "active indicator line" was flagged earlier this session as a full pill background rather than a distinct line, still unverified/unresolved.)
 - [ ] Implement Organization Portal (`"party"`) surface navigation with dedicated Organization Portal entries and explicit "your organization" framing.
 - [x] Implement mobile/floor navigation: bottom tab bar between steps, completely hidden navigation during active scan loops.
 - [ ] Resolve visible entries from server-provided capability context; hide unauthorized entries rather than greying them out.
@@ -148,13 +148,55 @@ Testing: Unit and E2E tests for `/` rendering under floor, office, and Organizat
 
 ### Manual QA
 - [ ] Run design-system audit against `specs/00-steering/design.md` and `ui-ux-design-plan.md`.
-- [ ] Verify real logo asset, Etna Sans Serif and Glacial Indifference font rendering, focus rings, touch targets, and contrast on desktop and mobile browsers.
+- [ ] Verify real logo asset, Inter and Inter font rendering, focus rings, touch targets, and contrast on desktop and mobile browsers.
 
 ## Sign-off
+
+### Scroll-aware floating bar amendment — 2026-11-04
+
+Scope: responsive navigation requirements and design §3.4 retain the rounded floating floor bar, hiding on downward page scroll and revealing on upward scroll. This supersedes the earlier same-day rectangular-bar request; feature Status remains Approved.
+
+- [x] Product Owner approval — User, 2026-11-04, explicit selection in conversation.
+- [x] Second approver — User / System, 2026-11-04, per the standing auto-sign-off convention below.
+
+### Mobile handle amendment — 2026-11-03
+
+Scope: requirements R4.6 and design §3.4 mobile navigation sheet handle, requested and authorized by the Product Owner in conversation ("yes that i want the drag"). This amendment retains the feature's Approved status and existing second-approver standing convention.
+
+- [x] Product Owner approval — User, 2026-11-03, explicit request in conversation.
+- [x] Second approver — User / System, 2026-11-03, per the standing auto-sign-off convention recorded below.
+- [x] Implement primary-pointer dragging, bounded snap heights, downward dismissal, cancellation recovery, and independent list scrolling.
+- [x] Verify pointer and keyboard behavior with focused component tests; typecheck, scoped lint, and design-system review. Verification: 43/43 ShellNavigation component tests pass (including eight new gesture/accessibility cases), `npm.cmd run typecheck`, scoped ESLint, and read-only design-system review pass. Physical-device gesture QA remains a pre-launch check under the shared testing strategy.
 
 - [x] Requirements, design, and tasks complete and internally consistent after visual design system alignment.
 - [x] Documentation-level verification passes.
 - [x] `rbac-rls-reviewer` confirms shell does not substitute client visibility for authorization.
-- [x] `design-system-auditor` confirms floor/office rules, typography (Etna Sans Serif + Glacial Indifference), tokens (`#2563EB`, `#FFF7ED`, `#FFFFFF`, `#0F172A`, `#64748B`), touch targets, solid surfaces, 3-component error feedback, and motion compliance.
+- [x] `design-system-auditor` confirms floor/office rules, typography (Inter + Inter), tokens (`#0A2FAE`, `#F3F6FE`, `#FFFFFF`, `#33414F`, `#64748B`), touch targets, solid surfaces, 3-component error feedback, and motion compliance.
 - [x] Product owner approval — Name: User / System Date: 2026-08-14
 - [x] Second approver approval — Name/Role: User / System (auto-sign-off per standing instruction) Date: 2026-08-14
+
+## Design remediation amendment (WP9 shared UI foundations, WP10 floor screens) — 2026-12-10
+
+Scope: design remediation plan §3 step 1 (shared foundations) and §1.1 (floor screens). Source: `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md` and `specs/00-steering/per-page-status-2026-12-10.md`. Decisions D1 (Inter / JetBrains Mono), D2 (company palette), D3 (skeletons for content loading; sync is a status label) are already approved. This amendment does not change `Status` and is not approved for code until both sign-offs below are complete.
+
+### 8. Shared UI foundations (WP9)
+Testing: Vitest for skeleton `aria-busy` and status text; Playwright for modal focus entry, containment and restoration.
+- [ ] `components/ui/Skeleton.tsx`: replace the `bg-white/10` floor variant with a visible token colour; use a `motion-safe` pulse only.
+- [ ] Migrate `isLoading` in `components/ui/LoadingSpinner.tsx` and `components/ui/Button.tsx` to a skeleton or pending text; remove the spinner once its 4 importing callers are migrated.
+- [ ] `app/(authenticated)/loading.tsx`: replace the spinner with an authenticated-shell skeleton and a long-wait recovery state (wording per `error-message-writing-guide.md`).
+- [ ] `components/ui/Modal.tsx`: focus entry, focus containment, focus restoration, accessible name, close target ≥ 44px (office) / 56px (floor). Use Radix Dialog (decision U1) for focus behaviour; keep the existing styling.
+- [ ] `components/ui/TablePagination.tsx`: controls ≥ 44px office, ≥ 56px floor.
+- [ ] Confirm `text-secondary` (`#5A6787`) contrast on tinted surfaces, not only on white (WCAG AA 4.5:1 for normal text).
+
+### 9. Floor screens (WP10)
+Testing: Playwright at 375px and 430px for each listed surface; design-system-auditor review.
+- [ ] `components/global/ShellNavigation.tsx`: mobile labels from 11px to ≥ 16px; keep 56px targets.
+- [ ] Remove `backdrop-blur` from the receiving sticky action and `app/(authenticated)/receiving/_components/CiPlImportModal.tsx` (blur lines at ~192 and ~301).
+- [ ] `components/floor/ScanDiscrepancyModal.tsx`: remove blur; action targets from 44px to 56px.
+- [ ] Dispatch: primary action from 56px to 64px; checklist text ≥ 16px; quantity controls ≥ 56px (`app/(authenticated)/pick-lists/[pickListId]/dispatch/`).
+- [ ] Warehouse-staff routes (`/inventory`, `/receiving`, `/outgoing`, `/profile`): floor text sizes, touch targets and layout per `ui-ux-design-plan.md` §3.
+- [ ] Order the work using `specs/00-steering/per-page-status-2026-12-10.md`.
+
+### Sign-off — screen fixes amendment (2026-12-10)
+- [x] Product Owner approval — Name/Role: User, 2026-12-10
+- [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)

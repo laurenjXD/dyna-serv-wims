@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import {
   Boxes,
   CheckCircle2,
@@ -11,12 +12,10 @@ import {
   Building2,
   Clock,
   Sparkles,
-  Layers,
-  Check,
-  ChevronRight,
   ExternalLink,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
+import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
 
 const FLOW_LABELS: Record<string, { label: string; style: string }> = {
   vmi: {
@@ -39,6 +38,7 @@ interface ToPickQueueProps {
 }
 
 export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
+  const { formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredRows = useMemo(() => {
@@ -46,7 +46,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
     const q = searchQuery.toLowerCase().trim();
     return rows.filter((row) => {
       const plMatch = (row.pickListNumber ?? "").toLowerCase().includes(q);
-      const partyMatch = (row.customerPartyName ?? "").toLowerCase().includes(q) ||
+      const partyMatch = (row.endCustomerPartyName ?? row.customerPartyName ?? "").toLowerCase().includes(q) ||
         (row.customerPartyId ?? "").toLowerCase().includes(q);
       const flowMatch = (row.flowType ?? "").toLowerCase().includes(q);
       return plMatch || partyMatch || flowMatch;
@@ -86,8 +86,22 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
           <div className="px-6 py-12 text-center">
             <p className="font-body text-body-md text-text-grey">No deleted pick lists found.</p>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
+        ) : (<>
+          <MobileDataCardList className="md:hidden">
+            {rows.map((row: PickListRow) => (
+              <MobileDataCard
+                key={row.id}
+                title={row.pickListNumber}
+                subtitle={row.endCustomerPartyName || row.endCustomerPartyId}
+                badge={<span className="rounded-full bg-surface-light-grey px-2 py-1 font-label text-xs font-bold uppercase text-text-secondary">{row.flowType}</span>}
+                fields={[
+                  { label: "Deleted", value: row.deletedAt ? formatDateTime(row.deletedAt) : "—" },
+                ]}
+                actions={<Link href={`/pick-lists/${row.id}/print`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 px-4 font-label text-sm font-bold text-on-surface"> <FileText size={15} /> View PDF</Link>}
+              />
+            ))}
+          </MobileDataCardList>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-outline-variant/30 bg-surface-light-grey/60">
@@ -98,7 +112,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                     Inventory Model
                   </th>
                   <th className="px-5 py-3 text-left font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
-                    Customer Organization
+                    Recipient
                   </th>
                   <th className="px-5 py-3 text-left font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
                     Deleted At
@@ -120,10 +134,10 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                       </span>
                     </td>
                     <td className="px-5 py-3.5 font-body text-body-md font-semibold text-on-surface">
-                      {row.customerPartyName || row.customerPartyId}
+                      {row.endCustomerPartyName || row.endCustomerPartyId}
                     </td>
                     <td className="px-5 py-3.5 font-body text-body-sm text-text-grey">
-                      {row.deletedAt ? new Date(row.deletedAt).toLocaleString() : "—"}
+                      {row.deletedAt ? formatDateTime(row.deletedAt) : "—"}
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <Link
@@ -139,7 +153,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
               </tbody>
             </table>
           </div>
-        )}
+        </>)}
       </section>
     );
   }
@@ -150,7 +164,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
       className="overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-white shadow-elevation-2"
     >
       {/* Header Bar */}
-      <div className="border-b border-outline-variant/30 bg-gradient-to-r from-surface-white via-surface-white to-[#F6F9FF] px-5 py-4 sm:px-6">
+      <div className="border-b border-outline-variant/30 bg-linear-to-r from-surface-white via-surface-white to-[#F6F9FF] px-5 py-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy/10 text-brand-navy">
@@ -162,7 +176,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                   To Pick Queue
                 </h2>
                 {rows.length > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-50 px-3 py-0.5 font-label text-label-xs font-bold uppercase tracking-wider text-amber-900 shadow-sm">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-50 px-3 py-0.5 font-label text-label-xs font-bold uppercase tracking-wider text-amber-900 shadow-xs">
                     <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
                     {rows.length} {rows.length === 1 ? "List" : "Lists"} Waiting
                   </span>
@@ -174,7 +188,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                 )}
               </div>
               <p className="mt-0.5 font-body text-body-sm text-text-grey">
-                Physical picking queue for allocated stock — review PDF, pull cartons from storage racks, and proceed to dispatch.
+                Review the reserved stock, then approve it before it moves to Dispatch. Corrections require a new draft.
               </p>
             </div>
           </div>
@@ -188,7 +202,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter pick lists..."
-                  className="h-10 w-full rounded-xl border border-outline-variant/60 bg-surface-white pl-9 pr-3 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+                  className="h-10 w-full rounded-xl border border-outline-variant/60 bg-surface-white pl-9 pr-3 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
                 />
               </div>
             </div>
@@ -244,7 +258,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                 Dispatch Scan
               </h4>
               <p className="mt-1 font-body text-body-xs text-text-grey">
-                Mark as picked and scan cartons in Dispatch to issue the delivery receipt.
+                Approve the list here, then scan cartons in Dispatch to issue the delivery receipt.
               </p>
             </div>
           </div>
@@ -253,14 +267,14 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
             <button
               type="button"
               onClick={handleScrollToDraft}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-label font-bold text-surface-white shadow-sm hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy transition-all active:scale-[0.98]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-label font-bold text-surface-white shadow-xs hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy transition-all active:scale-[0.98]"
             >
               <Sparkles size={16} />
               <span>Create Pick List Draft</span>
             </button>
             <Link
               href="/outgoing"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-white px-5 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy transition-all"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-white px-5 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy transition-all"
             >
               <span>Go to Outgoing</span>
               <ArrowRight size={15} />
@@ -283,7 +297,40 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
       ) : (
         /* Data Table / Cards */
         <>
-          <div className="overflow-x-auto">
+          <MobileDataCardList className="md:hidden">
+            {filteredRows.map((row: PickListRow) => {
+              const flowConfig = FLOW_LABELS[row.flowType] ?? { label: row.flowType.toUpperCase(), style: "bg-surface-light-grey text-text-grey border-outline-variant/40" };
+              return (
+                <MobileDataCard
+                  key={row.id}
+                  title={row.pickListNumber}
+                  subtitle={<span className="flex items-center gap-1.5"><Building2 size={15} aria-hidden="true" />{row.endCustomerPartyName || row.endCustomerPartyId}</span>}
+                  badge={<span className={`rounded-full border px-2 py-1 font-label text-xs font-bold uppercase ${flowConfig.style}`}>{flowConfig.label}</span>}
+                  fields={[
+                    { label: "Created", value: row.createdAt ? formatDateTime(row.createdAt) : "—" },
+                    { label: "Status", value: "Ready to Pick" },
+                  ]}
+                  actions={<>
+                    <Link
+                      href={`/pick-lists/${row.id}/print`}
+                      className="inline-flex min-h-11 min-w-22 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-outline-variant/60 px-4 font-label text-sm font-bold text-on-surface"
+                    >
+                      <FileText size={15} />
+                      <span>PDF</span>
+                    </Link>
+                    <Link
+                      href={`/pick-lists/${row.id}/pick`}
+                      className="inline-flex min-h-11 min-w-0 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-brand-navy px-4 font-label text-sm font-bold text-white"
+                    >
+                      <span>Review &amp; Approve</span>
+                      <ArrowRight size={15} />
+                    </Link>
+                  </>}
+                />
+              );
+            })}
+          </MobileDataCardList>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-outline-variant/30 bg-surface-light-grey/60">
@@ -294,7 +341,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                     Inventory Model
                   </th>
                   <th className="px-5 py-3.5 text-left font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
-                    Customer Organization
+                    End Customer
                   </th>
                   <th className="px-5 py-3.5 text-left font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
                     Allocated At
@@ -302,7 +349,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                   <th className="px-5 py-3.5 text-left font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
                     Status
                   </th>
-                  <th className="px-5 py-3.5 text-right font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
+                  <th className="w-[16rem] whitespace-nowrap px-5 py-3.5 text-right font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
                     Actions
                   </th>
                 </tr>
@@ -322,7 +369,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                       {/* Pick List Number */}
                       <td className="px-5 py-4">
                         <Link
-                          href={`/pick-lists/${row.id}/dispatch`}
+                          href={`/pick-lists/${row.id}/pick`}
                           className="font-mono text-mono-md font-bold text-brand-navy group-hover:text-primary transition-colors inline-flex items-center gap-1.5"
                         >
                           <span>{row.pickListNumber}</span>
@@ -344,7 +391,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                         <div className="flex items-center gap-2">
                           <Building2 size={15} className="text-text-grey shrink-0" />
                           <span className="font-body text-body-md font-semibold text-on-surface">
-                            {row.customerPartyName || row.customerPartyId}
+                            {row.endCustomerPartyName || row.endCustomerPartyId}
                           </span>
                         </div>
                       </td>
@@ -353,7 +400,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-1.5 font-body text-body-sm text-text-grey">
                           <Clock size={13} className="shrink-0 text-text-grey/70" />
-                          <span>{row.createdAt ? new Date(row.createdAt).toLocaleString() : "—"}</span>
+                          <span>{row.createdAt ? formatDateTime(row.createdAt) : "—"}</span>
                         </div>
                       </td>
 
@@ -366,22 +413,22 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                       </td>
 
                       {/* Action Buttons */}
-                      <td className="px-5 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="w-[16rem] whitespace-nowrap px-5 py-4 text-right">
+                        <div className="flex min-w-60 items-center justify-end gap-2">
                           <Link
                             href={`/pick-lists/${row.id}/print`}
                             title="View / Print Pick List PDF"
-                            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface shadow-sm hover:bg-surface-light-grey hover:border-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy transition-all"
+                            className="inline-flex h-10 min-w-22 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-outline-variant/60 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface shadow-xs transition-all hover:border-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
                           >
                             <FileText size={14} />
                             <span>PDF</span>
                           </Link>
 
                           <Link
-                            href={`/pick-lists/${row.id}/dispatch`}
-                            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-surface-white shadow-sm hover:bg-brand-navy/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy transition-all active:scale-[0.98]"
+                            href={`/pick-lists/${row.id}/pick`}
+                            className="inline-flex h-10 min-w-39 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-surface-white shadow-xs transition-all hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy active:scale-[0.98]"
                           >
-                            <span>Pick &amp; Dispatch</span>
+                            <span>Review &amp; Approve</span>
                             <ArrowRight size={13} />
                           </Link>
                         </div>

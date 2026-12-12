@@ -4,16 +4,20 @@
 //
 // Traceability:
 //   specs/07-incoming-receiving/design.md §5.1 — expected line fields
-//   specs/07-incoming-receiving/requirements.md R1.3 — lotNumber, expectedQty,
+//   specs/07-incoming-receiving/requirements.md R1.3 — expectedQty,
 //     UOM, unit_cbm, disposition required per line
-//   specs/00-steering/brand-design-system.md §9 (forms), §3 (touch targets h-11)
+//   specs/00-steering/ui-ux-design-plan.md §9 (forms), §3 (touch targets h-11)
 //
 // Manages a stateful array of lines. Each line is rendered as a group of
 // form inputs named `line_N_fieldName`. A hidden `lineCount` input tells the
 // server action how many lines to parse. The disposition is submitted as `store`.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ChevronDown } from "@/components/ui/icons";
 import type { WrrItemOption } from "@/lib/db/queries/items";
+import { exactCartonCount } from "@/lib/inventory/quantities";
+import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
+import { DatePickerField } from "@/components/ui/DatePickerField";
 import { ItemSearchCombobox } from "./ItemSearchCombobox";
 
 export interface ImportedWrrLine {
@@ -24,6 +28,7 @@ export interface ImportedWrrLine {
   mfgDate: string;
   expiryDate: string;
   expectedQty: string;
+  packageCount?: string;
   unitCbm?: string;
   uom: string;
   remarks: string;
@@ -31,7 +36,7 @@ export interface ImportedWrrLine {
 }
 
 interface LineState {
-  lotNumber: string;
+  cartonQty: string;
   expectedQty: string;
   unitCbm: string;
   uom: string;
@@ -46,7 +51,7 @@ interface LineState {
 }
 
 const EMPTY_LINE: LineState = {
-  lotNumber: "",
+  cartonQty: "",
   expectedQty: "",
   unitCbm: "",
   uom: "",
@@ -59,6 +64,12 @@ const EMPTY_LINE: LineState = {
   itemId: "",
   disposition: "store",
 };
+
+const STANDARD_UOM_OPTIONS = [
+  { value: "piece", label: "PIECE" },
+  { value: "roll", label: "ROLL" },
+  { value: "meter", label: "METER" },
+] as const;
 
 // Item Code label is conditional on the WRR's Inventory Model (2026-08-19
 // user request): Trading lines are identified by DSGC Item Number; VMI (and
@@ -75,13 +86,20 @@ export function WrrLineItems({
   vendorPartyId,
   itemOptions,
   importedLines,
+  onRefresh,
 }: {
   flowType: string;
   vendorPartyId: string;
   itemOptions: WrrItemOption[];
   importedLines?: ImportedWrrLine[];
+  onRefresh?: () => void;
 }) {
   const [lines, setLines] = useState<LineState[]>([{ ...EMPTY_LINE }]);
+  const codeFor = useCallback((item: WrrItemOption): string => {
+    return flowType === "trading"
+      ? (item.dsgcItemNumber ?? item.code)
+      : (item.supplierItemCode ?? item.code);
+  }, [flowType]);
 
   // Handle imported document lines automatically
   useEffect(() => {
@@ -89,16 +107,18 @@ export function WrrLineItems({
       const mapped: LineState[] = importedLines.map((imp) => {
         const item = itemOptions.find((candidate) => candidate.id === imp.itemId);
         return {
-          lotNumber: imp.lotNumber || "",
+          cartonQty: imp.packageCount || (item ? String(exactCartonCount(Number(imp.expectedQty), item.spq) ?? "") : ""),
           expectedQty: imp.expectedQty || "",
           unitCbm: imp.unitCbm || (item ? item.volumeCbm : "0.001"),
-          uom: imp.uom || (item ? item.uom : "BOX"),
+          // Once an enrolled item is known, its UOM is authoritative. The
+          // imported CIPL value is only a fallback for unresolved items.
+          uom: item ? item.uom.toLowerCase() : (imp.uom || "BOX").toLowerCase(),
           itemCode: item
             ? flowType === "trading"
               ? (item.dsgcItemNumber ?? item.code)
               : (item.supplierItemCode ?? item.code)
             : "",
-          itemDescription: item ? item.name : (imp.description || ""),
+          itemDescription: item ? (item.description?.trim() || item.name) : (imp.description || ""),
           customerItemCode: imp.customerItemCode || (item ? (item.customerItemCode ?? "") : ""),
           manufactureDate: imp.mfgDate || "",
           expiryDate: imp.expiryDate || "",
@@ -115,32 +135,70 @@ export function WrrLineItems({
   // unless imported lines were just applied.
   useEffect(() => {
     if (!importedLines || importedLines.length === 0) {
-      setLines((prev) => prev.map((line) => ({ ...line, itemId: "", itemCode: "", itemDescription: "", customerItemCode: "" })));
+      setLines((prev) => prev.map((line) => ({
+        ...line,
+        itemId: "",
+        itemCode: "",
+        itemDescription: "",
+        customerItemCode: "",
+        unitCbm: "",
+        uom: "",
+        expiryDate: "",
+      })));
     }
   }, [vendorPartyId, importedLines]);
 
-  const availableItems = vendorPartyId
-    ? itemOptions.filter((item) => item.defaultSupplierPartyId === vendorPartyId)
-    : [];
+  // Keep item-derived values aligned when the operator changes the inventory
+  // model (the display code can change between supplier and DSGC fields) or
+  // when the catalog finishes loading after the form has mounted. This also
+  // repairs imported lines once their enrolled item is available.
+  useEffect(() => {
+    setLines((prev) => prev.map((line) => {
+      const item = itemOptions.find((candidate) => candidate.id === line.itemId);
+      if (!item) return line;
+      return {
+        ...line,
+        cartonQty: line.cartonQty || String(exactCartonCount(Number(line.expectedQty), item.spq) ?? ""),
+        itemCode: codeFor(item),
+        itemDescription: item.description?.trim() || item.name,
+        customerItemCode: item.customerItemCode ?? "",
+        uom: item.uom.toLowerCase(),
+        unitCbm: item.volumeCbm,
+        expectedQty: line.expectedQty,
+      };
+    }));
+  }, [codeFor, importedLines, itemOptions]);
 
-  function codeFor(item: WrrItemOption): string {
-    return flowType === "trading"
-      ? (item.dsgcItemNumber ?? item.code)
-      : (item.supplierItemCode ?? item.code);
-  }
+  const availableItems = filterReceivingItemOptions(itemOptions, vendorPartyId);
 
   function chooseItem(index: number, itemId: string) {
     const item = availableItems.find((candidate) => candidate.id === itemId);
     if (!item) return;
     setLines((prev) => prev.map((line, i) => i === index ? {
       ...line,
+      cartonQty: line.cartonQty || String(exactCartonCount(Number(line.expectedQty), item.spq) ?? ""),
       itemId: item.id,
       itemCode: codeFor(item),
-      itemDescription: item.name,
+      itemDescription: item.description?.trim() || item.name,
       customerItemCode: item.customerItemCode ?? "",
-      uom: item.uom,
+      uom: item.uom.toLowerCase(),
       unitCbm: item.volumeCbm,
+      expectedQty: line.expectedQty,
       expiryDate: item.isPerishable ? line.expiryDate : "",
+    } : line));
+  }
+
+  function editItemCode(index: number, value: string) {
+    setLines((prev) => prev.map((line, i) => i === index ? {
+      ...line,
+      itemId: "",
+      itemCode: value,
+      cartonQty: "",
+      itemDescription: "",
+      customerItemCode: "",
+      unitCbm: "",
+      uom: "",
+      expiryDate: "",
     } : line));
   }
 
@@ -160,19 +218,34 @@ export function WrrLineItems({
     );
   }
 
+  function updateCartonQty(index: number, value: string) {
+    setLines((prev) => prev.map((line, i) => {
+      if (i !== index) return line;
+      const item = itemOptions.find((candidate) => candidate.id === line.itemId);
+      const cartons = Number(value);
+      return {
+        ...line,
+        cartonQty: value,
+        expectedQty: item && Number.isInteger(cartons) && cartons > 0
+          ? String(cartons * item.spq)
+          : "",
+      };
+    }));
+  }
+
   return (
     <div className="space-y-4">
       {/* Hidden lineCount — consumed by the server action to know how many lines to parse */}
       <input type="hidden" name="lineCount" value={lines.length} />
 
       {lines.map((line, index) => {
-        const isImported = Boolean(importedLines && importedLines.length > 0 && line.lotNumber);
+        const isImported = Boolean(importedLines && importedLines.length > 0 && line.itemId);
         const selectedItem = itemOptions.find((item) => item.id === line.itemId);
         const isPerishable = Boolean(selectedItem?.isPerishable);
         return (
           <div
             key={index}
-            className="rounded-2xl border border-slate-200/80 bg-[#FAFAFA] p-5 shadow-sm space-y-4"
+            className="rounded-2xl border border-slate-200/80 bg-[#FAFAFA] p-5 shadow-xs space-y-4"
           >
             {/* Line Card Header */}
             <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
@@ -193,7 +266,7 @@ export function WrrLineItems({
                 <button
                   type="button"
                   onClick={() => removeLine(index)}
-                  className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors focus:outline-hidden focus:ring-2 focus:ring-rose-500"
                 >
                   Remove Line
                 </button>
@@ -221,6 +294,9 @@ export function WrrLineItems({
                     selectedItemCode={line.itemCode}
                     selectedItemDescription={line.itemDescription}
                     onSelectItem={(item) => chooseItem(index, item.id)}
+                    onInputValueChange={(value) => editItemCode(index, value)}
+                    onUseTypedCode={(value) => editItemCode(index, value)}
+                    onRefresh={onRefresh}
                     disabled={isImported}
                   />
                 </div>
@@ -251,61 +327,37 @@ export function WrrLineItems({
                   value={line.customerItemCode}
                   onChange={(e) => updateLine(index, "customerItemCode", e.target.value)}
                   placeholder="Customer SKU / reference"
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
             </div>
 
-            {/* Row 2: Lot Number & Dates (3 balanced columns) */}
+            {/* Row 2: Dates (lot identity is captured during receiving) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-              {/* Col 1: Lot Number */}
-              <div>
-                <label htmlFor={`line-${index}-lotNumber`} className="block font-label text-label text-text-grey">
-                  Lot Number <span aria-hidden="true" className="text-brand-red">*</span>
-                </label>
-                <input
-                  id={`line-${index}-lotNumber`}
-                  name={`line_${index}_lotNumber`}
-                  type="text"
-                  required
-                  readOnly={isImported}
-                  value={line.lotNumber}
-                  onChange={(e) => updateLine(index, "lotNumber", e.target.value)}
-                  placeholder="e.g. LOT-2026-001"
-                  className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy ${
-                    isImported ? "bg-slate-100 cursor-not-allowed text-slate-600" : "bg-surface-white"
-                  }`}
-                />
-              </div>
-
-              {/* Col 2: Manufacturing Date */}
+              {/* Col 1: Manufacturing Date */}
               <div>
                 <label htmlFor={`line-${index}-manufactureDate`} className="block font-label text-label text-text-grey">
                   Manufacturing Date
                 </label>
-                <input
+                <DatePickerField
                   id={`line-${index}-manufactureDate`}
                   name={`line_${index}_manufactureDate`}
-                  type="date"
                   value={line.manufactureDate}
-                  onChange={(e) => updateLine(index, "manufactureDate", e.target.value)}
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  onChange={(value) => updateLine(index, "manufactureDate", value)}
                 />
               </div>
 
-              {/* Col 3: Expiry Date — mandatory for perishable items */}
+              {/* Col 2: Expiry Date — mandatory for perishable items */}
               <div>
                 <label htmlFor={`line-${index}-expiryDate`} className="block font-label text-label text-text-grey">
                   Expiry Date {isPerishable && <span aria-hidden="true" className="text-brand-red">*</span>}
                 </label>
-                <input
+                <DatePickerField
                   id={`line-${index}-expiryDate`}
                   name={`line_${index}_expiryDate`}
-                  type="date"
-                  required={isPerishable}
                   value={line.expiryDate}
-                  onChange={(e) => updateLine(index, "expiryDate", e.target.value)}
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  required={isPerishable}
+                  onChange={(value) => updateLine(index, "expiryDate", value)}
                 />
                 {isPerishable && <p className="mt-1 text-xs text-status-warning">Required for perishable inventory.</p>}
               </div>
@@ -322,55 +374,98 @@ export function WrrLineItems({
                   onChange={(e) => updateLine(index, "remarks", e.target.value)}
                   type="text"
                   placeholder="Optional receiving or CIPL note"
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
             </div>
 
-            {/* Row 3: Quantities, CBM & UOM (3 balanced columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-              {/* Col 1: Expected Qty */}
+            {/* Row 3: CIPL cartons, derived total units/labels, CBM & UOM */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
+              {/* Col 1: CIPL carton quantity, with total units derived from SPQ */}
               <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor={`line-${index}-expectedQty`} className="block font-label text-label text-text-grey">
-                    Expected Qty (Total Units) <span aria-hidden="true" className="text-brand-red">*</span>
-                  </label>
-                  {(() => {
-                    const selItem = itemOptions.find((i) => i.id === line.itemId);
-                    if (!selItem) return null;
-                    const qtyNum = Number(line.expectedQty);
-                    const cartons = qtyNum > 0 && selItem.spq ? (qtyNum / selItem.spq).toFixed(1).replace(/\.0$/, "") : null;
-                    return (
-                      <span className="font-mono text-[11px] font-bold text-brand-navy bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
-                        SPQ: {selItem.spq} {cartons ? `(${cartons} ctn)` : ""}
-                      </span>
-                    );
-                  })()}
-                </div>
-                <input
-                  id={`line-${index}-expectedQty`}
-                  name={`line_${index}_expectedQty`}
-                  type="number"
-                  required
-                  min="1"
-                  step="1"
-                  readOnly={Boolean(importedLines && importedLines.length > 0 && line.lotNumber)}
-                  value={line.expectedQty}
-                  onChange={(e) => updateLine(index, "expectedQty", e.target.value)}
-                  placeholder="0"
-                  className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy ${
-                    Boolean(importedLines && importedLines.length > 0 && line.lotNumber) ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
-                  }`}
-                />
+                {selectedItem ? (
+                  <>
+                    <label htmlFor={`line-${index}-cartonQty`} className="block font-label text-label text-text-grey">
+                      Carton Qty (CIPL) <span aria-hidden="true" className="text-brand-red">*</span>
+                    </label>
+                    <input
+                      id={`line-${index}-cartonQty`}
+                      type="number"
+                      required
+                      min="1"
+                      step="1"
+                      value={line.cartonQty}
+                      readOnly={isImported}
+                      onChange={(e) => updateCartonQty(index, e.target.value)}
+                      className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface ${isImported ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"}`}
+                    />
+                    <input type="hidden" name={`line_${index}_expectedQty`} value={line.expectedQty} />
+                    <p className="mt-1 font-body text-[11px] text-text-grey">
+                      {line.cartonQty
+                        ? `${line.expectedQty} total units (${line.cartonQty} cartons × SPQ ${selectedItem.spq}).`
+                        : `Total units are calculated from cartons × SPQ ${selectedItem.spq}.`}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <label htmlFor={`line-${index}-expectedQty`} className="block font-label text-label text-text-grey">
+                      Expected Qty (Total Units) <span aria-hidden="true" className="text-brand-red">*</span>
+                    </label>
+                    <input
+                      id={`line-${index}-expectedQty`}
+                      name={`line_${index}_expectedQty`}
+                      type="number"
+                      required
+                      min="1"
+                      step="1"
+                      value={line.expectedQty}
+                      onChange={(e) => updateLine(index, "expectedQty", e.target.value)}
+                      className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-mono text-mono-md text-on-surface"
+                    />
+                    <p className="mt-1 font-body text-[11px] text-text-grey">
+                      Total base units from the CIPL/WRR.
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {/* Col 2: Derived carton QR labels */}
+              <div>
+                <label className="block font-label text-label text-text-grey">
+                  Carton QR Labels
+                </label>
+                {(() => {
+                  const spq = selectedItem?.spq ?? 0;
+                  const total = Number(line.expectedQty);
+                  const valid = Number.isInteger(total) && total > 0 && spq > 0 && total % spq === 0;
+                  const cartons = Number.isInteger(total) && total > 0 && spq > 0 ? total / spq : 0;
+                  return (
+                    <>
+                      <div
+                        aria-live="polite"
+                        className={`mt-1 flex h-11 items-center rounded-lg border px-3 font-mono text-mono-md ${valid ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}
+                      >
+                        {valid ? `${cartons} labels` : selectedItem ? "Enter carton quantity" : "Select an enrolled item"}
+                      </div>
+                    </>
+                  );
+                })()}
                 <p className="mt-1 font-body text-[11px] text-text-grey">
-                  Total units = SPQ &times; packages/cartons
+                  {selectedItem && (
+                    <>
+                      <span className="font-mono font-semibold text-brand-navy">
+                        SPQ detected: {selectedItem.spq} units/carton
+                      </span>{" "}
+                    </>
+                  )}
+                  {selectedItem ? "Derived from carton quantity × enrolled SPQ." : "Derived from total units ÷ enrolled SPQ."}
                 </p>
               </div>
 
-              {/* Col 2: Unit CBM */}
+              {/* Col 3: Unit CBM */}
               <div>
                 <label htmlFor={`line-${index}-unitCbm`} className="block font-label text-label text-text-grey">
-                  Unit CBM <span aria-hidden="true" className="text-brand-red">*</span>
+                  Unit CBM (Per Carton) <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
                 <input
                   id={`line-${index}-unitCbm`}
@@ -379,39 +474,49 @@ export function WrrLineItems({
                   required
                   min="0.0001"
                   step="0.0001"
-                  readOnly={Boolean(importedLines && importedLines.length > 0 && line.lotNumber)}
+                  readOnly={isImported}
                   value={line.unitCbm}
                   onChange={(e) => updateLine(index, "unitCbm", e.target.value)}
                   placeholder="0.0000"
-                  className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy ${
-                    Boolean(importedLines && importedLines.length > 0 && line.lotNumber) ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
+                  className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy ${
+                    isImported ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
                   }`}
                 />
                 <p className="mt-1 font-body text-[11px] text-text-grey">
-                  Cubic meter volume per unit
+                  Cubic meter volume per carton
                 </p>
               </div>
 
-              {/* Col 3: UOM */}
+              {/* Col 4: UOM */}
               <div>
                 <label htmlFor={`line-${index}-uom`} className="block font-label text-label text-text-grey">
                   UOM <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
-                <input
-                  id={`line-${index}-uom`}
-                  name={`line_${index}_uom`}
-                  type="text"
-                  required
-                  readOnly={Boolean(importedLines && importedLines.length > 0 && line.lotNumber)}
-                  value={line.uom}
-                  onChange={(e) => updateLine(index, "uom", e.target.value)}
-                  placeholder="e.g. PIECE, BOX, CTN"
-                  className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy uppercase ${
-                    Boolean(importedLines && importedLines.length > 0 && line.lotNumber) ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
-                  }`}
-                />
+                <div className="relative mt-1">
+                  <select
+                    id={`line-${index}-uom`}
+                    name={`line_${index}_uom`}
+                    required
+                    disabled={Boolean(line.itemId) || isImported}
+                    value={line.uom}
+                    onChange={(e) => updateLine(index, "uom", e.target.value)}
+                    className={`h-11 w-full appearance-none rounded-lg border border-slate-200 px-3 pr-10 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20 ${
+                      line.itemId || isImported ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"
+                    }`}
+                  >
+                    {!line.uom && <option value="">Select UOM…</option>}
+                    {line.uom && !STANDARD_UOM_OPTIONS.some((option) => option.value === line.uom) && (
+                      <option value={line.uom}>{line.uom.toUpperCase()} (current)</option>
+                    )}
+                    {STANDARD_UOM_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                  {(line.itemId || isImported) && <input type="hidden" name={`line_${index}_uom`} value={line.uom} />}
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-grey" aria-hidden="true" />
+                </div>
                 <p className="mt-1 font-body text-[11px] text-text-grey">
-                  Standard unit of measure
+                  {line.itemId ? "Inherited from enrolled item" : "Standard unit of measure"}
                 </p>
               </div>
             </div>
@@ -423,7 +528,7 @@ export function WrrLineItems({
       <button
         type="button"
         onClick={addLine}
-        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-5 font-label text-label font-bold text-brand-navy hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy shadow-sm"
+        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-5 font-label text-label font-bold text-brand-navy hover:bg-slate-50 transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy shadow-xs"
       >
         + Add Another Line
       </button>

@@ -1,16 +1,18 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { eq, and } from "drizzle-orm";
-import { ChevronLeft } from "lucide-react";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { vmiPermits } from "@/lib/db/schema/vmi_billing";
-import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
+import { getPickList, getPickListItems, getExpiryAcknowledgementLines } from "@/lib/db/queries/withdrawals";
 import { PickListPrintButton } from "../print/_components/PickListPrintButton";
 import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
+import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateMedium, formatTime } from "@/lib/user-settings/format";
 
 export default async function DeliveryReceiptPage({
   params,
@@ -25,28 +27,35 @@ export default async function DeliveryReceiptPage({
   const pickList = await getPickList(db, pickListId);
   if (!pickList) notFound();
 
-  const [lines, partyRows, permitRows] = await Promise.all([
+  const [lines, partyRows, permitRows, expiryAcknowledgementLines] = await Promise.all([
     getPickListItems(db, pickListId),
     db
       .select({ name: parties.name, address1: parties.address1, address2: parties.address2 })
       .from(parties)
-      .where(eq(parties.id, pickList.customerPartyId))
+      .where(eq(parties.id, pickList.endCustomerPartyId))
       .limit(1),
     db
       .select({ permitNumber: vmiPermits.permitNumber })
       .from(vmiPermits)
       .where(and(eq(vmiPermits.partyId, pickList.customerPartyId), eq(vmiPermits.isActive, true)))
       .limit(1),
+    getExpiryAcknowledgementLines(db, pickListId, "dispatch"),
   ]);
+  const expiryAcknowledged = (line: (typeof lines)[number]) => expiryAcknowledgementLines.some((value) => {
+    if (!value || typeof value !== "object") return false;
+    const snapshot = value as Record<string, unknown>;
+    return snapshot.lotId === line.lotId && snapshot.locationId === line.locationId && snapshot.qty === line.qty;
+  });
 
   const party = partyRows[0];
   const pezaPermitNo = permitRows[0]?.permitNumber ?? null;
   const totalQty = lines.reduce((sum, line) => sum + line.qty, 0);
   const totalBoxes = lines.reduce((sum, line) => sum + line.numberOfBoxes, 0);
   const template = await getDocumentTemplate(db);
+  const formatPreferences = await getFormatPreferences();
 
   return (
-    <main className="min-h-screen bg-[#EEF2F8] p-4 text-[#111827] print:bg-white print:p-0">
+    <main data-document-root className="min-h-screen bg-[#EEF2F8] p-4 text-[#111827] print:bg-white print:p-0">
       <DocumentPrintStyles orientation="landscape" />
       <style
         dangerouslySetInnerHTML={{
@@ -85,50 +94,42 @@ export default async function DeliveryReceiptPage({
       />
 
       <div className="print-hide mx-auto mb-4 flex max-w-[1500px] items-center justify-between gap-4">
-        <Link
-          href="/outgoing?tab=ledger"
-          className="inline-flex items-center gap-2 rounded border border-outline-variant/40 bg-surface-white px-4 py-2.5 font-label text-label font-bold text-brand-navy hover:bg-surface-light-grey"
-        >
-          <ChevronLeft size={18} aria-hidden="true" />
-          Back to Outgoing Ledger
-        </Link>
+        <PageBreadcrumb
+          backHref="/outgoing?tab=ledger"
+          backLabel="Outgoing Ledger"
+          currentLabel={pickList.pickListNumber}
+          monoCurrent
+          className="mb-0"
+        />
         <PickListPrintButton />
       </div>
 
       <article className="mx-auto max-w-[1500px] rounded-xl border border-slate-300 bg-surface-white p-6 shadow-elevation-2 print:max-w-none print:border-0 print:p-0 print:shadow-none">
-        {/* Document Header */}
-        <header className="border-b-2 border-slate-800 pb-3">
-          <div className="flex items-start justify-between gap-6">
-            <div>
-              <div className="flex items-center gap-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={template.logoUrl || "/logo-hd.png"} alt={template.companyName} className="h-7 w-auto object-contain" />
-                <div>
-                  <h1 className="font-heading font-bold text-xs uppercase tracking-wider text-slate-800 leading-none">
-                    {template.companyName}
-                  </h1>
-                  <p className="mt-0.5 font-heading text-sm font-extrabold uppercase tracking-wide text-brand-navy">
-                    Official Acknowledgement Receipt (Delivery Proof)
-                  </p>
-                </div>
-              </div>
-              <p className="mt-1 font-mono text-[10px] text-slate-500">
-                Official Carrier Dock Handover &amp; Custody Turnover Record
-              </p>
-            </div>
-
-            <div className="text-right">
-              <p className="font-mono text-[10px] uppercase font-bold text-slate-500">Delivery Receipt No.</p>
-              <p className="font-mono text-xs font-black text-brand-navy">DR-{pickList.pickListNumber.replace(/^PL-/, "")}</p>
-              <p className="font-mono text-[10px] text-slate-500">Pick List Ref: {pickList.pickListNumber}</p>
-            </div>
-          </div>
+        <header>
+          <MasterDocumentHeader
+            documentTitle="Official Acknowledgement Receipt (Delivery Proof)"
+            documentNumber={`DR-${pickList.pickListNumber.replace(/^PL-/, "")}`}
+            documentDate={pickList.createdAt}
+            status={pickList.status.toUpperCase()}
+            companyName={template.companyName}
+            logoUrl={template.logoUrl}
+            subtitle="Official carrier custody handover and delivery record"
+            facilityAddress={template.facilityAddress}
+            contactInfo={template.contactInfo}
+            taxOrPezaReg={template.taxOrPezaReg}
+            isoAccreditation={template.isoAccreditation}
+            headerAlignment={template.headerAlignment}
+            titleAlignment={template.titleAlignment}
+            orientation="landscape"
+            showPrintButton={false}
+            documentQrValue={pickList.pickListNumber}
+          />
 
           {/* Delivery & Logistics Details Grid */}
           <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 font-mono text-[11px] sm:grid-cols-4">
             <div>
-              <p className="text-[9px] font-bold uppercase text-slate-500">Delivery To (Customer)</p>
-              <p className="mt-0.5 font-bold text-slate-900">{party?.name ?? pickList.customerPartyId}</p>
+              <p className="text-[9px] font-bold uppercase text-slate-500">Delivery To ({pickList.flowType === "vmi" ? "End Customer" : "Customer"})</p>
+              <p className="mt-0.5 font-bold text-slate-900">{party?.name ?? pickList.endCustomerPartyId}</p>
               <p className="text-[10px] text-slate-500 truncate">{[party?.address1, party?.address2].filter(Boolean).join(", ") || "Address on file"}</p>
             </div>
             <div>
@@ -144,9 +145,9 @@ export default async function DeliveryReceiptPage({
             <div>
               <p className="text-[9px] font-bold uppercase text-slate-500">Delivery Date</p>
               <p className="mt-0.5 font-bold text-slate-900">
-                {pickList.createdAt.toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}
+                {formatDateMedium(pickList.createdAt, formatPreferences)}
               </p>
-              <p className="text-[10px] text-slate-500">GEN: {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+              <p className="text-[10px] text-slate-500">GEN: {formatTime(new Date(), formatPreferences)}</p>
             </div>
           </div>
         </header>
@@ -162,7 +163,7 @@ export default async function DeliveryReceiptPage({
           </div>
 
           <div className="overflow-x-auto print:overflow-visible">
-            <table data-document-table className="w-full border-collapse border border-slate-300 font-mono text-[11px]">
+            <table data-document-table className="w-full min-w-[1080px] border-collapse border border-slate-300 font-mono text-[11px]">
               <thead>
                 <tr className="bg-slate-100 text-[10px]">
                   <th className="border border-slate-300 px-2 py-1.5 text-center uppercase font-bold tracking-wider text-slate-700 w-8">#</th>
@@ -170,6 +171,9 @@ export default async function DeliveryReceiptPage({
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Cust PN</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Description</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Lot Number</th>
+                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Mfg Date</th>
+                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Expiry Date</th>
+                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Expiry Condition at Dispatch</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Location</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">SPQ</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Boxes</th>
@@ -184,6 +188,9 @@ export default async function DeliveryReceiptPage({
                     <td className="border border-slate-300 px-2 py-1.5 text-slate-600">{line.customerItemCode ?? "—"}</td>
                     <td className="border border-slate-300 px-2 py-1.5 text-slate-800 max-w-[220px] truncate">{line.itemDescription ?? "—"}</td>
                     <td className="border border-slate-300 px-2 py-1.5 font-bold text-slate-900">{line.lotNumber}</td>
+                    <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{line.manufactureDate ?? "—"}</td>
+                    <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{line.expiryDate ?? "—"}</td>
+                    <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{expiryAcknowledged(line) ? "Past expiry — acknowledged by warehouse staff" : "—"}</td>
                     <td className="border border-slate-300 px-2 py-1.5 font-bold text-brand-navy">{line.locationLabel}</td>
                     <td className="border border-slate-300 px-2 py-1.5 text-right text-slate-700">{line.spq.toLocaleString()}</td>
                     <td className="border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">{line.numberOfBoxes.toLocaleString()}</td>
@@ -193,7 +200,7 @@ export default async function DeliveryReceiptPage({
               </tbody>
               <tfoot className="border-t-2 border-slate-800 bg-slate-100 font-bold">
                 <tr>
-                  <td colSpan={7} className="border border-slate-300 px-2 py-1.5 text-right text-[10px] uppercase text-slate-800">
+                  <td colSpan={10} className="border border-slate-300 px-2 py-1.5 text-right text-[10px] uppercase text-slate-800">
                     Total Delivered:
                   </td>
                   <td className="border border-slate-300 px-2 py-1.5 text-right text-brand-navy">

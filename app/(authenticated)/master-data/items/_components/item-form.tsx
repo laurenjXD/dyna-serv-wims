@@ -11,7 +11,7 @@
 
 import { useActionState, useState, useEffect } from "react";
 import Link from "next/link";
-import { RefreshCw, Plus, Pencil, Check, X } from "lucide-react";
+import { RefreshCw, Plus, Pencil, Check, X } from "@/components/ui/icons";
 import type { ItemFormState } from "../_actions";
 import { createCategoryAction, updateCategoryAction } from "../_actions";
 import type { ItemDetail, CategoryOption, SupplierPartyOption } from "@/lib/db/queries/items";
@@ -23,11 +23,8 @@ const STANDARD_UOM_OPTIONS = [
 ] as const;
 const CURRENCY_OPTIONS = ["USD", "PHP"] as const;
 
-// per page specs.md §8: Inventory Model is the UI name for the existing
-// flow_type field (design.md 2026-08-14 terminology entry). It lives on
-// item_categories, not items — selecting it here filters which categories
-// are offered below, it does not submit its own form field.
-const INVENTORY_MODEL_OPTIONS = ["vmi", "trading", "supplies"] as const;
+// Inventory Model is inherited from the selected Organization relationship.
+// It is deliberately not an independent user choice on this form.
 const INVENTORY_MODEL_LABELS: Record<string, string> = {
   vmi: "VMI",
   trading: "Trading",
@@ -79,6 +76,7 @@ export function ItemForm({
 }: ItemFormProps) {
   const [state, formAction, isPending] = useActionState(action, {});
   const isEdit = !!item;
+  const [expiryPolicy, setExpiryPolicy] = useState(item?.expiryPolicy ?? "block_release");
 
   // Local categories list for dynamic on-the-fly addition and editing
   const [localCategories, setLocalCategories] = useState<CategoryOption[]>(categories);
@@ -128,10 +126,11 @@ export function ItemForm({
   const initialSubcategoryId = initialCategory?.parentId
     ? initialCategory.id
     : "";
+  const organizationInventoryModel = supplierParties.find(
+    (party) => party.id === item?.defaultSupplierPartyId,
+  )?.defaultInventoryModel;
   const initialInventoryModel =
-    (initialCategory?.parentId
-      ? localCategories.find((c) => c.id === initialCategory.parentId)?.flowType
-      : initialCategory?.flowType) ?? "";
+    organizationInventoryModel ?? "";
 
   const [inventoryModel, setInventoryModel] = useState(initialInventoryModel);
   const [movementCategory, setMovementCategory] = useState<string>(
@@ -257,7 +256,7 @@ export function ItemForm({
     `mt-1 block w-full rounded border ${state.fieldErrors?.[name]
       ? "border-brand-red"
       : "border-outline-variant/30"
-    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy`;
+    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -298,7 +297,7 @@ export function ItemForm({
         <input type="hidden" name="categoryId" value={categoryId} />
         
         {/* Real-time Category Hierarchy Breadcrumb Bar */}
-        <div className="mb-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 shadow-xs">
+        <div className="mb-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-bold uppercase tracking-wider text-brand-navy text-[10px]">
               Hierarchy Flow:
@@ -322,10 +321,10 @@ export function ItemForm({
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          {/* Owner / Default Supplier Organization */}
+          {/* Material Origin Organization */}
           <div>
             <label htmlFor="defaultSupplierPartyId" className="block font-label text-label text-on-surface">
-              Owner / Default Supplier Organization{" "}
+              Material Origin Organization{" "}
               <span aria-hidden="true" className="text-brand-red">*</span>
             </label>
             <select
@@ -338,49 +337,46 @@ export function ItemForm({
                 const org = supplierParties.find((p) => p.id === partyId);
                 if (org?.defaultInventoryModel) {
                   setInventoryModel(org.defaultInventoryModel);
+                  setParentCategoryId("");
+                  setSubcategoryId("");
                   setAutoAssignedInfo(
                     `Auto-assigned: ${INVENTORY_MODEL_LABELS[org.defaultInventoryModel]} (${org.roles?.join(", ") || "Party Role"})`
                   );
                 } else {
+                  setInventoryModel("");
+                  setParentCategoryId("");
+                  setSubcategoryId("");
                   setAutoAssignedInfo(null);
                 }
               }}
               required
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">Select organization…</option>
               {supplierParties.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.code} — {p.name} {p.roles && p.roles.length > 0 ? `(${p.roles.join(", ")})` : ""}
+                  {p.code} — {p.name} ({p.relationship === "trading_supplier" ? "Trading Supplier" : p.relationship === "vmi_customer" ? "VMI Customer" : "Needs relationship review"})
                 </option>
               ))}
             </select>
             {fieldError("defaultSupplierPartyId")}
           </div>
 
-          {/* Inventory Model */}
+          {/* Inherited Inventory Model */}
           <div>
             <label htmlFor="inventoryModel" className="block font-label text-label text-on-surface">
-              Inventory Model
+              Inventory Model (Inherited)
             </label>
             <select
               id="inventoryModel"
               value={inventoryModel}
-              onChange={(e) => {
-                setInventoryModel(e.target.value);
-                setParentCategoryId("");
-                setSubcategoryId("");
-                setAutoAssignedInfo(null);
-              }}
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              disabled
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
-              <option value="">All Models</option>
-              {INVENTORY_MODEL_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {INVENTORY_MODEL_LABELS[m]}
-                </option>
-              ))}
+              <option value="">Select an Organization first</option>
+              {inventoryModel && <option value={inventoryModel}>{INVENTORY_MODEL_LABELS[inventoryModel]}</option>}
             </select>
+            <input type="hidden" name="inventoryModel" value={inventoryModel} />
             {autoAssignedInfo && (
               <span className="mt-1.5 inline-block text-[11px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                 {autoAssignedInfo}
@@ -426,7 +422,7 @@ export function ItemForm({
                   setParentCategoryId(e.target.value);
                   setSubcategoryId("");
                 }}
-                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">None (Select Category)</option>
                 {fgCategories.length > 0 && (
@@ -487,7 +483,7 @@ export function ItemForm({
               name="vmiMovementCategory"
               value={movementCategory}
               onChange={(e) => setMovementCategory(e.target.value)}
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="fg">Finished Goods (FG)</option>
               <option value="raw_material">Raw Materials (RAW)</option>
@@ -539,7 +535,7 @@ export function ItemForm({
                   setSubcategoryId(e.target.value);
                 }}
                 disabled={!parentCategoryId}
-                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-60"
+                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="">
                   {!parentCategoryId
@@ -780,7 +776,7 @@ export function ItemForm({
                     setCustomUomMode(false);
                     setUom("piece");
                   }}
-                  className="text-body-xs font-semibold text-brand-navy hover:underline focus:outline-none"
+                  className="text-body-xs font-semibold text-brand-navy hover:underline focus:outline-hidden"
                 >
                   Back to dropdown
                 </button>
@@ -814,7 +810,7 @@ export function ItemForm({
                     setUom(e.target.value);
                   }
                 }}
-                className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 {STANDARD_UOM_OPTIONS.map((u) => (
                   <option key={u} value={u}>
@@ -908,7 +904,7 @@ export function ItemForm({
                       step="any"
                       value={calcRolls}
                       onChange={(e) => handleRollsChange(e.target.value)}
-                      className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-1.5 font-mono text-mono-md font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                      className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-1.5 font-mono text-mono-md font-bold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                     />
                     <p className="mt-1.5 font-body text-body-xs text-text-grey">
                       Calculation: <span className="font-mono">{calcRolls || "0"} Roll(s) × {factor}m = </span>
@@ -927,7 +923,7 @@ export function ItemForm({
                       step="any"
                       value={calcMeters || String(parseFloat(calcRolls || "1") * factor)}
                       onChange={(e) => handleMetersChange(e.target.value)}
-                      className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-1.5 font-mono text-mono-md font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                      className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-1.5 font-mono text-mono-md font-bold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                     />
                     <p className="mt-1.5 font-body text-body-xs text-text-grey">
                       Calculation: <span className="font-mono">{calcMeters || String(factor)}m ÷ {factor}m = </span>
@@ -1119,7 +1115,7 @@ export function ItemForm({
               id="currency"
               name="currency"
               defaultValue={item?.currency ?? "USD"}
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               {CURRENCY_OPTIONS.map((c) => (
                 <option key={c} value={c}>
@@ -1170,6 +1166,20 @@ export function ItemForm({
           Inventory Settings
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <label htmlFor="expiryPolicy" className="block font-label text-label text-on-surface">After recorded expiry</label>
+            <select id="expiryPolicy" name="expiryPolicy" value={expiryPolicy} onChange={(event) => setExpiryPolicy(event.target.value as typeof expiryPolicy)} className={inputClass("expiryPolicy")} {...ariaProps("expiryPolicy")} aria-describedby="expiry-policy-help">
+              <option value="block_release">Block release</option>
+              <option value="allow_with_acknowledgement">Allow with acknowledgement</option>
+            </select>
+            <p id="expiry-policy-help" className="mt-2 font-body text-body-sm text-text-grey">Applies when a lot has a recorded expiry date, including non-perishable materials. Allow with acknowledgement requires a warning review and reason at receiving, pick-list generation and dispatch. Inspection holds still apply.</p>
+            {fieldError("expiryPolicy")}
+            {isEdit && expiryPolicy !== (item.expiryPolicy ?? "block_release") && <div className="mt-3">
+              <label htmlFor="expiryPolicyReason" className="block font-label text-label text-on-surface">Reason for changing expiry policy</label>
+              <textarea id="expiryPolicyReason" name="expiryPolicyReason" required maxLength={1000} rows={3} className={inputClass("expiryPolicyReason")} {...ariaProps("expiryPolicyReason")} />
+              {fieldError("expiryPolicyReason")}
+            </div>}
+          </div>
           <div>
             <label htmlFor="minReorderLevel" className="block font-label text-label text-on-surface">
               Min Reorder Level
@@ -1254,14 +1264,14 @@ export function ItemForm({
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
         >
           {isPending ? "Saving…" : isEdit ? "Save Changes" : "Create Item"}
         </button>
@@ -1271,7 +1281,7 @@ export function ItemForm({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/60 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/60 p-4 backdrop-blur-xs animate-in fade-in duration-150"
         >
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-surface-white p-6 shadow-2xl animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1312,7 +1322,7 @@ export function ItemForm({
                     setCategoryModal((prev) => ({ ...prev, name: e.target.value }))
                   }
                   placeholder="e.g. Electrical Components, Packaging Materials"
-                  className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   autoFocus
                 />
               </div>
@@ -1327,7 +1337,7 @@ export function ItemForm({
                     onChange={(e) =>
                       setCategoryModal((prev) => ({ ...prev, flowType: e.target.value }))
                     }
-                    className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                    className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   >
                     <option value="">All Models</option>
                     <option value="vmi">VMI</option>

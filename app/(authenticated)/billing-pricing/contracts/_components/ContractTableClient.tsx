@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { Search, Filter, FileText, Plus } from "lucide-react";
+import { Search, Filter, FileText, Plus } from "@/components/ui/icons";
 import { TablePagination } from "@/components/ui/TablePagination";
 
 export interface ContractItem {
@@ -60,7 +60,7 @@ export function ContractTableClient({ initialContracts }: ContractTableClientPro
               setPageIndex(0);
             }}
             placeholder="Search contract # or customer..."
-            className="w-full rounded-btn border border-border-medium bg-surface-white pl-9 pr-3 py-1.5 font-body text-body-sm focus:border-brand-blue focus:outline-none"
+            className="w-full rounded-btn border border-border-medium bg-surface-white pl-9 pr-3 py-1.5 font-body text-body-sm focus:border-brand-blue focus:outline-hidden"
           />
         </div>
 
@@ -83,7 +83,7 @@ export function ContractTableClient({ initialContracts }: ContractTableClientPro
           </select>
           <Link
             href="/billing-pricing/contracts/new"
-            className="ml-auto inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 font-label text-label font-bold text-white shadow-sm transition-colors hover:bg-primary-hover"
+            className="ml-auto inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 font-label text-label font-bold text-white shadow-xs transition-colors hover:bg-primary-hover"
           >
             <Plus size={18} /> New Contract
           </Link>
@@ -109,7 +109,7 @@ export function ContractTableClient({ initialContracts }: ContractTableClientPro
               <tr>
                 <td colSpan={8} className="py-10 px-4 text-center">
                   <div className="flex flex-col items-center justify-center">
-                    <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-blue/20 bg-brand-blue/10 text-brand-blue shadow-2xs">
+                    <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-blue/20 bg-brand-blue/10 text-brand-blue">
                       <FileText size={24} aria-hidden="true" />
                     </div>
                     <h4 className="font-heading text-title-sm font-bold text-text-dark">No Commercial Contracts Found</h4>

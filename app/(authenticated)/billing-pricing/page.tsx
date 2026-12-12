@@ -3,11 +3,11 @@
 // Traceability:
 //   specs/12-vmi-billing/design.md (VMI CBM ledger, period billing, statements)
 //   specs/13-trading-orders-and-pricing/design.md (Trading margin ledger, rate cards)
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation),
 //     §2 (typography — font-mono for numeric columns per §9)
 
 import Link from "next/link";
-import { BookOpen, FileText, LayoutDashboard, Receipt, Settings } from "lucide-react";
+import { BookOpen, FileText, LayoutDashboard, Receipt, Settings } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -217,7 +217,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
             href={href}
             role="tab"
             aria-selected={activeSection === section}
-            className={`flex h-11 items-center gap-2 px-4 font-label text-label transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${
+            className={`flex h-11 items-center gap-2 px-4 font-label text-label transition-colors duration-150 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
               activeSection === section
                 ? "border-b-2 border-on-surface text-on-surface font-bold"
                 : "text-text-grey hover:text-on-surface"
@@ -282,7 +282,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                   id="partyId"
                   name="partyId"
                   defaultValue={selectedPartyId}
-                  className="h-11 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="h-11 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   {partyOptions.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -301,7 +301,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                 id="month"
                 name="month"
                 defaultValue={selectedMonth}
-                className="h-11 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="h-11 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 {MONTHS.map((m, i) => (
                   <option key={m} value={i}>
@@ -319,7 +319,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                 id="year"
                 name="year"
                 defaultValue={selectedYear}
-                className="h-11 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="h-11 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 {[selectedYear - 1, selectedYear, selectedYear + 1].map((y) => (
                   <option key={y} value={y}>
@@ -349,7 +349,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
 
                 <div className="mt-4 flex flex-wrap gap-6">
                   <div>
-                    <p className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <p className="font-label text-label uppercase tracking-wider text-text-grey">
                       CBM Usage (avg/day)
                     </p>
                     <p className="mt-1 font-heading text-data-display font-semibold text-on-surface">
@@ -357,7 +357,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                     </p>
                   </div>
                   <div>
-                    <p className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <p className="font-label text-label uppercase tracking-wider text-text-grey">
                       Organizations Billed
                     </p>
                     <p className="mt-1 font-heading text-data-display font-semibold text-on-surface">
@@ -365,7 +365,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                     </p>
                   </div>
                   <div>
-                    <p className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <p className="font-label text-label uppercase tracking-wider text-text-grey">
                       Storage Accrual Reference
                     </p>
                     <p className="mt-1 font-heading text-data-display font-semibold text-on-surface">

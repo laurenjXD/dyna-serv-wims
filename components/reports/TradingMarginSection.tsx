@@ -24,13 +24,9 @@ import {
 } from "recharts";
 import {
   DollarSign,
-  TrendingUp,
-  Percent,
   Layers,
-  ChevronRight,
-  X,
   PieChart,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { TradingMarginRow, TradingCategoryPerformance } from "./types";
 import { TablePagination } from "@/components/ui/TablePagination";
 
@@ -48,7 +44,7 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
   const marginData = initialData?.marginHistory && initialData.marginHistory.length > 0 ? initialData.marginHistory : defaultMarginData;
   const categoryData = initialData?.categoryBreakdown && initialData.categoryBreakdown.length > 0 ? initialData.categoryBreakdown : defaultCategoryData;
 
-  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [, setIsMobileDrawerOpen] = useState(false);
   const [categorySorting, setCategorySorting] = useState<SortingState>([]);
 
   const categoryColumns = useMemo<ColumnDef<TradingCategoryPerformance>[]>(
@@ -126,14 +122,14 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
   const currentMonthData = marginData[marginData.length - 1];
   const totalRevenue = categoryData.reduce((acc, c) => acc + c.grossRevenue, 0);
   const totalMargin = categoryData.reduce((acc, c) => acc + c.netMargin, 0);
-  const avgMarginPct = totalRevenue > 0 ? ((totalMargin / totalRevenue) * 100).toFixed(1) : "18.4";
+  const avgMarginPct = totalRevenue > 0 ? `${((totalMargin / totalRevenue) * 100).toFixed(1)}%` : "—";
 
   return (
     <div className="space-y-6">
       {/* ── Desktop & Mobile Container ────────────────────────────────────────── */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* ── Left Column: Revenue, COGS & Realized Margin % ComposedChart ───── */}
-        <div className="xl:col-span-7 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-sm flex flex-col justify-between">
+        <div className="xl:col-span-7 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-100 dark:border-zinc-800 pb-4">
               <div>
@@ -264,7 +260,7 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
           {/* Quick Summary Strip */}
           <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between text-xs font-label">
             <div className="flex items-center gap-4">
-              <span className="text-text-grey">Avg 6-Mo Margin: <strong className="text-slate-900 font-mono">{avgMarginPct}%</strong></span>
+              <span className="text-text-grey">Avg 6-Mo Margin: <strong className="text-slate-900 font-mono">{avgMarginPct}</strong></span>
               <span className="text-text-grey">Target SLA: <strong className="text-emerald-700 font-mono">20.0%</strong></span>
             </div>
             <button
@@ -279,7 +275,7 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
         </div>
 
         {/* ── Right Column: Trading Product Line Margin Breakdown Table ──────── */}
-        <div className="xl:col-span-5 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-sm flex flex-col justify-between">
+        <div className="xl:col-span-5 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-center border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>

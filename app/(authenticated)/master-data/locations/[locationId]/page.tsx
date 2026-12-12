@@ -3,6 +3,7 @@
 // Traceability: specs/06-party-and-item-enrollment/design.md §6a, §6a Movement Ledger
 
 import Link from "next/link";
+import { MapPinned } from "@/components/ui/icons";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -13,6 +14,8 @@ import { DeactivateLocationSection } from "../_components/location-deactivate";
 import { UrlTablePagination } from "@/components/ui/UrlTablePagination";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDate, formatDateTime } from "@/lib/user-settings/format";
 
 const LEDGER_PAGE_SIZE = 20;
 
@@ -49,8 +52,9 @@ export default async function LocationDetailPage({
     ),
     inventoryPerm.kind === "authorized"
       ? getLocationInventory(db, locationId)
-      : Promise.resolve({ rows: [], itemCount: 0, totalUnits: 0, occupiedCbm: 0 }),
+      : Promise.resolve({ rows: [], itemCount: 0, totalUnits: 0, totalBoxes: 0, occupiedCbm: 0 }),
   ]);
+  const formatPreferences = await getFormatPreferences();
 
   if (!location) notFound();
 
@@ -85,26 +89,26 @@ export default async function LocationDetailPage({
           <PageBreadcrumb
             backHref="/enrollment?tab=locations"
             backLabel="Locations"
-            currentLabel={location.label}
+            currentLabel={location.label ?? location.zone.toUpperCase()}
           />
           {/*
             <ol className="flex items-center gap-1 font-body text-body-sm text-text-grey">
               <li>
                 <Link
                   href="/enrollment?tab=locations"
-                  className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   Locations
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
               <li aria-current="page" className="text-on-surface">
-                {location.label}
+                {location.label ?? location.zone.toUpperCase()}
               </li>
             </ol>
           </nav>*/}
           <h1 className="font-heading font-extrabold text-headline-xl text-on-surface">
-            {location.label}
+            {location.label ?? location.zone.toUpperCase()}
           </h1>
           <p className="mt-1 font-body text-body-md text-text-grey capitalize">
             {location.locationType.replace(/_/g, " ")} — Zone {location.zone}
@@ -113,11 +117,18 @@ export default async function LocationDetailPage({
         {canManage && (
           <Link
             href={`/master-data/locations/${locationId}/edit`}
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
           >
             Edit
           </Link>
         )}
+        <Link
+          href={location.label ? `/enrollment?tab=locations&view=map&label=${encodeURIComponent(location.label)}` : "/enrollment?tab=locations"}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded border border-outline-variant bg-surface-white px-4 font-label text-label text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+        >
+          <MapPinned size={16} aria-hidden="true" />
+          View on map
+        </Link>
       </div>
 
       <div className="mt-4">
@@ -179,7 +190,7 @@ export default async function LocationDetailPage({
           <div>
             <dt className="font-label text-label text-text-grey">Enrolled</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {location.createdAt.toLocaleDateString()}
+              {formatDate(location.createdAt, formatPreferences)}
             </dd>
           </div>
         </dl>
@@ -214,9 +225,9 @@ export default async function LocationDetailPage({
               <p className="mt-1 font-body text-body-sm text-text-grey">Distinct item codes</p>
             </div>
             <div className="rounded-xl border border-outline-variant/40 bg-surface-white p-5 shadow-elevation-1">
-              <p className="font-label text-label uppercase tracking-wide text-text-grey">Units stored</p>
+              <p className="font-label text-label uppercase tracking-wide text-text-grey">Pieces stored</p>
               <p className="mt-2 font-heading text-headline-lg font-bold text-on-surface">{inventory.totalUnits.toLocaleString()}</p>
-              <p className="mt-1 font-body text-body-sm text-text-grey">Across {inventory.rows.length} lot{inventory.rows.length === 1 ? "" : "s"}</p>
+              <p className="mt-1 font-body text-body-sm text-text-grey">{inventory.totalBoxes.toLocaleString()} boxes across {inventory.rows.length} lot{inventory.rows.length === 1 ? "" : "s"}</p>
             </div>
             <div className="rounded-xl border border-outline-variant/40 bg-surface-white p-5 shadow-elevation-1">
               <div className="flex items-center justify-between gap-2">
@@ -245,10 +256,10 @@ export default async function LocationDetailPage({
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">Item</th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">Lot</th>
-                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">Units</th>
-                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">CBM</th>
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">Item</th>
+                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">Lot</th>
+                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">Pieces / Boxes</th>
+                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">CBM</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant/30">
@@ -256,7 +267,7 @@ export default async function LocationDetailPage({
                       <tr key={`${row.itemId}-${row.lotNumber}`} className="hover:bg-surface-light-grey/50">
                         <td className="px-4 py-3"><p className="font-mono text-mono-md font-bold text-on-surface">{row.itemCode}</p><p className="mt-0.5 font-body text-body-sm text-text-grey">{row.itemName}</p></td>
                         <td className="px-4 py-3 font-mono text-mono-md text-on-surface">{row.lotNumber}</td>
-                        <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">{row.qtyRemaining.toLocaleString()}</td>
+                        <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">{row.qtyRemaining.toLocaleString()} / {row.boxesRemaining.toLocaleString()}</td>
                         <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">{row.occupiedCbm.toFixed(2)}</td>
                       </tr>
                     ))}
@@ -302,19 +313,19 @@ export default async function LocationDetailPage({
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Direction
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Reference
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Type
                   </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                     Qty
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Timestamp
                   </th>
                 </tr>
@@ -343,7 +354,7 @@ export default async function LocationDetailPage({
                       {row.quantity}
                     </td>
                     <td className="px-4 py-3 font-body text-body-md text-text-grey">
-                      {row.createdAt.toLocaleString()}
+                      {formatDateTime(row.createdAt, formatPreferences)}
                     </td>
                   </tr>
                 ))}

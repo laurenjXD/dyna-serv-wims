@@ -17,20 +17,27 @@ import {
   Clock,
   Receipt,
   Search,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { VmiBillingRow } from "./types";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { Badge } from "@/components/ui/Badge";
+import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
 
 interface VmiBillingTableProps {
   initialData?: VmiBillingRow[];
-  onGenerateInvoicePdf: (row: VmiBillingRow) => void;
   onAuditDwellTime: (row: VmiBillingRow) => void;
+}
+
+function formatCurrency(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(value);
+  } catch {
+    return `${currency} ${value.toFixed(2)}`;
+  }
 }
 
 export function VmiBillingTable({
   initialData,
-  onGenerateInvoicePdf,
   onAuditDwellTime,
 }: VmiBillingTableProps) {
   const [data] = useState<VmiBillingRow[]>(initialData || []);
@@ -64,17 +71,8 @@ export function VmiBillingTable({
         },
       },
       {
-        accessorKey: "allocatedSpaceCbm",
-        header: "Allocated CBM",
-        cell: ({ row }) => (
-          <span className="font-mono text-text-secondary text-xs">
-            {row.original.allocatedSpaceCbm} m³
-          </span>
-        ),
-      },
-      {
         accessorKey: "occupiedCbm",
-        header: "Occupied CBM",
+        header: "Avg. Occupied CBM (MTD)",
         cell: ({ row }) => (
           <span className="font-mono font-bold text-text-primary text-xs">
             {row.original.occupiedCbm} m³
@@ -82,33 +80,22 @@ export function VmiBillingTable({
         ),
       },
       {
-        accessorKey: "utilizationPct",
-        header: "Utilization",
-        cell: ({ row }) => {
-          const pct = row.original.utilizationPct;
-          return (
-            <div className="flex items-center gap-2">
-              <div className="w-16 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div
-                  className={`h-1.5 rounded-full ${
-                    pct > 80 ? "bg-amber-500" : "bg-primary"
-                  }`}
-                  style={{ width: `${Math.min(pct, 100)}%` }}
-                />
-              </div>
-              <span className="font-mono text-xs font-semibold text-text-primary">
-                {pct}%
-              </span>
-            </div>
-          );
-        },
+        accessorKey: "cbmThresholdCbm",
+        header: "Contract CBM Threshold",
+        cell: ({ row }) => (
+          <span className="font-mono text-text-secondary text-xs">
+            {row.original.cbmThresholdType === "none" || row.original.cbmThresholdCbm === null
+              ? "None"
+              : `${row.original.cbmThresholdType.replaceAll("_", " ")} · ${row.original.cbmThresholdCbm.toLocaleString()} m³`}
+          </span>
+        ),
       },
       {
         accessorKey: "contractedRatePerCbmDay",
         header: "Rate / m³ / Day",
         cell: ({ row }) => (
           <span className="font-mono text-text-secondary text-xs">
-            ${row.original.contractedRatePerCbmDay}
+            {formatCurrency(row.original.contractedRatePerCbmDay, row.original.currency)}
           </span>
         ),
       },
@@ -126,6 +113,24 @@ export function VmiBillingTable({
         ),
       },
       {
+        accessorKey: "currentPeriodNumber",
+        header: "Current Period",
+        cell: ({ row }) => (
+          <span className="font-mono text-text-secondary text-xs">
+            {row.original.currentPeriodNumber ? `#${row.original.currentPeriodNumber} · ${formatCurrency(row.original.currentPeriodTotalUsd ?? 0, "USD")}` : "—"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "soaBalanceUsd",
+        header: "SOA Balance",
+        cell: ({ row }) => (
+          <span className="font-mono font-bold text-text-primary text-xs">
+            {row.original.soaBalanceUsd === null ? "—" : formatCurrency(row.original.soaBalanceUsd, "USD")}
+          </span>
+        ),
+      },
+      {
         accessorKey: "billingStatus",
         header: "Status",
         cell: ({ row }) => {
@@ -134,7 +139,7 @@ export function VmiBillingTable({
             <Badge
               size="sm"
               variant={
-                status === "Ready to Invoice"
+                status === "Ready to Invoice" || status === "Paid"
                   ? "success"
                   : status === "Draft Generated"
                   ? "primary"
@@ -156,7 +161,7 @@ export function VmiBillingTable({
               <button
                 type="button"
                 onClick={() => onAuditDwellTime(item)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-surface-white px-2.5 py-1 font-label text-xs font-semibold text-brand-navy hover:bg-blue-50/60 hover:border-blue-200 transition-colors shadow-2xs cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-surface-white px-2.5 py-1 font-label text-xs font-semibold text-brand-navy hover:bg-blue-50/60 hover:border-blue-200 transition-colors cursor-pointer"
                 title={`Open itemized day-by-day CBM & dwell audit for ${item.clientName}`}
               >
                 <Clock size={12} className="text-brand-navy/70" />
@@ -164,7 +169,7 @@ export function VmiBillingTable({
               </button>
               <Link
                 href={`/billing-pricing/soa/${item.id || item.clientCode}?partyId=${item.id}`}
-                className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-2.5 py-1 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors shadow-2xs"
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-2.5 py-1 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors"
                 title={`View canonical Statement of Account (SOA) for ${item.clientName}`}
               >
                 <FileText size={12} />
@@ -175,7 +180,7 @@ export function VmiBillingTable({
         },
       },
     ],
-    [onAuditDwellTime, onGenerateInvoicePdf]
+    [onAuditDwellTime]
   );
 
   const filteredData = useMemo(() => {
@@ -209,7 +214,7 @@ export function VmiBillingTable({
   });
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+    <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs space-y-4">
       {/* ── Table Header & Controls ────────────────────────────────────────── */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-border pb-4">
         <div>
@@ -236,7 +241,7 @@ export function VmiBillingTable({
               placeholder="Search VMI Client..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-9 w-full rounded-xl border border-border bg-surface pl-9 pr-3 font-body text-xs text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
+              className="h-9 w-full rounded-xl border border-border bg-surface pl-9 pr-3 font-body text-xs text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-hidden"
             />
           </div>
 
@@ -256,7 +261,44 @@ export function VmiBillingTable({
       </div>
 
       {/* ── TanStack Table View ─────────────────────────── */}
-      <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+      <MobileDataCardList className="md:hidden -mx-1">
+        {table.getRowModel().rows.length === 0 ? (
+          <p className="p-4 text-center font-body text-sm text-text-secondary">No VMI billing clients match your search.</p>
+        ) : table.getRowModel().rows.map((row) => {
+          const item = row.original;
+          return (
+            <MobileDataCard
+              key={row.id}
+              title={item.clientName}
+              subtitle={`${item.clientCode} · ${item.contactPerson}`}
+              badge={<Badge size="sm" variant={item.billingStatus === "Ready to Invoice" || item.billingStatus === "Paid" ? "success" : item.billingStatus === "Draft Generated" ? "primary" : "neutral"}>{item.billingStatus}</Badge>}
+              fields={[
+                { label: "Avg. Occupied CBM (MTD)", value: `${item.occupiedCbm.toFixed(2)} m³` },
+                { label: "Contract CBM threshold", value: item.cbmThresholdType === "none" || item.cbmThresholdCbm === null ? "None" : `${item.cbmThresholdType.replaceAll("_", " ")} · ${item.cbmThresholdCbm} m³` },
+                { label: "Rate / CBM / day", value: `${formatCurrency(item.contractedRatePerCbmDay, item.currency)} / m³ / day` },
+                { label: "MTD accrued", value: `$${item.mtdAccruedStorage.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, className: "col-span-2" },
+                ...(item.currentPeriodNumber ? [{ label: "Current period", value: `#${item.currentPeriodNumber} · ${formatCurrency(item.currentPeriodTotalUsd ?? 0, "USD")}` }, { label: "SOA balance", value: formatCurrency(item.soaBalanceUsd ?? 0, "USD") }] : []),
+              ]}
+              actions={<><button type="button" onClick={() => onAuditDwellTime(item)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 font-label text-sm font-bold text-brand-navy"><Clock size={15} /> Audit</button><Link href={`/billing-pricing/soa/${item.id || item.clientCode}?partyId=${item.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-navy px-3 font-label text-sm font-bold text-white"><FileText size={15} /> SOA</Link></>}
+            />
+          );
+        })}
+      </MobileDataCardList>
+      {filteredData.length > 0 && (
+        <div className="md:hidden">
+          <TablePagination
+            pageIndex={table.getState().pagination.pageIndex}
+            pageSize={table.getState().pagination.pageSize}
+            pageCount={table.getPageCount()}
+            totalCount={filteredData.length}
+            canPreviousPage={table.getCanPreviousPage()}
+            canNextPage={table.getCanNextPage()}
+            onPageChange={(p) => table.setPageIndex(p)}
+            onPageSizeChange={(newSize) => table.setPageSize(newSize)}
+          />
+        </div>
+      )}
+      <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface md:block">
         <table className="w-full text-left border-collapse">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (

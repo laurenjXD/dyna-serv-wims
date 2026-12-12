@@ -43,3 +43,12 @@ Sign-off:
 - [x] The payload is flat `WAN:<uuid>`, not embedded JSON and not a `lots` identifier.
 - [x] Ordinary WRR, picking, item, and lot scans remain 2D-only.
 - [ ] Runtime scanner-library and Playwright tests pass after implementation.
+
+## Reconciled tasks — pallet and carton labels (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Phase 4: pallet label rendering (QR and Code 128, same ID), with item code per inventory model.
+- [ ] Phase 4: carton label rendering for breakout, sampling, loose cartons, and `carton` scan-mode items.
+- [ ] Phase 4: reprint with watermark and audit log; same ID on reprint.
+- [ ] Retire §2.2 unit-label generation for `pallet` scan-mode items (verify no regression for `carton` mode).

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import type { Column, Table, RowData } from "@tanstack/react-table";
 import {
   Filter,
@@ -9,7 +10,7 @@ import {
   Search,
   Calendar,
   AlertCircle,
-} from "lucide-react";
+} from "@/components/ui/icons";
 
 // Extend TanStack Table types with Dyna-Serv filterVariant metadata
 declare module "@tanstack/react-table" {
@@ -45,20 +46,46 @@ export function ColumnFilter<TData extends RowData>({
   const filterLabel = meta?.filterLabel || columnHeader;
 
   const [isOpen, setIsOpen] = useState(false);
-  const [placement, setPlacement] = useState<"left" | "right">("left");
+  const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  // Dynamically calculate whether popover should open left or right based on viewport & column position
+  // Render the popover against the document viewport rather than inside the
+  // horizontally scrolling table wrapper. That wrapper clips vertical
+  // overflow, which otherwise hides lower filter options.
   useEffect(() => {
-    if (isOpen && popoverRef.current) {
-      const rect = popoverRef.current.getBoundingClientRect();
-      const spaceRight = window.innerWidth - rect.right;
-      if (spaceRight < 300 || meta?.align === "right") {
-        setPlacement("right");
-      } else {
-        setPlacement("left");
-      }
+    if (!isOpen) {
+      setPopoverPosition(null);
+      return;
     }
+
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+
+      const rect = trigger.getBoundingClientRect();
+      const width = 280;
+      const margin = 16;
+      const preferredHeight = 360;
+      const alignRight = meta?.align === "right" || rect.left + width > window.innerWidth - margin;
+      const left = alignRight
+        ? Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin))
+        : Math.max(margin, rect.left);
+      const opensBelow = rect.bottom + 8 + preferredHeight <= window.innerHeight - margin;
+      const top = opensBelow
+        ? rect.bottom + 8
+        : Math.max(margin, rect.top - preferredHeight - 8);
+
+      setPopoverPosition({ top, left });
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
   }, [isOpen, meta?.align]);
 
   // Determine if column currently has an active filter
@@ -77,7 +104,11 @@ export function ColumnFilter<TData extends RowData>({
   // Click outside listener
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        !popoverRef.current?.contains(target) &&
+        !triggerRef.current?.contains(target)
+      ) {
         setIsOpen(false);
       }
     }
@@ -95,10 +126,11 @@ export function ColumnFilter<TData extends RowData>({
   };
 
   return (
-    <div className="relative inline-flex items-center ml-1.5" ref={popoverRef}>
+    <div className="relative inline-flex items-center ml-1.5">
       {/* Funnel Trigger Button */}
       <button
         type="button"
+        ref={triggerRef}
         onClick={(e) => {
           e.stopPropagation();
           setIsOpen(!isOpen);
@@ -107,21 +139,26 @@ export function ColumnFilter<TData extends RowData>({
         title={`Filter by ${filterLabel}`}
         className={`flex h-6 w-6 items-center justify-center rounded-md transition-all ${
           isActive
-            ? "bg-brand-navy text-surface-white shadow-sm ring-1 ring-brand-navy/30"
+            ? "bg-brand-navy text-surface-white shadow-xs ring-1 ring-brand-navy/30"
             : "text-text-grey hover:bg-slate-200/80 hover:text-on-surface"
         }`}
       >
         <Filter size={11} className={isActive ? "fill-current stroke-current" : ""} />
       </button>
 
-      {/* Glassmorphic Popover Menu */}
-      {isOpen && (
+      {/* Filter popover. It is a menu, so it sits on the slice 9 ladder's
+          --z-menu rung with the dropdown and select panels — it used to float
+          at a bare z-1000, which put it above every menu in the app and made a
+          dropdown opened over it render underneath. See app/globals.css,
+          "BoardUI slice 9". The backdrop blur went with it: §10 retires glass. */}
+      {isOpen && popoverPosition && typeof document !== "undefined" && createPortal(
         <div
+          ref={popoverRef}
           onClick={(e) => e.stopPropagation()}
-          className={`absolute top-full mt-2 z-[999] w-[280px] max-w-[calc(100vw-32px)] rounded-2xl border border-slate-200/90 bg-surface-white p-4 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100 ${
-            placement === "right" ? "right-0" : "left-0"
-          }`}
+          className="fixed z-(--z-menu) w-[280px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 bg-surface-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
           style={{
+            top: popoverPosition.top,
+            left: popoverPosition.left,
             boxShadow:
               "0 20px 25px -5px rgba(0, 32, 96, 0.12), 0 8px 10px -6px rgba(0, 32, 96, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.9)",
           }}
@@ -173,7 +210,8 @@ export function ColumnFilter<TData extends RowData>({
               <BooleanFilterContent column={column} filterLabel={filterLabel} />
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -205,7 +243,7 @@ function TextFilterContent<TData extends RowData>({
             type="button"
             onClick={() => setMode(m)}
             className={`flex-1 rounded-md py-1 capitalize transition-all ${
-              mode === m ? "bg-surface-white font-bold text-brand-navy shadow-sm" : "hover:text-on-surface"
+              mode === m ? "bg-surface-white font-bold text-brand-navy shadow-xs" : "hover:text-on-surface"
             }`}
           >
             {m === "startsWith" ? "Starts with" : m}
@@ -219,7 +257,7 @@ function TextFilterContent<TData extends RowData>({
           value={value}
           onChange={(e) => handleInputChange(e.target.value)}
           placeholder={`Search ${filterLabel}…`}
-          className="h-8 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-2.5 text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+          className="h-8 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-2.5 text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
           autoFocus
         />
       </div>
@@ -255,7 +293,7 @@ function NumericRangeFilterContent<TData extends RowData>({
             value={min}
             onChange={(e) => handleMinChange(e.target.value)}
             placeholder="0"
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
         <div>
@@ -265,7 +303,7 @@ function NumericRangeFilterContent<TData extends RowData>({
             value={max}
             onChange={(e) => handleMaxChange(e.target.value)}
             placeholder="Max"
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
       </div>
@@ -331,7 +369,7 @@ function DateRangeFilterContent<TData extends RowData>({
             type="date"
             value={startDate}
             onChange={(e) => handleStartChange(e.target.value)}
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
         <div>
@@ -342,7 +380,7 @@ function DateRangeFilterContent<TData extends RowData>({
             type="date"
             value={endDate}
             onChange={(e) => handleEndChange(e.target.value)}
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
       </div>
@@ -368,8 +406,12 @@ function MultiSelectFilterContent<TData extends RowData>({
     }
     const counts = new Map<string, number>();
     table.getCoreRowModel().rows.forEach((row) => {
-      const val = String(row.getValue(column.id) || "");
-      if (val) counts.set(val, (counts.get(val) || 0) + 1);
+      const rawValue = row.getValue(column.id);
+      const values = Array.isArray(rawValue) ? rawValue : [rawValue];
+      for (const value of values) {
+        const val = String(value || "");
+        if (val) counts.set(val, (counts.get(val) || 0) + 1);
+      }
     });
     return Array.from(counts.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
@@ -398,7 +440,7 @@ function MultiSelectFilterContent<TData extends RowData>({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search items…"
-          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-none"
+          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
         />
       )}
       <div className="flex justify-between text-[10px] font-bold text-brand-navy">
@@ -503,7 +545,7 @@ function DependentMultiSelectFilterContent<TData extends RowData>({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search subcategories…"
-          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-none"
+          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
         />
       )}
 
@@ -577,7 +619,7 @@ function StatusPillFilterContent<TData extends RowData>({
           onClick={() => column.setFilterValue(opt.value === "all" ? undefined : opt.value)}
           className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
             current === opt.value
-              ? "bg-brand-navy text-surface-white shadow-sm"
+              ? "bg-brand-navy text-surface-white shadow-xs"
               : "hover:bg-slate-100 text-slate-700"
           }`}
         >

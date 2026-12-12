@@ -23,15 +23,20 @@
 // These actions are online-only; scan loop and commit are excluded from the
 // offline queue (two-stage commitment lifecycle per 08-outgoing spec).
 
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
+import { receivingSimulationMode } from "@/lib/receiving/simulation-mode";
+import { verifyFloorNetworkAccess } from "@/app/(authenticated)/settings/security/actions";
+import { emitQuarantineAlert } from "@/lib/notifications/quarantine";
 import { validateCreateWrr } from "@/lib/receiving/wrr-schema";
 import { matchScan } from "@/lib/receiving/scan-matcher";
 import type { WrrLine } from "@/lib/receiving/scan-matcher";
-import { validateLineCommit } from "@/lib/receiving/commit-validation";
-import type { CommitLocation } from "@/lib/receiving/commit-validation";
+import { validateLineCommit, validateLotGroups } from "@/lib/receiving/commit-validation";
+import type { CommitLocation, LotGroupInput } from "@/lib/receiving/commit-validation";
 import { wrrDocuments, wrrItems, wrrItemUnitScans, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
+import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
+import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { items as itemCatalog } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
@@ -39,16 +44,24 @@ import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { locations } from "@/lib/db/schema/locations";
 import { inspectionCases } from "@/lib/db/schema/transfers";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
+import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
+import { evaluateExpiry, expiryReviewKey, validateExpiryAcknowledgement, type ExpiryAcknowledgementInput, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { deriveWrrUnitId } from "@/lib/barcode/wrr-unit";
 import { cartonIdFromUnitId } from "@/lib/barcode/carton";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
+import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getStorageClient } from "@/lib/supabase/storage";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { validateCiplFile, buildCiplObjectPath } from "@/lib/receiving/cipl-upload";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { boxesToPieces, exactCartonCount, positiveInteger } from "@/lib/inventory/quantities";
+import { resolveReceivingInventoryModel, validateReceivingOrganization } from "@/lib/organizations/relationship-contract";
+import { db } from "@/lib/db/client";
+import { auditLog } from "@/lib/db/schema/audit";
 
 // Every action below binds its DB work to the caller's RLS-claimed
 // transaction (specs/02-rbac-roles/design.md §6.3) rather than an
@@ -56,6 +69,64 @@ import { randomUUID } from "node:crypto";
 // app-layer capability gate (unchanged); `withRlsTransaction` additionally
 // makes the underlying Postgres RLS policies the real, DB-level backstop.
 const defaultRlsDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
+
+// Explicit opt-in for local/UAT simulation; ignored in production (see
+// lib/receiving/simulation-mode.ts), so the warehouse Wi-Fi restriction holds.
+
+// `wrr_documents.id` is a UUID. Any client-supplied value that reaches a
+// Storage object path is matched against this first, so a caller cannot steer
+// the path with separators or traversal segments.
+const WRR_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function canonicalItemUom(uom: string): string {
+  return uom.toLowerCase() === "pallet" ? "piece" : uom.toLowerCase();
+}
+
+function organizationValidationMessage(error: string): string {
+  switch (error) {
+    case "organization_inactive_or_not_found":
+      return "The selected organization is inactive or no longer exists. Refresh the page and choose an active organization.";
+    case "organization_relationship_required":
+      return "The selected organization has no active receiving relationship. Configure VMI Customer, Trading Supplier, or Internal Supplies in Master Data.";
+    case "organization_inventory_model_ambiguous":
+      return "The selected organization has multiple active receiving relationships. Keep exactly one receiving relationship in Master Data before creating the WRR.";
+    case "inventory_model_must_match_organization":
+      return "The selected Inventory Model does not match the organization’s active receiving relationship. Refresh the page and select the organization again.";
+    default:
+      return error;
+  }
+}
+
+function createWrrDatabaseErrorMessage(error: unknown): string {
+  const rootError = error instanceof Error && error.cause instanceof Error
+    ? error.cause
+    : error;
+  const databaseError = rootError as {
+    message?: unknown;
+    constraint_name?: unknown;
+    table_name?: unknown;
+  };
+  const normalized = [
+    typeof databaseError.message === "string" ? databaseError.message : String(error),
+    typeof databaseError.constraint_name === "string" ? databaseError.constraint_name : "",
+    typeof databaseError.table_name === "string" ? databaseError.table_name : "",
+  ].join(" ").toLowerCase();
+
+  if (normalized.includes("row-level security") || normalized.includes("permission denied")) {
+    return "The WRR could not be created because your receiving permission or database access is not active. Sign in again or ask an administrator to verify receiving.confirm.";
+  }
+  if (normalized.includes("wrr_documents_vendor_party_id") || normalized.includes("wrr_documents") && normalized.includes("foreign key")) {
+    return "The selected organization is no longer available. Refresh the page and choose an active receiving organization.";
+  }
+  if (normalized.includes("wrr_items_item_id") || normalized.includes("foreign key") && normalized.includes("items")) {
+    return "One selected item is no longer enrolled or active. Refresh the page and choose the item again from Master Data.";
+  }
+  if (normalized.includes("duplicate key") && normalized.includes("wrr_documents")) {
+    return "This WRR draft was already submitted. Refresh the page and create it again from a new form.";
+  }
+
+  return "The WRR could not be created because the selected organization or line data changed. Refresh the page, reselect the organization and items, then try again.";
+}
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so
@@ -88,7 +159,7 @@ export type SetWrrLineDispositionResult = { ok: true } | { ok: false; errors: st
 
 export type UpdateWrrLineInput = {
   id: string;
-  lotNumber: string;
+  lotNumber?: string | null;
   expectedQty: number;
   unitCbm: number;
   uom: string;
@@ -116,7 +187,7 @@ async function fetchWrrForAction(
   id: string;
   wrrNumber: string;
   status: string;
-  flowType: string;
+  flowType: "vmi" | "trading" | "supplies";
   vendorPartyId: string;
   stagedByUserId: string;
   commercialInvoiceNo: string | null;
@@ -155,7 +226,12 @@ async function fetchWrrForAction(
       // Preserve the item code separately so it can be entered manually when
       // a camera or hardware scanner is unavailable.
       itemCode: (enrolledItem?.code ?? line.itemCode ?? null) as string | null,
-      lotNumber: line.lotNumber as string,
+      itemSupplierCode: (enrolledItem?.supplierItemCode ?? null) as string | null,
+      itemCustomerCode: (enrolledItem?.customerItemCode ?? null) as string | null,
+      itemDsgcNumber: (enrolledItem?.dsgcItemNumber ?? null) as string | null,
+      lotNumber: (line.lotNumber ?? null) as string | null,
+      spq: enrolledItem?.spq == null ? undefined : Number(enrolledItem.spq),
+      cartonCount: exactCartonCount(Number(line.expectedQty ?? 0), enrolledItem?.spq == null ? undefined : Number(enrolledItem.spq)) ?? 0,
       manufactureDate: (line.manufactureDate ?? null) as string | null,
       expiryDate: (line.expiryDate ?? null) as string | null,
       isPerishable: Boolean(enrolledItem?.isPerishable),
@@ -170,7 +246,7 @@ async function fetchWrrForAction(
     id: first.id as string,
     wrrNumber: first.wrrNumber as string,
     status: first.status as string,
-    flowType: first.flowType as string,
+    flowType: first.flowType as "vmi" | "trading" | "supplies",
     vendorPartyId: first.vendorPartyId as string,
     stagedByUserId: first.stagedByUserId as string,
     commercialInvoiceNo: (first.commercialInvoiceNo ?? null) as string | null,
@@ -236,51 +312,139 @@ export async function createWrr(
     rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
       const db = tx.db as DbLike;
 
-      const selectedItemIds = data.lines
-        .map((line) => line.itemId)
-        .filter((id): id is string => Boolean(id));
-      if (selectedItemIds.length > 0) {
-        const catalogRows = await db
-          .select({ id: itemCatalog.id, isPerishable: itemCatalog.isPerishable })
-          .from(itemCatalog)
-          .where(or(...selectedItemIds.map((id) => eq(itemCatalog.id, id))));
-        const perishableById = new Map(
-          catalogRows.map((row: { id: string; isPerishable: boolean }) => [row.id as string, Boolean(row.isPerishable)]),
-        );
-        if (data.lines.some((line) => Boolean(line.itemId && perishableById.get(line.itemId) && !line.expiryDate))) {
-          return { ok: false, errors: ["Expiry date is required for every perishable item."] } satisfies CreateWrrActionResult;
-        }
-      }
-
-      const resolvedLines = await Promise.all(
-        data.lines.map(async (line) => {
-          if (line.itemId || !line.itemCode) return line;
-          const catalogMatches = await db
-            .select({ id: itemCatalog.id })
-            .from(itemCatalog)
-            .where(or(
-              eq(itemCatalog.code, line.itemCode),
-              eq(itemCatalog.supplierItemCode, line.itemCode),
-              eq(itemCatalog.dsgcItemNumber, line.itemCode),
-              eq(itemCatalog.barcode, line.itemCode),
-            ))
-            .limit(1);
-          return catalogMatches.length === 1 ? { ...line, itemId: catalogMatches[0].id as string } : line;
-        }),
+      const organizationRows = await db
+        .select({
+          id: parties.id,
+          isActive: parties.isActive,
+          role: partyRoles.role,
+          relationship: partyFlowRelationships.relationship,
+          relationshipIsActive: partyFlowRelationships.isActive,
+        })
+        .from(parties)
+        .leftJoin(partyRoles, eq(partyRoles.partyId, parties.id))
+        .leftJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
+        .where(eq(parties.id, data.vendorPartyId));
+      const organizationValidation = validateReceivingOrganization(
+        organizationRows as Array<{
+          id: string;
+          isActive: boolean;
+          role: string;
+          relationship: string | null;
+          relationshipIsActive: boolean | null;
+        }>,
+        data.vendorPartyId,
+        data.flowType,
       );
-      const resolvedItemIds = resolvedLines.map((line) => line.itemId).filter((id): id is string => Boolean(id));
-      if (resolvedItemIds.length > 0) {
-        const catalogRows = await db
-          .select({ id: itemCatalog.id, isPerishable: itemCatalog.isPerishable })
+      if (!organizationValidation.ok) {
+        return { ok: false, errors: [organizationValidationMessage(organizationValidation.error)] } satisfies CreateWrrActionResult;
+      }
+      const resolvedModel = resolveReceivingInventoryModel(
+        organizationRows as Array<{
+          id: string;
+          isActive: boolean;
+          role: string;
+          relationship: string | null;
+          relationshipIsActive: boolean | null;
+        }>,
+        data.vendorPartyId,
+      );
+      if (!resolvedModel.ok || resolvedModel.inventoryModel !== data.flowType) {
+        return { ok: false, errors: [resolvedModel.ok ? organizationValidationMessage("inventory_model_must_match_organization") : organizationValidationMessage(resolvedModel.error)] } satisfies CreateWrrActionResult;
+      }
+
+      const assignmentErrors: string[] = [];
+      const resolvedLines = [];
+      for (const line of data.lines) {
+        if (line.itemId || !line.itemCode) {
+          resolvedLines.push(line);
+          continue;
+        }
+
+        const catalogMatches = await db
+          .select({ id: itemCatalog.id, defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId })
           .from(itemCatalog)
-          .where(or(...resolvedItemIds.map((id) => eq(itemCatalog.id, id))));
+          .where(or(
+            eq(itemCatalog.code, line.itemCode),
+            eq(itemCatalog.supplierItemCode, line.itemCode),
+            eq(itemCatalog.dsgcItemNumber, line.itemCode),
+            eq(itemCatalog.barcode, line.itemCode),
+          ))
+          .limit(1);
+        const match = catalogMatches[0] as { id: string; defaultSupplierPartyId: string | null } | undefined;
+        // Imported catalog rows may have no default organization yet. The WRR
+        // source organization is authoritative for that receipt; only reject
+        // an item that is explicitly assigned to a different organization.
+        if (match && match.defaultSupplierPartyId && match.defaultSupplierPartyId !== data.vendorPartyId) {
+          assignmentErrors.push("The selected item is not assigned to this organization. Assign the material in Master Data before staging the WRR.");
+          resolvedLines.push(line);
+          continue;
+        }
+        resolvedLines.push(match ? { ...line, itemId: match.id } : line);
+      }
+      if (assignmentErrors.length > 0) {
+        return { ok: false, errors: assignmentErrors } satisfies CreateWrrActionResult;
+      }
+
+      const resolvedItemIds = resolvedLines.map((line) => line.itemId).filter((id): id is string => Boolean(id));
+      let persistedLines = resolvedLines;
+      if (resolvedItemIds.length > 0) {
+        const catalogRows = (await db
+          .select({
+            id: itemCatalog.id,
+            defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId,
+            isActive: itemCatalog.isActive,
+            isPerishable: itemCatalog.isPerishable,
+            spq: itemCatalog.spq,
+            uom: itemCatalog.uom,
+          })
+          .from(itemCatalog)
+          .where(or(...resolvedItemIds.map((id) => eq(itemCatalog.id, id))))) as Array<{
+            id: string;
+            defaultSupplierPartyId: string | null;
+            isActive: boolean;
+            isPerishable: boolean;
+            spq: number;
+            uom: string;
+          }>;
+        const catalogById = new Map(catalogRows.map((row: {
+          id: string;
+          defaultSupplierPartyId: string | null;
+          isActive: boolean;
+          isPerishable: boolean;
+          spq: number;
+          uom: string;
+        }) => [row.id, row] as const));
+        for (const itemId of resolvedItemIds) {
+          const catalogItem = catalogById.get(itemId);
+          if (!catalogItem) {
+            return { ok: false, errors: ["The selected item could not be found. Choose an enrolled material and try again."] } satisfies CreateWrrActionResult;
+          }
+          if (catalogItem.isActive === false) {
+            return { ok: false, errors: ["The selected item is inactive. Choose an active material in Master Data."] } satisfies CreateWrrActionResult;
+          }
+          if (catalogItem.defaultSupplierPartyId && catalogItem.defaultSupplierPartyId !== data.vendorPartyId) {
+            return { ok: false, errors: ["The selected item is not assigned to this organization. Assign the material in Master Data before staging the WRR."] } satisfies CreateWrrActionResult;
+          }
+        }
+        persistedLines = resolvedLines.map((line) => {
+          const catalogItem = line.itemId ? catalogById.get(line.itemId) : undefined;
+          return catalogItem ? { ...line, uom: canonicalItemUom(catalogItem.uom) } : line;
+        });
         const perishableById = new Map(catalogRows.map((row: { id: string; isPerishable: boolean }) => [row.id, Boolean(row.isPerishable)]));
-        if (resolvedLines.some((line) => Boolean(line.itemId && perishableById.get(line.itemId) && !line.expiryDate))) {
+        if (persistedLines.some((line) => Boolean(line.itemId && perishableById.get(line.itemId) && !line.expiryDate))) {
           return { ok: false, errors: ["Expiry date is required for every perishable item."] } satisfies CreateWrrActionResult;
+        }
+        const spqById = new Map<string, number>(catalogRows.map((row: { id: string; spq: number }) => [row.id, positiveInteger(row.spq)] as [string, number]));
+        const quantityMismatch = persistedLines.find((line) => {
+          const spq = line.itemId ? spqById.get(line.itemId) : undefined;
+          return spq !== undefined && exactCartonCount(line.expectedQty, spq) === null;
+        });
+        if (quantityMismatch) {
+          return { ok: false, errors: ["Expected total quantity must be divisible by the selected item's SPQ before carton QR labels can be generated."] } satisfies CreateWrrActionResult;
         }
       }
 
-      const [inserted] = await db
+      const insertedRows = await db
         .insert(wrrDocuments)
         .values({
           // Reuses the client-generated id (see CreateWrrInput's doc comment
@@ -300,7 +464,31 @@ export async function createWrr(
           ipNumber: data.ipNumber ?? null,
           mawbMblNumber: data.mawbMblNumber ?? null,
         })
+        // The form generates a stable client-side WRR id so an uploaded CIPL
+        // can be associated with the eventual document. Treat a repeated
+        // submit of that same id as an idempotent retry instead of surfacing
+        // a duplicate-key error after the first request already committed.
+        .onConflictDoNothing({ target: wrrDocuments.id })
         .returning({ id: wrrDocuments.id });
+
+      if (insertedRows.length === 0) {
+        if (!data.id) {
+          return { ok: false, errors: ["The WRR could not be created. Refresh the page and try again."] } satisfies CreateWrrActionResult;
+        }
+
+        const existingRows = await db
+          .select({ id: wrrDocuments.id, stagedByUserId: wrrDocuments.stagedByUserId, status: wrrDocuments.status })
+          .from(wrrDocuments)
+          .where(eq(wrrDocuments.id, data.id))
+          .limit(1);
+        const existing = existingRows[0] as { id: string; stagedByUserId: string; status: string } | undefined;
+        if (existing?.stagedByUserId === userId && existing.status !== "cancelled") {
+          return { ok: true, wrrId: existing.id } satisfies CreateWrrActionResult;
+        }
+        return { ok: false, errors: ["This WRR draft already exists. Refresh the page and create a new form."] } satisfies CreateWrrActionResult;
+      }
+
+      const [inserted] = insertedRows;
 
       // A line's itemCode is a free-text field on the create-WRR form — it is
       // never checked against the items catalog at entry time. Without this
@@ -310,12 +498,12 @@ export async function createWrr(
       // (scan-matcher.ts requires a non-null itemId to accept a match).
       // Skip the lookup when the caller already supplied itemId directly.
       await db.insert(wrrItems).values(
-        resolvedLines.map((line) => ({
+        persistedLines.map((line) => ({
           wrrId: inserted.id,
           itemId: line.itemId ?? null,
           itemCode: line.itemCode ?? null,
           customerItemCode: line.customerItemCode ?? null,
-          lotNumber: line.lotNumber,
+          lotNumber: line.lotNumber ?? null,
           manufactureDate: line.manufactureDate ?? null,
           expiryDate: line.expiryDate ?? null,
           remarks: line.remarks ?? null,
@@ -335,18 +523,48 @@ export async function createWrr(
     // application-error page. Keep the detailed error server-side while
     // returning a recovery path to the operator.
     console.error("Unable to create WRR", error);
-    return {
-      ok: false,
-      errors: [
-        "Unable to create the WRR. Confirm the selected vendor is active and try again.",
-      ],
-    };
+    return { ok: false, errors: [createWrrDatabaseErrorMessage(error)] };
   }
 
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
   }
-  if (rlsResult.value.ok) await emitLowStockAlerts();
+  if (rlsResult.value.ok) {
+    // A WRR staged from a parsed CIPL is a document populated by machine, not
+    // keyed in. Record who imported it, which object it came from, and how
+    // many lines it carried, so a later dispute over an expected quantity can
+    // be traced back to the source file (01 §1.2's cross-entity record).
+    //
+    // Written outside the RLS transaction deliberately: `audit_log` has FORCE
+    // RLS and its only INSERT policy for `authenticated` is 0039's
+    // trading-price-override one, so the transaction-bound client cannot write
+    // here. Same path lib/actions/receiving-discrepancies.ts and
+    // lib/actions/trading-pricing.ts already use.
+    const createdWrrId = rlsResult.value.wrrId;
+    if (data.ciplFileUrl) {
+      await db.insert(auditLog).values({
+        actorUserId: userId,
+        actorRole: perm.context.activeRoleKeys[0] ?? "unknown",
+        action: "wrr_imported_from_cipl",
+        auditModule: "floor_stock",
+        auditSeverity: "info",
+        entityType: "wrr_documents",
+        entityId: createdWrrId,
+        afterData: {
+          ciplFileUrl: data.ciplFileUrl,
+          lineCount: data.lines.length,
+          commercialInvoiceNo: data.commercialInvoiceNo ?? null,
+        },
+        correlationId: randomUUID(),
+      }).catch((error: unknown) => {
+        // The WRR itself is committed. A failed audit write is logged for
+        // follow-up rather than returned as a creation failure the operator
+        // would retry into a duplicate.
+        console.error("Unable to record CIPL import in the audit log", { wrrId: createdWrrId, error });
+      });
+    }
+    await emitLowStockAlerts();
+  }
   return rlsResult.value;
 }
 
@@ -399,6 +617,45 @@ export async function updateWrrHeader(
   }
   const result = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
+    const organizationRows = await db
+      .select({
+        id: parties.id,
+        isActive: parties.isActive,
+        role: partyRoles.role,
+        relationship: partyFlowRelationships.relationship,
+        relationshipIsActive: partyFlowRelationships.isActive,
+      })
+      .from(parties)
+      .leftJoin(partyRoles, eq(partyRoles.partyId, parties.id))
+      .leftJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
+      .where(eq(parties.id, input.vendorPartyId));
+    const organizationValidation = validateReceivingOrganization(
+      organizationRows as Array<{
+        id: string;
+        isActive: boolean;
+        role: string;
+        relationship: string | null;
+        relationshipIsActive: boolean | null;
+      }>,
+      input.vendorPartyId,
+      input.flowType,
+    );
+    if (!organizationValidation.ok) {
+      return { ok: false, errors: [organizationValidation.error] } satisfies UpdateWrrResult;
+    }
+    const resolvedModel = resolveReceivingInventoryModel(
+      organizationRows as Array<{
+        id: string;
+        isActive: boolean;
+        role: string;
+        relationship: string | null;
+        relationshipIsActive: boolean | null;
+      }>,
+      input.vendorPartyId,
+    );
+    if (!resolvedModel.ok || resolvedModel.inventoryModel !== input.flowType) {
+      return { ok: false, errors: [resolvedModel.ok ? "inventory_model_must_match_organization" : resolvedModel.error] } satisfies UpdateWrrResult;
+    }
     const updated = await db.update(wrrDocuments).set({
       vendorPartyId: input.vendorPartyId,
       flowType: input.flowType,
@@ -423,8 +680,8 @@ export async function updateWrrLines(
   if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
   if (!Array.isArray(lines) || lines.length === 0) return { ok: false, errors: ["At least one expected line is required."] };
   for (const line of lines) {
-    if (!line.id || !line.lotNumber.trim() || !line.uom.trim() || line.expectedQty <= 0 || line.unitCbm <= 0) {
-      return { ok: false, errors: ["Each expected line needs a lot, quantity, UOM, and unit CBM."] };
+    if (!line.id || !line.uom.trim() || line.expectedQty <= 0 || line.unitCbm <= 0) {
+      return { ok: false, errors: ["Each expected line needs an item, total quantity, UOM, and unit CBM."] };
     }
     if (line.manufactureDate && !/^\d{4}-\d{2}-\d{2}$/.test(line.manufactureDate)) {
       return { ok: false, errors: ["Manufacturing dates must use YYYY-MM-DD."] };
@@ -440,9 +697,32 @@ export async function updateWrrLines(
     if (documents.length !== 1 || documents[0].status !== "staged_pending_arrival") {
       return { ok: false, errors: ["Expected lines can only be edited while the WRR is staged."] } satisfies UpdateWrrResult;
     }
+    const existingLines = await database
+      .select({ id: wrrItems.id, itemId: wrrItems.itemId, spq: itemCatalog.spq, enrolledUom: itemCatalog.uom })
+      .from(wrrItems)
+      .leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId))
+      .where(and(
+        eq(wrrItems.wrrId, wrrId),
+        or(...lines.map((line) => eq(wrrItems.id, line.id))),
+      ));
+    const existingById = new Map(
+      (existingLines as Array<{ id: string; itemId: string | null; spq: number | null; enrolledUom: string | null }>).map((line) => [line.id, line] as const),
+    );
+    if (existingById.size !== lines.length) {
+      return { ok: false, errors: ["One or more expected lines no longer belong to this WRR."] } satisfies UpdateWrrResult;
+    }
     for (const line of lines) {
+      const existing = existingById.get(line.id);
+      const spq = existing?.spq == null ? null : positiveInteger(existing.spq);
+      if (spq !== null && exactCartonCount(line.expectedQty, spq) === null) {
+        return { ok: false, errors: ["Expected total quantity must be divisible by the enrolled item's SPQ before carton QR labels can be generated."] } satisfies UpdateWrrResult;
+      }
+    }
+    for (const line of lines) {
+      const existing = existingById.get(line.id);
       const changed = await database.update(wrrItems).set({
-        lotNumber: line.lotNumber.trim(), expectedQty: line.expectedQty, unitCbm: String(line.unitCbm), uom: line.uom.trim(),
+        expectedQty: line.expectedQty, unitCbm: String(line.unitCbm),
+        uom: existing?.enrolledUom ? canonicalItemUom(existing.enrolledUom) : line.uom.trim(),
         itemCode: line.itemCode?.trim() || null, customerItemCode: line.customerItemCode?.trim() || null,
         manufactureDate: line.manufactureDate || null, expiryDate: line.expiryDate || null, remarks: line.remarks?.trim() || null,
       }).where(and(eq(wrrItems.id, line.id), eq(wrrItems.wrrId, wrrId))).returning({ id: wrrItems.id });
@@ -529,7 +809,9 @@ export async function uploadCiplFile(
     return { ok: false, error: "forbidden" };
   }
 
-  const validation = validateCiplFile(file);
+  // "attach": this path only stores the file as a reference, so a
+  // photographed CIPL is acceptable here where the parsing path refuses it.
+  const validation = validateCiplFile(file, "attach");
   if (!validation.ok) {
     return { ok: false, error: validation.error };
   }
@@ -607,31 +889,30 @@ function peekWrrItemUnitId(barcode: string): string | null {
 }
 
 /**
- * Records a single barcode scan against a receiving_in_progress WRR.
+ * Records one line-identifying barcode scan against a receiving_in_progress WRR.
+ * For Store lines, one valid QR confirms the line's remaining declared cartons;
+ * Inspect lines continue to advance one carton at a time.
  * Requires receiving.scan capability.
  * Returns remainingQty and disposition on success.
  *
- * Amended 2026-08-20 (design.md §6.2/§9), STORE lines only: does NOT write
- * wrr_items.scanned_qty for a store-disposition line — that column now
- * means "units committed so far" for that disposition and is written
- * exclusively by commitWrrLine's per-unit commit. INSPECT-disposition lines
- * are unaffected by that amendment (design.md §6.3): recordScan still
- * increments wrr_items.scanned_qty for them exactly as before, since
- * commitInspectLine remains a whole-line commit gated on
- * `scanned_qty >= expected_qty` with no other writer of that column. This
- * action still performs the WRR-document-QR check, matchScan matching, and
- * the per-unit duplicate-label (wrr_item_unit_scans) write, all unchanged.
+ * This action performs the WRR-document-QR check, line matching, scanned-quantity
+ * update, and any per-unit duplicate-label write in one transaction.
  */
 export async function recordScan(
   resolver: RequestAuthorizationResolver,
   wrrId: string,
   barcode: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  expectedWrrItemId?: string,
 ): Promise<RecordScanResult> {
   // 1. Authorization
   const perm = await requirePermission(resolver, "receiving.scan");
   if (perm.kind !== "authorized") {
     return { ok: false, reason: "forbidden" };
+  }
+  if (!receivingSimulationMode()) {
+    const network = await verifyFloorNetworkAccess();
+    if (!network.allowed) return { ok: false, reason: "network_restricted" };
   }
   const userId = perm.context.userId;
 
@@ -670,19 +951,30 @@ export async function recordScan(
     }
 
     // 4. Match barcode against expected lines
-    const matchResult = matchScan(barcode, doc.items, undefined, alreadyScannedUnitIds);
+    const matchResult = matchScan(barcode, doc.items, doc.flowType, alreadyScannedUnitIds);
     if (!matchResult.matched) {
       return { ok: false, reason: matchResult.reason } satisfies RecordScanResult;
     }
 
     const line = matchResult.line;
+    if (expectedWrrItemId && line.id !== expectedWrrItemId) {
+      return { ok: false, reason: "stale_scan" } satisfies RecordScanResult;
+    }
 
-    // 5. Increment scannedQty. Every accepted QR represents exactly one
-    // physical pallet or unit.
-    await db
+    // 5. Advance the matched line. Store-line scans consume the remaining
+    // declared cartons; inspection scans retain their one-carton behavior.
+    const claimedRows = await db
       .update(wrrItems)
       .set({ scannedQty: line.scannedQty + matchResult.scanQty })
-      .where(eq(wrrItems.id, line.id));
+      .where(and(
+        eq(wrrItems.id, line.id),
+        eq(wrrItems.scannedQty, line.scannedQty),
+        eq(wrrItems.wrrId, wrrId),
+      ))
+      .returning({ id: wrrItems.id });
+    if (Array.isArray(claimedRows) && claimedRows.length !== 1) {
+      return { ok: false, reason: "stale_scan" } satisfies RecordScanResult;
+    }
 
     // 5a. Persist the per-unit scan record for a successful wrr_item_unit
     // match, in the same transaction as the scannedQty increment above —
@@ -734,7 +1026,6 @@ export async function startReceiving(
   if (perm.kind !== "authorized") {
     return { ok: false, errors: ["forbidden"] };
   }
-
   const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
 
@@ -750,10 +1041,17 @@ export async function startReceiving(
     }
 
     // 4. Transition status
-    await db
+    const transitioned = await db
       .update(wrrDocuments)
       .set({ status: "receiving_in_progress", updatedAt: new Date() })
-      .where(eq(wrrDocuments.id, wrrId));
+      .where(and(
+        eq(wrrDocuments.id, wrrId),
+        eq(wrrDocuments.status, "staged_pending_arrival"),
+      ))
+      .returning({ id: wrrDocuments.id });
+    if (Array.isArray(transitioned) && transitioned.length !== 1) {
+      return { ok: false as const, errors: ["stale_record"] };
+    }
 
     return { ok: true as const };
   });
@@ -767,30 +1065,6 @@ export async function startReceiving(
 // ---------------------------------------------------------------------------
 // commitWrrLine
 // ---------------------------------------------------------------------------
-
-/** Resolves a candidate commit location's active/type shape for
- * validateLineCommit. Shared by both the per-unit store path and the
- * per-line inspect path. */
-async function resolveCommitLocation(
-  tx: DbLike,
-  locationId: string,
-): Promise<CommitLocation | null> {
-  const locationRows = await tx
-    .select({
-      id: locations.id,
-      isActive: locations.isActive,
-      locationType: locations.locationType,
-    })
-    .from(locations)
-    .where(eq(locations.id, locationId));
-  return locationRows.length === 1
-    ? {
-        id: locationRows[0].id as string,
-        isActive: locationRows[0].isActive as boolean,
-        locationType: locationRows[0].locationType as string,
-      }
-    : null;
-}
 
 /** Re-evaluates WRR-level completion: flips to 'confirmed' only once every
  * line on the WRR has committed_at set. Left as receiving_in_progress
@@ -838,12 +1112,11 @@ async function reevaluateWrrCompletion(
  * Two placement shapes are accepted:
  * - Single location: `params.locationId` — the whole line goes to one place.
  * - Batch split: `params.allocations` (explicit per-location quantities) or
- *   `params.unitLocationIds` (one location per physical box, index-aligned
- *   with the line's expected quantity — derives `allocations` by grouping).
- *   A batch commit requires `params.presenceAttested === true` (the floor
- *   operator confirms every declared box/pallet is physically present
- *   before storing) and the allocation total must equal the line's
- *   expected quantity exactly.
+ *   `params.unitLocationIds` (one destination per physical carton,
+ *   index-aligned with the line's carton quantity; an empty string means
+ *   Missing — derives `allocations` by grouping). A batch commit requires
+ *   `params.presenceAttested === true` and the allocation total may be lower
+ *   than the line's carton quantity only for those explicit Missing slots.
  *
  * Idempotent via the same `wrr_items.committed_at IS NULL` conditional
  * claim this file has always used for whole-line commits — a retried call
@@ -865,6 +1138,8 @@ export async function commitWrrLine(
     allocations?: Array<{ locationId: string; qty: number }>;
     unitLocationIds?: string[];
     presenceAttested?: boolean;
+    lotGroups?: LotGroupInput[];
+    expiryAcknowledgement?: ExpiryAcknowledgementInput;
   },
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<CommitWrrLineResult> {
@@ -872,6 +1147,10 @@ export async function commitWrrLine(
   const perm = await requirePermission(resolver, "receiving.confirm");
   if (perm.kind !== "authorized") {
     return { ok: false, errors: ["forbidden"] };
+  }
+  if (!receivingSimulationMode()) {
+    const network = await verifyFloorNetworkAccess();
+    if (!network.allowed) return { ok: false, errors: ["network_restricted"] };
   }
 
   const userId = perm.context.userId;
@@ -883,9 +1162,13 @@ export async function commitWrrLine(
   // this line's inventory rows; retries observe the existing successful
   // result instead.
   let rlsResult: import("@/lib/db/rls-transaction").RlsTransactionResult<CommitWrrLineResult>;
+  let quarantinedCommit = false;
   try {
     rlsResult = await withRlsTransaction(rlsDeps, async (rlsTx) => {
       const tx = rlsTx.db as DbLike;
+      // Serialize receipt/date edits and policy changes before authoritative reads.
+      await rlsTx.execute({ sql: "SELECT wi.id FROM wrr_items wi WHERE wi.id = $1 AND wi.wrr_id = $2 FOR UPDATE", params: [wrrItemId, wrrId] });
+      await rlsTx.execute({ sql: "SELECT i.id FROM items i JOIN wrr_items wi ON wi.item_id = i.id WHERE wi.id = $1 AND wi.wrr_id = $2 FOR SHARE OF i", params: [wrrItemId, wrrId] });
       const doc = await fetchWrrForAction(tx, wrrId);
       if (doc === null) {
         return { ok: false, errors: ["not_found"] } satisfies CommitWrrLineResult;
@@ -894,6 +1177,23 @@ export async function commitWrrLine(
       const line = doc.items.find((item) => item.id === wrrItemId);
       if (!line) {
         return { ok: false, errors: ["not_found"] } satisfies CommitWrrLineResult;
+      }
+
+      if (!line.itemId) {
+        return { ok: false, errors: ["The WRR line must be matched to an enrolled item before receiving."] } satisfies CommitWrrLineResult;
+      }
+      const [catalogItem] = await tx
+        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion })
+        .from(itemCatalog)
+        .where(eq(itemCatalog.id, line.itemId))
+        .limit(1);
+      if (!catalogItem || !Number.isInteger(catalogItem.spq) || catalogItem.spq <= 0) {
+        return { ok: false, errors: ["The enrolled item's SPQ is missing or invalid; update Material Enrollment before receiving."] } satisfies CommitWrrLineResult;
+      }
+      const spq = catalogItem.spq;
+      const cartonCount = exactCartonCount(line.expectedQty, spq);
+      if (cartonCount === null) {
+        return { ok: false, errors: ["Expected total quantity must be divisible by the enrolled item's SPQ before receiving."] } satisfies CommitWrrLineResult;
       }
 
       if (line.isPerishable && !line.expiryDate) {
@@ -916,49 +1216,115 @@ export async function commitWrrLine(
       let batchAllocations = params.allocations?.filter((allocation) =>
         typeof allocation.locationId === "string" && Number.isInteger(allocation.qty) && allocation.qty > 0,
       ) ?? [];
-      const requestedUnitLocations = params.unitLocationIds?.filter(
-        (locationId) => typeof locationId === "string" && locationId.length > 0,
-      );
-      if (requestedUnitLocations && requestedUnitLocations.length > 0 && !params.allocations?.length) {
+      const requestedUnitLocations = Array.isArray(params.unitLocationIds)
+        ? params.unitLocationIds.filter((locationId) => typeof locationId === "string")
+        : undefined;
+      const hasExplicitUnitPlacement = requestedUnitLocations !== undefined && requestedUnitLocations.length > 0;
+      if (hasExplicitUnitPlacement && requestedUnitLocations.length !== cartonCount) {
+        return { ok: false, errors: ["allocation_qty_invalid"] } satisfies CommitWrrLineResult;
+      }
+      if (hasExplicitUnitPlacement) {
         const grouped = requestedUnitLocations.reduce<Record<string, number>>((result, locationId) => {
+          if (!locationId) return result;
           result[locationId] = (result[locationId] ?? 0) + 1;
           return result;
         }, {});
         batchAllocations = Object.entries(grouped).map(([locationId, qty]) => ({ locationId, qty }));
       }
-      const isBatch = batchAllocations.length > 0;
+      const isBatch = batchAllocations.length > 0 || hasExplicitUnitPlacement;
       const allocatedTotal = isBatch
         ? batchAllocations.reduce((sum, allocation) => sum + allocation.qty, 0)
-        : line.expectedQty;
+        : cartonCount;
 
       if (isBatch && !params.presenceAttested) {
         return { ok: false, errors: ["presence_attestation_required"] } satisfies CommitWrrLineResult;
       }
-      if (isBatch && (allocatedTotal < 1 || allocatedTotal > line.expectedQty)) {
-        return { ok: false, errors: ["allocation_qty_invalid"] } satisfies CommitWrrLineResult;
+      // A declared shortage is valid when the operator explicitly attests the
+      // physically present cartons. The allocation total may therefore be
+      // lower than the derived carton count, but never higher.
+      if (isBatch && allocatedTotal > cartonCount) {
+        return { ok: false, errors: ["allocation_qty_must_equal_derived_carton_count"] } satisfies CommitWrrLineResult;
       }
 
       const targetLocationIds = isBatch
         ? batchAllocations.map((allocation) => allocation.locationId)
         : params.locationId ? [params.locationId] : [];
-      if (targetLocationIds.length === 0) {
+      if (targetLocationIds.length === 0 && !(isBatch && allocatedTotal === 0)) {
         return { ok: false, errors: ["missing_location"] } satisfies CommitWrrLineResult;
       }
 
-      const locationRows = await tx
-        .select({
-          id: locations.id,
-          isActive: locations.isActive,
-          locationType: locations.locationType,
-        })
-        .from(locations)
-        .where(or(...targetLocationIds.map((id) => eq(locations.id, id))));
+      const locationRows = targetLocationIds.length > 0
+        ? await tx
+            .select({
+              id: locations.id,
+              isActive: locations.isActive,
+              locationType: locations.locationType,
+            })
+            .from(locations)
+            .where(or(...targetLocationIds.map((id) => eq(locations.id, id))))
+        : [];
       const normalizedLocationRows = locationRows as Array<{ id: string; isActive: boolean; locationType: string }>;
       const locationsById = new Map(normalizedLocationRows.map((row) => [row.id, row]));
+      if (Array.isArray(params.lotGroups) && params.lotGroups.some((group) => !group || typeof group !== "object")) {
+        return { ok: false, errors: ["Lot groups are invalid. Enter a lot number and carton count for each receiving group."] } satisfies CommitWrrLineResult;
+      }
+      const hasExplicitLotGroups = Array.isArray(params.lotGroups);
+      const suppliedLotGroups = params.lotGroups?.length
+        ? params.lotGroups
+        : line.lotNumber
+          ? [{
+              lotNumber: line.lotNumber,
+              cartonCount: allocatedTotal,
+              quantity: boxesToPieces(allocatedTotal, spq),
+              destination: (locationsById.get(targetLocationIds[0])?.locationType === "inspection" ? "inspection" : "storage") as "storage" | "inspection",
+            }]
+          : [];
+      if (!hasExplicitLotGroups && suppliedLotGroups.length === 0) {
+        return { ok: false, errors: ["Add at least one lot group before committing this line."] } satisfies CommitWrrLineResult;
+      }
+      const lotGroupCheck = validateLotGroups(suppliedLotGroups, line.expectedQty);
+      if (hasExplicitLotGroups && (!lotGroupCheck.ok || suppliedLotGroups.reduce((sum, group) => sum + group.quantity, 0) !== line.expectedQty)) {
+        return { ok: false, errors: lotGroupCheck.ok ? ["Lot group quantities must account for the expected line quantity, including Missing cartons."] : lotGroupCheck.errors } satisfies CommitWrrLineResult;
+      }
+      if (hasExplicitLotGroups && suppliedLotGroups.some((group) => group.cartonCount * spq !== group.quantity)) {
+        return { ok: false, errors: ["Each lot group's carton count must match its quantity using the enrolled item's SPQ."] } satisfies CommitWrrLineResult;
+      }
+      const groupForCarton = (index: number): LotGroupInput | null => {
+        let offset = 0;
+        for (const group of suppliedLotGroups) {
+          if (index < offset + group.cartonCount) return group;
+          offset += group.cartonCount;
+        }
+        return null;
+      };
+      if (hasExplicitLotGroups && requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
+        for (let index = 0; index < cartonCount; index++) {
+          const group = groupForCarton(index);
+          const locationId = requestedUnitLocations[index];
+          if (!group) return { ok: false, errors: ["Lot group carton counts do not match the expected line quantity."] } satisfies CommitWrrLineResult;
+          const locationType = locationId ? locationsById.get(locationId)?.locationType : "missing";
+          if (locationType !== group.destination && !(group.destination === "missing" && locationType === "missing")) {
+            return { ok: false, errors: ["Each lot group must keep all of its cartons in the selected destination."] } satisfies CommitWrrLineResult;
+          }
+        }
+      }
       const validationLine = {
         ...line,
-        scannedQty: isBatch && params.presenceAttested ? line.expectedQty : allocatedTotal,
+        // A normal commit must validate the persisted scan count. The
+        // allocation path is the only path allowed to rely on an explicit
+        // presence attestation rather than the scan ledger itself.
+        scannedQty: isBatch
+          ? (params.presenceAttested ? cartonCount : allocatedTotal)
+          : line.scannedQty,
       };
+      if (targetLocationIds.length === 0) {
+        if (doc.status !== "receiving_in_progress") {
+          return { ok: false, errors: [`WRR ${doc.id} must be in 'receiving_in_progress' status to commit (current: '${doc.status}')`] } satisfies CommitWrrLineResult;
+        }
+        if (validationLine.scannedQty < cartonCount) {
+          return { ok: false, errors: [`Line ${line.id} is under-scanned (scanned ${validationLine.scannedQty} of ${cartonCount} cartons)`] } satisfies CommitWrrLineResult;
+        }
+      }
       for (const targetLocationId of targetLocationIds) {
         const row = locationsById.get(targetLocationId);
         const location: CommitLocation | null = row
@@ -977,9 +1343,43 @@ export async function commitWrrLine(
         }
       }
 
-      const hasStorageLocation = targetLocationIds.some((id) => locationsById.get(id)?.locationType === "storage");
       const hasInspectionLocation = targetLocationIds.some((id) => locationsById.get(id)?.locationType === "inspection");
       const finalDisposition = hasInspectionLocation ? "inspect" : "store";
+      const receivingAllocations = isBatch ? batchAllocations : [{ locationId: targetLocationIds[0], qty: cartonCount }];
+      const reviewedStorage = receivingAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "storage");
+      const expiryNow = new Date();
+      const expiry = evaluateExpiry({ expiryDate: line.expiryDate ?? null, expiryPolicy: catalogItem.expiryPolicy, isPerishable: Boolean(catalogItem.isPerishable), now: expiryNow });
+      if (expiry.error) {
+        return { ok: false, errors: [expiry.error] } satisfies CommitWrrLineResult;
+      }
+      if (reviewedStorage.length > 0 && !expiry.eligible) {
+        return { ok: false, errors: ["expiry_blocks_storage"] } satisfies CommitWrrLineResult;
+      }
+      const expiryLines: ExpiryReviewLine[] = expiry.requiresAcknowledgement
+        ? reviewedStorage.map((allocation) => ({ itemId: line.itemId!, lotId: wrrItemId, locationId: allocation.locationId,
+          qty: boxesToPieces(allocation.qty, spq), expiryDate: line.expiryDate ?? null,
+          expiryPolicy: catalogItem.expiryPolicy, expiryPolicyVersion: catalogItem.expiryPolicyVersion }))
+        : [];
+      if (expiryLines.length > 0 && !validateExpiryAcknowledgement(params.expiryAcknowledgement, expiryLines, expiryNow)) {
+        return { ok: false, errors: ["expiry_acknowledgement_required"] } satisfies CommitWrrLineResult;
+      }
+
+      // Lot groups are inserted before the commit claim because their RLS
+      // policy intentionally permits staging only while committed_at is NULL.
+      // The line lock above serializes competing commits, and the whole
+      // transaction rolls back if the claim or any downstream inventory write
+      // fails, so the groups cannot outlive a successful line commit.
+      const groupsToPersist = suppliedLotGroups.filter((group) => group.cartonCount > 0 && group.quantity > 0);
+      if (groupsToPersist.length > 0) await tx.insert(receivingLotGroups).values(
+        groupsToPersist.map((group) => ({
+          wrrItemId: line.id,
+          lotNumber: group.lotNumber.trim(),
+          cartonCount: group.cartonCount,
+          quantity: group.quantity,
+          destination: group.destination,
+          createdBy: userId,
+        })),
+      ).returning({ id: receivingLotGroups.id });
 
       // Conditional claim: only the caller who flips committed_at from NULL to
       // now() may post this line's inventory rows below.
@@ -994,101 +1394,169 @@ export async function commitWrrLine(
         .where(and(eq(wrrItems.id, wrrItemId), isNull(wrrItems.committedAt)))
         .returning({ id: wrrItems.id });
 
-      if (claimed.length === 1) {
-        const hasStorageLocation = targetLocationIds.some((id) => locationsById.get(id)?.locationType === "storage");
-        const hasInspectionLocation = targetLocationIds.some((id) => locationsById.get(id)?.locationType === "inspection");
+      if (claimed.length === 0 && groupsToPersist.length > 0) {
+        // The line lock makes this path unreachable for normal retries, but
+        // fail closed so staged groups can never commit without their line.
+        throw new Error("receiving_line_claim_lost");
+      }
 
-        const [lot] = await tx
-          .insert(lots)
-          .values({
-            lotNumber: line.lotNumber,
+      if (claimed.length === 1) {
+        if (expiryLines.length > 0 && params.expiryAcknowledgement) {
+          await tx.insert(expiryAcknowledgements).values({ stage: "receiving", sourceId: wrrItemId,
+            actorUserId: userId, reason: params.expiryAcknowledgement.reason.trim(), businessDate: expiry.businessDate,
+            fingerprint: createHash("sha256").update(expiryReviewKey(expiryLines, expiryNow)).digest("hex"),
+            lines: expiryLines.map((entry) => ({ ...entry, wrrItemId })) });
+        }
+        if (allocatedTotal < cartonCount) {
+          await tx.insert(receivingDiscrepancies).values({
+            wrrId: doc.id,
+            wrrItemId: line.id,
+            expectedCartons: cartonCount,
+            receivedCartons: allocatedTotal,
+            missingCartons: cartonCount - allocatedTotal,
+          }).onConflictDoUpdate({
+            target: receivingDiscrepancies.wrrItemId,
+            set: {
+              expectedCartons: cartonCount,
+              receivedCartons: allocatedTotal,
+              missingCartons: cartonCount - allocatedTotal,
+              updatedAt: new Date(),
+            },
+          });
+        }
+        const committedAllocations = isBatch
+          ? batchAllocations
+          : [{ locationId: targetLocationIds[0], qty: cartonCount }];
+        const storageAllocations = committedAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "storage");
+
+        const lotIdByGroup = new Map<number, string>();
+        for (let groupIndex = 0; groupIndex < suppliedLotGroups.length; groupIndex++) {
+          const group = suppliedLotGroups[groupIndex];
+          if (group.destination === "missing" || group.cartonCount <= 0 || group.quantity <= 0) continue;
+          const [createdLot] = await tx.insert(lots).values({
+            lotNumber: group.lotNumber.trim(),
             wrrItemId: line.id,
             itemId: line.itemId!,
             flowType: doc.flowType as "vmi" | "trading" | "supplies",
+            spqSnapshot: spq,
             ownerPartyId: doc.flowType === "vmi" ? doc.vendorPartyId : null,
-            status: hasStorageLocation ? "available" : "quarantined",
             pezaNumber: doc.pezaNumber,
             commercialInvoiceNo: doc.commercialInvoiceNo,
             ipNumber: doc.ipNumber,
             manufactureDate: line.manufactureDate,
             expiryDate: line.expiryDate,
-          })
-          .returning({ id: lots.id });
-
-        const committedAllocations = isBatch
-          ? batchAllocations
-          : [{ locationId: targetLocationIds[0], qty: line.expectedQty }];
-        const committedUnitLocations = (requestedUnitLocations && requestedUnitLocations.length === allocatedTotal)
-          ? requestedUnitLocations
-          : (isBatch
-            ? committedAllocations.flatMap((allocation) =>
-                Array.from({ length: allocation.qty }, () => allocation.locationId),
-              )
-            : Array.from({ length: line.expectedQty }, () => targetLocationIds[0]));
-
-        if (isBatch) {
-          const storageAllocations = committedAllocations.filter((a) => locationsById.get(a.locationId)?.locationType === "storage");
-          if (storageAllocations.length > 0) {
-            await tx.insert(wrrItemPutawayAllocations).values(
-              storageAllocations.map((allocation) => ({
-                wrrItemId: line.id,
-                locationId: allocation.locationId,
-                qty: allocation.qty,
-                createdByUserId: userId,
-              })),
-            );
+            status: group.destination === "inspection" ? "quarantined" : "available",
+          }).returning({ id: lots.id });
+          lotIdByGroup.set(groupIndex, createdLot.id);
+        }
+        const groupLocationCounts = new Map<string, { groupIndex: number; locationId: string; qty: number }>();
+        if (requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
+          requestedUnitLocations.forEach((locationId, index) => {
+            if (!locationId) return;
+            const group = groupForCarton(index);
+            if (!group) return;
+            const groupIndex = suppliedLotGroups.indexOf(group);
+            const key = `${groupIndex}:${locationId}`;
+            const existing = groupLocationCounts.get(key);
+            groupLocationCounts.set(key, existing ? { ...existing, qty: existing.qty + 1 } : { groupIndex, locationId, qty: 1 });
+          });
+        } else {
+          const fallbackGroupIndex = suppliedLotGroups.findIndex((group) => group.destination !== "missing");
+          if (targetLocationIds[0] && fallbackGroupIndex >= 0) {
+            groupLocationCounts.set(`${fallbackGroupIndex}:${targetLocationIds[0]}`, { groupIndex: fallbackGroupIndex, locationId: targetLocationIds[0], qty: allocatedTotal });
           }
         }
+        const groupedLocationAllocations = [...groupLocationCounts.values()];
 
-        await tx.insert(lotLocationBalances).values(committedAllocations.map((allocation) => ({
-          lotId: lot.id,
-          locationId: allocation.locationId,
-          qtyReceived: allocation.qty,
-          qtyRemaining: allocation.qty,
-          qtyCommitted: 0,
-        })));
-
-        await tx.insert(inventoryUnits).values(
-          committedUnitLocations.map((locationId, index) => {
-            const unitId = deriveWrrUnitId(line.id, index + 1);
-            const isInspectLocation = locationsById.get(locationId)?.locationType === "inspection";
-            return {
-              unitId,
-              cartonId: cartonIdFromUnitId(unitId),
-              unitIndex: index + 1,
+        if (storageAllocations.length > 0) {
+          await tx.insert(wrrItemPutawayAllocations).values(
+            storageAllocations.map((allocation) => ({
               wrrItemId: line.id,
-              lotId: lot.id,
-              locationId,
-              status: isInspectLocation ? "quarantined" : "available",
-            };
-          }),
-        );
+              locationId: allocation.locationId,
+              qty: allocation.qty,
+              createdByUserId: userId,
+            })),
+          );
+        }
 
-        await tx.insert(inventoryTransactions).values(committedAllocations.map((allocation) => ({
-          transactionNumber: `RCV-${line.id.slice(0, 8)}-${allocation.locationId.slice(0, 8)}`,
-          lotId: lot.id,
-          itemId: line.itemId!,
-          movementType: "receiving",
-          toLocationId: allocation.locationId,
-          qty: allocation.qty,
-          flowType: doc.flowType as "vmi" | "trading" | "supplies",
-          commercialInvoiceNo: doc.commercialInvoiceNo,
-          wrrId: doc.id,
-          performedByUserId: userId,
-        })));
+        if (groupedLocationAllocations.length > 0) {
+          await tx.insert(lotLocationBalances).values(groupedLocationAllocations.map((allocation) => ({
+            lotId: lotIdByGroup.get(allocation.groupIndex)!,
+            locationId: allocation.locationId,
+            // WRR placement quantities are physical boxes; authoritative
+            // inventory balances are base-unit pieces.
+            qtyReceived: boxesToPieces(allocation.qty, spq),
+            qtyRemaining: boxesToPieces(allocation.qty, spq),
+            qtyCommitted: 0,
+          })));
+        }
 
-        if (hasInspectionLocation || line.disposition === "inspect") {
-          await tx.insert(inspectionCases).values({
-            contextType: "inbound",
-            sourceRefType: "wrr_item",
-            sourceRefId: line.id,
-            lotId: lot.id,
+        const committedUnitPlacements = requestedUnitLocations && requestedUnitLocations.length === cartonCount
+          ? requestedUnitLocations.flatMap((locationId, index) => {
+              if (!locationId) return [];
+              const group = groupForCarton(index);
+              return group ? [{ locationId, groupIndex: suppliedLotGroups.indexOf(group), unitIndex: index + 1 }] : [];
+            })
+          : (isBatch
+            ? committedAllocations.flatMap((allocation) =>
+                Array.from({ length: allocation.qty }, () => ({ locationId: allocation.locationId, groupIndex: suppliedLotGroups.findIndex((group) => group.destination !== "missing"), unitIndex: 0 })),
+              )
+            : Array.from({ length: cartonCount }, (_, index) => ({ locationId: targetLocationIds[0], groupIndex: suppliedLotGroups.findIndex((group) => group.destination !== "missing"), unitIndex: index + 1 })));
+        let nextImplicitUnitIndex = 1;
+        const normalizedUnitPlacements = committedUnitPlacements.map((placement) => ({
+          ...placement,
+          unitIndex: placement.unitIndex || nextImplicitUnitIndex++,
+        }));
+
+        if (normalizedUnitPlacements.length > 0) {
+          await tx.insert(inventoryUnits).values(
+            normalizedUnitPlacements.map(({ locationId, groupIndex, unitIndex }) => {
+              const unitId = deriveWrrUnitId(line.id, unitIndex);
+              const isInspectLocation = locationsById.get(locationId)?.locationType === "inspection";
+              return {
+                unitId,
+                cartonId: cartonIdFromUnitId(unitId),
+                unitIndex,
+                wrrItemId: line.id,
+                lotId: lotIdByGroup.get(groupIndex)!,
+                locationId,
+                status: isInspectLocation ? "quarantined" : "available",
+              };
+            }),
+          );
+        }
+
+        if (groupedLocationAllocations.length > 0) {
+          await tx.insert(inventoryTransactions).values(groupedLocationAllocations.map((allocation) => ({
+            transactionNumber: `RCV-${line.id.slice(0, 8)}-${allocation.groupIndex}-${allocation.locationId.slice(0, 8)}`,
+            lotId: lotIdByGroup.get(allocation.groupIndex)!,
             itemId: line.itemId!,
-            partyId: doc.vendorPartyId,
+            movementType: "receiving",
+            toLocationId: allocation.locationId,
+            qty: boxesToPieces(allocation.qty, spq),
             flowType: doc.flowType as "vmi" | "trading" | "supplies",
-            status: "open",
-            openedBy: userId,
-          });
+            commercialInvoiceNo: doc.commercialInvoiceNo,
+            wrrId: doc.id,
+            performedByUserId: userId,
+          })));
+        }
+
+        const inspectionGroupIndexes = suppliedLotGroups
+          .map((group, index) => group.destination === "inspection" ? index : -1)
+          .filter((index) => index >= 0 && lotIdByGroup.has(index));
+        if (inspectionGroupIndexes.length > 0) {
+          quarantinedCommit = true;
+          await tx.insert(inspectionCases).values(inspectionGroupIndexes.map((groupIndex) => ({
+              contextType: "inbound",
+              sourceRefType: "wrr_item",
+              sourceRefId: line.id,
+              lotId: lotIdByGroup.get(groupIndex)!,
+              itemId: line.itemId!,
+              partyId: doc.vendorPartyId,
+              flowType: doc.flowType as "vmi" | "trading" | "supplies",
+              status: "open",
+              openedBy: userId,
+            })));
         }
       }
       // If claimed.length === 0, this line was already committed by a prior
@@ -1112,26 +1580,63 @@ export async function commitWrrLine(
       wrrItemId,
       error,
     });
+    const detail = error instanceof Error ? error.message : "";
+    const code = typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code?: unknown }).code ?? "")
+      : "";
+    if (detail.includes("stock_expiry_blocked")) return { ok: false, errors: ["expiry_blocks_storage"] };
+    if (detail.includes("expiry_acknowledgement") || detail.includes("expiry_acknowledgements")) return { ok: false, errors: ["expiry_acknowledgement_required"] };
+    if (detail.includes("expiry_policy") || detail.includes("expiry_date")) return { ok: false, errors: ["expiry_policy_unavailable"] };
+    if (code === "42501" || /row-level security policy/i.test(detail)) return { ok: false, errors: ["receiving_write_forbidden"] };
+    if (code === "23505" || /duplicate key|unique constraint/i.test(detail)) return { ok: false, errors: ["receiving_write_conflict"] };
+    if (code === "23503" || /foreign key constraint/i.test(detail)) return { ok: false, errors: ["receiving_reference_changed"] };
     return { ok: false, errors: ["commit_failed"] };
   }
 
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
   }
-  if (rlsResult.value.ok) await emitLowStockAlerts();
+  if (rlsResult.value.ok) {
+    if (quarantinedCommit) await emitQuarantineAlert(wrrItemId, `WRR ${wrrId}`);
+    await emitLowStockAlerts();
+  }
   return rlsResult.value;
 }
 
+/**
+ * Parses an uploaded CIPL/packing-list document into draft expected lines and
+ * keeps a private copy of the source file.
+ *
+ * Requires receiving.confirm — the same capability createWrr and uploadCiplFile
+ * require, and the one the bucket's own INSERT policy checks
+ * (0030_cipl_documents_storage.sql). This is a Server Action reachable by POST,
+ * so the capability gate and the `wrrId` check below are the only thing between
+ * an arbitrary caller and the private `cipl-documents` bucket: `wrrId` is
+ * client-supplied (the create-WRR form generates it before the row exists) and
+ * is interpolated into the object path, so it is validated as a UUID here and
+ * written with `upsert: false` — per design.md §4's
+ * session → capability/scope → input/schema command sequence.
+ */
 export async function uploadAndParseCiplDocument(
   wrrId: string,
   formData: FormData,
 ) {
+  const permission = await requirePermission(await createPageResolver(), "receiving.confirm");
+  if (permission.kind !== "authorized") {
+    return { ok: false, error: "You do not have access to import a CIPL. Ask an administrator for receiving access." };
+  }
+
+  if (typeof wrrId !== "string" || !WRR_ID_PATTERN.test(wrrId)) {
+    return { ok: false, error: "This receiving reference is invalid. Reload the new WRR form and import the document again." };
+  }
+
   const file = formData.get("file");
   if (!file || !(file instanceof File)) {
     return { ok: false, error: "No file was uploaded." };
   }
 
-  const validation = validateCiplFile({ type: file.type, size: file.size });
+  // Validated by extension, the same signal parseCiplDocument dispatches on.
+  const validation = validateCiplFile({ name: file.name, size: file.size });
   if (!validation.ok) {
     return { ok: false, error: validation.error };
   }
@@ -1150,13 +1655,24 @@ export async function uploadAndParseCiplDocument(
       const objectPath = buildCiplObjectPath(wrrId, randomUUID(), file.name);
       const { error } = await storageClient
         .from("cipl-documents")
-        .upload(objectPath, buffer, { contentType: file.type, upsert: true });
+        .upload(objectPath, buffer, { contentType: file.type, upsert: false });
 
-      if (!error) {
+      if (error) {
+        // The parse still succeeds, so the operator is not blocked — but the
+        // object is then unstored and the WRR gets no cipl_file_url and no
+        // import audit row. Silence here is what hid the bucket rejecting
+        // every spreadsheet CIPL until 0094 widened its allowed_mime_types.
+        console.error("CIPL import: the parsed document could not be stored", {
+          wrrId,
+          contentType: file.type,
+          error,
+        });
+      } else {
         storagePath = objectPath;
       }
-    } catch {
-      // Storage upload optional/graceful fallback if bucket not present in local dev
+    } catch (error) {
+      // Graceful fallback when the bucket is absent (local dev), still logged.
+      console.error("CIPL import: storage was unavailable for the parsed document", { wrrId, error });
     }
 
     return {

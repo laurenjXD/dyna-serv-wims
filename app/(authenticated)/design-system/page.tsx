@@ -58,7 +58,7 @@ import {
   AlertOctagon,
   Boxes,
   Info,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import {
   ElseIcon,
   EfeIcon,
@@ -93,7 +93,7 @@ export default function DesignSystemPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-inherit/20">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="p-2 rounded-xl bg-primary text-white shadow-sm">
+              <span className="p-2 rounded-xl bg-primary text-white shadow-xs">
                 <Sparkles className="w-5 h-5" />
               </span>
               <h1 className="font-heading text-headline-lg font-bold tracking-tight">
@@ -114,7 +114,7 @@ export default function DesignSystemPage() {
               onClick={() => setSurfaceMode("office")}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 !isFloor
-                  ? "bg-white text-primary shadow-xs"
+                  ? "bg-white text-primary"
                   : "text-white/80 hover:text-white"
               }`}
             >
@@ -125,7 +125,7 @@ export default function DesignSystemPage() {
               onClick={() => setSurfaceMode("floor")}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 isFloor
-                  ? "bg-primary text-white shadow-xs"
+                  ? "bg-primary text-white"
                   : "text-slate-700 hover:text-slate-900"
               }`}
             >
@@ -161,7 +161,7 @@ export default function DesignSystemPage() {
                 key={color.name}
                 className={`p-3.5 rounded-xl flex flex-col justify-between border ${
                   color.border ? "border-slate-300" : "border-transparent"
-                } ${color.bg} ${color.text} shadow-xs`}
+                } ${color.bg} ${color.text}`}
               >
                 <div>
                   <div className="font-heading font-bold text-sm">{color.name}</div>
@@ -225,7 +225,7 @@ export default function DesignSystemPage() {
             {/* Headings Scale H1-H6 */}
             <div>
               <div className="flex items-center justify-between mb-4 pb-2 border-b border-inherit/10">
-                <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70">
+                <h3 className="font-heading text-eyebrow uppercase opacity-70">
                   Headings Hierarchy (Avenir Next)
                 </h3>
                 <span className="text-xs font-mono opacity-60">Font-weight: 700 / 600</span>
@@ -309,7 +309,7 @@ export default function DesignSystemPage() {
             {/* Body Copy & Data Scale */}
             <div>
               <div className="flex items-center justify-between mb-4 pb-2 border-b border-inherit/10">
-                <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70">
+                <h3 className="font-heading text-eyebrow uppercase opacity-70">
                   Body, Labels & High-Legibility Data Displays (Inter / JetBrains Mono)
                 </h3>
                 <span className="text-xs font-mono opacity-60">Regular 400 / Bold 700</span>
@@ -361,7 +361,7 @@ export default function DesignSystemPage() {
             {/* Codes, Barcodes & KPI Displays */}
             <div>
               <div className="flex items-center justify-between mb-4 pb-2 border-b border-inherit/10">
-                <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70">
+                <h3 className="font-heading text-eyebrow uppercase opacity-70">
                   Barcode / Bin Codes & Data Numbers
                 </h3>
               </div>
@@ -413,7 +413,7 @@ export default function DesignSystemPage() {
 
           <Card surface={surfaceMode} padding="md" className="space-y-6">
             <div>
-              <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70 mb-3">
+              <h3 className="font-heading text-eyebrow uppercase opacity-70 mb-3">
                 Office Variants (44px standard)
               </h3>
               <div className="flex flex-wrap items-center gap-3">
@@ -440,7 +440,7 @@ export default function DesignSystemPage() {
             </div>
 
             <div>
-              <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70 mb-3">
+              <h3 className="font-heading text-eyebrow uppercase opacity-70 mb-3">
                 Sizes Scale
               </h3>
               <div className="flex flex-wrap items-center gap-3">
@@ -456,7 +456,7 @@ export default function DesignSystemPage() {
             </div>
 
             <div>
-              <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70 mb-3">
+              <h3 className="font-heading text-eyebrow uppercase opacity-70 mb-3">
                 Floor High-Contrast Dedicated CTAs (64px Height, Bottom Thumb-Zone)
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -483,7 +483,7 @@ export default function DesignSystemPage() {
 
           <Card surface={surfaceMode} padding="md" className="space-y-6">
             <div>
-              <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70 mb-3">
+              <h3 className="font-heading text-eyebrow uppercase opacity-70 mb-3">
                 Semantic Status Badges (Never color alone — always includes Icon)
               </h3>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -501,7 +501,7 @@ export default function DesignSystemPage() {
             </div>
 
             <div>
-              <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70 mb-3">
+              <h3 className="font-heading text-eyebrow uppercase opacity-70 mb-3">
                 Inventory Models
               </h3>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -512,7 +512,7 @@ export default function DesignSystemPage() {
             </div>
 
             <div>
-              <h3 className="font-heading text-sm font-bold uppercase tracking-wider opacity-70 mb-3">
+              <h3 className="font-heading text-eyebrow uppercase opacity-70 mb-3">
                 User Roles
               </h3>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -652,7 +652,7 @@ export default function DesignSystemPage() {
               surface={surfaceMode}
               variant="success"
               title="Putaway Commitment Confirmed"
-              description="150 units successfully committed to Location LOC-B-04-12 on server."
+              description="150 units committed to Location LOC-B-04-12."
               actionLabel="View Updated Ledger"
               onAction={() => alert("Navigating to ledger")}
             />

@@ -18,6 +18,8 @@ import {
 import { UrlTablePagination } from "@/components/ui/UrlTablePagination";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDate, formatDateTime } from "@/lib/user-settings/format";
 
 const LEDGER_PAGE_SIZE = 20;
 
@@ -55,6 +57,7 @@ export default async function PartyDetailPage({
   ]);
 
   const canViewFinancials = financialPerm.kind === "authorized";
+  const formatPreferences = await getFormatPreferences();
 
   if (!party) notFound();
 
@@ -89,7 +92,7 @@ export default async function PartyDetailPage({
         breadcrumb={<PageBreadcrumb backHref="/enrollment?tab=parties" backLabel="Organizations" currentLabel={party.name} />}
         title={party.name}
         subtitle={<span className="font-mono">{party.code}</span>}
-        actions={canManage ? <Link href={`/master-data/parties/${partyId}/edit`} className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:bg-brand-navy/90 focus:outline-none focus:ring-2 focus:ring-brand-red">Edit</Link> : undefined}
+        actions={canManage ? <Link href={`/master-data/parties/${partyId}/edit`} className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus:ring-2 focus:ring-brand-red">Edit</Link> : undefined}
         badges={party.isActive ? <span className="inline-flex items-center rounded-full bg-status-available/10 px-3 py-1 font-body text-sm text-status-available">Active</span> : <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-body text-sm text-status-neutral">Inactive</span>}
       />
 
@@ -169,7 +172,7 @@ export default async function PartyDetailPage({
           <div>
             <dt className="font-label text-label text-text-grey">Created</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {party.createdAt.toLocaleDateString()}
+              {formatDate(party.createdAt, formatPreferences)}
             </dd>
           </div>
           <div>
@@ -177,7 +180,7 @@ export default async function PartyDetailPage({
               Last Updated
             </dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {party.updatedAt.toLocaleDateString()}
+              {formatDate(party.updatedAt, formatPreferences)}
             </dd>
           </div>
         </dl>
@@ -197,29 +200,7 @@ export default async function PartyDetailPage({
       </DetailCard>
 
       {/* Billing & Financial Overview Card — Contextual shortcut to Central Billing Hub (Design System Level 1 Elevation) */}
-      {canViewFinancials && (() => {
-        const isEndCustomerOnly =
-          party.roles.length > 0 &&
-          party.roles.every((r) => r.role === "end_customer");
-
-        if (isEndCustomerOnly) {
-          return (
-            <div className="rounded-2xl border border-outline-variant/30 bg-surface-light-grey/40 p-5 shadow-elevation-1 sm:p-6">
-              <div className="flex items-center gap-2">
-                <h2 className="font-heading text-xl font-bold text-text-grey">
-                  Billing &amp; Statements of Account
-                </h2>
-                <span className="inline-flex items-center rounded-full bg-slate-200 px-2.5 py-0.5 font-mono text-body-xs font-semibold text-slate-700">
-                  No Billing Applies
-                </span>
-              </div>
-              <p className="mt-2 font-body text-body-sm text-text-grey">
-                End-customers do not receive billings (no billing applies to them). No commercial contracts, storage fees, or Statements of Account (SOA) are generated for this organization.
-              </p>
-            </div>
-          );
-        }
-
+      {canViewFinancials && party.flowRelationships.some((relationship) => relationship.relationship === "vmi_customer") && (() => {
         return (
           <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -239,13 +220,13 @@ export default async function PartyDetailPage({
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href={`/billing-pricing?partyId=${partyId}`}
-                  className="inline-flex h-10 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="inline-flex h-10 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   View Billing Ledger
                 </Link>
                 <Link
                   href={`/billing-pricing/soa?partyId=${partyId}`}
-                  className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   View Statements of Account &rarr;
                 </Link>
@@ -294,19 +275,19 @@ export default async function PartyDetailPage({
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Role
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Reference
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Type
                   </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                     Qty
                   </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                     Timestamp
                   </th>
                 </tr>
@@ -327,7 +308,7 @@ export default async function PartyDetailPage({
                       {row.quantity}
                     </td>
                     <td className="px-4 py-3 font-body text-body-md text-text-grey">
-                      {row.createdAt.toLocaleString()}
+                      {formatDateTime(row.createdAt, formatPreferences)}
                     </td>
                   </tr>
                 ))}

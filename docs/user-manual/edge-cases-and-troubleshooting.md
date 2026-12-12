@@ -1,4 +1,8 @@
-# Dyna-Serv WIMS — User Manual & Operations Guide
+# Dyna-Serv WIMS — Edge Cases & Troubleshooting Companion Guide
+
+**Canonical manual:** [Unified User Manual](../USER_MANUAL.md)  
+**Status:** Companion chapter; reconcile with the unified manual whenever workflow rules change.  
+**Last reconciled:** 2026-10-27
 
 ## Chapter: Edge Cases, Error Handling & System Exception Guide
 
@@ -72,6 +76,21 @@ Never ignore an error modal or attempt repeated random scanning without consulti
 
 ---
 
+#### Scenario 2.9: Start Receiving Does Not Open
+* **What Happened**: Selecting **Start Receiving** leaves the operator on the WRR detail or shows a failure message.
+* **Why It Failed**: The WRR is not eligible, the session/permission is stale, or the server could not create the receiving state.
+* **Next Action**: Read the displayed reason, refresh the WRR, verify the record is eligible and the account has the receiving grant, then retry once. Do not simulate a successful scan outside the active line.
+
+#### Scenario 2.10: Allocation Total Does Not Match Derived Cartons
+* **What Happened**: Store fails with an allocation/derived-carton mismatch.
+* **Why It Failed**: One or more present cartons were not assigned, or a missing/shortage outcome was not explicitly recorded.
+* **Next Action**: Review each carton allocation, mark missing cartons as shortage/unassigned, route damaged cartons to Inspection Bay/Hold, and retry only when the allocation total matches the derived physical result.
+
+#### Scenario 2.11: Stock Count Cannot Start
+* **What Happened**: **Start Count** does not create a count session.
+* **Why It Failed**: The location is inactive, already has an active session, the snapshot is stale, or the account lacks the count capability.
+* **Next Action**: Use the location search/filter overview to choose an active location, open the existing session if appropriate, refresh stale data, or ask a supervisor/administrator to resolve the session or grant. Never edit the system quantity directly.
+
 ### 3. Storage, Transfer & Quarantine Edge Cases
 
 #### Scenario 3.1: Quarantined Lot Selected for Pick List
@@ -107,10 +126,10 @@ Never ignore an error modal or attempt repeated random scanning without consulti
 
 ### 5. Physical Picking & Dispatch Confirmation Edge Cases
 
-#### Scenario 5.1: Attempting Dispatch Before Physical Pick
-* **What Happened**: Dispatch gate scanner rejects the pick list with `"Pick Not Completed"`.
-* **Why It Failed**: The pick list is still in `allocated` status in the **To Pick** queue.
-* **Next Action**: The warehouse floor team must physically retrieve the items using the pick-list PDF, stage them at the loading dock, and click **Mark as Picked**. This advances the document to `picked` in the **To Dispatch** queue.
+#### Scenario 5.1: Dispatch Is Unavailable Before Pick-List Approval
+* **What Happened**: The pick list is not available for dispatch scanning.
+* **Why It Failed**: The committed list has not yet passed the **To Pick** review and approval gate.
+* **Next Action**: An authorized reviewer opens **Review & Approve**, checks the committed lines and their assigned carton IDs/locations, and approves the list before physical picking starts. The warehouseman then gathers the assigned cartons from those locations. In Dispatch, scan one QR from each line's assigned carton set; do not scan every carton.
 
 #### Scenario 5.2: Discrepancy Found at Rack During Picking
 * **What Happened**: Pick list instructs retrieving 5 boxes from Rack C-02, but only 4 boxes are physically on the shelf.

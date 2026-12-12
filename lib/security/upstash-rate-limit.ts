@@ -29,10 +29,16 @@ function getLimiter(): Ratelimit | null {
   return limiter;
 }
 
-/** Privileged endpoints fail closed when distributed rate limiting is unavailable. */
+/**
+ * Upstash is an optional distributed throttle, not the authorization boundary.
+ * If it is unavailable, the endpoint still enforces authentication,
+ * administrator checks, and its 50 MB upload limit.
+ */
 export async function limitPrivilegedRequest(identifier: string): Promise<LimitResult> {
   const activeLimiter = getLimiter();
-  if (!activeLimiter) return { success: false, limit: 0, remaining: 0, reset: 0 };
+  if (!activeLimiter) {
+    return { success: true, limit: 5, remaining: 5, reset: 0 };
+  }
 
   try {
     return await activeLimiter.limit(identifier);

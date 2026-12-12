@@ -14,7 +14,10 @@ import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { createClient } from "@/lib/supabase/server";
 import { displayNameSchema, changePasswordSchema } from "@/lib/user-settings/schemas";
+import { getEffectiveSecuritySettings } from "@/app/(authenticated)/settings/security/actions";
 import { createPageResolver } from "@/lib/auth/page-resolver";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatTime } from "@/lib/user-settings/format";
 
 export interface PermissionCapability {
   module: string;
@@ -41,6 +44,8 @@ export interface OwnProfile {
   avatarUrl: string | null;
   status: string;
   lastSignInAt: string | null;
+  /** ISO timestamp of the last application password change; null if never recorded (migration 0083). */
+  passwordChangedAt: string | null;
   roles: Array<{ key: string; name: string; color?: string }>;
   effectivePermissions: PermissionCapability[];
   session: {
@@ -68,6 +73,7 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
       id: userProfiles.id,
       displayName: userProfiles.displayName,
       status: userProfiles.status,
+      passwordChangedAt: userProfiles.passwordChangedAt,
     })
     .from(userProfiles)
     .where(eq(userProfiles.id, data.user.id))
@@ -178,7 +184,17 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
   const shortId = data.user.id.replace(/-/g, "").substring(0, 4).toUpperCase();
   const employeeId = (data.user.user_metadata?.employee_id as string) || `EMP-${shortId}`;
   const phone = (data.user.user_metadata?.phone as string) || (data.user.phone ?? "");
-  const avatarUrl = (data.user.user_metadata?.avatar_url as string) || null;
+  let avatarUrl: string | null = null;
+  const avatarPath = data.user.user_metadata?.avatar_url as string | undefined;
+  if (avatarPath && !avatarPath.startsWith("data:")) {
+    if (avatarPath.startsWith(`${data.user.id}/`)) {
+      const signed = await supabase.storage.from("profile-avatars").createSignedUrl(avatarPath, 3600);
+      avatarUrl = signed.data?.signedUrl ?? null;
+    } else if (/^https?:\/\//i.test(avatarPath)) {
+      // Keep compatibility with any legacy short external URL.
+      avatarUrl = avatarPath;
+    }
+  }
 
   let deviceAlias = "Desktop Workstation";
   let browserUserAgent = "Web Browser Client";
@@ -231,6 +247,7 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
   }
 
   const isInternalIp = clientIp === "127.0.0.1" || clientIp === "::1" || clientIp.startsWith("192.168.") || clientIp.startsWith("10.");
+  const formatPreferences = await getFormatPreferences();
 
   return {
     id: data.user.id,
@@ -241,6 +258,7 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
     avatarUrl,
     status: profile?.status ?? "active",
     lastSignInAt: data.user.last_sign_in_at ?? null,
+    passwordChangedAt: profile?.passwordChangedAt?.toISOString() ?? null,
     roles: activeRoles,
     effectivePermissions,
     session: {
@@ -250,7 +268,9 @@ export async function getOwnProfile(): Promise<OwnProfile | null> {
       shiftBinding: isMobile ? "Floor Handheld Scanner Mode" : "Desktop Workstation Mode",
       connectedZone: isInternalIp ? "Internal Warehouse Wi-Fi (Authorized)" : "External / Remote Network",
       ipAddress: clientIp,
-      loginTime: data.user.last_sign_in_at ? new Date(data.user.last_sign_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "Active Now",
+      // `last_sign_in_at` is a timestamptz instant — resolve it into the
+      // facility zone and honour the 12h/24h clock setting.
+      loginTime: data.user.last_sign_in_at ? formatTime(data.user.last_sign_in_at, formatPreferences) : "Active Now",
     },
     recentActivity,
   };
@@ -297,6 +317,7 @@ export async function updateProfileDetails(input: {
   phone?: string;
   employeeId?: string;
   avatarUrl?: string;
+  avatarFile?: File | null;
 }): Promise<ActionResult> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
@@ -304,13 +325,35 @@ export async function updateProfileDetails(input: {
     return { ok: false, error: "Not authenticated" };
   }
 
+  const metadata: Record<string, string | null> = {
+    displayName: input.displayName,
+    phone: input.phone ?? null,
+    employee_id: input.employeeId ?? null,
+  };
+
+  if (input.avatarFile) {
+    if (!input.avatarFile.type.match(/^image\/(jpeg|png|webp)$/i)) {
+      return { ok: false, error: "Profile pictures must be JPG, PNG, or WebP." };
+    }
+    if (input.avatarFile.size > 2 * 1024 * 1024) {
+      return { ok: false, error: "Profile pictures must be 2 MB or smaller." };
+    }
+
+    const extension = input.avatarFile.type === "image/jpeg" ? "jpg" : input.avatarFile.type.split("/")[1];
+    const avatarPath = `${data.user.id}/avatar.${extension}`;
+    const upload = await supabase.storage.from("profile-avatars").upload(avatarPath, input.avatarFile, {
+      contentType: input.avatarFile.type,
+      upsert: true,
+    });
+    if (upload.error) return { ok: false, error: upload.error.message };
+    metadata.avatar_url = avatarPath;
+  } else if (input.avatarUrl?.startsWith("data:")) {
+    // Clean up the legacy implementation's oversized Auth metadata.
+    metadata.avatar_url = null;
+  }
+
   const { error: metaError } = await supabase.auth.updateUser({
-    data: {
-      displayName: input.displayName,
-      phone: input.phone,
-      employee_id: input.employeeId,
-      avatar_url: input.avatarUrl,
-    },
+    data: metadata,
   });
 
   if (metaError) {
@@ -335,6 +378,8 @@ export async function updateProfileDetails(input: {
       actorUserId: data.user.id,
       actorRole: "user",
       action: "profile_updated",
+      auditModule: "rbac_admin",
+      auditSeverity: "info",
       entityType: "user_profiles",
       entityId: data.user.id,
       diffData: {
@@ -360,6 +405,14 @@ export async function changePassword(input: {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid password" };
   }
 
+  const securitySettings = await getEffectiveSecuritySettings();
+  if (parsed.data.newPassword.length < securitySettings.authRules.passwordMinLength) {
+    return { ok: false, error: `Password must be at least ${securitySettings.authRules.passwordMinLength} characters.` };
+  }
+  if (securitySettings.authRules.requireSpecialChars && !/[\W_]/.test(parsed.data.newPassword)) {
+    return { ok: false, error: "Password must include at least one special character." };
+  }
+
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.updateUser({ password: parsed.data.newPassword });
   if (error) {
@@ -367,11 +420,28 @@ export async function changePassword(input: {
   }
 
   if (user) {
+    // Start (or restart) this account's expiry clock. Migration 0083 added the
+    // column precisely so the Settings > Security "Password Expiry Interval"
+    // policy has something truthful to measure against; without this write the
+    // policy stays unenforceable.
+    try {
+      await db
+        .update(userProfiles)
+        .set({ passwordChangedAt: new Date() })
+        .where(eq(userProfiles.id, user.id));
+    } catch {
+      // A failed clock update must not fail a password change the auth
+      // provider already accepted — the credential is live either way.
+      console.error("[profile] password_changed_at update failed");
+    }
+
     try {
       await db.insert(auditLog).values({
         actorUserId: user.id,
         actorRole: "user",
         action: "auth_password_changed",
+        auditModule: "security_byod",
+        auditSeverity: "info",
         entityType: "user_credentials",
         entityId: user.id,
         diffData: { event: "password_updated", timestamp: new Date().toISOString() },

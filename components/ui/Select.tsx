@@ -1,5 +1,5 @@
 import React, { forwardRef } from "react";
-import { ChevronDown, AlertCircle } from "lucide-react";
+import { ChevronDown, AlertCircle } from "@/components/ui/icons";
 
 export interface SelectOption {
   value: string | number;
@@ -77,7 +77,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             disabled={disabled}
             aria-invalid={!!error}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
-            className={`w-full appearance-none rounded-xl border font-body transition-all duration-150 outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs cursor-pointer ${
+            className={`w-full appearance-none rounded-xl border font-body transition-all duration-150 outline-hidden focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
               sizeStyles[sizeVariant]
             } ${baseSelectStyles} ${errorSelectStyles} ${className}`}
             {...props}

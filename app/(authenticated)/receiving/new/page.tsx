@@ -4,7 +4,7 @@
 //   specs/07-incoming-receiving/design.md §5 (pre-receiving WRR design), §5.1
 //     (expected line fields)
 //   specs/07-incoming-receiving/requirements.md R1 (CIPL/WRR pre-receiving staging)
-//   specs/00-steering/brand-design-system.md §6 (office surface), §3 (touch targets)
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface), §3 (touch targets)
 //
 // Surface: Office. Permission gate: receiving.confirm.
 // The createWrr action stages the WRR header and every expected line together.
@@ -12,10 +12,9 @@
 import { redirect, notFound } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
-import { createWrr, uploadCiplFile } from "@/lib/actions/receiving";
-import type { UploadCiplFileResult } from "@/lib/actions/receiving";
+import { createWrr } from "@/lib/actions/receiving";
 import { db } from "@/lib/db/client";
-import { getActiveSupplierParties, listActiveWrrItemOptions } from "@/lib/db/queries/items";
+import { getActiveWrrOrganizations, listActiveWrrItemOptions } from "@/lib/db/queries/items";
 import { WrrNewForm } from "./_components/wrr-new-form";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
@@ -39,7 +38,6 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
     const rawUnitCbm = formData.get(`line_${i}_unitCbm`) as string | null;
     lines.push({
       itemId: (formData.get(`line_${i}_itemId`) as string | null) || null,
-      lotNumber: (formData.get(`line_${i}_lotNumber`) as string | null) ?? "",
       expectedQty: rawExpectedQty ? parseFloat(rawExpectedQty) : NaN,
       unitCbm: rawUnitCbm ? parseFloat(rawUnitCbm) : NaN,
       uom: (formData.get(`line_${i}_uom`) as string | null) ?? "",
@@ -61,8 +59,7 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
   }
 
   const input = {
-    // Client-generated (see WrrNewForm) so an uploaded CIPL file's Storage
-    // path — reserved before this row exists — and this row's own id agree.
+    // Client-generated id keeps the auto-parse/import context deterministic.
     id: (formData.get("id") as string | null) || undefined,
     vendorPartyId:
       (formData.get("vendorPartyId") as string | null) ?? "",
@@ -70,6 +67,8 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
       (formData.get("flowType") as string | null) ?? "",
     commercialInvoiceNo:
       (formData.get("commercialInvoiceNo") as string | null) || null,
+    // Storage path of the CIPL the lines were parsed from, when the form was
+    // filled by the auto-parse import. Empty when no document was imported.
     ciplFileUrl:
       (formData.get("ciplFileUrl") as string | null) || null,
     // PEZA Number is no longer collected on this form (2026-08-19 user
@@ -90,22 +89,6 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
   // Redirect with encoded errors. The page re-reads them via searchParams.
   const encodedErrors = encodeURIComponent(result.errors.join("|"));
   redirect(`/receiving/new?errors=${encodedErrors}`);
-}
-
-// Thin wrapper so WrrNewForm (client) can call uploadCiplFile with a real
-// resolver built from this request's session — the pure action itself takes
-// a resolver, which only server-side code can construct.
-async function handleUploadCipl(
-  wrrId: string,
-  formData: FormData,
-): Promise<UploadCiplFileResult> {
-  "use server";
-  const actionResolver = await createPageResolver();
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
-    return { ok: false, error: "No file was provided." };
-  }
-  return uploadCiplFile(actionResolver, wrrId, file);
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -131,10 +114,10 @@ export default async function NewWrrPage({ searchParams }: PageProps) {
   }
 
   // A WRR header holds a foreign key to parties.id. Showing the available
-  // vendor/supplier organizations prevents operators from having to discover
+  // source organizations prevents operators from having to discover
   // and paste an internal UUID (and avoids a database exception on submit).
   const [vendorParties, wrrItemOptions] = await Promise.all([
-    getActiveSupplierParties(db),
+    getActiveWrrOrganizations(db),
     listActiveWrrItemOptions(db),
   ]);
 
@@ -175,14 +158,13 @@ export default async function NewWrrPage({ searchParams }: PageProps) {
 
       {/* Create WRR form — standard office surface. WrrNewForm is a client
           component: it owns Inventory Model state (shared with WrrLineItems'
-          conditional Item Code label) and renders the Vendor Organization
+          conditional Item Code label) and renders the Organization
           dropdown, header fields (no PEZA Number — no longer collected),
           expected lines, and form actions. */}
       <WrrNewForm
         action={handleCreateWrr}
         vendorParties={vendorParties}
         itemOptions={wrrItemOptions}
-        onUploadCipl={handleUploadCipl}
       />
     </div>
   );

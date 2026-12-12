@@ -8,8 +8,9 @@ import {
   FileText,
   ShieldCheck,
   Share2,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
 import type { DocumentTemplate } from "@/lib/documents/document-template";
@@ -23,6 +24,7 @@ export interface ReportLineRow {
   valuation: string;
 }
 
+/*
 const DEFAULT_REPORT_ROWS: ReportLineRow[] = [
   { id: "1", name: "United Philippine Industrial (UPI)", flow: "VMI", cbm: "382.0 m³", rate: "$0.48/m³-day", valuation: "$5,684.16" },
   { id: "2", name: "Siemens AG Industrial Systems", flow: "VMI", cbm: "215.0 m³", rate: "$0.50/m³-day", valuation: "$3,332.50" },
@@ -31,6 +33,9 @@ const DEFAULT_REPORT_ROWS: ReportLineRow[] = [
   { id: "5", name: "Schneider Electric Logistics", flow: "VMI", cbm: "164.0 m³", rate: "$0.45/m³-day", valuation: "$2,214.00" },
   { id: "6", name: "Omron Electronics Automation", flow: "Trading", cbm: "110.0 m³", rate: "18.5% Margin", valuation: "$82,400.00" },
 ];
+*/
+
+const DEFAULT_REPORT_ROWS: ReportLineRow[] = [];
 
 interface PdfPreviewModalProps {
   isOpen: boolean;
@@ -47,7 +52,7 @@ export function PdfPreviewModal({
   onClose,
   reportTitle = "Master Inventory Position & Financial Valuation Summary",
   reportSubtitle = "Official Consolidated WMS Balance Sheet & CBM Space Reconciliation",
-  reportRefNumber = "DS-RPT-2026-0831-VAL",
+  reportRefNumber = "DS-RPT-PREVIEW",
   customRows,
   documentTemplate,
 }: PdfPreviewModalProps) {
@@ -93,9 +98,11 @@ export function PdfPreviewModal({
     document.body.removeChild(link);
   };
 
-  const handleShare = () => {
-    navigator.clipboard?.writeText?.(window.location.href);
-    alert(`Secure report link for ${reportRefNumber} copied to clipboard!`);
+  const handleShare = async () => {
+    const copied = await copyTextToClipboard(window.location.href);
+    alert(copied
+      ? `Secure report link for ${reportRefNumber} copied. Paste it where you need it.`
+      : `Could not copy the secure report link for ${reportRefNumber}. Copy the address from your browser instead.`);
   };
 
   return (
@@ -210,7 +217,7 @@ export function PdfPreviewModal({
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Share2 size={14} />
               Share
@@ -219,7 +226,7 @@ export function PdfPreviewModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Printer size={14} />
               Print PDF
@@ -228,7 +235,7 @@ export function PdfPreviewModal({
             <button
               type="button"
               onClick={handleDownload}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Download size={14} />
               Download CSV
@@ -237,7 +244,7 @@ export function PdfPreviewModal({
             <button
               type="button"
               onClick={onClose}
-              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               aria-label="Close preview modal"
             >
               <X size={18} />
@@ -250,6 +257,7 @@ export function PdfPreviewModal({
           <div
             id="printable-report-sheet"
             style={{ transform: `scale(${zoomLevel / 100})` }}
+            data-document-root
             className="w-full max-w-4xl rounded-2xl border border-outline-variant/30 bg-surface-white p-8 sm:p-10 shadow-elevation-3 text-on-surface transition-transform duration-150 origin-top"
           >
             {/* Master Document Uniform Header */}
@@ -273,19 +281,19 @@ export function PdfPreviewModal({
             <div className="my-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 font-mono text-[11px]">
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Consolidated Valuation</p>
-                <p className="font-bold text-brand-navy mt-0.5">$2,480,500.00</p>
+                <p className="font-bold text-brand-navy mt-0.5">—</p>
               </div>
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Active Stock Lines</p>
-                <p className="font-bold text-slate-900 mt-0.5">1,420 Lots</p>
+                <p className="font-bold text-slate-900 mt-0.5">—</p>
               </div>
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Storage Occupancy</p>
-                <p className="font-bold text-brand-navy mt-0.5">1,640 m³ (82%)</p>
+                <p className="font-bold text-brand-navy mt-0.5">—</p>
               </div>
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Accrued Charges</p>
-                <p className="font-bold text-emerald-700 mt-0.5">$34,200.00</p>
+                <p className="font-bold text-emerald-700 mt-0.5">—</p>
               </div>
             </div>
 
@@ -310,7 +318,9 @@ export function PdfPreviewModal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {pagedRows.map((row) => (
+                  {pagedRows.length === 0 ? (
+                    <tr><td colSpan={5} className="p-6 text-center font-body text-sm text-text-grey">No report rows are available. Generate the report from live data first.</td></tr>
+                  ) : pagedRows.map((row) => (
                     <tr key={row.id} className="hover:bg-slate-50">
                       <td className="p-2 font-bold border border-slate-300 text-slate-900">{row.name}</td>
                       <td className="p-2 text-center border border-slate-300 font-bold text-brand-navy">{row.flow}</td>
@@ -321,9 +331,9 @@ export function PdfPreviewModal({
                   ))}
                   <tr className="bg-slate-100 font-bold border-t-2 border-slate-800">
                     <td className="p-2 border border-slate-300 text-[10px] uppercase text-slate-800" colSpan={2}>CONSOLIDATED TOTAL</td>
-                    <td className="p-2 text-right border border-slate-300 text-brand-navy">1,489.0 m³</td>
+                    <td className="p-2 text-right border border-slate-300 text-brand-navy">—</td>
                     <td className="p-2 text-right border border-slate-300 text-slate-500">—</td>
-                    <td className="p-2 text-right border border-slate-300 text-brand-navy">$341,454.02</td>
+                    <td className="p-2 text-right border border-slate-300 text-brand-navy">—</td>
                   </tr>
                 </tbody>
               </table>

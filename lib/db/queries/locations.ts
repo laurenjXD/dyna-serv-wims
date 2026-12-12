@@ -13,7 +13,10 @@
 //     not create a second capacity calculation")
 
 import { and, eq, ilike, or, desc, gt, inArray, sql } from "drizzle-orm";
-import { locations, lotLocationBalances, lots, items } from "@/lib/db/schema";
+import { locations, lotLocationBalances, lots, items, parties } from "@/lib/db/schema";
+import { WAREHOUSE_MAP_CELLS } from "@/lib/location-map/layout";
+import { getLocationMapStatus, getLocationUtilizationPct } from "@/lib/location-map/status";
+import { piecesToBoxes } from "@/lib/inventory/quantities";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DbLike = { select: (...args: any[]) => any };
@@ -25,12 +28,12 @@ export type DbLike = { select: (...args: any[]) => any };
 export type LocationListRow = {
   id: string;
   zone: string;
-  rack: string;
-  level: string;
-  position: string;
-  label: string;
+  rack: string | null;
+  level: string | null;
+  position: string | null;
+  label: string | null;
   locationType: string;
-  maxCbmCapacity: string;
+  maxCbmCapacity: string | null;
   isActive: boolean;
   createdAt: Date;
 };
@@ -38,14 +41,28 @@ export type LocationListRow = {
 export type LocationDetail = {
   id: string;
   zone: string;
-  rack: string;
-  level: string;
-  position: string;
-  label: string;
+  rack: string | null;
+  level: string | null;
+  position: string | null;
+  label: string | null;
   locationType: string;
-  maxCbmCapacity: string;
+  maxCbmCapacity: string | null;
   isActive: boolean;
   createdAt: Date;
+};
+
+export type LocationMapRow = LocationListRow & {
+  occupiedCbm: number;
+  utilizationPct: number | null;
+  status: ReturnType<typeof getLocationMapStatus>;
+  itemCount: number;
+  lotCount: number;
+  totalUnits: number;
+  totalBoxes: number;
+  itemCodes: string[];
+  lotNumbers: string[];
+  organizationNames: string[];
+  isMapped: boolean;
 };
 
 export type ListResult<T> = {
@@ -119,6 +136,125 @@ export async function listLocations(
   };
 }
 
+/**
+ * Returns the complete read model used by the warehouse map. The map is
+ * intentionally backed by the same lot-location balances as detail and
+ * putaway screens; it does not maintain a second inventory projection.
+ *
+ * Callers must gate by locations.read before invoking.
+ */
+export async function listLocationMapRows(db: DbLike): Promise<LocationMapRow[]> {
+  const mappedLabels = new Set(WAREHOUSE_MAP_CELLS.map((cell) => cell.label));
+  const occupiedCbmExpr = sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining}::numeric / nullif(${items.spq}, 0)) * coalesce(${items.volumeCbm}, 0) else 0 end), 0)`;
+  const totalUnitsExpr = sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then ${lotLocationBalances.qtyRemaining} else 0 end), 0)`;
+  const totalBoxesExpr = sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining}::numeric / nullif(${items.spq}, 0)) else 0 end), 0)`;
+  const itemCountExpr = sql<string>`count(distinct ${items.id})`;
+  const lotCountExpr = sql<string>`count(distinct ${lots.id})`;
+  const itemCodesExpr = sql<string[]>`coalesce(array_agg(distinct ${items.code}) filter (where ${items.code} is not null), '{}')`;
+  const lotNumbersExpr = sql<string[]>`coalesce(array_agg(distinct ${lots.lotNumber}) filter (where ${lots.lotNumber} is not null), '{}')`;
+  const organizationNamesExpr = sql<string[]>`coalesce(array_agg(distinct ${parties.name}) filter (where ${parties.name} is not null), '{}')`;
+
+  const rawRows = await db
+    .select({
+      id: locations.id,
+      zone: locations.zone,
+      rack: locations.rack,
+      level: locations.level,
+      position: locations.position,
+      label: locations.label,
+      locationType: locations.locationType,
+      maxCbmCapacity: locations.maxCbmCapacity,
+      isActive: locations.isActive,
+      createdAt: locations.createdAt,
+      occupiedCbm: occupiedCbmExpr,
+      totalUnits: totalUnitsExpr,
+      totalBoxes: totalBoxesExpr,
+      itemCount: itemCountExpr,
+      lotCount: lotCountExpr,
+      itemCodes: itemCodesExpr,
+      lotNumbers: lotNumbersExpr,
+      organizationNames: organizationNamesExpr,
+    })
+    .from(locations)
+    .leftJoin(
+      lotLocationBalances,
+      and(
+        eq(lotLocationBalances.locationId, locations.id),
+        gt(lotLocationBalances.qtyRemaining, 0),
+      ),
+    )
+    .leftJoin(lots, eq(lots.id, lotLocationBalances.lotId))
+    .leftJoin(items, eq(items.id, lots.itemId))
+    .leftJoin(parties, eq(parties.id, lots.ownerPartyId))
+    .groupBy(
+      locations.id,
+      locations.zone,
+      locations.rack,
+      locations.level,
+      locations.position,
+      locations.label,
+      locations.locationType,
+      locations.maxCbmCapacity,
+      locations.isActive,
+      locations.createdAt,
+    )
+    .orderBy(locations.label);
+
+  return (rawRows as Array<{
+    id: string;
+    zone: string;
+    rack: string | null;
+    level: string | null;
+    position: string | null;
+    label: string | null;
+    locationType: string;
+    maxCbmCapacity: string | number | null;
+    isActive: boolean;
+    createdAt: Date;
+    occupiedCbm: string | number | null;
+    totalUnits: string | number | null;
+    totalBoxes: string | number | null;
+    itemCount: string | number | null;
+    lotCount: string | number | null;
+    itemCodes: string[] | null;
+    lotNumbers: string[] | null;
+    organizationNames: string[] | null;
+  }>).map((row) => {
+    const maxCbmCapacity = Number(row.maxCbmCapacity ?? 0);
+    const occupiedCbm = Number(row.occupiedCbm ?? 0);
+    const isMapped = row.label !== null && mappedLabels.has(row.label);
+
+    return {
+      id: row.id,
+      zone: row.zone,
+      rack: row.rack,
+      level: row.level,
+      position: row.position,
+      label: row.label,
+      locationType: row.locationType,
+      maxCbmCapacity: row.maxCbmCapacity === null ? null : String(row.maxCbmCapacity),
+      isActive: row.isActive,
+      createdAt: row.createdAt,
+      occupiedCbm,
+      utilizationPct: getLocationUtilizationPct(maxCbmCapacity, occupiedCbm),
+      status: getLocationMapStatus({
+        isActive: row.isActive,
+        maxCbmCapacity,
+        occupiedCbm,
+        isMapped,
+      }),
+      itemCount: Number(row.itemCount ?? 0),
+      lotCount: Number(row.lotCount ?? 0),
+      totalUnits: Number(row.totalUnits ?? 0),
+      totalBoxes: Number(row.totalBoxes ?? 0),
+      itemCodes: row.itemCodes ?? [],
+      lotNumbers: row.lotNumbers ?? [],
+      organizationNames: row.organizationNames ?? [],
+      isMapped,
+    } satisfies LocationMapRow;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // getLocation
 // ---------------------------------------------------------------------------
@@ -169,10 +305,12 @@ export type LocationStoredItem = {
   itemName: string;
   lotNumber: string;
   qtyRemaining: number;
+  boxesRemaining: number;
 };
 
 export type LocationInventoryRow = LocationStoredItem & {
   itemId: string;
+  spq: number;
   volumeCbm: number;
   occupiedCbm: number;
 };
@@ -181,6 +319,7 @@ export type LocationInventory = {
   rows: LocationInventoryRow[];
   itemCount: number;
   totalUnits: number;
+  totalBoxes: number;
   occupiedCbm: number;
 };
 
@@ -196,6 +335,7 @@ export async function getLocationInventory(
       itemName: items.name,
       lotNumber: lots.lotNumber,
       qtyRemaining: lotLocationBalances.qtyRemaining,
+      spq: items.spq,
       volumeCbm: items.volumeCbm,
     })
     .from(lotLocationBalances)
@@ -210,9 +350,12 @@ export async function getLocationInventory(
     itemName: string;
     lotNumber: string;
     qtyRemaining: number | string;
+    spq: number | string | null;
     volumeCbm: number | string | null;
   }>).map((row) => {
     const qtyRemaining = Number(row.qtyRemaining ?? 0);
+    const spq = Number(row.spq ?? 1) > 0 ? Number(row.spq) : 1;
+    const boxesRemaining = piecesToBoxes(qtyRemaining, spq);
     const volumeCbm = Number(row.volumeCbm ?? 0);
     return {
       itemId: row.itemId,
@@ -220,8 +363,10 @@ export async function getLocationInventory(
       itemName: row.itemName,
       lotNumber: row.lotNumber,
       qtyRemaining,
+      spq,
+      boxesRemaining,
       volumeCbm,
-      occupiedCbm: qtyRemaining * volumeCbm,
+      occupiedCbm: boxesRemaining * volumeCbm,
     } satisfies LocationInventoryRow;
   });
 
@@ -229,6 +374,7 @@ export async function getLocationInventory(
     rows,
     itemCount: new Set(rows.map((row) => row.itemId)).size,
     totalUnits: rows.reduce((sum, row) => sum + row.qtyRemaining, 0),
+    totalBoxes: rows.reduce((sum, row) => sum + piecesToBoxes(row.qtyRemaining, row.spq), 0),
     occupiedCbm: rows.reduce((sum, row) => sum + row.occupiedCbm, 0),
   };
 }
@@ -251,6 +397,7 @@ export async function getPutawayLocationContents(
       itemName: items.name,
       lotNumber: lots.lotNumber,
       qtyRemaining: lotLocationBalances.qtyRemaining,
+      spq: items.spq,
     })
     .from(lotLocationBalances)
     .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
@@ -263,12 +410,16 @@ export async function getPutawayLocationContents(
     itemName: string;
     lotNumber: string;
     qtyRemaining: number;
+    spq: number | string | null;
   }>) {
+    const qtyRemaining = Number(row.qtyRemaining ?? 0);
+    const spq = Number(row.spq ?? 1) > 0 ? Number(row.spq) : 1;
     grouped[row.locationId]?.push({
       itemCode: row.itemCode,
       itemName: row.itemName,
       lotNumber: row.lotNumber,
-      qtyRemaining: row.qtyRemaining,
+      qtyRemaining,
+      boxesRemaining: piecesToBoxes(qtyRemaining, spq),
     });
   }
 
@@ -285,6 +436,9 @@ export type SuggestPutawayLocationsOpts = {
   /** Max number of candidates to return. Defaults to 5 (one suggestion plus
    *  a small set of override alternatives for the accept/override dropdown). */
   limit?: number;
+  /** Return every eligible location so operator search can reach locations
+   * outside the best-fit recommendation window. */
+  includeAll?: boolean;
 };
 
 /**
@@ -293,7 +447,7 @@ export type SuggestPutawayLocationsOpts = {
  * (07-incoming-receiving design.md §6.2).
  *
  * `occupied_cbm` is not a stored column — it is computed per location as
- * sum(lot_location_balances.qty_remaining * lots.item's items.volume_cbm)
+ * sum((lot_location_balances.qty_remaining / items.spq) * items.volume_cbm)
  * over all balances currently held at that location (01 design.md §5 item 10).
  * `remaining_cbm = max_cbm_capacity - occupied_cbm`.
  *
@@ -319,7 +473,7 @@ export async function suggestPutawayLocations(
   const requestedCbm = opts.itemUnitCbm * opts.requestedQty;
   const limit = opts.limit ?? 5;
 
-  const occupiedCbmExpr = sql<string>`coalesce(sum(${lotLocationBalances.qtyRemaining} * ${items.volumeCbm}), 0)`;
+  const occupiedCbmExpr = sql<string>`coalesce(sum((${lotLocationBalances.qtyRemaining}::numeric / nullif(${items.spq}, 0)) * ${items.volumeCbm}), 0)`;
 
   const rows = await db
     .select({
@@ -355,10 +509,11 @@ export async function suggestPutawayLocations(
     };
   });
 
-  return candidates
+  const rankedCandidates = candidates
     .filter((c) => c.remainingCbm >= requestedCbm)
-    .sort((a, b) => a.remainingCbm - b.remainingCbm)
-    .slice(0, limit);
+    .sort((a, b) => a.remainingCbm - b.remainingCbm);
+
+  return opts.includeAll ? rankedCandidates : rankedCandidates.slice(0, limit);
 }
 
 // ---------------------------------------------------------------------------

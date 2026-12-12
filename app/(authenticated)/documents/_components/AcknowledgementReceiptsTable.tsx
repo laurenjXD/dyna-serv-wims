@@ -2,23 +2,16 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { Eye, Download, Share2, CheckCircle2, Info, Paperclip } from "lucide-react";
+import { Eye, Download, Share2, CheckCircle2, Info, Paperclip } from "@/components/ui/icons";
 import type { AcknowledgementReceiptArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DocumentReprintDialog } from "./DocumentReprintDialog";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 
 interface AcknowledgementReceiptsTableProps {
   rows: AcknowledgementReceiptArchiveRow[];
 }
-
-const AR_STATUS_CLASSES: Record<string, string> = {
-  ready: "bg-status-available/10 text-status-available",
-  pending: "bg-status-pending/10 text-status-pending",
-  generating: "bg-status-pending/10 text-status-pending",
-  failed: "bg-status-held/10 text-status-held",
-  voided: "bg-status-neutral/10 text-status-neutral",
-};
 
 export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTableProps) {
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
@@ -32,10 +25,12 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
     return rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
   }, [rows, pageIndex, pageSize]);
 
-  const handleShare = (r: AcknowledgementReceiptArchiveRow) => {
+  const handleShare = async (r: AcknowledgementReceiptArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
-      navigator.clipboard?.writeText?.(`${window.location.origin}/pick-lists/${r.pickListId}/receipt`);
-      alert(`Document link for ${r.documentNumber} copied to clipboard!`);
+      const copied = await copyTextToClipboard(`${window.location.origin}/pick-lists/${r.pickListId}/receipt`);
+      alert(copied
+        ? `Acknowledgement Receipt ${r.documentNumber} link copied. Paste it where you need it.`
+        : `Could not copy the Acknowledgement Receipt ${r.documentNumber} link. Open the receipt and copy its address instead.`);
     }
   };
 
@@ -47,8 +42,8 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
 
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center shadow-2xs">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy shadow-2xs">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
+        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
           <CheckCircle2 size={24} aria-hidden="true" />
         </div>
         <h3 className="font-heading text-title-sm font-bold text-on-surface">No Delivery Receipts or ARs</h3>
@@ -74,32 +69,28 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Doc #
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Date
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Customer
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Model
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Qty / Total
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                   Actions
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/30">
               {pagedRows.map((r) => {
-                const statusClass = AR_STATUS_CLASSES[r.status] ?? "bg-status-neutral/10 text-status-neutral";
                 const formattedDate = new Date(r.createdAt).toISOString().slice(0, 10);
 
                 return (
@@ -136,11 +127,6 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                         {r.totalQuantity.toLocaleString()} pcs total
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex rounded-full px-2.5 py-0.5 font-label text-label uppercase tracking-wider ${statusClass}`}>
-                        {r.status}
-                      </span>
-                    </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
@@ -161,7 +147,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                             })
                           }
                           title="Preview Delivery Receipt"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                         >
                           <Eye size={14} /> Preview
                         </button>
@@ -184,7 +170,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                               })
                             }
                             title="Preview Signed Proof of Delivery"
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 sm:px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 sm:px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                           >
                             <Paperclip size={14} /> <span>POD</span>
                           </button>
@@ -193,7 +179,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                           type="button"
                           onClick={() => handleShare(r)}
                           title="Copy Link"
-                          className="inline-flex h-9 items-center justify-center rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-none transition-colors"
+                          className="inline-flex h-9 items-center justify-center rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden transition-colors"
                         >
                           <Share2 size={14} />
                         </button>
@@ -201,7 +187,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
                           type="button"
                           onClick={() => handleDownload(r)}
                           title="Download Document"
-                          className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-navy px-2.5 text-surface-white hover:bg-brand-navy/90 focus:outline-none transition-colors"
+                          className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-navy px-2.5 text-surface-white hover:bg-brand-navy/90 focus:outline-hidden transition-colors"
                         >
                           <Download size={14} />
                         </button>
@@ -242,7 +228,7 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
           onClose={() => setReprintTarget(null)}
           onSuccess={(res) => {
             setReprintTarget(null);
-            alert(`Reprint logged: ${res.watermarkText}`);
+            alert(`Reprint authorized for ${res.documentNumber}. Watermark: ${res.watermarkText}`);
           }}
         />
       )}

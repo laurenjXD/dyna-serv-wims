@@ -3,8 +3,9 @@
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §6 (Item model), §7
 
-import { eq, ilike, or, and, isNotNull, desc, sql } from "drizzle-orm";
-import { items, itemCategories, parties, partyRoles, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
+import { eq, ilike, or, and, isNull, isNotNull, desc, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { items, itemCategories, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DbLike = { select: (...args: any[]) => any };
@@ -51,6 +52,8 @@ export type ItemDetail = {
   minReorderLevel: number;
   isPerishable: boolean;
   isActive: boolean;
+  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  expiryPolicyVersion?: number;
   vmiMovementCategory: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -68,6 +71,8 @@ export type SupplierPartyOption = {
   code: string;
   name: string;
   roles?: string[];
+  relationship?: "vmi_customer" | "trading_customer" | "trading_supplier" | "internal_supplies";
+  relationships?: Array<"vmi_customer" | "trading_customer" | "trading_supplier" | "internal_supplies">;
   defaultInventoryModel?: "vmi" | "trading" | "supplies";
 };
 
@@ -77,6 +82,7 @@ export type WrrItemOption = {
   defaultSupplierPartyId: string | null;
   code: string;
   name: string;
+  description: string | null;
   supplierItemCode: string | null;
   customerItemCode: string | null;
   dsgcItemNumber: string | null;
@@ -87,10 +93,12 @@ export type WrrItemOption = {
 };
 
 /**
- * Lists active catalog items with the owning/supplying organization relation.
- * The client filters this small office-form projection after the operator
- * chooses the Vendor Organization; the server action still resolves the item
- * ID independently before staging the WRR.
+ * Lists active catalog items for the WRR office form. Existing inventory
+ * imports predate the required item-to-organization field and therefore have
+ * a nullable `defaultSupplierPartyId`; they must still be selectable so an
+ * operator can receive them against the WRR's selected source organization.
+ * The client marks those legacy rows as unassigned, while the server action
+ * still rejects an explicitly assigned item from a different organization.
  */
 export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOption[]> {
   try {
@@ -100,6 +108,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
         defaultSupplierPartyId: items.defaultSupplierPartyId,
         code: items.code,
         name: items.name,
+        description: items.description,
         supplierItemCode: items.supplierItemCode,
         customerItemCode: items.customerItemCode,
         dsgcItemNumber: items.dsgcItemNumber,
@@ -117,8 +126,39 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
       uom: r.uom.toLowerCase() === "pallet" ? "piece" : r.uom,
     }));
   } catch (error) {
-    console.error("[items] active WRR item options unavailable", error);
-    return [];
+    // Keep the receiving picker useful during a rolling deployment where a
+    // newly-added catalog identity column may not yet exist on the database.
+    // The assignment filter and server-side assignment validation remain in
+    // force; this fallback only omits optional display aliases.
+    console.error("[items] full WRR item options unavailable; retrying core catalog projection", error);
+    try {
+      const rows = (await db
+        .select({
+          id: items.id,
+          defaultSupplierPartyId: items.defaultSupplierPartyId,
+          code: items.code,
+          name: items.name,
+          description: items.description,
+          customerItemCode: items.customerItemCode,
+          uom: items.uom,
+          volumeCbm: items.volumeCbm,
+          spq: items.spq,
+          isPerishable: items.isPerishable,
+        })
+        .from(items)
+        .where(eq(items.isActive, true))
+        .orderBy(items.code)) as Array<Omit<WrrItemOption, "supplierItemCode" | "dsgcItemNumber">>;
+
+      return rows.map((row) => ({
+        ...row,
+        supplierItemCode: null,
+        dsgcItemNumber: null,
+        uom: row.uom.toLowerCase() === "pallet" ? "piece" : row.uom,
+      }));
+    } catch (fallbackError) {
+      console.error("[items] core WRR item options unavailable", fallbackError);
+      return [];
+    }
   }
 }
 
@@ -241,6 +281,8 @@ export async function getItem(
       minReorderLevel: items.minReorderLevel,
       isPerishable: items.isPerishable,
       isActive: items.isActive,
+      expiryPolicy: items.expiryPolicy,
+      expiryPolicyVersion: items.expiryPolicyVersion,
       createdAt: items.createdAt,
       updatedAt: items.updatedAt,
     })
@@ -300,33 +342,73 @@ export async function getItemOperationalRecords(
 // ---------------------------------------------------------------------------
 
 /**
- * Returns active parties that hold the vendor or supplier business role.
- * Used in the item create/edit form's default supplier selector.
+ * Returns active organizations that may be selected as the source party for
+ * receiving and item setup. The role column is cast to text deliberately:
+ * party_role was canonicalized by migration 0049, and comparing it to a
+ * value that is no longer present in the live enum makes PostgreSQL reject
+ * the entire query (which previously made the WRR selector look empty).
+ *
  * design.md §6 Default supplier: "queries active authorized parties whose
  * party_roles include supplier or vendor".
  */
 export async function getActiveSupplierParties(
   db: DbLike,
 ): Promise<SupplierPartyOption[]> {
-  let rows: Array<{ id: string; code: string; name: string; role: string }>;
+  return listActivePartyOptions(
+    db,
+    sql`(${partyRoles.role}::text = 'supplier' OR ${partyFlowRelationships.relationship}::text = 'vmi_customer')`,
+    new Set(["supplier"]),
+  );
+}
+
+/**
+ * Returns the active organizations allowed as the source organization on a
+ * WRR. End customers and outbound-only customer relationships are excluded;
+ * Internal Supplies is a valid role-only source for the Supplies flow.
+ */
+export async function getActiveWrrOrganizations(
+  db: DbLike,
+): Promise<SupplierPartyOption[]> {
+  return listActivePartyOptions(
+    db,
+    sql`${partyRoles.role}::text IN ('vendor', 'supplier', 'customer', 'internal_warehouse', 'internal_supplies')`,
+    new Set(["supplier", "customer", "internal_supplies"]),
+  );
+}
+
+async function listActivePartyOptions(
+  db: DbLike,
+  roleFilter: SQL<unknown>,
+  allowedRoles?: ReadonlySet<string>,
+): Promise<SupplierPartyOption[]> {
+  let rows: Array<{ id: string; code: string; name: string; role: string; relationship: string | null }>;
+  let hasRelationshipJoin = false;
   try {
-    rows = (await db
+    const baseQuery = db
       .select({
         id: parties.id,
         code: parties.code,
         name: parties.name,
         role: partyRoles.role,
+        relationship: partyFlowRelationships.relationship,
       })
       .from(parties)
-      .innerJoin(partyRoles, eq(partyRoles.partyId, parties.id))
-      .where(
+      .innerJoin(partyRoles, eq(partyRoles.partyId, parties.id));
+    hasRelationshipJoin = typeof baseQuery.leftJoin === "function";
+    const relationshipQuery = hasRelationshipJoin
+      ? baseQuery.leftJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
+      : baseQuery;
+    rows = (await relationshipQuery.where(
         and(
           eq(parties.isActive, true),
+          // Keep this comparison enum-version tolerant. The live database's
+          // canonical enum does not contain the historical
+          // `internal_supplies` value, so binding that string as an enum
+          // parameter would fail the whole query before any rows are read.
+          roleFilter,
           or(
-            eq(partyRoles.role, "supplier" as const),
-            eq(partyRoles.role, "customer" as const),
-            eq(partyRoles.role, "end_customer" as const),
-            eq(partyRoles.role, "internal_supplies" as const),
+            isNull(partyFlowRelationships.id),
+            eq(partyFlowRelationships.isActive, true),
           ),
         ),
       )
@@ -335,53 +417,91 @@ export async function getActiveSupplierParties(
         code: string;
         name: string;
         role: string;
+        relationship: string | null;
       }>;
   } catch (error) {
     console.error("[items] active supplier parties unavailable", error);
     rows = [];
   }
 
-  // Group roles by party
-  const map = new Map<string, { id: string; code: string; name: string; roles: string[] }>();
+  const map = new Map<string, SupplierPartyOption>();
   for (const row of rows) {
+    // Normalize legacy role labels for the presentation model. Migration
+    // 0049 maps these values in the canonical database, but keeping this
+    // boundary tolerant also supports older environments during rollout.
+    const role = row.role === "vendor"
+      ? "supplier"
+      : row.role === "internal_warehouse"
+        ? "internal_supplies"
+        : row.role;
+    const relationship = row.relationship === "vmi_customer" || row.relationship === "trading_customer" || row.relationship === "trading_supplier"
+      ? row.relationship
+      : role === "supplier"
+        ? "trading_supplier"
+        : role === "internal_supplies"
+          ? "internal_supplies"
+          : undefined;
+    if (allowedRoles && !allowedRoles.has(role) && relationship !== "vmi_customer") continue;
     const existing = map.get(row.id);
     if (!existing) {
       map.set(row.id, {
         id: row.id,
         code: row.code,
         name: row.name,
-        roles: [row.role],
+        roles: [role],
+        relationship,
+        relationships: relationship ? [relationship] : [],
       });
     } else {
-      if (!existing.roles.includes(row.role)) {
-        existing.roles.push(row.role);
+      if (!existing.roles?.includes(role)) existing.roles = [...(existing.roles ?? []), role];
+      if (relationship && !existing.relationships?.includes(relationship)) {
+        existing.relationships = [...(existing.relationships ?? []), relationship];
       }
     }
   }
 
-  return Array.from(map.values()).map((p) => {
-    // Map assigned party role to automatic default inventory model:
-    // - Customer: VMI (receives warehouse services & billable) and trading buyer
-    // - Supplier: Trading only (goods supplier)
-    // - Internal Warehouse: Supplies
-    let defaultInventoryModel: "vmi" | "trading" | "supplies" | undefined;
-    if (p.roles.includes("customer")) {
-      defaultInventoryModel = "vmi";
-    } else if (p.roles.includes("supplier")) {
-      defaultInventoryModel = "trading";
-    } else if (p.roles.includes("internal_supplies")) {
-      defaultInventoryModel = "supplies";
-    } else if (p.roles.includes("end_customer")) {
-      defaultInventoryModel = "trading";
+  return Array.from(map.values()).flatMap<SupplierPartyOption>((p) => {
+    // Older lightweight query doubles do not expose the relationship join.
+    // Preserve their established option contract while the real query uses
+    // explicit relationship metadata for organization-scoped selectors.
+    const fallbackModel = p.roles?.includes("internal_supplies")
+      ? "supplies"
+      : p.roles?.includes("customer")
+        ? "vmi"
+        : "trading";
+    if (!hasRelationshipJoin) {
+      return [{
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        roles: p.roles,
+        defaultInventoryModel: fallbackModel as "vmi" | "trading" | "supplies",
+      }];
     }
 
-    return {
-      id: p.id,
-      code: p.code,
-      name: p.name,
-      roles: p.roles,
-      defaultInventoryModel,
-    };
+    // The receiving form must not offer an organization that the create
+    // command will reject. A trading customer relationship is outbound-only;
+    // a VMI customer is inbound-receivable, and a supplier is inbound by
+    // default. Multiple active receiving relationships are intentionally
+    // omitted because the server cannot safely infer one inventory model.
+    const receivingRelationships = (p.relationships ?? []).filter((relationship) =>
+      relationship === "vmi_customer" ||
+      relationship === "trading_supplier" ||
+      relationship === "internal_supplies",
+    );
+    if (receivingRelationships.length !== 1) return [];
+
+    const receivingRelationship = receivingRelationships[0];
+    return [{
+      ...p,
+      relationship: receivingRelationship,
+      relationships: [receivingRelationship],
+      defaultInventoryModel: receivingRelationship === "vmi_customer"
+        ? "vmi"
+        : receivingRelationship === "internal_supplies"
+          ? "supplies"
+          : "trading",
+    }];
   });
 }
 

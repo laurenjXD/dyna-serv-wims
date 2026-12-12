@@ -32,7 +32,7 @@ import {
   Database,
   Filter,
   SlidersHorizontal,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { ColumnFilter } from "./ColumnFilter";
 import { TablePagination } from "@/components/ui/TablePagination";
 
@@ -75,8 +75,9 @@ export const customFilterFns: Record<string, FilterFn<any>> = {
   // Multi-Select / Dependent Multi-Select
   multiSelect: (row, columnId, filterValues: string[]) => {
     if (!filterValues || filterValues.length === 0) return true;
-    const cellValue = String(row.getValue(columnId) || "");
-    return filterValues.includes(cellValue);
+    const rawValue = row.getValue(columnId);
+    const cellValues = Array.isArray(rawValue) ? rawValue : [rawValue];
+    return cellValues.some((value) => filterValues.includes(String(value)));
   },
 
   // Status Pill
@@ -115,6 +116,9 @@ export interface DataTableProps<TData> {
   renderMobileCard?: (props: { row: Row<TData> }) => ReactNode;
   actions?: ReactNode;
   emptyMessage?: string;
+  /** True when the authoritative read failed; never present this as no data. */
+  unavailable?: boolean;
+  unavailableMessage?: string;
   className?: string;
 }
 
@@ -137,6 +141,8 @@ export function DataTable<TData>({
   renderMobileCard,
   actions,
   emptyMessage = "No records found matching current criteria.",
+  unavailable = false,
+  unavailableMessage = "This data is unavailable right now. Try again or contact a supervisor.",
   className = "",
 }: DataTableProps<TData>) {
   // Table State
@@ -222,6 +228,14 @@ export function DataTable<TData>({
   };
 
   const hasActiveFilters = columnFilters.length > 0 || Boolean(globalFilter);
+  const rows = unavailable ? [] : table.getRowModel().rows;
+  const emptyReason = unavailable ? "unavailable" : data.length === 0 ? "no-data" : "no-match";
+  const visibleEmptyMessage = unavailable
+    ? unavailableMessage
+    : emptyReason === "no-match"
+      ? "No records match the current filters."
+      : emptyMessage;
+  const emptyStateRole = unavailable ? "alert" : "status";
 
   const clearAllFilters = () => {
     setColumnFilters([]);
@@ -238,21 +252,21 @@ export function DataTable<TData>({
     <div className={`space-y-3 ${className}`}>
       {/* ── Bento-Box Header Toolbar (Soft Cream Theme + Glassmorphism) ── */}
       {shouldRenderHeader && (
-        <div className="rounded-2xl border border-slate-200/80 bg-[#F9F9F6] p-3.5 shadow-sm space-y-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-[#F9F9F6] p-3.5 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Title & Metadata */}
             <div className="flex items-center gap-3">
               {icon ? (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs shrink-0">
                   {icon}
                 </div>
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs shrink-0">
                   <Database size={16} />
                 </div>
               )}
               <div>
-                {title && <h2 className="font-heading text-sm font-bold text-brand-navy leading-tight">{title}</h2>}
+                {title && <h2 className="font-heading text-subgroup-title text-brand-navy">{title}</h2>}
                 {subtitle && <p className="font-body text-[11px] text-text-grey mt-0.5">{subtitle}</p>}
               </div>
             </div>
@@ -268,7 +282,7 @@ export function DataTable<TData>({
                   value={globalFilter ?? ""}
                   onChange={(e) => setGlobalFilter(e.target.value)}
                   placeholder="Quick search records…"
-                  className="h-8 w-full rounded-xl border border-slate-200 bg-surface-white pl-8 pr-7 text-xs text-on-surface placeholder:text-text-grey shadow-sm focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+                  className="h-8 w-full rounded-xl border border-slate-200 bg-surface-white pl-8 pr-7 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
                 />
                 {globalFilter && (
                   <button
@@ -287,7 +301,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
-                className="md:hidden inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-2.5 text-xs font-bold text-slate-800 shadow-sm"
+                className="md:hidden inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-2.5 text-xs font-bold text-slate-800 shadow-xs"
               >
                 <SlidersHorizontal size={13} />
                 Filters {columnFilters.length > 0 && `(${columnFilters.length})`}
@@ -299,7 +313,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={toggleGrouping}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-all shadow-sm ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-all shadow-xs ${
                   isGrouped
                     ? "bg-brand-navy border-brand-navy text-surface-white"
                     : "bg-surface-white border-slate-200 text-slate-800 hover:bg-slate-50"
@@ -318,7 +332,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="inline-flex h-8 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-sm"
+                className="inline-flex h-8 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
               >
                 <RotateCcw size={11} /> Reset ({columnFilters.length + (globalFilter ? 1 : 0)})
               </button>
@@ -374,13 +388,20 @@ export function DataTable<TData>({
     )}
 
       {/* ── Desktop Data-Dense Table (lg:block) ────────────────────────── */}
-      <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-surface-white shadow-sm">
+      <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">
         <div className="overflow-x-auto rounded-2xl">
-          <table className="w-full border-collapse text-left text-sm">
+          {/* `bui-table` carries the shared table appearance — row rhythm,
+            * header treatment, separators, numeric alignment. It is defined
+            * once in app/globals.css (BoardUI slice 4) and styles plain
+            * table elements, so this stays native semantic HTML, which is
+            * what data-table-design-proposal-2026-12-03.md §1 and §6 ask
+            * for. Per-cell padding/type/colour classes were removed with it;
+            * what remains below is behaviour, not appearance. */}
+          <table className="bui-table">
             {/* Header with Sorting & Google Sheets-Style Filter Popovers */}
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="border-b border-slate-200 bg-[#F4F6FB] select-none">
+                <tr key={headerGroup.id} className="select-none">
                   {headerGroup.headers.map((header) => {
                     const isSorted = header.column.getIsSorted();
                     const align = header.column.columnDef.meta?.align || "left";
@@ -389,9 +410,8 @@ export function DataTable<TData>({
                     return (
                       <th
                         key={header.id}
-                        className={`px-3 py-3 font-heading text-xs font-bold uppercase tracking-wider text-slate-700 whitespace-nowrap ${
-                          align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
-                        }`}
+                        data-align={align === "left" ? undefined : align}
+                        data-numeric={align === "right" ? "" : undefined}
                       >
                         {header.isPlaceholder ? null : (
                           <div
@@ -432,14 +452,28 @@ export function DataTable<TData>({
             </thead>
 
             {/* Table Body */}
-            <tbody className="divide-y divide-slate-100 font-body text-sm">
-              {table.getRowModel().rows.length === 0 ? (
+            <tbody>
+              {rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="px-4 py-12 text-center text-sm text-text-grey italic"
+                    className="px-4 py-12 text-center text-text-grey"
                   >
-                    {emptyMessage}
+                    <div
+                      data-testid="data-table-empty-state"
+                      data-empty-reason={emptyReason}
+                      role={emptyStateRole}
+                      className="mx-auto max-w-md space-y-1"
+                    >
+                      <p className="font-heading text-body-md font-semibold text-on-surface">
+                        {visibleEmptyMessage}
+                      </p>
+                      {emptyReason === "no-match" && (
+                        <p className="font-body text-body-sm text-text-grey">
+                          Clear a filter or search for a different value to see more records.
+                        </p>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -477,19 +511,15 @@ export function DataTable<TData>({
 
                   return (
                     <React.Fragment key={row.id}>
-                      <tr className="hover:bg-slate-50/80 transition-colors group">
+                      <tr className="hover:bg-background group">
                         {row.getVisibleCells().map((cell) => {
                           const align = cell.column.columnDef.meta?.align || "left";
                           return (
                             <td
                               key={cell.id}
-                              className={`px-3 py-3 whitespace-nowrap text-sm text-slate-800 ${
-                                align === "right"
-                                  ? "text-right"
-                                  : align === "center"
-                                  ? "text-center"
-                                  : "text-left"
-                              }`}
+                              data-align={align === "left" ? undefined : align}
+                              data-numeric={align === "right" ? "" : undefined}
+                              className="whitespace-nowrap"
                             >
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
                             </td>
@@ -514,9 +544,21 @@ export function DataTable<TData>({
 
       {/* ── Mobile Bento-Cards (Stacked Rows for Handhelds / Screens < 1024px) ── */}
       <div className="space-y-3 block lg:hidden">
-        {table.getRowModel().rows.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-surface-white p-8 text-center text-sm text-text-grey italic">
-            {emptyMessage}
+        {rows.length === 0 ? (
+          <div
+            data-testid="data-table-empty-state"
+            data-empty-reason={emptyReason}
+            role={emptyStateRole}
+            className="rounded-2xl border border-slate-200 bg-surface-white p-8 text-center"
+          >
+            <p className="font-heading text-body-md font-semibold text-on-surface">
+              {visibleEmptyMessage}
+            </p>
+            {emptyReason === "no-match" && (
+              <p className="mt-1 font-body text-body-sm text-text-grey">
+                Clear a filter or search for a different value to see more records.
+              </p>
+            )}
           </div>
         ) : (
           table.getRowModel().rows.map((row) => {
@@ -535,7 +577,12 @@ export function DataTable<TData>({
             return (
               <div
                 key={row.id}
-                className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
+                data-stacked-row
+                /* min-h-stacked-row is data-table-design-proposal §3's 72px
+                 * narrow-screen minimum. The content already exceeds it; the
+                 * class keeps that true for a one-column table too. A caller
+                 * passing `renderMobileCard` owns its own geometry. */
+                className="min-h-stacked-row rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
               >
                 {/* Mobile Card Header */}
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">

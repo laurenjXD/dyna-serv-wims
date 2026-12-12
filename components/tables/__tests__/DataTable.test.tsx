@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 import { MasterInventoryTable, type MasterInventoryRow } from "../MasterInventoryTable";
 import { TransactionLedgerTable, type TransactionLedgerRow } from "../TransactionLedgerTable";
+import { OrganizationsEnrollmentTable } from "../OrganizationsEnrollmentTable";
+import type { PartyListRow } from "@/lib/db/queries/parties";
+import { customFilterFns, DataTable } from "../DataTable";
 
 const mockInventoryData: MasterInventoryRow[] = [
   {
@@ -76,7 +79,29 @@ const mockLedgerData: TransactionLedgerRow[] = [
   },
 ];
 
+const mockOrganizationData: PartyListRow[] = [
+  {
+    id: "org-1",
+    code: "ORG-001",
+    name: "Supplier One",
+    contactPerson: null,
+    email: "supplier@example.com",
+    isActive: true,
+    createdAt: new Date("2026-01-01"),
+    roles: ["supplier"],
+  },
+];
+
 describe("MasterInventoryTable & Universal DataTable", () => {
+  it("filters multi-valued cells when any selected value matches", () => {
+    const row = {
+      getValue: () => ["supplier", "end_customer"],
+    } as unknown as Parameters<typeof customFilterFns.multiSelect>[0];
+
+    expect(customFilterFns.multiSelect(row, "roles", ["supplier"], () => {})).toBe(true);
+    expect(customFilterFns.multiSelect(row, "roles", ["customer"], () => {})).toBe(false);
+  });
+
   it("renders table headers with Google Sheets-style filter trigger buttons", () => {
     render(<MasterInventoryTable data={mockInventoryData} />);
     expect(screen.getAllByText("Item Code")[0]).toBeInTheDocument();
@@ -113,6 +138,19 @@ describe("MasterInventoryTable & Universal DataTable", () => {
     expect(screen.getAllByText("Pumps")[0]).toBeInTheDocument();
     expect(screen.getAllByText("TRD-PUMP-01")[0]).toBeInTheDocument();
   });
+
+  it("renders the Business Roles filter trigger for array-valued roles", async () => {
+    render(<OrganizationsEnrollmentTable data={mockOrganizationData} />);
+
+    const filterButton = screen.getByRole("button", { name: /Filter by Business Roles/i });
+    expect(filterButton).toBeInTheDocument();
+
+    fireEvent.click(filterButton);
+    await waitFor(() => {
+      expect(screen.getAllByText("Supplier").length).toBeGreaterThan(1);
+      expect(screen.getByText("Vendor")).toBeInTheDocument();
+    });
+  });
 });
 
 describe("TransactionLedgerTable", () => {
@@ -121,5 +159,60 @@ describe("TransactionLedgerTable", () => {
     expect(screen.getAllByText("WRR-2026-0891")[0]).toBeInTheDocument();
     expect(screen.getAllByText("PL-2026-0042")[0]).toBeInTheDocument();
     expect(screen.getAllByText(/0 Match/i)[0]).toBeInTheDocument();
+  });
+});
+
+describe("DataTable empty states", () => {
+  const columns = [{ accessorKey: "name", header: "Name" }];
+
+  it("distinguishes an empty source from a filtered result", () => {
+    const { rerender } = render(
+      <DataTable
+        columns={columns}
+        data={[]}
+        enableGlobalSearch={false}
+        emptyMessage="No warehouse records are available yet."
+      />,
+    );
+
+    expect(screen.getAllByTestId("data-table-empty-state")).toHaveLength(2);
+    for (const state of screen.getAllByTestId("data-table-empty-state")) {
+      expect(state).toHaveTextContent("No warehouse records are available yet.");
+      expect(state).toHaveAttribute("data-empty-reason", "no-data");
+    }
+
+    rerender(
+      <DataTable
+        columns={columns}
+        data={[{ name: "Receiving" }]}
+        emptyMessage="No warehouse records are available yet."
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText("Quick search records…"), {
+      target: { value: "dispatch" },
+    });
+
+    expect(screen.getAllByTestId("data-table-empty-state")).toHaveLength(2);
+    for (const state of screen.getAllByTestId("data-table-empty-state")) {
+      expect(state).toHaveTextContent("No records match the current filters.");
+      expect(state).toHaveAttribute("data-empty-reason", "no-match");
+    }
+  });
+
+  it("renders an unavailable read distinctly from an empty source", () => {
+    render(
+      <DataTable
+        columns={columns}
+        data={[]}
+        unavailable
+        unavailableMessage="Inventory data is unavailable right now."
+      />,
+    );
+
+    for (const state of screen.getAllByTestId("data-table-empty-state")) {
+      expect(state).toHaveTextContent("Inventory data is unavailable right now.");
+      expect(state).toHaveAttribute("data-empty-reason", "unavailable");
+      expect(state).toHaveAttribute("role", "alert");
+    }
   });
 });

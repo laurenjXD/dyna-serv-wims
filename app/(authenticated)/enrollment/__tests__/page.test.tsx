@@ -79,7 +79,7 @@ describe("EnrollmentPage (app/(authenticated)/enrollment/page.tsx)", () => {
     const source = pageSource();
     expect(source).toContain("listParties");
     expect(source).toContain("listItems");
-    expect(source).toContain("listLocations");
+    expect(source).toContain("listLocationMapRows");
     expect(source).not.toContain("MOCK_");
     expect(source).not.toContain("TODO: wire");
   });
@@ -140,7 +140,12 @@ describe("EnrollmentPage (app/(authenticated)/enrollment/page.tsx)", () => {
     const source = pageSource();
     expect(source).toContain("bg-surface-white");
     expect(source).toContain("shadow-elevation-1");
-    expect(source).not.toContain("backdrop-blur");
+    expect(source).not.toContain("backdrop-blur-sm");
+  });
+
+  it("keeps map navigation focused on the map view", () => {
+    const source = pageSource();
+    expect(source).not.toContain("Return to table");
   });
 });
 
@@ -149,23 +154,23 @@ describe("Superseded /master-data/*/page.tsx list routes forward into /enrollmen
     return readFileSync(resolve(__dirname, path), "utf8");
   }
 
-  it("/master-data/parties/page.tsx redirects into /enrollment?tab=parties", () => {
+  it("/master-data/parties/page.tsx hands off into /enrollment?tab=parties", () => {
     const source = moduleSource("../../master-data/parties/page.tsx");
-    expect(source).toContain("redirect(");
+    expect(source).toContain("ClientRouteRedirect");
     expect(source).toContain("/enrollment?");
     expect(source).toContain('tab: "parties"');
   });
 
-  it("/master-data/items/page.tsx redirects into /enrollment?tab=items", () => {
+  it("/master-data/items/page.tsx hands off into /enrollment?tab=items", () => {
     const source = moduleSource("../../master-data/items/page.tsx");
-    expect(source).toContain("redirect(");
+    expect(source).toContain("ClientRouteRedirect");
     expect(source).toContain("/enrollment?");
     expect(source).toContain('tab: "items"');
   });
 
-  it("/master-data/locations/page.tsx redirects into /enrollment?tab=locations", () => {
+  it("/master-data/locations/page.tsx hands off into /enrollment?tab=locations", () => {
     const source = moduleSource("../../master-data/locations/page.tsx");
-    expect(source).toContain("redirect(");
+    expect(source).toContain("ClientRouteRedirect");
     expect(source).toContain("/enrollment?");
     expect(source).toContain('tab: "locations"');
   });

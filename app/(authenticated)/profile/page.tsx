@@ -8,6 +8,8 @@
 import { getOwnProfile } from "./actions";
 import { ProfileContainer } from "@/components/profile/ProfileContainer";
 import { ShellStateView } from "@/components/global/ShellStateView";
+import { getEffectiveSecuritySettings } from "@/app/(authenticated)/settings/security/actions";
+import { evaluatePasswordExpiry } from "@/lib/user-settings/password-expiry";
 
 export default async function ProfilePage() {
   const profile = await getOwnProfile();
@@ -19,5 +21,25 @@ export default async function ProfilePage() {
     return <ShellStateView state={{ kind: "forbidden" }} />;
   }
 
-  return <ProfileContainer profile={profile} />;
+  const securitySettings = await getEffectiveSecuritySettings();
+  const mfaRequiredByPolicy =
+    securitySettings.authRules.mfaPolicy === "enforced" ||
+    (securitySettings.authRules.mfaPolicy === "role_gated" &&
+      profile.roles.some((role) => role.key === "administrator" || role.key === "supervisor"));
+
+  // Settings > Security > "Password Expiry Interval". Evaluated here rather
+  // than in middleware, which specs/05-ui-shell-and-navigation design.md §3
+  // forbids from running database queries.
+  const passwordExpiry = evaluatePasswordExpiry(
+    profile.passwordChangedAt,
+    securitySettings.authRules.passwordExpiryDays,
+  );
+
+  return (
+    <ProfileContainer
+      profile={profile}
+      mfaRequiredByPolicy={mfaRequiredByPolicy}
+      passwordExpiry={passwordExpiry}
+    />
+  );
 }

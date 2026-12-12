@@ -24,7 +24,7 @@ import {
   Lock,
   CheckCircle2,
   ExternalLink,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { MasterInventoryItem, FlowTypeFilter } from "./types";
 import { TablePagination } from "@/components/ui/TablePagination";
 
@@ -131,6 +131,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
               <span className={`font-mono font-bold text-xs ${qty === 0 ? "text-rose-700 dark:text-rose-400" : "text-slate-900 dark:text-zinc-100"}`}>
                 {qty.toLocaleString()} {row.uom}
               </span>
+              {row.availableBoxes !== undefined && <span className="block text-[10px] text-text-grey">{row.availableBoxes.toLocaleString()} boxes</span>}
             </div>
           );
         },
@@ -197,7 +198,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
                 {/* Direct Lot Balances Link */}
                 <Link
                   href="/inventory"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 font-label text-[11px] font-bold text-brand-navy dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors shadow-2xs"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 font-label text-[11px] font-bold text-brand-navy dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors"
                   title="View item lot balances in Master Inventory"
                 >
                   <Layers size={11} />
@@ -208,7 +209,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
                 <button
                   type="button"
                   onClick={() => setActiveActionMenuId(isMenuOpen ? null : row.id)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 focus:outline-none"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 focus:outline-hidden"
                   aria-label="More actions for item"
                 >
                   <MoreVertical size={13} />
@@ -283,7 +284,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
   ];
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-surface-white dark:bg-zinc-900/80 p-5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-surface-white dark:bg-zinc-900/80 p-5 shadow-xs">
       {/* Table Toolbar */}
       <div className="grid gap-4 border-b border-slate-100 pb-4 dark:border-zinc-800 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center">
         <div className="min-w-0">
@@ -314,7 +315,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
                 }}
                   className={`min-w-0 rounded-lg px-2 py-1.5 transition-all ${
                   flowFilter === pill.key
-                    ? "bg-white dark:bg-zinc-700 text-brand-navy dark:text-white font-bold shadow-2xs"
+                    ? "bg-white dark:bg-zinc-700 text-brand-navy dark:text-white font-bold"
                     : "text-slate-600 dark:text-zinc-400 hover:text-slate-900"
                 }`}
               >
@@ -334,14 +335,14 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
                 setGlobalFilter(e.target.value);
                 setPagination((prev) => ({ ...prev, pageIndex: 0 }));
               }}
-              className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-sm text-slate-900 shadow-2xs placeholder:text-slate-400 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+              className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
             />
           </div>
 
           {/* View All Master Inventory CTA */}
           <Link
             href="/inventory"
-            className="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 font-body text-sm font-bold tracking-normal text-brand-navy shadow-2xs transition-colors hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-blue-400 dark:hover:bg-zinc-700"
+            className="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 font-body text-sm font-bold tracking-normal text-brand-navy transition-colors hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-blue-400 dark:hover:bg-zinc-700"
           >
             <span>Stock View</span>
             <ExternalLink size={12} />
@@ -357,7 +358,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
           pagedMobileData.map((item) => (
             <div
               key={item.id}
-              className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm space-y-3"
+              className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-xs space-y-3"
             >
               {/* Line 1: Bold Monospace SKU + Status Badge */}
               <div className="flex items-center justify-between">
@@ -405,6 +406,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
                   </p>
                   <p className="font-mono text-sm font-black text-slate-900 dark:text-zinc-100">
                     {item.availableQty.toLocaleString()} {item.uom}
+                    {item.availableBoxes !== undefined && <span className="block text-[10px] font-normal text-text-grey">{item.availableBoxes.toLocaleString()} boxes</span>}
                   </p>
                 </div>
                 <div className="text-right">
@@ -421,14 +423,14 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Link
                   href="/inventory"
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-label text-xs font-bold text-slate-700 dark:text-zinc-200 shadow-2xs active:bg-slate-100"
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-label text-xs font-bold text-slate-700 dark:text-zinc-200 active:bg-slate-100"
                 >
                   <Layers size={14} className="text-slate-500" />
                   <span>View Lots</span>
                 </Link>
                 <Link
                   href="/outgoing"
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-brand-navy dark:bg-blue-600 font-label text-xs font-bold text-white shadow-2xs active:bg-brand-navy/90"
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-brand-navy dark:bg-blue-600 font-label text-xs font-bold text-white active:bg-brand-navy/90"
                 >
                   <ClipboardList size={14} />
                   <span>Allocate Pick</span>

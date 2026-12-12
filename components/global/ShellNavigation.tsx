@@ -3,6 +3,15 @@
 // Traceability: specs/05-ui-shell-and-navigation/design.md §4
 // (`DesktopSidebar` and `MobileFloorNavigation` are alternate presentations
 // of the same navigation registry) and §3.3. requirements.md R3.4, R3.6, R3.7, R4.1/R4.2.
+//
+// Visual layer: BoardUI adoption slice 2 (boardui-slice-plan.md), 2026-12-11.
+// The panel, row and label styling comes from `components/global/BoardUiSidebar.tsx`
+// (trimmed from the BoardUI `sidebar` registry item), and the counter and
+// shortcut pills from the copied `Counter` and `Kbd` leaf items. Behaviour —
+// the registry, role filtering, active-route matching, Ctrl+digit shortcuts,
+// the floor tab bar's structure and the sheet's drag gesture — is unchanged.
+// The floor bottom tab bar is restyled with the same tokens, never replaced
+// (Product Owner decision, revision-log.md 2026-12-11).
 
 "use client";
 
@@ -14,15 +23,15 @@ import {
   Menu,
   X,
   ChevronRight,
-} from "lucide-react";
-import type { ComponentType } from "react";
+} from "@/components/ui/icons";
+import type { ComponentType, PointerEvent as ReactPointerEvent } from "react";
 import {
   ElseIcon,
-  EfeIcon,
-  EnrollmentIcon,
   BillingIcon,
   DocumentIcon,
+  FileOrganizerIcon,
   GlobalIcon,
+  ImportIcon,
   OutgoingIcon,
   PackagingIcon,
   ProfileIcon,
@@ -46,6 +55,10 @@ import { resolveActiveRouteId } from "@/lib/shell/active-route";
 import { isScanLoopRoute } from "@/lib/shell/scan-loop";
 import type { RouteRegistryEntry } from "@/lib/shell/registry";
 import { resolveShellUserDisplay } from "@/app/(authenticated)/actions";
+import { boardUiSidebar, SidebarCollapsible } from "./BoardUiSidebar";
+import { Counter } from "@/components/ui/Counter";
+import { Kbd } from "@/components/ui/Kbd";
+import { cx } from "@/lib/ui/cx";
 
 // Icon map keyed by route id.
 const ROUTE_ICON_MAP: Record<string, ComponentType<BrandIconProps>> = {
@@ -56,7 +69,8 @@ const ROUTE_ICON_MAP: Record<string, ComponentType<BrandIconProps>> = {
   outgoing: OutgoingIcon,
   "inventory-pick-list-execute": OutgoingIcon,
   "inventory-pick-list-dispatch": OutgoingIcon,
-  enrollment: EnrollmentIcon,
+  enrollment: FileOrganizerIcon,
+  migration: ImportIcon,
   transfers: TestingIcon,
   inspection: QualityIcon,
   "inspection-detail": QualityIcon,
@@ -85,6 +99,7 @@ const SHORT_LABEL_OVERRIDES: Record<string, string> = {
   reports: "Reports & Analytics",
   documents: "Documents",
   enrollment: "Data Management",
+  migration: "Data Migration",
   portal: "Organization Portal",
   "billing-pricing": "Billing & Pricing",
 };
@@ -168,6 +183,7 @@ function resolveNavigationActiveId(currentPath: string, activeId: string | null)
   ) {
     return "enrollment";
   }
+  if (path === "/migration" || path.startsWith("/migration/")) return "migration";
   if (path === "/billing-pricing" || path.startsWith("/billing-pricing/")) return "billing-pricing";
   if (path === "/settings" || path.startsWith("/settings/")) return "settings";
   if (path === "/profile" || path.startsWith("/profile/")) return "profile";
@@ -254,26 +270,26 @@ function MiniNavLink({
         onFocus={handleMouseEnter}
         onBlur={handleMouseLeave}
         data-active={isActive ? "true" : "false"}
-        className={`group relative mx-auto flex h-11 w-11 items-center justify-center rounded-full
-          motion-safe:transition-all motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]
-          focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80
-          ${isActive
-            ? "bg-white/20 text-white ring-2 ring-white/60 shadow-[0_4px_14px_rgba(0,0,0,0.18)] scale-105"
-            : "text-white/75 hover:text-white hover:bg-white/10 hover:scale-105 active:scale-95"}`}
+        className={cx(
+          boardUiSidebar.railRow,
+          isActive
+            ? "bg-primary/8 text-primary shadow-nav-selected"
+            : "text-text-secondary hover:bg-primary/5 hover:text-primary",
+        )}
       >
         <Icon
           size={22}
-          strokeWidth={2.6}
+          strokeWidth={2.4}
           aria-hidden="true"
-          className="motion-safe:transition-transform motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+          className={isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle}
         />
         {entry.id === "approvals" && pendingApprovalCount > 0 && (
-          <span
+          <Counter
             data-testid="approval-count-badge"
-            className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-[#0b4d94] bg-red-500 text-[10px] font-bold text-white shadow-sm"
+            className="absolute -top-1 -right-1 h-4 min-w-4 rounded-full border border-border bg-error text-surface-white"
           >
             {pendingApprovalCount > 9 ? "9+" : pendingApprovalCount}
-          </span>
+          </Counter>
         )}
       </Link>
 
@@ -287,26 +303,22 @@ function MiniNavLink({
             transform: "translateY(-50%)",
             zIndex: 60,
           }}
-          className="pointer-events-none flex items-center gap-2 rounded-xl bg-brand-navy px-3 py-1.5 border border-white/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)] whitespace-nowrap animate-in fade-in zoom-in-95 duration-150"
+          className="pointer-events-none flex items-center gap-2 rounded-2lg border border-border bg-surface px-3 py-1.5 shadow-sidebar whitespace-nowrap animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
         >
           {/* Arrow */}
           <span
-            className="absolute -left-1 top-1/2 -translate-y-1/2 h-2 w-2 rotate-45 bg-brand-navy border-b border-l border-white/15"
+            className="absolute -left-1 top-1/2 -translate-y-1/2 h-2 w-2 rotate-45 border-b border-l border-border bg-surface"
             aria-hidden="true"
           />
-          <span className="font-heading text-xs font-bold text-white tracking-wide">
+          <span className="font-label text-label font-semibold text-text-primary">
             {label}
           </span>
           {isActive && (
-            <span className="rounded-full bg-blue-500/20 border border-blue-400/40 px-1.5 py-0.5 text-[10px] font-bold text-blue-300">
+            <Counter color="primary" className="rounded-full px-1.5">
               Active
-            </span>
+            </Counter>
           )}
-          {shortcutNumber && (
-            <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-300">
-              {shortcutLabel(shortcutNumber - 1)}
-            </kbd>
-          )}
+          {shortcutNumber && <Kbd>{shortcutLabel(shortcutNumber - 1)}</Kbd>}
         </div>,
         document.body
       )}
@@ -348,14 +360,14 @@ function NavLink({
         aria-current={isActive ? "page" : undefined}
         onClick={onNavigate}
         title={label}
-        className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1
-          font-label tracking-normal
-          active:scale-[0.97] active:opacity-75
-          focus:outline-none focus-visible:ring-2 focus-visible:ring-primary
-          ${isActive ? "bg-primary/10 text-primary" : "text-text-secondary"}`}
+        className={`group relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1
+          font-label tracking-normal transition-[transform,color,background-color] duration-200 ease-out
+          active:scale-[0.94] active:opacity-75 hover:bg-primary/5
+          focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none
+          ${isActive ? "bg-primary/8 text-primary" : "text-text-secondary"}`}
       >
-        <Icon size={19} className="shrink-0" aria-hidden="true" />
-        <span className="w-full truncate text-center font-label text-[11px] font-semibold leading-none tracking-[-0.01em]">
+        <Icon size={19} className="shrink-0 transition-transform duration-200 ease-out group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
+        <span className="w-full truncate text-center font-label text-label-xs font-semibold leading-tight">
           {tabLabel}
         </span>
       </Link>
@@ -381,43 +393,73 @@ function NavLink({
       aria-current={isActive ? "page" : undefined}
       onClick={onNavigate}
       data-active={isActive ? "true" : "false"}
-      className={`group relative flex ${compact ? "min-h-11 gap-3 rounded-full px-3 py-1.5" : "h-12 gap-3 rounded-full px-3"} items-center font-label font-semibold
-        ${floorText ? "text-mono-md" : "text-label"}
-        motion-safe:transition-all motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]
-        focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1
-        ${isActive
-          ? "bg-white text-[#0b4d94] shadow-[0_4px_14px_rgba(0,0,0,0.15)] bg-primary/[0.08] before:bg-primary scale-[1.01]"
-          : "text-white/90 hover:translate-x-1 hover:bg-white/10 hover:text-white hover:bg-primary/[0.05] hover:shadow-sm"}`}
+      className={cx(
+        boardUiSidebar.row.base,
+        // Floor rows are reached through the navigation sheet: 56px targets
+        // and 16px type (ui-ux-design-plan.md §3). Office rows keep the
+        // approved 44px target.
+        floorText ? "min-h-14 gap-3 py-2" : compact ? "min-h-11 gap-2.5" : "min-h-12 gap-3",
+        floorText ? "text-mono-md" : "text-label",
+        isActive ? boardUiSidebar.row.selected : boardUiSidebar.row.idle,
+      )}
     >
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full motion-safe:transition-all motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isActive ? "bg-blue-100/90 text-primary text-[#0b4d94]" : "bg-white/15 text-white group-hover:bg-white/25"}`}>
-        <Icon size={20} strokeWidth={2.6} aria-hidden="true" className="motion-safe:transition-transform motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110" />
+      <span
+        className={cx(
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-2lg transition-colors duration-200 ease-out motion-reduce:transition-none",
+          isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle,
+        )}
+      >
+        <Icon size={18} strokeWidth={2.4} aria-hidden="true" />
       </span>
-      <span className={`min-w-0 flex-1 break-words leading-tight motion-safe:transition-opacity motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${floorText ? "text-mono-md" : "text-label"} ${isActive ? "text-[#0b4d94] font-bold" : "text-white/90 font-semibold"}`}>{label}</span>
+      <span
+        className={cx(
+          "min-w-0 flex-1 wrap-break-word leading-tight",
+          floorText ? "text-mono-md" : "text-label",
+          isActive ? "font-bold text-text-primary" : "font-semibold text-text-primary",
+        )}
+      >
+        {label}
+      </span>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {shortcutNumber && !compact && (
-          <kbd
-            className={`pointer-events-none inline-flex rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none shadow-sm transition-all ${
+        {shortcutNumber && !compact && !floorText && (
+          <Kbd
+            className={cx(
+              "pointer-events-none transition-opacity duration-200 motion-reduce:transition-none",
               isActive
-                ? "border border-blue-200/80 bg-blue-50 text-[#0b4d94] opacity-100"
-                : "border border-white/20 bg-white/15 text-white/90 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
-            }`}
+                ? "bg-primary/10 text-primary opacity-100"
+                : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+            )}
           >
             {shortcutLabel(shortcutNumber - 1)}
-          </kbd>
+          </Kbd>
         )}
         {entry.id === "approvals" && pendingApprovalCount > 0 && (
-          <span
+          <Counter
             data-testid="approval-count-badge"
-            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1.5 font-mono text-mono-sm font-bold leading-none text-white shadow-sm"
+            className={cx(
+              "h-5 min-w-5 rounded-full px-1.5 bg-error text-surface-white",
+              // The sheet is floor-reachable: keep the count at 16px there.
+              floorText ? "text-mono-md" : "text-label",
+            )}
           >
             {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
-          </span>
+          </Counter>
         )}
-        {isActive ? (
-          <ChevronRight size={18} strokeWidth={2.5} aria-hidden="true" className="text-[#0b4d94] shrink-0" />
-        ) : (
-          <ChevronRight size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform motion-safe:duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] -translate-x-1 text-white/40 opacity-0 group-hover:translate-x-0 group-hover:opacity-100" />
-        )}
+        <ChevronRight
+          size={isActive ? 18 : 16}
+          strokeWidth={isActive ? 2.5 : 2}
+          aria-hidden="true"
+          className={cx(
+            "shrink-0",
+            isActive && "text-primary",
+            // Floor rows are touched, never hovered: the chevron is always
+            // visible there (ui-ux-design-plan.md §12).
+            !isActive &&
+              (floorText
+                ? "text-text-secondary"
+                : "text-text-secondary opacity-0 transition-opacity duration-200 group-hover:opacity-100 motion-reduce:transition-none"),
+          )}
+        />
       </div>
     </Link>
   );
@@ -449,7 +491,7 @@ function GroupedSections({
       <div className="flex flex-col gap-2 py-1">
         {sections.map((section, sIdx) => (
           <div key={section.group} className="flex flex-col items-center gap-1.5">
-            {sIdx > 0 && <div className="my-1.5 h-px w-6 bg-white/20" aria-hidden="true" />}
+            {sIdx > 0 && <div className="my-1.5 h-px w-6 bg-border" aria-hidden="true" />}
             {section.entries.map((entry) => (
               <NavLink
                 key={entry.id}
@@ -475,11 +517,14 @@ function GroupedSections({
         <div key={section.group} className={compact ? "mb-0" : "mb-4"}>
           <div
             data-testid={`nav-group-${groupTestId(section.group)}`}
-            className={`${compact ? "px-2.5 pb-0.5 pt-0.5" : "px-3 pb-2 pt-3"} flex items-center gap-3 font-label font-bold uppercase tracking-[0.14em] text-blue-200/80
-              ${floorText ? "text-mono-md" : "text-mono-sm"}`}
+            className={cx(
+              boardUiSidebar.groupLabel,
+              compact ? "px-2.5 pb-0.5 pt-0.5" : "px-3 pb-2 pt-3",
+              floorText ? "text-mono-md" : "text-mono-sm",
+            )}
           >
             <span>{section.group}</span>
-            <span aria-hidden="true" className="h-px flex-1 bg-white/20" />
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
           </div>
           <div className={`flex flex-col ${compact ? "gap-0.5" : "gap-1"}`}>
             {section.entries.map((entry) => (
@@ -525,6 +570,49 @@ export function ShellNavigation({
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [activeRoleKeys, setActiveRoleKeys] = useState<readonly string[]>([]);
   const [isMoreOpen, setMoreOpen] = useState(false);
+  const [isTabBarHidden, setTabBarHidden] = useState(false);
+  const tabBarRef = useRef<HTMLElement>(null);
+  const keyboardNavigationRef = useRef(false);
+
+  useEffect(() => {
+    setTabBarHidden(false);
+    if (tier !== "floor") return;
+
+    let previousY = Math.max(0, window.scrollY);
+    let accumulated = 0;
+    function handleScroll() {
+      const y = Math.max(0, window.scrollY);
+      const delta = y - previousY;
+      previousY = y;
+      if (y <= 16 || isMoreOpen || (keyboardNavigationRef.current && tabBarRef.current?.contains(document.activeElement))) {
+        accumulated = 0;
+        setTabBarHidden(false);
+        return;
+      }
+      accumulated = Math.sign(delta) === Math.sign(accumulated) ? accumulated + delta : delta;
+      if (Math.abs(accumulated) >= 10) {
+        setTabBarHidden(accumulated > 0);
+        accumulated = 0;
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Tab") {
+        keyboardNavigationRef.current = true;
+        setTabBarHidden(false);
+      }
+    }
+    function handlePointerDown() {
+      keyboardNavigationRef.current = false;
+    }
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [tier, currentPath, isMoreOpen]);
 
   useEffect(() => {
     let active = true;
@@ -602,8 +690,17 @@ export function ShellNavigation({
       <>
         <nav
           data-testid="floor-tab-bar"
+          ref={tabBarRef}
           aria-label="Primary navigation"
-          className="fixed inset-x-0 bottom-0 z-40 flex items-stretch justify-around border-t border-border bg-surface shadow-elevation-2"
+          aria-hidden={isTabBarHidden || undefined}
+          inert={isTabBarHidden}
+          className={cx(
+            boardUiSidebar.floorPanel,
+            "fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-40 rounded-full transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:inset-x-6",
+            isTabBarHidden
+              ? "translate-y-[calc(100%+env(safe-area-inset-bottom)+1rem)] opacity-0 pointer-events-none"
+              : "translate-y-0 opacity-100",
+          )}
         >
           {primaryFloorEntries.map((entry) => (
             <NavLink key={entry.id} entry={entry} isActive={entry.id === activeId} tier={tier} />
@@ -612,11 +709,12 @@ export function ShellNavigation({
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
+              aria-expanded={isMoreOpen}
               aria-label="More navigation options"
-              className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 font-label tracking-normal text-text-secondary active:scale-[0.97] active:opacity-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 font-label tracking-normal text-text-secondary transition-[transform,color,background-color] duration-200 ease-out hover:bg-primary/5 hover:text-primary active:scale-[0.94] active:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
             >
-              <Menu size={19} className="shrink-0" aria-hidden="true" />
-              <span className="w-full truncate text-center font-label text-[11px] font-semibold leading-none tracking-[-0.01em]">More</span>
+              <Menu size={19} className="shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
+              <span className="w-full truncate text-center font-label text-label-xs font-semibold leading-tight">More</span>
             </button>
           )}
         </nav>
@@ -641,21 +739,23 @@ export function ShellNavigation({
         data-testid="desktop-sidebar"
         aria-label="Primary navigation"
         aria-hidden={false}
-        className={`print:hidden hidden flex-col overflow-hidden border-r border-brand-navy bg-brand-navy transition-[width] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-[76px] lg:z-40 lg:flex ${
-          desktopOpen ? "lg:w-[304px]" : "lg:w-[88px]"
-        }`}
+        className={cx(
+          boardUiSidebar.panel,
+          "print:hidden hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-[76px] lg:z-40 lg:flex",
+          desktopOpen ? "lg:w-[272px]" : "lg:w-[72px]",
+        )}
       >
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50
-                     focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-primary
+                     focus:rounded focus:bg-surface focus:px-4 focus:py-2 focus:text-primary
                      focus:font-label focus:text-body-md focus:shadow-lg"
         >
           Skip to content
         </a>
 
         {/* Navigation Section List */}
-        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] scrollbar-thin scrollbar-thumb-white/20 hover:scrollbar-thumb-white/40 ${desktopOpen ? "px-3" : "px-1.5"}`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-1.5"}`}>
           <GroupedSections
             sections={sections}
             activeId={activeId}
@@ -668,21 +768,21 @@ export function ShellNavigation({
         </div>
 
         {/* User Footer Card */}
-        <div className={`border-t border-white/10 bg-black/10 transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${desktopOpen ? "p-3" : "p-2 text-center"}`}>
-          <div className={`flex items-center transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${desktopOpen ? "gap-3 rounded-2xl border border-white/15 bg-white/10 p-3" : "justify-center p-1"}`}>
+        <div className={`border-t border-border bg-background transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "p-3" : "p-2 text-center"}`}>
+          <div className={`flex items-center transition-[gap,padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "gap-3 rounded-2lg border border-border bg-surface p-3 shadow-sidebar" : "justify-center p-1"}`}>
             <span
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#3b5998]/80 font-heading text-sm font-bold text-white border border-white/30 shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105"
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-primary/10 font-heading text-label font-bold text-primary"
               title={`${displayName ?? "admin"} (${roleLabel})`}
             >
               {initials(displayName)}
-              <span aria-hidden="true" className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0b4d94] bg-emerald-400" />
+              <span aria-hidden="true" className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface bg-success" />
             </span>
-            {desktopOpen && (
-              <div className="min-w-0 flex-1 whitespace-nowrap overflow-hidden transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]">
-                <p className="truncate font-heading text-sm font-bold text-white">{displayName ?? "admin"}</p>
-                <p className="truncate font-body text-xs text-blue-200/90">{roleLabel}</p>
-              </div>
-            )}
+            <SidebarCollapsible collapsed={!desktopOpen} className="min-w-0 flex-1">
+              <span className="block min-w-0 whitespace-nowrap">
+                <span className="block truncate font-heading text-label font-bold text-text-primary">{displayName ?? "admin"}</span>
+                <span className="block truncate font-body text-body-xs text-text-secondary">{roleLabel}</span>
+              </span>
+            </SidebarCollapsible>
           </div>
         </div>
       </nav>
@@ -704,6 +804,8 @@ export function ShellNavigation({
   );
 }
 
+const MENU_SNAP_HEIGHTS = [55, 85, 95] as const;
+
 function MoreOverlay({
   sections,
   activeId,
@@ -722,6 +824,52 @@ function MoreOverlay({
   onClose: () => void;
 }) {
   const floorText = tier === "floor";
+  const [snapHeight, setSnapHeight] = useState<number>(85);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    viewportHeight: number;
+  } | null>(null);
+
+  function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0 || dragRef.current) return;
+    const startHeight = sheetRef.current?.getBoundingClientRect().height ?? 0;
+    // Measure the viewport independently: a new gesture can interrupt a snap
+    // animation while the rendered sheet is still between resting heights.
+    const viewportHeight = overlayRef.current?.getBoundingClientRect().height || window.innerHeight;
+    const height = startHeight || viewportHeight * snapHeight / 100;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { pointerId: event.pointerId, startY: event.clientY, startHeight: height, viewportHeight };
+    setDragHeight(height);
+  }
+
+  function heightAtPointer(clientY: number) {
+    const drag = dragRef.current!;
+    return Math.max(0, Math.min(drag.viewportHeight * 0.95, drag.startHeight + drag.startY - clientY));
+  }
+
+  function finishDrag(event: ReactPointerEvent<HTMLDivElement>, cancelled = false) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const heightPercent = heightAtPointer(event.clientY) / drag.viewportHeight * 100;
+    // Clear before releasing capture: the resulting lostpointercapture event
+    // must not cancel an already-completed gesture.
+    dragRef.current = null;
+    setDragHeight(null);
+    if (event.type !== "lostpointercapture") event.currentTarget.releasePointerCapture(event.pointerId);
+    if (cancelled) return;
+    if (heightPercent < 35) {
+      onClose();
+      return;
+    }
+    setSnapHeight(MENU_SNAP_HEIGHTS.reduce<number>((nearest, height) =>
+      Math.abs(height - heightPercent) < Math.abs(nearest - heightPercent) ? height : nearest,
+    55));
+  }
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -735,7 +883,8 @@ function MoreOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-end"
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex h-dvh flex-col justify-end animate-in fade-in duration-200 motion-reduce:animate-none"
       role="dialog"
       aria-modal="true"
       aria-label="Navigation menu"
@@ -745,28 +894,67 @@ function MoreOverlay({
         type="button"
         aria-hidden="true"
         tabIndex={-1}
-        className="fixed inset-0 bg-slate-950/70 transition-opacity"
+        className="fixed inset-0 bg-brand-navy/60 transition-opacity duration-300 motion-reduce:transition-none"
         onClick={onClose}
       />
 
-      {/* Bottom Sheet rising from bottom to up */}
-      <div className="relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-lg border-t border-brand-navy bg-brand-navy transition-transform duration-300 ease-out animate-in slide-in-from-bottom">
+      {/* Bottom sheet: only the handle owns resize gestures. */}
+      <div
+        ref={sheetRef}
+        style={{ height: dragHeight === null ? `${snapHeight}dvh` : `${dragHeight}px` }}
+        className={cx(
+          boardUiSidebar.sheetPanel,
+          "relative z-10 rounded-t-[1.75rem]",
+          dragHeight === null
+            ? "transition-[height] duration-200 ease-out motion-reduce:transition-none"
+            : "transition-none",
+        )}
+      >
         {/* Grab Handle */}
-        <div className="flex justify-center pt-3 pb-1 shrink-0">
-          <div className="h-1.5 w-12 rounded-full bg-white/30" aria-hidden="true" />
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label="Resize navigation menu"
+          aria-orientation="vertical"
+          aria-valuemin={55}
+          aria-valuemax={95}
+          aria-valuenow={snapHeight}
+          aria-valuetext={`${snapHeight}% of screen height`}
+          title="Drag up to expand, down to shrink or close. Use arrow keys to resize."
+          className="flex min-h-14 w-full shrink-0 touch-none select-none items-center justify-center cursor-grab active:cursor-grabbing focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+          onPointerDown={startDrag}
+          onPointerMove={(event) => {
+            if (dragRef.current?.pointerId === event.pointerId) setDragHeight(heightAtPointer(event.clientY));
+          }}
+          onPointerUp={(event) => finishDrag(event)}
+          onPointerCancel={(event) => finishDrag(event, true)}
+          onLostPointerCapture={(event) => finishDrag(event, true)}
+          onKeyDown={(event) => {
+            if (dragRef.current) return;
+            const nextHeight = event.key === "Home" ? 55
+              : event.key === "End" ? 95
+                : event.key === "ArrowUp" ? MENU_SNAP_HEIGHTS.find((height) => height > snapHeight) ?? 95
+                  : event.key === "ArrowDown" ? [...MENU_SNAP_HEIGHTS].reverse().find((height) => height < snapHeight) ?? 55
+                    : null;
+            if (nextHeight === null) return;
+            event.preventDefault();
+            setSnapHeight(nextHeight);
+          }}
+        >
+          <div className="h-1.5 w-12 rounded-full bg-border" aria-hidden="true" />
         </div>
 
         {/* Header with User Profile & Close Button */}
-        <div className="flex items-center justify-between border-b border-white/15 bg-black/10 px-5 py-3.5 shrink-0">
+        <div className="flex items-center justify-between border-b border-border bg-background px-5 py-3.5 shrink-0">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 font-label text-label font-bold text-white border border-white/30 shadow-sm">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2lg border border-border bg-primary/10 font-label text-label font-bold text-primary">
               {initials(displayName)}
             </span>
             <div className="min-w-0">
-              <p className="truncate font-heading text-body-md font-bold text-white">
+              <p className="truncate font-heading text-body-md font-bold text-text-primary">
                 {displayName ?? "Navigation Menu"}
               </p>
-              <p className={`truncate font-body text-blue-100/80 ${floorText ? "text-body-md" : "text-body-sm"}`}>
+              <p className={`truncate font-body text-text-secondary ${floorText ? "text-body-md" : "text-body-sm"}`}>
                 {roleLabel}
               </p>
             </div>
@@ -775,14 +963,14 @@ function MoreOverlay({
             type="button"
             aria-label="Close navigation menu"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 transition-all"
+            className={`flex ${floorText ? "h-14 w-14" : "h-11 w-11"} items-center justify-center rounded-full text-text-secondary transition-[background-color,color,transform] duration-200 hover:bg-primary/5 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary active:scale-95 motion-reduce:transition-none`}
           >
             <X size={20} aria-hidden="true" />
           </button>
         </div>
 
         {/* Scrollable Navigation List */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 pb-10 space-y-2">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-[calc(2.5rem+env(safe-area-inset-bottom))] space-y-2">
           <GroupedSections
             sections={sections}
             activeId={activeId}

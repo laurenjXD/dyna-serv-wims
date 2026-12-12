@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Package, MapPin } from "lucide-react";
+import { Package, MapPin } from "@/components/ui/icons";
 import type { WrrPutawayAllocationRow } from "@/lib/db/queries/receiving";
 import { PutawayRoutingChecklist } from "./PutawayRoutingChecklist";
 
@@ -31,7 +31,7 @@ export function WrrDetailTabs({
         <button
           type="button"
           onClick={() => setActiveTab("items")}
-          className={`flex items-center gap-2 border-b-2 px-5 py-3 font-label text-body-md font-bold transition-colors focus:outline-none ${
+          className={`flex items-center gap-2 border-b-2 px-5 py-3 font-label text-body-md font-bold transition-colors focus:outline-hidden ${
             activeTab === "items"
               ? "border-primary text-primary"
               : "border-transparent text-text-grey hover:text-on-surface"
@@ -45,7 +45,7 @@ export function WrrDetailTabs({
           <button
             type="button"
             onClick={() => setActiveTab("putaway")}
-            className={`flex items-center gap-2 border-b-2 px-5 py-3 font-label text-body-md font-bold transition-colors focus:outline-none ${
+            className={`flex items-center gap-2 border-b-2 px-5 py-3 font-label text-body-md font-bold transition-colors focus:outline-hidden ${
               activeTab === "putaway"
                 ? "border-primary text-primary"
                 : "border-transparent text-text-grey hover:text-on-surface"

@@ -28,6 +28,7 @@
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { displayNameSchema, changePasswordSchema } from "@/lib/user-settings/schemas";
+import { getEffectiveSecuritySettings } from "@/app/(authenticated)/settings/security/actions";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -82,6 +83,14 @@ export async function completeInvitationAcceptance(input: {
     return { ok: false, error: passwordParsed.error.issues[0]?.message ?? "Invalid password" };
   }
 
+  const securitySettings = await getEffectiveSecuritySettings();
+  if (passwordParsed.data.newPassword.length < securitySettings.authRules.passwordMinLength) {
+    return { ok: false, error: `Password must be at least ${securitySettings.authRules.passwordMinLength} characters.` };
+  }
+  if (securitySettings.authRules.requireSpecialChars && !/[\W_]/.test(passwordParsed.data.newPassword)) {
+    return { ok: false, error: "Password must include at least one special character." };
+  }
+
   const supabase = await createClient();
   let { data, error } = await supabase.auth.getUser();
 
@@ -126,17 +135,23 @@ export async function completeInvitationAcceptance(input: {
     return { ok: false, error: passwordError.message };
   }
 
-  const { error: profileUpdateError } = await admin
+  const { data: activatedProfile, error: profileUpdateError } = await admin
     .from("user_profiles")
     .update({
       display_name: nameParsed.data.displayName,
       status: "active",
       activated_at: new Date().toISOString(),
       activated_by_user_id: data.user.id,
+      // Accepting an invite sets the account's first password, so this is
+      // where its Settings > Security expiry clock starts (migration 0083).
+      password_changed_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", data.user.id);
-  if (profileUpdateError) {
+    .eq("id", data.user.id)
+    .eq("status", "invited")
+    .select("id")
+    .maybeSingle();
+  if (profileUpdateError || !activatedProfile) {
     return { ok: false, error: "Your password was updated, but account activation could not be saved. Please try again." };
   }
 
@@ -155,6 +170,8 @@ export async function completeInvitationAcceptance(input: {
       actor_user_id: data.user.id,
       actor_role: "warehouse_staff",
       action: "user_onboarded_and_activated",
+      audit_module: "rbac_admin",
+      audit_severity: "info",
       entity_type: "user_profiles",
       entity_id: data.user.id,
       diff_data: {

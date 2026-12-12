@@ -1,5 +1,5 @@
 import React, { forwardRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, X } from "@/components/ui/icons";
 
 export interface SearchInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -79,7 +79,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           value={currentVal}
           onChange={handleChange}
           placeholder={placeholder}
-          className={`w-full rounded-xl border font-body transition-all duration-150 outline-none focus:ring-2 disabled:opacity-50 shadow-2xs ${
+          className={`w-full rounded-xl border font-body transition-all duration-150 outline-hidden focus:ring-2 disabled:opacity-50 ${
             sizeStyles[sizeVariant]
           } ${baseInputStyles} ${className}`}
           {...props}

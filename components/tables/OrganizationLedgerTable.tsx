@@ -2,8 +2,9 @@
 
 import React, { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { History, FileText, Clock } from "lucide-react";
+import { History, FileText, Clock } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export type OrganizationTransactionRow = {
   id: string;
@@ -26,6 +27,7 @@ export function OrganizationLedgerTable({
   data: OrganizationTransactionRow[];
   organizationName?: string;
 }) {
+  const { formatDateMedium, formatTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<OrganizationTransactionRow, unknown>[]>(() => [
     // 1. Date / Time (Date Range filter)
     {
@@ -40,11 +42,11 @@ export function OrganizationLedgerTable({
         return (
           <div>
             <div className="font-mono text-sm font-bold text-slate-800">
-              {d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {formatDateMedium(d)}
             </div>
             <div className="text-xs text-text-grey font-mono flex items-center gap-1">
               <Clock size={11} />
-              {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {formatTime(d)}
             </div>
           </div>
         );
@@ -192,7 +194,7 @@ export function OrganizationLedgerTable({
         );
       },
     },
-  ], []);
+  ], [formatDateMedium, formatTime]);
 
   return (
     <DataTable

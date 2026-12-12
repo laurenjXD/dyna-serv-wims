@@ -16,7 +16,7 @@ Documents are generated synchronously inline from authoritative workflow snapsho
 
 One generated pick list represents one committed outbound request for one Organization and Inventory Model, and may contain multiple item-code lines and multiple lot/location source lines. The pre-generation draft belongs to `08`'s Master Inventory Pick Lists tab and is not a document or inventory record. The PDF is generated only from the committed multi-line `pick_list` snapshot; it never authorizes or substitutes for the reservation command.
 
-Generation confirms the committed document in the **To Pick** queue with **View / PDF** and **Mark as Picked**. The document is the non-scan physical picking instruction. Only the explicit Picked confirmation moves it to **To Dispatch** and exposes **Dispatch** before the WRR-style shared-QR count gate.
+Generation confirms the committed document in the **To Pick** queue with **View / PDF** and **Review & Approve**. The document is the non-scan physical picking instruction and lists the cartons already assigned to each committed line. An authorized reviewer approves the committed list before physical picking starts; that approval moves it to **To Dispatch** without scanning or recording physical picking. The warehouseman then picks the listed cartons from their corresponding locations. At Dispatch, one QR scan from a line's assigned carton set confirms that entire line; there is no scan for every carton and no shared item/lot QR substitute.
 
 ### Terminology Alignment
 Across all user-facing document screens, forms, headers, previews, and PDFs:
@@ -121,7 +121,7 @@ All sub-tabs share a unified office filtering and search interface:
 
 ### R4. Visual design & 3-component error feedback
 
-1. Document previews and print templates follow exact design tokens (`#2563EB` primary, `#0F172A` text primary, `#64748B` text secondary, `#FFF7ED` background, `#FFFFFF` surface).
+1. Document previews and print templates follow exact design tokens (`#0A2FAE` primary, `#33414F` text primary, `#64748B` text secondary, `#F3F6FE` background, `#FFFFFF` surface).
 2. All document errors (retrieval, generation, download, storage timeout) display 3 components:
    - **What happened** (Plain-language description)
    - **Why it failed** (Underlying cause / technical code)
@@ -139,3 +139,18 @@ All sub-tabs share a unified office filtering and search interface:
 - [ ] Permanent tiered retention policy (3 years hot in Supabase, then archived off-platform) is enforced for all generated document artifacts.
 - [ ] 3-component error feedback is present on all document generation/download errors.
 - [ ] Pick-list detail and print views display Master Inventory-backed item/lot/location/package values without an editable line-data surface.
+- [ ] Pick-list and acknowledgement-receipt output displays the selected end-customer organization and address; same-party VMI output uses one combined Customer / End Customer label.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+### Assigned-carton approval and line-scan amendment (2026-11-04)
+
+The **To Pick** stage is a non-scanning review and approval gate before warehouse picking. The committed pick list exposes its assigned carton IDs and locations to the reviewer. After approval, the warehouseman physically gathers the assigned cartons. Dispatch requires exactly one QR scan per pick-list line, using a QR belonging to that line's preassigned carton set; one such scan attests to the complete set for that line. Multiple lines, including splits by lot or location, require one scan each. This does not change final dispatch's atomic inventory transaction.
+
+Snapshot affected lot expiry warnings and acknowledgement references on pick lists and retain immutable document history after expiry or policy changes.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.

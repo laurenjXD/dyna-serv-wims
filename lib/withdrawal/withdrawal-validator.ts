@@ -16,16 +16,20 @@ export type ValidatedWithdrawalLine = {
   lotId: string;
   locationId: string;
   qty: number;
+  customerItemCode?: string;
   itemCodeIsProvisional?: boolean;
 };
 
 export type ValidatedWithdrawal = {
   partyId: string;
+  customerPartyId: string;
+  endCustomerPartyId: string;
   flowType: "vmi" | "trading" | "supplies";
   lines: ValidatedWithdrawalLine[];
   idempotencyKey?: string;
   approvalRequestId?: string;
   enforceSourceSelection?: boolean;
+  expiryAcknowledgement?: unknown;
 };
 
 export type WithdrawalValidationResult =
@@ -60,6 +64,15 @@ export function validateWithdrawal(input: unknown): WithdrawalValidationResult {
   const flowType = raw["flowType"];
   if (typeof flowType !== "string" || !VALID_FLOW_TYPES.has(flowType)) {
     errors.push("flowType must be one of: vmi, trading, supplies");
+  }
+
+  const endCustomerPartyId = raw["endCustomerPartyId"];
+  if (endCustomerPartyId !== undefined && (typeof endCustomerPartyId !== "string" || endCustomerPartyId.trim() === "")) {
+    errors.push("endCustomerPartyId must be a non-empty string when provided");
+  }
+  const customerPartyId = raw["customerPartyId"];
+  if (customerPartyId !== undefined && (typeof customerPartyId !== "string" || customerPartyId.trim() === "")) {
+    errors.push("customerPartyId must be a non-empty string when provided");
   }
 
   // Validate idempotencyKey (optional)
@@ -106,6 +119,12 @@ export function validateWithdrawal(input: unknown): WithdrawalValidationResult {
 
   const data: ValidatedWithdrawal = {
     partyId: (raw["partyId"] as string).trim(),
+    customerPartyId: typeof customerPartyId === "string" && customerPartyId.trim() !== ""
+      ? customerPartyId.trim()
+      : (raw["partyId"] as string).trim(),
+    endCustomerPartyId: typeof endCustomerPartyId === "string" && endCustomerPartyId.trim() !== ""
+      ? endCustomerPartyId.trim()
+      : (raw["partyId"] as string).trim(),
     flowType: flowType as "vmi" | "trading" | "supplies",
     lines: validatedLines,
   };
@@ -120,6 +139,7 @@ export function validateWithdrawal(input: unknown): WithdrawalValidationResult {
     data.enforceSourceSelection = raw["enforceSourceSelection"];
   }
 
+  data.expiryAcknowledgement = raw["expiryAcknowledgement"];
   return { ok: true, data };
 }
 
@@ -164,8 +184,14 @@ function validateLine(
 
   // qty — must be a number > 0
   const qty = line["qty"];
-  if (typeof qty !== "number" || qty <= 0) {
-    errors.push(`lines[${index}]: qty must be a number greater than 0`);
+  if (typeof qty !== "number" || !Number.isFinite(qty) || !Number.isInteger(qty) || qty <= 0) {
+    errors.push(`lines[${index}]: qty must be a finite positive whole number`);
+  }
+
+  const customerItemCode = line["customerItemCode"];
+  if (customerItemCode !== undefined && customerItemCode !== null &&
+      (typeof customerItemCode !== "string" || customerItemCode.length > 100)) {
+    errors.push(`lines[${index}]: customerItemCode must be a string of 100 characters or fewer when provided`);
   }
 
   if (errors.length > 0) {
@@ -178,6 +204,10 @@ function validateLine(
     locationId: (line["locationId"] as string).trim(),
     qty: qty as number,
   };
+
+  if (typeof customerItemCode === "string" && customerItemCode.trim() !== "") {
+    result.customerItemCode = customerItemCode.trim();
+  }
 
   if (typeof line["itemCodeIsProvisional"] === "boolean") {
     result.itemCodeIsProvisional = line["itemCodeIsProvisional"] as boolean;

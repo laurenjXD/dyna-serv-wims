@@ -1,6 +1,8 @@
-import React, { forwardRef } from "react";
+import React, { createContext, forwardRef, useContext } from "react";
 
 export type CardSurface = "office" | "floor";
+
+const CardSurfaceContext = createContext<CardSurface>("office");
 export type CardPadding = "none" | "sm" | "md" | "lg";
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -24,6 +26,8 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
       hoverable = false,
       className = "",
       children,
+      onClick,
+      onKeyDown,
       ...props
     },
     ref
@@ -31,23 +35,40 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     const isFloor = surface === "floor";
 
     const baseStyles = isFloor
-      ? "bg-white/10 border border-white/20 text-white rounded-2xl shadow-none"
+      ? "bg-surface border-2 border-text-secondary text-text-primary rounded-2xl shadow-none"
       : "bg-surface border border-border text-text-primary rounded-lg shadow-none";
 
     const hoverStyles = hoverable
       ? isFloor
-        ? "transition-all duration-150 hover:bg-white/15 cursor-pointer active:scale-[0.99]"
+        ? "cursor-pointer active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         : "transition-colors duration-150 hover:border-primary/40 cursor-pointer active:scale-[0.99]"
       : "";
 
+    const floorInteractive = isFloor && Boolean(onClick);
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(event);
+      if (event.defaultPrevented || !floorInteractive) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.currentTarget.click();
+      }
+    };
+
     return (
-      <div
-        ref={ref}
-        className={`flex flex-col overflow-hidden ${baseStyles} ${paddingStyles[padding]} ${hoverStyles} ${className}`}
-        {...props}
-      >
-        {children}
-      </div>
+      <CardSurfaceContext.Provider value={surface}>
+        <div
+          ref={ref}
+          data-surface={isFloor ? "floor" : undefined}
+          role={floorInteractive ? "button" : undefined}
+          tabIndex={floorInteractive ? 0 : undefined}
+          onClick={onClick}
+          onKeyDown={floorInteractive ? handleKeyDown : onKeyDown}
+          className={`flex min-w-0 flex-col overflow-hidden ${baseStyles} ${paddingStyles[padding]} ${hoverStyles} ${className}`}
+          {...props}
+        >
+          {children}
+        </div>
+      </CardSurfaceContext.Provider>
     );
   }
 );
@@ -63,10 +84,10 @@ export const CardHeader = forwardRef<HTMLDivElement, CardHeaderProps>(
     return (
       <div
         ref={ref}
-        className={`flex flex-wrap items-center justify-between gap-3 pb-4 ${className}`}
+        className={`flex min-w-0 flex-wrap items-center justify-between gap-3 pb-4 ${className}`}
         {...props}
       >
-        <div className="flex-1 min-w-0">{children}</div>
+        <div className="min-w-0 flex-1 wrap-break-word">{children}</div>
         {action && <div className="shrink-0 flex items-center gap-2">{action}</div>}
       </div>
     );
@@ -96,10 +117,11 @@ export const CardDescription = forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className = "", children, ...props }, ref) => {
+  const isFloor = useContext(CardSurfaceContext) === "floor";
   return (
     <p
       ref={ref}
-      className={`font-body text-xs text-text-secondary mt-1 ${className}`}
+      className={`font-body ${isFloor ? "text-body-md text-text-primary" : "text-xs text-text-secondary"} mt-1 ${className}`}
       {...props}
     >
       {children}
@@ -114,7 +136,7 @@ export const CardContent = forwardRef<
   React.HTMLAttributes<HTMLDivElement>
 >(({ className = "", children, ...props }, ref) => {
   return (
-    <div ref={ref} className={`flex-1 text-inherit ${className}`} {...props}>
+    <div ref={ref} className={`min-w-0 flex-1 text-inherit ${className}`} {...props}>
       {children}
     </div>
   );
@@ -126,10 +148,11 @@ export const CardFooter = forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className = "", children, ...props }, ref) => {
+  const isFloor = useContext(CardSurfaceContext) === "floor";
   return (
     <div
       ref={ref}
-      className={`flex items-center justify-between gap-3 pt-4 mt-auto border-t border-inherit/10 ${className}`}
+      className={`flex items-center justify-between gap-3 pt-4 mt-auto border-t ${isFloor ? "border-border" : "border-inherit/10"} ${className}`}
       {...props}
     >
       {children}

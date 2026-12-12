@@ -1,8 +1,25 @@
 # Core Data Model — Tasks
+
 Status: Approved
-Updated: 2026-08-24 — WRR document-field ownership amendment
+Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 
 ## Implementation Tasks
+
+### Zone-only tracking areas amendment — 2026-10-23 (Approved)
+
+- [ ] Amend `locations` nullability so `rack`, `level`, `position`, `label`, and `max_cbm_capacity` may be NULL for `rcv`/`hold` while remaining required for `storage`.
+- [ ] Enforce the `zone` value set (`storage`, `rcv`, `hold`) and storage rack/level/position ranges in the schema and server validation.
+- [ ] Add and verify the migration, schema, read-model, and RLS impact of the conditional location contract in real Postgres.
+- [x] Product owner approval — User, 2026-10-23.
+- [x] Technical/data-model/RBAC review and second approval — System standing approval, 2026-10-23.
+
+### WRR quantity grain amendment — 2026-10-27 (Approved)
+
+- [x] Define `wrr_items.expected_qty` as the authoritative total base-unit quantity; derive complete-carton QR count at runtime as `expected_qty / items.spq` and do not persist a redundant carton field.
+- [x] Keep `wrr_items.scanned_qty` as accepted physical carton scans and use the derived carton count for putaway allocations and `inventory_units`.
+- [x] Reject QR generation/receipt confirmation when the enrolled item's SPQ is missing or `expected_qty` is not divisible by SPQ; retain source package count only as import metadata.
+- [x] Product owner approval — User, 2026-10-27.
+- [x] Second approver approval — System standing approval, 2026-10-27.
 
 - [x] **1. Drizzle ORM Schema Definitions** — **implemented and fully verified 2026-08-07**
   - [x] Define PostgreSQL enums in `lib/db/schema/enums.ts` (`partyRoleEnum` with vendor/supplier/customer/end_customer/internal_warehouse, `flowTypeEnum`, `locationTypeEnum`, `lotStatusEnum`, `wrrStatusEnum`, `movementTypeEnum`, `pickListStatusEnum`, `conformanceStatusEnum`, `nonConformanceReasonEnum`, `commitmentStatusEnum`)
@@ -28,6 +45,46 @@ The approved amendment decision is: `lot_history_export` refreshes daily, retain
 - [x] **2. Database Migration Scripts** — **implemented and real-Postgres verified 2026-08-07**
   - [x] Generate initial SQL migration `0001_core_data_model.sql` using Drizzle Kit (`npx drizzle-kit generate`)
   - [x] Add foreign key constraints, indexes on barcodes/location labels/lot numbers, scoped WRR lot-number uniqueness, and non-negative check constraints — indexes and the hand-written `lot_inventory_totals` view live in the follow-up `0002_lot_inventory_totals_and_indexes.sql`; "scoped WRR lot-number uniqueness" confirmed intentionally absent, not a gap (see Integration Tests below)
+
+### 3. Pending reapproval — Organization / Inventory Model and workflow-integrity implementation
+
+- [ ] Define the Organization/Inventory Model compatibility contract in schema
+  exports, server-domain types, and read projections without a destructive
+  physical rename of `parties` or `flow_type`.
+- [ ] Constrain Organization relationships to Trading Supplier, Trading
+  Customer, VMI Customer, VMI End Customer, and Supplies Internal Supplies
+  semantics. Keep Internal Supplies in `party_roles`; do not add a
+  `party_flow_relationships` value. Preserve current `internal_supplies` and
+  deployed `internal_warehouse` compatibility without an enum/table rewrite.
+- [ ] Add/verify schema constraints and authorized transaction helpers for
+  atomic transfer header/line creation, line-parent membership, item/lot/
+  location/Inventory Model validation, and whole/SPQ quantity rules.
+- [ ] Add/verify one-open-inspection-case identity and conditional resolution
+  claim before disposition insertion.
+- [ ] Define an idempotency record/key contract for mutating floor commands;
+  specify retention, RLS, correlation ID, replay result, and unique scope.
+- [ ] Add state/version conditional-update contracts for WRR, transfer,
+  inspection, pick-list/commitment, document, and billing transitions. Owning
+  feature specs implement the individual command paths.
+- [ ] Produce one additive migration per concern, with no table/column drops or
+  destructive rename in this release.
+
+#### Amendment verification
+
+- [ ] Real Postgres: apply the full migration chain and prove Organization/
+  Inventory Model compatibility projections preserve existing rows and RLS.
+- [ ] Real Postgres: race transfer creation, WRR scan, inspection resolution,
+  reservation, and idempotent replay; prove one authoritative mutation/result.
+- [ ] Unit: validate all role/Inventory Model combinations, quantity edge
+  cases, transition graph rejections, and stale-version responses.
+- [ ] Contract: scan source, generated documents, exports, audit payloads, and
+  APIs for prohibited new `party`/`flowType` domain vocabulary outside the
+  explicit legacy compatibility boundary.
+
+#### Amendment sign-off
+
+- [x] Product Owner approval — User, 2026-10-22.
+- [x] Second approver approval — System standing approval, 2026-10-22.
 
 ## Testing Requirements (per `00-steering/testing.md`)
 
@@ -61,6 +118,17 @@ The 2026-08-06 Master Inventory read-model amendment is documented but requires 
 - [x] Batch putaway allocation amendment approval — Second approver: System (standing auto-sign-off), 2026-08-20
 - [x] WRR document-field amendment approval — Product owner: Granted in conversation, 2026-08-24
 - [x] WRR document-field amendment approval — Second approver: Granted in conversation, 2026-08-24
+- [x] End-customer recipient amendment approval — Product owner: Granted in conversation, 2026-10-22
+- [x] End-customer recipient amendment approval — Second approver: System standing approval, 2026-10-22
+
+## Flow-specific party relationships amendment — 2026-10-22
+
+Status: Approved
+
+- [x] Add `party_flow_relationships` with canonical relationship values, unique party/relationship constraint, lifecycle status, and audit timestamps.
+- [x] Reconcile `06`, `07`, `08`, and `13` selectors and workflow fields to use relationship context rather than role-only inference.
+- [x] Product owner approval — Developer approval, 2026-10-22.
+- [x] Second approver approval — Developer approval, 2026-10-22.
 
 ## Resolution note
 
@@ -70,3 +138,85 @@ distributed physical quantities, `lot_inventory_totals` provides derived lot
 aggregates, and `inventory_commitments` / `inventory_commitment_lines` own
 durable outbound reservation state. No `stock_levels`, `warehouse_id`, or
 feature-specific reservation ledger is permitted.
+-
+#### Material Origin Organization / inherited Inventory Model amendment (2026-10-26)
+
+- [ ] Define the additive Material Origin Organization and inherited Inventory
+  Model compatibility contract, preserving existing item rows and legacy
+  `default_supplier_party_id` reads.
+- [ ] Verify `trading_supplier` maps to `trading` and `vmi_customer` maps to
+  `vmi`.
+- [ ] Verify receiving ownership: Trading maps to Dyna-Serv; VMI maps to the
+  VMI Customer.
+- [ ] Add real-Postgres and RLS verification for amended source selection and
+  stale or mismatched submissions.
+
+## Offline scan receipt repair ? 2026-11-03
+
+Status: Approved
+
+- [x] Product Owner approval: User, explicit instruction to fix the reviewed `bam` blockers before merging, 2026-11-03.
+- [x] Second approver: System, standing auto-sign-off convention, 2026-11-03.
+- [x] Add migration 0072 with immutable backend-only receipts and narrow internal functions.
+- [x] Verify real PostgreSQL atomicity, concurrent retry, actor/capability isolation, and privilege restrictions: seven PostgreSQL 16 tests pass with the real Drizzle transaction adapter shape; independent integration/RBAC review passes, including direct privilege/function-owner/search-path queries.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+- [x] Implement item expiry policy/version, durable acknowledgement storage, a shared date/policy eligibility contract, read-model quantities, and migration/backfill design. Runtime migration/RLS verification remains open below.
+- [x] Incorporate the approved amendment requirements/design/tasks and canonical storage/security choices.
+- [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
+- [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
+- [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Outbound carton reservation state amendment (2026-11-04)
+
+Status: Approved
+
+- [ ] Add `reserved` to `inventory_units.status` and update the selection-shape constraint so reserved/selected/dispatched cartons require `pick_list_item_id`.
+- [ ] Add and verify the migration, RLS update path, and carton-history write path for Stage 1 reservation, Dispatch scan, expiry/release, and final dispatch.
+- [ ] Verify assignment uniqueness and aggregate/carton count invariants with concurrent Stage 1 and Stage 2 commands in real PostgreSQL.
+- [x] Product Owner approval — Lauren, 2026-11-04.
+- [x] Second approver approval — System standing approval convention, 2026-11-04.
+
+### Product Owner clarification — line-level Dispatch confirmation (2026-11-04)
+
+- [x] One assigned-carton QR confirms its pick-list line's entire reserved set; `selected` represents line-level attestation, not individual scans of every carton.
+- [x] Record the representative carton QR and preserve carton lifecycle history for each carton transitioned with the line confirmation and final dispatch.
+- [x] Product Owner approval — Lauren, 2026-11-04.
+- [x] Second approver approval — System standing approval convention, 2026-11-04.
+
+## Amendment 2026-12-10 — Receiving lot groups and customisable locations
+
+> **Unblocked 2026-12-10:** both sign-offs recorded below. Each item still needs its own RED → GREEN → VERIFY evidence before it is checked off. Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+
+- [ ] Schema for Phase 1: `receiving_lot_groups` table, `wrr_items.lot_number` nullable.
+- [ ] Schema for Phase 5: location zone check relaxed to label and capacity rules; `pick_sequence`; optional length/width/height.
+
+Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).
+
+## Reconciled tasks — schema for the approved amendments (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Verify `0077_receiving_lot_groups.sql` against the lot-group amendment §3.1 (C1 in the implementation plan).
+- [ ] Phase 1: `locations` label and pick sequence migration, with real-Postgres checks.
+- [ ] Phase 1: one-pallet-per-position constraint; first check existing data for violations.
+- [ ] Phase 1: `pallets` table with RLS mirroring receiving policies.
+- [ ] Phase 1: carton identity and `reserved` state.
+- [ ] Phase 1: inspection case per lot group.
+
+## Reconciled tasks — item scan mode and customer proof requirement (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
+
+Sign-offs: Product Owner — User, 2026-12-10 (in conversation); second sign-off — andjhelyn, 2026-12-10 (confirmed by the Product Owner in conversation). See `00-steering/revision-log.md`.
+
+- [ ] Migration (renumbered from `0083` to `0086_item_scan_mode_and_party_proof_requirement.sql` on 2026-12-11: `0083`–`0085` are taken by other branches, now merged): add `items.scan_mode` (default `pallet`) and `parties.proof_requirement` (default `count`) with check constraints. Real-Postgres: existing rows unchanged; invalid values rejected.
+- [ ] Add `pick_list_items.proof_level` and `receiving_lot_groups.scan_mode` snapshot columns. Real-Postgres: values set at commitment and not changed by later edits.
+- [ ] RLS checks: update rights for `scan_mode` and `proof_requirement` follow `items.manage` and `parties.manage`. `rbac-rls-reviewer` review before sign-off.
+- [ ] Audit: a change to either field writes an `audit_log` row.
+- [ ] Update `06` item and party forms (screen O9, O10) after this migration.

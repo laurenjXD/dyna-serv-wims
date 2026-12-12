@@ -8,7 +8,8 @@ import {
   Html5Qrcode,
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
-import { RefreshCw, AlertCircle, Camera, Check } from "lucide-react";
+import { RefreshCw, AlertCircle, Camera, Check } from "@/components/ui/icons";
+import { useScannerSettings } from "./ScannerSettingsProvider";
 
 // R11 scoped exception: WAN:<uuid> is the only valid Code 128 payload.
 const WAN_UUID_PATTERN =
@@ -41,6 +42,10 @@ interface ScannerInstance {
   pause: () => void;
   stop?: () => Promise<void>;
   clear: () => Promise<void>;
+  getRunningTrackCameraCapabilities?: () => {
+    torchFeature?: () => { isSupported: () => boolean };
+  };
+  applyVideoConstraints?: (constraints: MediaTrackConstraints) => Promise<void>;
   isScanning?: boolean;
 }
 
@@ -75,6 +80,7 @@ export function MobileQRScanner({
   const pausedRef = useRef(paused);
   const onScanRef = useRef(onScan);
   const allowCode128Ref = useRef(allowCode128);
+  const scannerSettings = useScannerSettings();
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -93,15 +99,13 @@ export function MobileQRScanner({
     setIsLoading(true);
     setErrorMessage(null);
 
-    const formatsToSupport = allowCode128Ref.current
-      ? [
-          Html5QrcodeSupportedFormats.QR_CODE,
-          Html5QrcodeSupportedFormats.CODE_128,
-        ]
-      : [
-          Html5QrcodeSupportedFormats.QR_CODE,
-          Html5QrcodeSupportedFormats.DATA_MATRIX,
-        ];
+    const formatsToSupport = [
+      ...(scannerSettings.symbologies.qrCode ? [Html5QrcodeSupportedFormats.QR_CODE] : []),
+      ...(scannerSettings.symbologies.dataMatrix ? [Html5QrcodeSupportedFormats.DATA_MATRIX] : []),
+      ...(allowCode128Ref.current && scannerSettings.symbologies.code128
+        ? [Html5QrcodeSupportedFormats.CODE_128]
+        : []),
+    ];
 
     const scannerConfig = {
       fps: 15,
@@ -118,8 +122,33 @@ export function MobileQRScanner({
         if (!WAN_UUID_PATTERN.test(decodedText)) return;
       }
 
+      // The workflow pauses after every accepted decode to prevent duplicate
+      // physical scans. `continuousStream` remains an admin preference for
+      // future scanner hardware that can resume explicitly; it must not weaken
+      // this approved duplicate-protection contract.
       if (currentScanner?.pause) {
         currentScanner.pause();
+      }
+      if (scannerSettings.hapticFeedback && typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(80);
+      }
+      if (scannerSettings.audioAlertTone) {
+        try {
+          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (AudioCtx) {
+            const context = new AudioCtx();
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            oscillator.frequency.value = 800;
+            gain.gain.setValueAtTime(0.15, context.currentTime);
+            oscillator.connect(gain);
+            gain.connect(context.destination);
+            oscillator.start();
+            oscillator.stop(context.currentTime + 0.1);
+          }
+        } catch {
+          // Optional feedback must never block scan acceptance.
+        }
       }
       onScanRef.current(decodedText);
     };
@@ -165,7 +194,7 @@ export function MobileQRScanner({
           try {
             const rawDevices = await Html5Qrcode.getCameras();
             if (rawDevices && rawDevices.length > 0) {
-              const deviceList = rawDevices.map((d: any) => ({
+              const deviceList = rawDevices.map((d) => ({
                 id: d.id,
                 label: d.label || `Camera ${d.id.slice(0, 5)}`,
               }));
@@ -191,11 +220,12 @@ export function MobileQRScanner({
             handleSuccess,
             handleError,
           );
+          await applyCameraPreferences(scannerInstance);
           if (isMounted) {
             setIsLoading(false);
             setErrorMessage(null);
           }
-        } catch (startErr: any) {
+        } catch {
           if (!isMounted) return;
           // Fallback to user facing camera / webcam
           try {
@@ -205,14 +235,15 @@ export function MobileQRScanner({
               handleSuccess,
               handleError,
             );
+            await applyCameraPreferences(scannerInstance);
             if (isMounted) {
               setIsLoading(false);
               setErrorMessage(null);
             }
-          } catch (fallbackErr: any) {
+          } catch (fallbackErr: unknown) {
             if (!isMounted) return;
             setIsLoading(false);
-            const errText = fallbackErr?.message || String(fallbackErr);
+            const errText = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
             if (/permission|notallowed|denied/i.test(errText)) {
               setErrorMessage(
                 "Camera permission was blocked. Please allow camera access in your browser and tap Retry.",
@@ -232,10 +263,40 @@ export function MobileQRScanner({
             }
           }
         }
-      } catch (err: any) {
+      } catch {
         if (!isMounted) return;
         setIsLoading(false);
         setErrorMessage("Scanner initialization error.");
+      }
+    }
+
+    async function applyCameraPreferences(scannerInstance: ScannerInstance) {
+      if (!scannerInstance.applyVideoConstraints) return;
+
+      // Camera capabilities are device/browser-specific. Apply each optional
+      // preference only when the active track advertises support; a rejected
+      // optional constraint must never prevent barcode scanning.
+      if (scannerSettings.torchDefault) {
+        try {
+          const capabilities = scannerInstance.getRunningTrackCameraCapabilities?.();
+          if (capabilities?.torchFeature?.().isSupported()) {
+            await scannerInstance.applyVideoConstraints({
+              advanced: [{ torch: true }],
+            } as unknown as MediaTrackConstraints);
+          }
+        } catch {
+          // Torch is an enhancement, not a scanner prerequisite.
+        }
+      }
+
+      if (scannerSettings.tapToFocus) {
+        try {
+          await scannerInstance.applyVideoConstraints({
+            advanced: [{ focusMode: "continuous" }],
+          } as unknown as MediaTrackConstraints);
+        } catch {
+          // Focus mode is not available on every browser/camera combination.
+        }
       }
     }
 
@@ -290,7 +351,7 @@ export function MobileQRScanner({
             id="scanner-camera-select"
             value={selectedCameraId ?? ""}
             onChange={(e) => setSelectedCameraId(e.target.value)}
-            className="rounded-lg border border-outline-variant/60 bg-surface-white px-2 py-1 font-body text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-brand-navy"
+            className="rounded-lg border border-outline-variant/60 bg-surface-white px-2 py-1 font-body text-xs text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
           >
             {cameras.map((cam, idx) => (
               <option key={cam.id} value={cam.id}>
@@ -308,7 +369,7 @@ export function MobileQRScanner({
 
         {/* Loading overlay */}
         {isLoading && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900/85 p-4 text-center text-white backdrop-blur-xs">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900/85 p-4 text-center text-white">
             <RefreshCw className="h-7 w-7 animate-spin text-blue-400" />
             <p className="mt-3 font-heading text-sm font-semibold">
               Connecting camera stream...
@@ -332,7 +393,7 @@ export function MobileQRScanner({
             <button
               type="button"
               onClick={() => setRetryCount((c) => c + 1)}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-label text-xs font-bold text-white shadow hover:bg-blue-500 active:scale-95 transition-all"
+              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-label text-xs font-bold text-white shadow-sm hover:bg-blue-500 active:scale-95 transition-all"
             >
               <RefreshCw size={14} /> Retry Camera
             </button>

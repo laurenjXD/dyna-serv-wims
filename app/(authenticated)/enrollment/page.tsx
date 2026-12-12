@@ -2,7 +2,7 @@
 //
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §7 (list, search, pagination)
-//   specs/00-steering/brand-design-system.md §3 (office tab pattern), §6
+//   specs/00-steering/ui-ux-design-plan.md §3 (office tab pattern), §6
 //     (office surface, Level 1 elevation)
 //   lib/shell/registry.ts — id: "enrollment", surface: "office",
 //     capability: "parties.read"
@@ -22,12 +22,11 @@ import Link from "next/link";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { listParties } from "@/lib/db/queries/parties";
-import type { PartyListRow } from "@/lib/db/queries/parties";
+import { listParties, listPartyOrganizationNames } from "@/lib/db/queries/parties";
 import { listItems } from "@/lib/db/queries/items";
-import type { ItemListRow } from "@/lib/db/queries/items";
-import { listLocations } from "@/lib/db/queries/locations";
-import type { LocationListRow } from "@/lib/db/queries/locations";
+import { listLocationMapRows } from "@/lib/db/queries/locations";
+import type { LocationMapRow } from "@/lib/db/queries/locations";
+import { LocationMapView } from "./_components/LocationMapView";
 import {
   OrganizationsEnrollmentTable,
   ItemsEnrollmentTable,
@@ -51,6 +50,8 @@ interface PageProps {
     tab?: string;
     search?: string;
     page?: string;
+    view?: string;
+    label?: string;
   }>;
 }
 
@@ -59,6 +60,8 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
     tab: tabParam,
     search,
     page: pageParam,
+    view: viewParam,
+    label: selectedLabel,
   } = await searchParams;
 
   const activeTab: TabKey =
@@ -107,7 +110,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         </Link>
       </div>
 
-      {/* Tab switcher — office pattern per brand-design-system.md §3 */}
+      {/* Tab switcher — office pattern per ui-ux-design-plan.md §3 */}
       <div
         role="tablist"
         aria-label="Data Management sections"
@@ -127,7 +130,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
               href={href}
               role="tab"
               aria-selected={isActive}
-              className={`flex h-11 items-center border-b-2 px-4 font-label text-label uppercase tracking-[0.05em] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${
+              className={`flex h-11 items-center border-b-2 px-4 font-label text-label uppercase tracking-wider focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
                 isActive
                   ? "border-on-surface text-on-surface"
                   : "border-transparent text-text-grey hover:text-on-surface"
@@ -157,8 +160,8 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         <LocationsTab
           resolver={resolver}
           search={search}
-          currentPage={currentPage}
-          offset={offset}
+          view={viewParam}
+          selectedLabel={selectedLabel}
         />
       )}
     </div>
@@ -233,13 +236,13 @@ async function ItemsTab({
 async function LocationsTab({
   resolver,
   search,
-  currentPage,
-  offset,
+  view,
+  selectedLabel,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
-  currentPage: number;
-  offset: number;
+  view?: string;
+  selectedLabel?: string;
 }) {
   const [canManage, locReadResult] = await Promise.all([
     requirePermission(resolver, "locations.manage").then(
@@ -258,11 +261,88 @@ async function LocationsTab({
     );
   }
 
-  const { rows } = await listLocations(db, { search, limit: PAGE_SIZE, offset });
+  const isMapView = view === "map";
+
+  if (isMapView) {
+    const [mapRows, organizationNames] = await Promise.all([
+      listLocationMapRows(db),
+      requirePermission(resolver, "parties.read").then((result) =>
+        result.kind === "authorized" ? listPartyOrganizationNames(db) : [],
+      ),
+    ]);
+    return (
+      <div className="mt-4">
+        <LocationViewSwitcher view="map" search={search} selectedLabel={selectedLabel} />
+        <div className="mt-4">
+          <LocationMapView
+            rows={mapRows}
+            organizationOptions={organizationNames}
+            initialSelectedLabel={selectedLabel}
+            initialSearch={search}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // Table View includes every canonical location, including RCV/Hold tracking
+  // rows that intentionally have no rack-map cell.
+  const mapRows = await listLocationMapRows(db);
+  const rows = mapRows.filter((row) => matchesLocationSearch(row, search));
 
   return (
     <div className="mt-4">
+      <LocationViewSwitcher view="table" search={search} />
+      <div className="mt-4">
       <LocationsEnrollmentTable data={rows} canManage={canManage} />
+      </div>
+    </div>
+  );
+}
+
+function matchesLocationSearch(row: LocationMapRow, search?: string): boolean {
+  const normalizedSearch = search?.trim().toLowerCase();
+  if (!normalizedSearch) return true;
+
+  return [
+    row.label,
+    row.zone,
+    row.rack,
+    row.level,
+    row.position,
+    row.locationType,
+    ...row.itemCodes,
+    ...row.lotNumbers,
+    ...row.organizationNames,
+  ].join(" ").toLowerCase().includes(normalizedSearch);
+}
+
+function LocationViewSwitcher({
+  view,
+  search,
+  selectedLabel,
+}: {
+  view: "table" | "map";
+  search?: string;
+  selectedLabel?: string;
+}) {
+  function href(nextView: "table" | "map") {
+    const params = new URLSearchParams({ tab: "locations", view: nextView });
+    if (search) params.set("search", search);
+    if (nextView === "map" && selectedLabel) params.set("label", selectedLabel);
+    return `/enrollment?${params.toString()}`;
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="inline-flex rounded-xl border border-outline-variant bg-surface-white p-1 shadow-xs" aria-label="Location view">
+        <Link href={href("table")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "table" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "table" ? "page" : undefined}>
+          Table View
+        </Link>
+        <Link href={href("map")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "map" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "map" ? "page" : undefined}>
+          Map View
+        </Link>
+      </div>
     </div>
   );
 }

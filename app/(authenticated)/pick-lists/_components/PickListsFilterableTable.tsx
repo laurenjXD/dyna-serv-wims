@@ -8,10 +8,13 @@ import {
   ArrowUp,
   ArrowDown,
   X,
-} from "lucide-react";
+  FileText,
+  ArrowRight,
+} from "@/components/ui/icons";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { FilterSelect } from "@/components/ui/FilterSelect";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const STATUS_CLASSES: Record<string, string> = {
   allocated: "bg-status-pending/15 text-status-pending",
@@ -31,7 +34,7 @@ function statusLabel(status: string) {
 
 function PickListAction({
   row,
-  canExecute: _canExecute,
+  canExecute,
   deleted,
 }: {
   row: PickListRow;
@@ -41,13 +44,34 @@ function PickListAction({
   if (deleted) return <span className="font-body text-body-sm text-text-grey">Deleted</span>;
 
   return (
-    <div className="flex justify-end">
+    <div className="flex flex-wrap justify-end gap-2">
       <Link
-        href={`/pick-lists/${row.id}/dispatch`}
-        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-white px-4 font-label text-body-sm font-semibold text-on-surface shadow-sm hover:bg-surface-light-grey hover:border-brand-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+        href={`/pick-lists/${row.id}/print`}
+        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface shadow-xs hover:bg-surface-light-grey hover:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
       >
-        Actions &rarr;
+        <FileText size={14} aria-hidden="true" />
+        PDF
       </Link>
+      {row.status === "allocated" && canExecute && (
+        <>
+          <Link
+            href={`/pick-lists/${row.id}/pick`}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+          >
+            Review &amp; Approve
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </>
+      )}
+      {row.status === "picked" && (
+        <Link
+          href={`/pick-lists/${row.id}/dispatch`}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+        >
+          Dispatch
+          <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }
@@ -56,7 +80,7 @@ type SortField =
   | "pickListNumber"
   | "status"
   | "flowType"
-  | "customerPartyId"
+  | "endCustomerPartyId"
   | "createdAt";
 
 type SortDirection = "asc" | "desc";
@@ -75,8 +99,8 @@ export function PickListsFilterableTable({
   isDeleted,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
+  const { formatDate, formatDateTime } = useFormatSettings();
   const [selectedFlow, setSelectedFlow] = useState<string>("all");
-  const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [sortField, setSortField] = useState<SortField>("createdAt");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
   const [pageIndex, setPageIndex] = useState(0);
@@ -99,15 +123,10 @@ export function PickListsFilterableTable({
           return false;
         }
 
-        // Status filter
-        if (selectedStatus !== "all" && row.status !== selectedStatus) {
-          return false;
-        }
-
         // Omni search
         if (!searchQuery.trim()) return true;
         const q = searchQuery.toLowerCase().trim();
-        const searchCorpus = `${row.pickListNumber} ${row.customerPartyId ?? ""} ${row.flowType} ${row.status}`.toLowerCase();
+        const searchCorpus = `${row.pickListNumber} ${row.endCustomerPartyName ?? ""} ${row.endCustomerPartyId ?? ""} ${row.flowType} ${row.status}`.toLowerCase();
         return searchCorpus.includes(q);
       })
       .sort((a, b) => {
@@ -121,7 +140,7 @@ export function PickListsFilterableTable({
         const valB = ((b[sortField] as string) || "").toLowerCase();
         return sortDir === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
       });
-  }, [rows, searchQuery, selectedFlow, selectedStatus, sortField, sortDir]);
+  }, [rows, searchQuery, selectedFlow, sortField, sortDir]);
 
   const totalCount = filteredAndSortedRows.length;
   const pageCount = Math.ceil(totalCount / pageSize) || 1;
@@ -159,7 +178,7 @@ export function PickListsFilterableTable({
               setPageIndex(0);
             }}
             placeholder="Search by pick list #, organization, flow, status…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
           {searchQuery && (
             <button
@@ -194,29 +213,12 @@ export function PickListsFilterableTable({
             ]}
           />
 
-          {/* Status Filter */}
-          <FilterSelect
-            label="Status"
-            value={selectedStatus}
-            onChange={(value) => {
-              setSelectedStatus(value);
-              setPageIndex(0);
-            }}
-            options={[
-              { value: "all", label: "All Statuses" },
-              { value: "allocated", label: "Allocated" },
-              { value: "picked", label: "Picked" },
-              { value: "dispatched", label: "Dispatched" },
-            ]}
-          />
-
-          {(searchQuery || selectedFlow !== "all" || selectedStatus !== "all") && (
+          {(searchQuery || selectedFlow !== "all") && (
             <button
               type="button"
               onClick={() => {
                 setSearchQuery("");
                 setSelectedFlow("all");
-                setSelectedStatus("all");
                 setPageIndex(0);
               }}
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10"
@@ -264,12 +266,12 @@ export function PickListsFilterableTable({
                   </div>
                   <dl className="grid grid-cols-2 gap-3 border-y border-outline-variant/30 py-3 font-body text-body-md">
                     <div>
-                      <dt className="font-label text-label uppercase tracking-wide text-text-grey">Organization</dt>
-                      <dd className="mt-1 truncate font-mono text-mono-md text-on-surface">{row.customerPartyId}</dd>
+                      <dt className="font-label text-label uppercase tracking-wide text-text-grey">Recipient</dt>
+                      <dd className="mt-1 truncate font-mono text-mono-md text-on-surface">{row.endCustomerPartyName ?? row.endCustomerPartyId}</dd>
                     </div>
                     <div>
                       <dt className="font-label text-label uppercase tracking-wide text-text-grey">Created</dt>
-                      <dd className="mt-1 text-on-surface">{row.createdAt.toLocaleDateString()}</dd>
+                      <dd className="mt-1 text-on-surface">{formatDate(row.createdAt)}</dd>
                     </div>
                   </dl>
                   <PickListAction row={row} canExecute={canExecute} deleted={isDeleted} />
@@ -315,11 +317,11 @@ export function PickListsFilterableTable({
                     <th className="px-5 py-3 text-left font-label text-label uppercase tracking-wide text-text-grey">
                       <button
                         type="button"
-                        onClick={() => handleSort("customerPartyId")}
+                        onClick={() => handleSort("endCustomerPartyId")}
                         className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
                       >
-                        <span>Organization</span>
-                        {renderSortIcon("customerPartyId")}
+                        <span>Recipient</span>
+                        {renderSortIcon("endCustomerPartyId")}
                       </button>
                     </th>
                     <th className="px-5 py-3 text-left font-label text-label uppercase tracking-wide text-text-grey">
@@ -345,8 +347,8 @@ export function PickListsFilterableTable({
                         </span>
                       </td>
                       <td className="px-5 py-4 font-body text-body-md text-on-surface">{FLOW_LABELS[row.flowType] ?? row.flowType}</td>
-                      <td className="px-5 py-4 font-mono text-mono-md text-on-surface">{row.customerPartyId}</td>
-                      <td className="px-5 py-4 font-body text-body-md text-text-grey">{row.createdAt.toLocaleString()}</td>
+                      <td className="px-5 py-4 font-mono text-mono-md text-on-surface">{row.endCustomerPartyName ?? row.endCustomerPartyId}</td>
+                      <td className="px-5 py-4 font-body text-body-md text-text-grey">{formatDateTime(row.createdAt)}</td>
                       <td className="px-5 py-4 text-right"><PickListAction row={row} canExecute={canExecute} deleted={isDeleted} /></td>
                     </tr>
                   ))}

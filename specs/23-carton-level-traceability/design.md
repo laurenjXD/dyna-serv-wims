@@ -55,3 +55,76 @@ request. Labels can render QR and Code 128 through the shared barcode layer.
 
 - Technical Lead: User / System, 2026-08-28
 - Product/Operations Lead: User / System, 2026-08-28
+
+## Approved outbound exact-carton amendment (2026-11-04)
+
+`inventory_units` remains the one-row-per-physical-carton identity store and
+`lot_location_balances` remains the quantity authority. Stage 1 inserts the
+pick-list snapshot, then selects and reserves exactly `number_of_boxes`
+eligible `inventory_units` rows for each `pick_list_items` line inside the
+same transaction that increments `qty_committed`. Every selected row must
+match the line's item, lot, location, and current available state. Selection
+uses deterministic FIFO/FEFO and source ordering under row locks; allocation
+fails atomically if carton-row counts do not cover any line. No synthetic
+carton identities are created during outbound commitment or dispatch.
+
+The existing `selected` state means physically scan-confirmed. Add a distinct
+`reserved` state tied to `pick_list_item_id` for the committed-but-not-yet-
+scanned carton assignment. The selection-shape constraint must require a line
+reference for `reserved`, `selected`, and `dispatched`, and no line reference
+for `available` or `quarantined`. Commitment expiry/release returns reserved
+rows to `available` and clears their line references atomically with release
+of aggregate reservation. The exact status/history mapping must be verified
+against the existing immutable carton history contract before migration.
+
+Dispatch accepts one unique Carton ID whose row is `reserved` to a line in
+the current picked list and whose item/lot/location matches. The scan records
+a line-level operator attestation that the preassigned cartons for that line
+were gathered and jackwrapped; it does not verify each unscanned carton. In
+one transaction, transition every reserved row on that line to `selected` and
+write carton history that identifies the line-level confirmation and
+representative scanned Carton ID. Duplicate, unassigned, wrong-line, and stale
+scans fail without confirming another line.
+
+Each line is complete only when its confirmation exists and its assigned
+carton count equals `number_of_boxes`. Final dispatch rechecks that invariant
+for every line, then transitions those exact assigned rows to `dispatched`,
+writes history with the source inventory transaction, and commits aggregate
+inventory/commitment changes atomically. To Pick remains non-scanning.
+Dispatch requires one scan per line, not one scan per carton and not a second
+line scan after confirmation.
+
+This lower-effort workflow preserves the expected carton identities and a
+line-level confirmation event. It must not be presented as independently
+verified carton contents; physical bundle membership depends on the operator
+packing the preassigned carton set. A shared item/lot QR is insufficient; the
+representative scan must be a unique carton QR assigned to the line.
+
+### Amendment sign-off
+
+- Technical Lead: User / System, 2026-11-04.
+- Product/Operations Lead: User / System, 2026-11-04.
+
+## Reconciled design — pallet, position, and breakout model (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+**Dependencies (added):** `01-core-data-model` (`inventory_units`, `lot_location_balances`, `locations`, `pick_list_items`, `inventory_transactions`), `07-incoming-receiving` (receiving commit, placement), `08-outgoing-withdrawal-and-two-stage-commitment` (picks, dispatch), `11-transfer-and-inspection` (inspection cases), `18-barcode-integration` (label payloads), `05-ui-shell-and-navigation` (route placement), `02-rbac-roles` (capability keys to confirm, see open questions).
+
+### Model
+
+- **Position** (`locations`) is the storage key. One active pallet per position (`01` constraint, R-PP-1).
+- **Pallet** (new `pallets` table, `01`) is the identity of a handled unit. It carries Pallet ID, item, lot number, carton count, parent pallet link, status, and `external_reference` for any vendor label.
+- **Carton** (`inventory_units`) keeps a database identity from receiving. Sealed cartons are identified by pallet and position. A physical carton label is applied at breakout (identity is derived from pallet and position; no separate identity scheme).
+- **Lot segments** (`lots`, `lot_location_balances`) remain the quantity authority (`23` R10). Status split across locations follows `08` R6 and `07` R2a(7).
+
+### Command boundaries (additions)
+
+- `createPallet` / `splitPallet` / `combinePallet`: owned by `07` receiving and `23`. Each writes a pallet event in the same transaction as the affected balances.
+- `breakoutCarton`: owned by `08` (pick) or `11` (sample) or `07` (unwrap). Writes the carton label event and a carton history row.
+- `moveLooseCarton`: two scans (carton label, then destination). Owned by `23`.
+- Placement confirmation (`07`) remains the single idempotent line commit (`07` R2a(4), R2a(8)).
+
+### Open design points (not decided)
+
+See each amendment's open questions. Notably: VMI item code field, pallet ID format, loose cartons in a position, whether pallet scan at putaway is kept.

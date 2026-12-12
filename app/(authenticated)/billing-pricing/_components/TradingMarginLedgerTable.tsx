@@ -7,7 +7,7 @@ import {
   ArrowUp,
   ArrowDown,
   X,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { TradingMarginRow } from "@/lib/billing/queries/trading-margin";
 import { TablePagination } from "@/components/ui/TablePagination";
 
@@ -198,7 +198,7 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
               setPageIndex(0);
             }}
             placeholder="Search by order #, customer, item code, lot #…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
           {searchQuery && (
             <button
@@ -226,7 +226,7 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
                   setMarginFilter(e.target.value);
                   setPageIndex(0);
                 }}
-                className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-none cursor-pointer"
+                className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-hidden cursor-pointer"
               >
                 <option value="all">All Tiers</option>
                 <option value="high_margin">High (&ge;30%)</option>

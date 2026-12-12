@@ -30,6 +30,7 @@ const profile: OwnProfile = {
   phone: "+63 917 123 4567",
   avatarUrl: null,
   status: "active",
+  passwordChangedAt: null,
   roles: [
     {
       key: "supervisor",
@@ -89,7 +90,7 @@ describe("AccountTab (Task 21.2)", () => {
     expect(updateProfileDetailsMock).toHaveBeenCalledWith(
       expect.objectContaining({ displayName: "Jane Smith" }),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(/updated successfully/i);
+    expect(await screen.findByRole("status")).toHaveTextContent("Profile details updated.");
   });
 
   it("surfaces a server-reported error without swallowing it", async () => {

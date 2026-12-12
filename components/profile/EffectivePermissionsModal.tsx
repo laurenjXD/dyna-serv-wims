@@ -1,6 +1,6 @@
 "use client";
 
-import { X, ShieldCheck, Check, Lock } from "lucide-react";
+import { X, ShieldCheck, Check, Lock } from "@/components/ui/icons";
 import type { PermissionCapability } from "@/app/(authenticated)/profile/actions";
 
 interface EffectivePermissionsModalProps {
@@ -28,12 +28,12 @@ export function EffectivePermissionsModal({
   const modules = Object.keys(grouped);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 animate-in fade-in duration-150">
       <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8FAFC] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-white">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
@@ -95,7 +95,7 @@ export function EffectivePermissionsModal({
                     key={modName}
                     className="rounded-xl border border-slate-200/80 bg-[#F8FAFC]/50 p-4"
                   >
-                    <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy mb-2 flex items-center justify-between">
+                    <h4 className="font-heading text-eyebrow uppercase text-brand-navy mb-2 flex items-center justify-between">
                       <span>{modName}</span>
                       <span className="text-[11px] font-normal text-slate-500 lowercase">
                         {grouped[modName].length} capabilities
@@ -105,7 +105,7 @@ export function EffectivePermissionsModal({
                       {grouped[modName].map((perm, idx) => (
                         <div
                           key={idx}
-                          className="flex items-start gap-2 rounded-lg bg-white p-2 border border-slate-100 text-xs shadow-2xs"
+                          className="flex items-start gap-2 rounded-lg bg-white p-2 border border-slate-100 text-xs"
                         >
                           <Check className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
                           <div>
@@ -136,7 +136,7 @@ export function EffectivePermissionsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90"
+            className="rounded-xl bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white hover:bg-brand-navy/90"
           >
             Close
           </button>

@@ -1,8 +1,6 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { eq, and } from "drizzle-orm";
-import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFImage, type PDFPage, type PDFFont } from "pdf-lib";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -11,16 +9,40 @@ import { vmiPermits } from "@/lib/db/schema/vmi_billing";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
+import { loadDocumentLogo } from "@/lib/documents/logo-image";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDate } from "@/lib/user-settings/format";
 
 const { width: PAGE_WIDTH, height: PAGE_HEIGHT } = PDF_PAGE.landscape;
 const { margin: MARGIN, ink: INK, muted: MUTED, grid: GRID, headerFill: HEADER_FILL } = PDF_THEME;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+const RECEIPT_FONT_SIZE = 8;
+const RECEIPT_LINE_HEIGHT = 10;
+const RECEIPT_LABEL_SIZE = 7.5;
 
 function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
+    if (font.widthOfTextAtSize(word, size) > maxWidth) {
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+      let chunk = "";
+      for (const character of word) {
+        const candidate = `${chunk}${character}`;
+        if (chunk && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+          lines.push(chunk);
+          chunk = character;
+        } else {
+          chunk = candidate;
+        }
+      }
+      line = chunk;
+      continue;
+    }
     const candidate = line ? `${line} ${word}` : word;
     if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
       line = candidate;
@@ -55,14 +77,14 @@ function drawCell(
     color: fillColor,
   });
 
-  const lines = wrapText(text, font, size, width - 6);
-  const lineHeight = size + 2;
+  const lines = wrapText(text, font, size, width - 8);
+  const lineHeight = Math.min(RECEIPT_LINE_HEIGHT, size + 2);
   const blockHeight = lines.length * lineHeight;
   const startY = yTop - (height - blockHeight) / 2 - size;
 
   lines.slice(0, 3).forEach((line, index) => {
     const textWidth = font.widthOfTextAtSize(line, size);
-    const textX = align === "center" ? x + (width - textWidth) / 2 : x + 3;
+    const textX = align === "center" ? x + (width - textWidth) / 2 : x + 4;
     page.drawText(line, {
       x: textX,
       y: startY - index * lineHeight,
@@ -87,7 +109,7 @@ export async function GET(
   const [lines, partyRows, permitRows] = await Promise.all([
     getPickListItems(db, pickListId),
     db.select({ name: parties.name, address1: parties.address1, address2: parties.address2 })
-      .from(parties).where(eq(parties.id, pickList.customerPartyId)).limit(1),
+      .from(parties).where(eq(parties.id, pickList.endCustomerPartyId)).limit(1),
     db.select({ permitNumber: vmiPermits.permitNumber })
       .from(vmiPermits)
       .where(and(eq(vmiPermits.partyId, pickList.customerPartyId), eq(vmiPermits.isActive, true)))
@@ -101,54 +123,64 @@ export async function GET(
   const pezaPermitNo = permitRows[0]?.permitNumber ?? null;
   const drNumber = `DR-${pickList.pickListNumber.replace(/^PL-/, "")}`;
   const template = await getDocumentTemplate(db);
+  const formatPreferences = await getFormatPreferences();
 
-  let logoImage: any = null;
+  let logoImage: PDFImage | undefined;
   try {
-    const logoPath = template.logoUrl?.startsWith("/") ? template.logoUrl.slice(1) : "logo-hd.png";
-    const logoPng = await readFile(path.join(process.cwd(), "public", logoPath));
-    logoImage = await pdf.embedPng(logoPng);
+    // Resolves an uploaded data-URL logo as well as a public/ path. The old
+    // inline resolution only handled paths, so every uploaded logo silently
+    // fell back to logo-hd.png — see lib/documents/logo-image.ts.
+    const logo = await loadDocumentLogo(template.logoUrl);
+    if (logo) {
+      logoImage = logo.format === "png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);
+    }
   } catch {
-    // Fallback if logo file is not found
+    // Keep generating the receipt without a masthead rather than failing it.
   }
 
   const nonNullPickList = pickList;
-  const headings = ["NO.", "QTY", "SPQ", "NO. OF BOXES", "ITEM CODE", "CUST PN", "ITEM DESCRIPTION", "LOT NUMBER", "PO NUMBER", "INVOICE NO.", "REMARKS", "LOCATION"];
-  const widths = [26, 42, 36, 54, 80, 64, 126, 76, 60, 60, 66, 95.89];
+  const isPricedFlow = nonNullPickList.flowType === "trading" || nonNullPickList.flowType === "vmi";
+  const headings = isPricedFlow
+    ? ["NO.", "QTY", "SPQ", "BOXES", "ITEM CODE", "CUST PN", "DESCRIPTION", "LOT", "MFG DATE", "EXPIRY DATE", "LOCATION", "UNIT PRICE", "LINE TOTAL", "REMARKS"]
+    : ["NO.", "QTY", "SPQ", "NO. OF BOXES", "ITEM CODE", "CUST PN", "ITEM DESCRIPTION", "LOT NUMBER", "MFG DATE", "EXPIRY DATE", "PO NUMBER", "INVOICE NO.", "REMARKS", "LOCATION"];
+  const widths = isPricedFlow
+    ? [34, 38, 32, 42, 64, 50, 90, 58, 45, 45, 75, 60, 70, 73.89]
+    : [34, 42, 38, 54, 74, 56, 96, 62, 45, 45, 54, 60, 60, 65.89];
 
   // Helper to draw standard document header & table header
   function renderDocumentHeader(page: PDFPage, pageNum: number, totalPages: number): number {
     if (logoImage) {
-      page.drawImage(logoImage, { x: MARGIN, y: 520, width: 34, height: 34 });
+      page.drawImage(logoImage, { x: MARGIN, y: 522, width: 30, height: 30 });
     }
-    const headerX = MARGIN + (logoImage ? 44 : 0);
-    page.drawText("ACKNOWLEDGEMENT RECEIPT", { x: headerX, y: 540, size: 14, font: bold, color: INK });
-    page.drawText(`${template.companyName} — ${template.subtitle}`, { x: headerX, y: 526, size: 7.5, font: bold, color: MUTED });
+    const headerX = MARGIN + (logoImage ? 38 : 0);
+    page.drawText("ACKNOWLEDGEMENT RECEIPT", { x: headerX, y: 540, size: 10, font: bold, color: INK });
+    page.drawText(`${template.companyName} - ${template.subtitle}`, { x: headerX, y: 526, size: RECEIPT_FONT_SIZE, font: bold, color: MUTED });
 
     const meta = [
       ["DELIVERY RECEIPT NO.", drNumber],
       ["PICK LIST NO.", nonNullPickList.pickListNumber],
       ["PEZA PERMIT NO.", pezaPermitNo || "—"],
-      ["DELIVERY DATE", nonNullPickList.createdAt.toLocaleDateString()],
+      ["DELIVERY DATE", formatDate(nonNullPickList.createdAt, formatPreferences)],
     ];
     meta.forEach(([label, value], index) => {
-      page.drawText(label, { x: 580, y: 544 - index * 12, size: 7, font: bold, color: INK });
-      page.drawText(value, { x: 705, y: 544 - index * 12, size: 7, font: bold, color: INK });
+      page.drawText(label, { x: 580, y: 544 - index * 11, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
+      page.drawText(value, { x: 705, y: 544 - index * 11, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
     });
 
     if (totalPages > 1) {
-      page.drawText(`PAGE ${pageNum} OF ${totalPages}`, { x: 730, y: 562, size: 7, font: bold, color: MUTED });
+      page.drawText(`PAGE ${pageNum} OF ${totalPages}`, { x: 730, y: 562, size: RECEIPT_FONT_SIZE, font: bold, color: MUTED });
     }
 
-    page.drawText("DELIVERY TO (CUSTOMER):", { x: MARGIN, y: 486, size: 7.5, font: bold, color: INK });
-    page.drawText(party?.name ?? nonNullPickList.customerPartyId, { x: MARGIN, y: 474, size: 8.5, font: bold, color: INK });
-    page.drawText([party?.address1, party?.address2].filter(Boolean).join(", ") || "Address on file", { x: MARGIN, y: 462, size: 7.5, font: regular, color: MUTED });
-    page.drawText(`Inventory Model: ${nonNullPickList.flowType.toUpperCase()}`, { x: 630, y: 474, size: 7.5, font: bold, color: INK });
+    page.drawText("DELIVERY TO (END CUSTOMER):", { x: MARGIN, y: 486, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
+    page.drawText(party?.name ?? nonNullPickList.endCustomerPartyId, { x: MARGIN, y: 474, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
+    page.drawText([party?.address1, party?.address2].filter(Boolean).join(", ") || "Address on file", { x: MARGIN, y: 462, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
+    page.drawText(`Inventory Model: ${nonNullPickList.flowType.toUpperCase()}`, { x: 630, y: 474, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
     page.drawLine({ start: { x: MARGIN, y: 450 }, end: { x: PAGE_WIDTH - MARGIN, y: 450 }, thickness: 1, color: GRID });
 
     // Table Column Headers
     let x = MARGIN;
     headings.forEach((heading, index) => {
-      drawCell(page, heading, x, 442, widths[index], 22, bold, 6.5, "center", HEADER_FILL);
+      drawCell(page, heading, x, 442, widths[index], 22, bold, RECEIPT_LABEL_SIZE, "center", HEADER_FILL);
       x += widths[index];
     });
 
@@ -156,7 +188,6 @@ export async function GET(
   }
 
   const ROW_HEIGHT = 18;
-  const FOOTER_REQUIRED_SPACE = 135; // Total row (20) + Delivery Remarks (46) + Signatures (56) + margins
   const ROWS_PER_PAGE_FULL = 18;
   const ROWS_PER_PAGE_WITH_FOOTER = 11;
 
@@ -183,20 +214,20 @@ export async function GET(
     for (const [idxOffset, line] of linesToRender.entries()) {
       const globalIndex = lineCursor - linesToRender.length + idxOffset;
       let x = MARGIN;
-      const values = [
-        String(globalIndex + 1),
-        line.qty.toLocaleString(),
-        line.spq.toLocaleString(),
-        line.numberOfBoxes.toLocaleString(),
-        line.itemCode,
-        line.customerItemCode ?? "—",
-        line.itemDescription ?? "—",
-        line.lotNumber,
-        "—",
-        "—",
-        "—",
-        line.locationLabel,
-      ];
+      const lineTotal = line.unitPrice == null ? null : Number(line.unitPrice) * line.qty;
+      const values = isPricedFlow
+        ? [
+            String(globalIndex + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
+            line.numberOfBoxes.toLocaleString(), line.itemCode, line.customerItemCode ?? "—",
+            line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", line.locationLabel,
+            line.unitPrice == null ? "—" : Number(line.unitPrice).toFixed(4),
+            lineTotal == null ? "—" : lineTotal.toFixed(2), "—",
+          ]
+        : [
+            String(globalIndex + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
+            line.numberOfBoxes.toLocaleString(), line.itemCode, line.customerItemCode ?? "—",
+            line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", "—", "—", "—", line.locationLabel,
+          ];
       values.forEach((value, column) => {
         drawCell(
           page,
@@ -206,7 +237,7 @@ export async function GET(
           widths[column],
           ROW_HEIGHT,
           column === 4 ? bold : regular,
-          6.5,
+          RECEIPT_FONT_SIZE,
           column < 4 || column === 5 ? "center" : "left"
         );
         x += widths[column];
@@ -219,17 +250,29 @@ export async function GET(
       let x = MARGIN;
       const totalQty = lines.reduce((sum, line) => sum + line.qty, 0);
       const totalBoxes = lines.reduce((sum, line) => sum + line.numberOfBoxes, 0);
-      ["TOTAL", totalQty.toLocaleString(), "—", totalBoxes.toLocaleString(), "", "", "", "", "", "", "", ""].forEach((value, column) => {
-        drawCell(page, value, x, rowTop, widths[column], 20, bold, 7, column < 4 ? "center" : "left", HEADER_FILL);
+      const referenceTotal = isPricedFlow
+        ? lines.reduce((sum, line) => sum + (line.unitPrice == null ? 0 : Number(line.unitPrice) * line.qty), 0)
+        : null;
+      const totals = isPricedFlow
+        ? ["TOTAL", totalQty.toLocaleString(), "-", totalBoxes.toLocaleString(), "", "", "", "", "", "", "", "", referenceTotal == null ? "-" : referenceTotal.toFixed(2), ""]
+        : ["TOTAL", totalQty.toLocaleString(), "-", totalBoxes.toLocaleString(), "", "", "", "", "", "", "", "", "", ""];
+      totals.forEach((value, column) => {
+        drawCell(page, value, x, rowTop, widths[column], 20, bold, column === 0 ? RECEIPT_LABEL_SIZE : RECEIPT_FONT_SIZE, column < 4 ? "center" : "left", HEADER_FILL);
         x += widths[column];
       });
 
+      if (nonNullPickList.flowType === "vmi") {
+        page.drawText("Unit prices are per-release reference values only. Authoritative billing is the period VMI statement.", {
+          x: MARGIN, y: rowTop - 32, size: RECEIPT_LABEL_SIZE, font: regular, color: MUTED,
+        });
+      }
+
       // Delivery Remarks Box
-      const instructionTop = rowTop - 20 - 10;
+      const instructionTop = rowTop - 20 - (nonNullPickList.flowType === "vmi" ? 30 : 10);
       page.drawRectangle({ x: MARGIN, y: instructionTop - 36, width: CONTENT_WIDTH, height: 36, borderColor: GRID, borderWidth: 0.6 });
       page.drawRectangle({ x: MARGIN, y: instructionTop - 14, width: CONTENT_WIDTH, height: 14, color: HEADER_FILL, borderColor: GRID, borderWidth: 0.6 });
-      page.drawText("DELIVERY INSTRUCTIONS / REMARKS", { x: MARGIN + 6, y: instructionTop - 10, size: 6.5, font: bold, color: INK });
-      page.drawText("Goods delivered in good condition. Certified under ISO 9001:2015 Dyna-Serv logistics standard.", { x: MARGIN + 6, y: instructionTop - 26, size: 7, font: regular, color: MUTED });
+      page.drawText("DELIVERY INSTRUCTIONS / REMARKS", { x: MARGIN + 6, y: instructionTop - 10, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
+      page.drawText("Goods delivered in good condition. Certified under ISO 9001:2015 Dyna-Serv logistics standard.", { x: MARGIN + 6, y: instructionTop - 26, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
 
       // Triple Sign-Off Footer
       const footerTop = instructionTop - 46;
@@ -237,8 +280,8 @@ export async function GET(
       ["CHECKED & VERIFIED BY:", "LOADED & DISPATCHED BY:", "ACKNOWLEDGED & RECEIVED BY:"].forEach((label, index) => {
         const footerX = MARGIN + footerWidths.slice(0, index).reduce((sum, width) => sum + width, 0);
         page.drawRectangle({ x: footerX, y: footerTop - 48, width: footerWidths[index], height: 48, borderColor: GRID, borderWidth: 0.6 });
-        page.drawText(label, { x: footerX + 6, y: footerTop - 12, size: 6.5, font: bold, color: INK });
-        page.drawText("Signature / Printed Name / Date", { x: footerX + 6, y: footerTop - 40, size: 6, font: regular, color: MUTED });
+        page.drawText(label, { x: footerX + 6, y: footerTop - 12, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
+        page.drawText("Signature / Printed Name / Date", { x: footerX + 6, y: footerTop - 40, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
       });
       break;
     }

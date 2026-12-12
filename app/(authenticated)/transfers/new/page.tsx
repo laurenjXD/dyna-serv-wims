@@ -4,7 +4,7 @@
 //   specs/11-transfer-and-inspection/design.md §2 (transfer_requests fields),
 //     §4 (staged initial status), §5 (request design)
 //   specs/11-transfer-and-inspection/requirements.md R1.1–R1.3
-//   specs/00-steering/brand-design-system.md §6 (office surface, Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface, Level 1 elevation),
 //     §3 (touch targets h-11), §9 (primary CTA bg-brand-red)
 //
 // Surface: Office. Permission gate: transfer.request.
@@ -228,7 +228,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 name="fromLocationId"
                 required
                 defaultValue={fromLocationId ?? ""}
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">Select source location…</option>
                 {locationList.map((loc) => (
@@ -256,7 +256,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 name="toLocationId"
                 required
                 defaultValue={toLocationId ?? ""}
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">Select destination location…</option>
                 {locationList.map((loc) => (
@@ -284,7 +284,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 name="flowType"
                 required
                 defaultValue={flowType ?? ""}
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">Select inventory model…</option>
                 <option value="vmi">VMI</option>
@@ -307,7 +307,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 type="text"
                 defaultValue={reason ?? ""}
                 placeholder="Optional reason for the transfer"
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
               </input>
             </div>
@@ -318,7 +318,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 id="requiresApproval"
                 name="requiresApproval"
                 type="checkbox"
-                className="h-5 w-5 rounded border border-outline-variant/30 accent-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="h-5 w-5 rounded border border-outline-variant/30 accent-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               />
               <label
                 htmlFor="requiresApproval"
@@ -347,16 +347,16 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
 
         {/* Form actions */}
         <div className="flex flex-wrap gap-3">
-          {/* Primary CTA — brand-red per brand-design-system.md §9, h-11 office touch target */}
+          {/* Primary CTA — brand-red per ui-ux-design-plan.md §9, h-11 office touch target */}
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Create Transfer
           </button>
           <Link
             href="/transfers"
-            className="flex h-11 items-center justify-center rounded border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center justify-center rounded border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Cancel
           </Link>

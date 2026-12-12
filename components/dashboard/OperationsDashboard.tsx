@@ -16,11 +16,14 @@ import type {
   LocationOccupancyDatum,
 } from "./types";
 import {
-  CheckCircle2,
-  AlertCircle,
   PieChart,
   Activity,
-} from "lucide-react";
+} from "@/components/ui/icons";
+import { WorkflowState } from "@/components/ui/WorkflowState";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import type { DashboardConfiguration } from "@/lib/dashboard/config";
+import { CustomizableDashboard } from "./CustomizableDashboard";
+import { toast, Toaster } from "@/components/ui/boardui/Toast";
 
 export interface OperationsDashboardProps {
   kpis?: DashboardKpiData;
@@ -31,28 +34,37 @@ export interface OperationsDashboardProps {
     miniMetrics: DeliveryPerformanceMiniMetrics;
   };
   recentActivity?: Array<{ id: string; description: string; timestamp?: string }>;
+  hasReceivingAccess?: boolean;
+  hasPickListAccess?: boolean;
+  hasReportingAccess?: boolean;
+  openWrrs?: number | null;
+  openPickLists?: number | null;
+  dashboardConfiguration?: DashboardConfiguration;
+  dashboardConfigurationUpdatedAt?: string | null;
+  canCustomizeDashboard?: boolean;
 }
 
-const DEFAULT_KPIS: DashboardKpiData = {
-  valuation: { total: 2480500, trendPct: 4.2, trendDirection: "up", vmiAmount: 1600000, tradingAmount: 880500 },
-  floorQueues: { pendingReceivingWrrs: 12, activePickLists: 8, pendingQcInspections: 3 },
-  stockHealth: { lowStockCount: 5, heldLotsCount: 2, qcPassRatePct: 97.4 },
-  financialSummary: { vmiDailyCbmRate: 0.48, vmiClientCount: 3, tradingMarginPct: 18.4, tradingMarginTargetPct: 20.0, pendingBillingAmount: 34200, pendingInvoicesCount: 7 },
-};
-
 export function OperationsDashboard({
-  kpis = DEFAULT_KPIS,
+  kpis,
   flowData,
   occupancyData,
   deliveryPerformance,
   recentActivity = [],
+  hasReceivingAccess = false,
+  hasPickListAccess = false,
+  hasReportingAccess = false,
+  openWrrs = null,
+  openPickLists = null,
+  dashboardConfiguration,
+  dashboardConfigurationUpdatedAt,
+  canCustomizeDashboard = false,
 }: OperationsDashboardProps) {
   const router = useRouter();
+  const { formatTime } = useFormatSettings();
   const [dateHorizon, setDateHorizon] = useState<DateHorizon>("30D MTD");
-  const [reportSuccessMessage, setReportSuccessMessage] = useState<string | null>(null);
-  const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
   const [mobilePerfTab, setMobilePerfTab] = useState<"otif" | "occupancy">("otif");
   const [activeStockFilter, setActiveStockFilter] = useState<"all" | "low_stock" | "held">("all");
+  const [editingDashboard, setEditingDashboard] = useState(false);
 
   const handleRefresh = async () => {
     router.refresh();
@@ -76,7 +88,10 @@ export function OperationsDashboard({
 
   const handleGenerateReport = async () => {
     try {
-      setReportErrorMessage(null);
+      // BoardUI slice 9: this screen used to carry its own copy of the inline
+      // banner markup, which had already drifted from the one in
+      // WarehouseReportsHub. Both now raise the shared toast.
+      toast.dismiss();
       const res = await fetch("/api/dashboard/inventory-pdf");
       if (!res.ok) {
         throw new Error(`Failed to generate PDF (${res.statusText})`);
@@ -90,15 +105,50 @@ export function OperationsDashboard({
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      setReportSuccessMessage("Inventory Valuation & Live Performance Summary PDF generated and downloaded successfully.");
-      setTimeout(() => {
-        setReportSuccessMessage(null);
-      }, 5000);
+      toast.success("Inventory report generated. Check your downloads.");
     } catch (err) {
       console.error(err);
-      setReportErrorMessage("Failed to generate and download PDF report.");
+      toast.error("The inventory report could not be generated. Try generating it again.");
     }
   };
+
+  if (dashboardConfiguration) {
+    return (
+      <div className="mx-auto max-w-container bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8">
+        <DashboardHeader
+          title={dashboardConfiguration.title}
+          description={dashboardConfiguration.description ?? "Real-time warehouse telemetry, location occupancy, and stock positions"}
+          dateHorizon={dateHorizon}
+          onDateHorizonChange={setDateHorizon}
+          onRefresh={handleRefresh}
+          onGenerateReport={handleGenerateReport}
+          canCustomize={canCustomizeDashboard && !editingDashboard}
+          onEdit={() => setEditingDashboard(true)}
+        />
+        <DashboardOmniSearch />
+        <Toaster />
+        <CustomizableDashboard
+          configuration={dashboardConfiguration}
+          updatedAt={dashboardConfigurationUpdatedAt ?? null}
+          canCustomize={canCustomizeDashboard}
+          hasReceivingAccess={hasReceivingAccess}
+          hasPickListAccess={hasPickListAccess}
+          hasReportingAccess={hasReportingAccess}
+          openWrrs={openWrrs}
+          openPickLists={openPickLists}
+          kpis={kpis}
+          flowData={flowData}
+          occupancyData={occupancyData}
+          deliveryPerformance={filteredDeliveryPerformance}
+          recentActivity={recentActivity}
+          editing={editingDashboard}
+          onEditingChange={setEditingDashboard}
+          showTitle={false}
+          showEditButton={false}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-container bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8 space-y-6">
@@ -112,80 +162,59 @@ export function OperationsDashboard({
 
       <DashboardOmniSearch />
 
-      {/* Report Generation Notification Toast */}
-      {reportSuccessMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-sm animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-            <span>{reportSuccessMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReportSuccessMessage(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-mono text-[11px] underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Error Message Toast */}
-      {reportErrorMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 shadow-sm animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="text-rose-600 shrink-0" />
-            <span>{reportErrorMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReportErrorMessage(null)}
-            className="text-rose-700 hover:text-rose-950 font-mono text-[11px] underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      <Toaster />
 
       {/* ── 2. Top Metric & KPI Cards (Bento Row) ─────────────────────────── */}
-      <KpiGrid
-        data={kpis}
-        onFilterStockHealth={setActiveStockFilter}
-        activeStockFilter={activeStockFilter}
-      />
+      {kpis ? (
+        <KpiGrid
+          data={kpis}
+          onFilterStockHealth={setActiveStockFilter}
+          activeStockFilter={activeStockFilter}
+        />
+      ) : (
+        <WorkflowState
+          kind="unavailable"
+          title="Live KPI data is unavailable"
+          description="The dashboard could not load current totals. No placeholder values are being shown. Refresh and retry, or continue with the available operational views."
+          actionLabel="Refresh dashboard"
+          onAction={() => router.refresh()}
+          testId="dashboard-kpis-unavailable"
+        />
+      )}
 
       {/* ── 3. Charts & Analytics Section ─────────────────────────────────── */}
       {/* 🖥️ DESKTOP BENTO GRID (>= 1024px) */}
-      <div className="hidden lg:grid grid-cols-3 gap-6">
+      <div className="hidden min-w-0 grid-cols-1 gap-6 2xl:grid 2xl:grid-cols-3">
         {/* Monthly Flow Movement (2 Cols on Desktop) */}
-        <div className="col-span-2">
+        <div className="min-w-0 2xl:col-span-2">
           <FlowMovementChart initialData={flowData} />
         </div>
 
         {/* Warehouse Location Occupancy (1 Col on Desktop) */}
-        <div className="col-span-1 h-full">
+        <div className="min-w-0 h-full 2xl:col-span-1">
           <LocationOccupancyChart initialData={occupancyData} />
         </div>
 
         {/* Total Delivery Performance Multi-Line Chart (Full Width) */}
-        <div className="col-span-3">
+        <div className="min-w-0 2xl:col-span-3">
           <DeliveryPerformanceChart initialData={filteredDeliveryPerformance} />
         </div>
       </div>
 
       {/* 📱 MOBILE COMBINED PERFORMANCE CARDS (< 1024px) */}
-      <div className="block lg:hidden space-y-4">
+      <div className="block space-y-4 2xl:hidden">
         {/* Throughput Flow Movement */}
         <FlowMovementChart initialData={flowData} />
 
         {/* Segmented Toggle Card: [ Delivery OTIF ] | [ Capacity Donut ] */}
-        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-4 shadow-sm backdrop-blur-md">
+        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-4 shadow-xs backdrop-blur-md">
           <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 font-label text-xs font-bold mb-4">
             <button
               type="button"
               onClick={() => setMobilePerfTab("otif")}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all ${
                 mobilePerfTab === "otif"
-                  ? "bg-white text-brand-navy shadow-2xs font-extrabold"
+                  ? "bg-white text-brand-navy font-extrabold"
                   : "text-slate-600"
               }`}
             >
@@ -198,7 +227,7 @@ export function OperationsDashboard({
               onClick={() => setMobilePerfTab("occupancy")}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all ${
                 mobilePerfTab === "occupancy"
-                  ? "bg-white text-brand-navy shadow-2xs font-extrabold"
+                  ? "bg-white text-brand-navy font-extrabold"
                   : "text-slate-600"
               }`}
             >
@@ -225,7 +254,7 @@ export function OperationsDashboard({
             {recentActivity.map((activity) => (
               <li key={activity.id} className="flex min-w-0 items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <span className="min-w-0 font-body text-body-sm text-on-surface">{activity.description}</span>
-                {activity.timestamp && <time dateTime={activity.timestamp} className="shrink-0 font-mono text-label-xs text-text-grey">{new Date(activity.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}
+                {activity.timestamp && <time dateTime={activity.timestamp} className="shrink-0 font-mono text-label-xs text-text-grey">{formatTime(activity.timestamp)}</time>}
               </li>
             ))}
           </ol>

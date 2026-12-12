@@ -32,9 +32,10 @@ import {
   MapPin,
   CheckCheck,
   X,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { InspectionAndTransferQueueRow } from "@/lib/db/queries/transfers";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
 
 const TYPE_BADGE: Record<
   InspectionAndTransferQueueRow["type"],
@@ -185,7 +186,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
     <div className="mt-6 space-y-5">
       {/* KPI Metric Summary Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50/60 to-surface p-4 shadow-sm">
+        <div className="rounded-xl border border-amber-200/80 bg-linear-to-br from-amber-50/60 to-surface p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-xs font-bold uppercase tracking-wider text-amber-800">
               Pending Inbound QA
@@ -202,7 +203,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
           </div>
         </div>
 
-        <div className="rounded-xl border border-rose-200/80 bg-gradient-to-br from-rose-50/60 to-surface p-4 shadow-sm">
+        <div className="rounded-xl border border-rose-200/80 bg-linear-to-br from-rose-50/60 to-surface p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-xs font-bold uppercase tracking-wider text-rose-800">
               Failed / Quarantine / RTV
@@ -219,7 +220,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
           </div>
         </div>
 
-        <div className="rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/60 to-surface p-4 shadow-sm">
+        <div className="rounded-xl border border-emerald-200/80 bg-linear-to-br from-emerald-50/60 to-surface p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-xs font-bold uppercase tracking-wider text-emerald-800">
               Passed / Released
@@ -236,7 +237,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+        <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
               Active Movements
@@ -265,7 +266,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             }}
             className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
               selectedFilter === "all"
-                ? "bg-brand-navy text-white shadow-sm"
+                ? "bg-brand-navy text-white shadow-xs"
                 : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
             }`}
           >
@@ -279,7 +280,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             }}
             className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
               selectedFilter === "inbound"
-                ? "bg-amber-600 text-white shadow-sm"
+                ? "bg-amber-600 text-white shadow-xs"
                 : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
             }`}
           >
@@ -293,7 +294,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             }}
             className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
               selectedFilter === "failed"
-                ? "bg-rose-600 text-white shadow-sm"
+                ? "bg-rose-600 text-white shadow-xs"
                 : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
             }`}
           >
@@ -307,7 +308,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             }}
             className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
               selectedFilter === "passed"
-                ? "bg-emerald-600 text-white shadow-sm"
+                ? "bg-emerald-600 text-white shadow-xs"
                 : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
             }`}
           >
@@ -322,7 +323,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
               }}
               className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
                 selectedFilter === "transfer"
-                  ? "bg-brand-navy text-white shadow-sm"
+                  ? "bg-brand-navy text-white shadow-xs"
                   : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
               }`}
             >
@@ -337,23 +338,49 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
         data-testid="inspection-transfer-queue"
         className="overflow-hidden rounded-xl border border-border bg-surface shadow-card"
       >
-        <div className="overflow-x-auto">
+        <MobileDataCardList className="md:hidden">
+          {pagedRows.map((row) => {
+            const badge = TYPE_BADGE[row.type];
+            const statusCfg = STATUS_CONFIG[row.status] ?? { label: row.status.toUpperCase(), badgeClasses: "bg-surface-light-grey text-text-grey border border-border", dotColor: "bg-text-grey" };
+            const isFailed = row.status === "failed" || row.status === "quarantine" || row.status === "flagged";
+            const isOpen = row.status === "open" || row.status === "pending";
+            const action = row.type === "inspection"
+              ? isFailed
+                ? <button type="button" onClick={() => setActiveModalRow(row)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 font-label text-sm font-bold text-rose-800"><ShieldAlert size={15} /> Resolve / RTV <ChevronRight size={15} /></button>
+                : <Link href={row.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 font-label text-sm font-bold text-brand-navy">{isOpen ? "Inspect Now" : "View Audit"}<ChevronRight size={15} /></Link>
+              : <Link href={row.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-sm font-bold text-white">Execute <ChevronRight size={15} /></Link>;
+            return (
+              <MobileDataCard
+                key={row.id}
+                title={<Link href={row.href} className="text-brand-navy underline-offset-2 hover:underline">{row.title}</Link>}
+                badge={<span className={`rounded-full border px-2 py-1 font-label text-xs font-bold uppercase ${badge.classes}`}>{badge.label}</span>}
+                fields={[
+                  { label: "Item / Lot", value: row.itemCode ? `${row.itemCode}${row.lotNumber ? ` · Lot ${row.lotNumber}` : ""}` : "—" },
+                  { label: "Location / Partner", value: row.locationLabel || row.partyName || "Staging bay" },
+                  { label: "Status", value: <span className={`rounded-full border px-2 py-1 font-label text-xs font-bold uppercase ${statusCfg.badgeClasses}`}>{statusCfg.label}</span>, className: "col-span-2" },
+                ]}
+                actions={action}
+              />
+            );
+          })}
+        </MobileDataCardList>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-border bg-surface-light-grey/60">
-                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-wider text-text-grey">
                   Type
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-wider text-text-grey">
                   Item & Lot Details
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-wider text-text-grey">
                   Location / Partner
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-wider text-text-grey">
                   Status
                 </th>
-                <th className="px-4 py-3 text-right font-label text-label-xs uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-right font-label text-label-xs uppercase tracking-wider text-text-grey">
                   Action
                 </th>
               </tr>
@@ -390,7 +417,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
                       <div className="flex flex-col">
                         <Link
                           href={row.href}
-                          className="font-heading text-body-md font-bold text-brand-navy hover:text-brand-royal-blue hover:underline focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                          className="font-heading text-body-md font-bold text-brand-navy hover:text-brand-royal-blue hover:underline focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                         >
                           {row.title}
                         </Link>
@@ -442,7 +469,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
                           <button
                             type="button"
                             onClick={() => setActiveModalRow(row)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-label text-label-xs font-bold text-rose-800 hover:bg-rose-100 active:scale-95 shadow-sm transition-all"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-label text-label-xs font-bold text-rose-800 hover:bg-rose-100 active:scale-95 shadow-xs transition-all"
                           >
                             <ShieldAlert size={13} className="text-rose-600" />
                             <span>Resolve / RTV</span>
@@ -451,7 +478,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
                         ) : isOpen ? (
                           <Link
                             href={row.href}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-brand-navy shadow-sm hover:bg-brand-navy hover:text-white transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-brand-navy shadow-xs hover:bg-brand-navy hover:text-white transition-colors"
                           >
                             <span>Inspect Now</span>
                             <ChevronRight size={13} />
@@ -459,7 +486,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
                         ) : (
                           <Link
                             href={row.href}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-text-grey shadow-sm hover:bg-surface-light-grey transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-text-grey shadow-xs hover:bg-surface-light-grey transition-colors"
                           >
                             <span>View Audit</span>
                             <ChevronRight size={13} />
@@ -468,7 +495,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
                       ) : (
                         <Link
                           href={row.href}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-brand-navy shadow-sm hover:bg-brand-navy hover:text-white transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-brand-navy shadow-xs hover:bg-brand-navy hover:text-white transition-colors"
                         >
                           <span>Execute</span>
                           <ChevronRight size={13} />
@@ -501,7 +528,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
       {/* ── Quarantine / RTV Resolution Action Modal ── */}
       {activeModalRow && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in"
           onClick={() => setActiveModalRow(null)}
           role="dialog"
           aria-modal="true"
@@ -560,7 +587,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
               {/* Option 1: Review Case */}
               <Link
                 href={activeModalRow.href}
-                className="group flex items-start gap-3.5 rounded-xl border border-border bg-surface p-3.5 hover:border-brand-navy hover:bg-brand-navy/[0.02] transition-all"
+                className="group flex items-start gap-3.5 rounded-xl border border-border bg-surface p-3.5 hover:border-brand-navy hover:bg-brand-navy/2 transition-all"
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-navy/10 text-brand-navy mt-0.5">
                   <ExternalLink size={16} />

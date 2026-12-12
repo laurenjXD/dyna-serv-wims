@@ -4,10 +4,9 @@
 //
 // Split out from page.tsx (2026-08-19 user request) so Inventory Model
 // selection can be shared client-side state between the header select and
-// WrrLineItems' conditional Item Code label. Vendor Organization is a
-// dropdown of real parties (page.tsx fetches the list). PEZA Number is no
-// longer collected on this form. CIPL is a real Storage upload (2026-08-19
-// follow-up request), not a pasted URL.
+// WrrLineItems' conditional Item Code label. Organization is a dropdown of
+// real organizations (page.tsx fetches the list). PEZA Number and manual CIPL
+// file attachment are not collected on this form.
 //
 // Traceability:
 //   specs/07-incoming-receiving/design.md §5 (pre-receiving WRR design), §5.1
@@ -16,42 +15,69 @@
 //     design — `cipl-documents` bucket, object path convention)
 
 import { useEffect, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { SupplierPartyOption, WrrItemOption } from "@/lib/db/queries/items";
-import type { UploadCiplFileResult } from "@/lib/actions/receiving";
 import { WrrLineItems, type ImportedWrrLine } from "./wrr-line-items";
 import { CiPlImportModal } from "../../_components/CiPlImportModal";
-import { ChevronDown, ExternalLink, FileSpreadsheet, PlusCircle, Search, Upload } from "lucide-react";
+import { ChevronDown, ExternalLink, FileSpreadsheet, PlusCircle, Search } from "@/components/ui/icons";
+import { useOfflineStatus } from "@/lib/offline/provider";
 
-const CIPL_ACCEPT = "application/pdf,image/png,image/jpeg";
+const BUSINESS_ROLE_LABELS: Record<string, string> = {
+  supplier: "Supplier",
+  vendor: "Supplier",
+  customer: "Customer",
+  internal_supplies: "Internal Supplies",
+  internal_warehouse: "Internal Supplies",
+};
+
+function getBusinessRoleLabel(party: SupplierPartyOption): string {
+  return (party.roles ?? [])
+    .map((role) => BUSINESS_ROLE_LABELS[role] ?? role)
+    .filter(Boolean)
+    .join(" / ") || "Organization";
+}
+
+function CreateWrrSubmitButton({ offline, disabled }: { offline: boolean; disabled: boolean }) {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      type="submit"
+      disabled={disabled || offline || pending}
+      className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-navy px-7 font-label text-label font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {offline ? "Reconnect to create WRR" : pending ? "Creating WRR…" : "Create Staged WRR"}
+    </button>
+  );
+}
 
 interface WrrNewFormProps {
   action: (formData: FormData) => void;
   vendorParties: SupplierPartyOption[];
   itemOptions: WrrItemOption[];
-  onUploadCipl: (wrrId: string, formData: FormData) => Promise<UploadCiplFileResult>;
 }
 
-export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }: WrrNewFormProps) {
+export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormProps) {
+  const router = useRouter();
   const [flowType, setFlowType] = useState("");
   const [vendorPartyId, setVendorPartyId] = useState("");
   const [vendorSearch, setVendorSearch] = useState("");
   const [isVendorOpen, setIsVendorOpen] = useState(false);
   const vendorSearchRef = useRef<HTMLDivElement>(null);
 
-  // Reserved up front (specs/04-services-and-infrastructure/design.md §10.2's
-  // path pattern needs a wrr_id before the row exists) so a CIPL file can
-  // upload to its final Storage path immediately on selection, without
-  // waiting for the whole form to submit. lib/actions/receiving.ts's
-  // createWrr reuses this exact id when creating the row (CreateWrrInput.id)
-  // so the two agree.
+  // Reserved up front for the auto-parse modal's document context and the
+  // deterministic imported-line flow.
   const [wrrId] = useState(() => crypto.randomUUID());
-  const [ciplPath, setCiplPath] = useState<string | null>(null);
-  const [ciplFileName, setCiplFileName] = useState<string | null>(null);
-  const [ciplStatus, setCiplStatus] = useState<"idle" | "uploading" | "done" | "error">("idle");
-  const [ciplError, setCiplError] = useState<string | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importedLines, setImportedLines] = useState<ImportedWrrLine[]>([]);
+  // Storage path of the CIPL this form's lines were parsed from. Submitted
+  // with the WRR so wrr_documents.cipl_file_url points at the source document
+  // instead of the object being left unreferenced in the private bucket.
+  const [ciplFileUrl, setCiplFileUrl] = useState<string | null>(null);
+  const { connectivity } = useOfflineStatus();
+  const offline = connectivity === "offline";
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -68,39 +94,19 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
     return !query || `${party.code} ${party.name}`.toLowerCase().includes(query);
   });
   const selectedVendor = vendorParties.find((party) => party.id === vendorPartyId);
-
-  async function handleCiplFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setCiplFileName(file.name);
-    setCiplStatus("uploading");
-    setCiplError(null);
-    setCiplPath(null);
-
-    const uploadFormData = new FormData();
-    uploadFormData.set("file", file);
-
-    const result = await onUploadCipl(wrrId, uploadFormData);
-    if (result.ok) {
-      setCiplPath(result.path);
-      setCiplStatus("done");
-    } else {
-      setCiplStatus("error");
-      setCiplError(result.error);
-    }
-  }
+  const inheritedModel = selectedVendor?.defaultInventoryModel ?? "";
 
   return (
     <form action={action} className="mt-6 space-y-6">
       {/* Client-generated WRR id */}
       <input type="hidden" name="id" value={wrrId} />
+      <input type="hidden" name="ciplFileUrl" value={ciplFileUrl ?? ""} />
 
       {/* ── Top Option: Fast Intake via Auto-Parse CIPL (Excel / PDF) ── */}
-      <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
             <div>
@@ -113,7 +119,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
                 </span>
               </div>
               <p className="mt-0.5 font-body text-body-xs text-text-grey">
-                Upload an Excel spreadsheet (.xlsx, .csv) or PDF/image to automatically extract lines, quantities, lot numbers, and invoice references.
+                Upload an Excel spreadsheet (.xlsx, .csv) or PDF/image to automatically extract lines, quantities, and invoice references.
               </p>
             </div>
           </div>
@@ -121,7 +127,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-label font-bold text-surface-white shadow-sm hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-label font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               <FileSpreadsheet className="h-4 w-4" />
               Auto-Parse Excel / PDF CIPL
@@ -139,8 +145,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
               type="button"
               onClick={() => {
                 setImportedLines([]);
-                setCiplFileName(null);
-                setCiplStatus("idle");
+                setCiplFileUrl(null);
               }}
               className="text-emerald-800 underline hover:text-emerald-950 font-bold"
             >
@@ -155,7 +160,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
           wrrId={wrrId}
           itemOptions={itemOptions}
           onClose={() => setShowImportModal(false)}
-          onApply={(header, lines) => {
+          onApply={(header, lines, ciplFilePath) => {
             if (header.ciplReference) {
               const ciplInput = document.getElementById("commercialInvoiceNo") as HTMLInputElement | null;
               if (ciplInput) ciplInput.value = header.ciplReference;
@@ -169,14 +174,13 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
               if (mawbInput) mawbInput.value = header.mawbMbl;
             }
             setImportedLines(lines);
-            setCiplStatus("done");
-            setCiplFileName("Parsed Document Lines Applied");
+            setCiplFileUrl(ciplFilePath);
           }}
         />
       )}
 
       {/* Header section — clean card container */}
-      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 className="font-heading text-title-md font-bold text-on-surface">
@@ -186,29 +190,32 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
               General commercial shipping references and source organization.
             </p>
           </div>
-          {selectedVendor?.defaultInventoryModel && (
+          {selectedVendor?.roles?.length && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-brand-navy border border-blue-200">
               <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-              Role: {selectedVendor.roles?.join(" / ") ?? "Assigned"}
+              Role: {getBusinessRoleLabel(selectedVendor)}
             </span>
           )}
         </div>
 
         {/* 2-column balanced grid */}
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          {/* Vendor Organization — dropdown of active vendor/supplier parties */}
-          <div>
-            <label
-              htmlFor="vendorPartyId"
-              className="block font-label text-label text-text-grey"
-            >
-              Vendor Organization{" "}
-              <span aria-hidden="true" className="text-brand-red">
-                *
-              </span>
-              <span className="sr-only">(required)</span>
-            </label>
-            <div className="relative mt-1" ref={vendorSearchRef}>
+          {/* Organization — dropdown of active receiving source parties */}
+          <div className="grid grid-rows-[1.75rem_3rem_auto]">
+            <div className="flex items-center">
+              <label
+                htmlFor="vendorPartyId"
+                className="block font-label text-label text-text-grey"
+              >
+                Organization{" "}
+                <span aria-hidden="true" className="text-brand-red">
+                  *
+                </span>
+                <span className="sr-only">(required)</span>
+              </label>
+            </div>
+            <p className="overflow-hidden pt-1 font-body text-xs leading-5 text-text-grey">Select the organization named on the CIPL; the relationship label identifies VMI Customer or Trading Supplier.</p>
+            <div className="relative pt-1" ref={vendorSearchRef}>
               <input type="hidden" name="vendorPartyId" value={vendorPartyId} />
               <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-text-grey" />
               <input
@@ -217,14 +224,15 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
                 required
                 disabled={vendorParties.length === 0}
                 value={vendorSearch || (selectedVendor ? `${selectedVendor.code} — ${selectedVendor.name}` : "")}
-                placeholder={vendorParties.length === 0 ? "No active vendor organizations available" : "Search vendor organization…"}
+                placeholder={vendorParties.length === 0 ? "No active organizations available" : "Search organization…"}
                 onFocus={() => vendorParties.length > 0 && setIsVendorOpen(true)}
                 onChange={(event) => {
                   setVendorSearch(event.target.value);
                   setVendorPartyId("");
+                  setFlowType("");
                   setIsVendorOpen(true);
                 }}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-surface-white pl-9 pr-9 font-body text-body-md text-on-surface disabled:cursor-not-allowed disabled:bg-surface-light-grey focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-surface-white pl-9 pr-9 font-body text-body-md text-on-surface disabled:cursor-not-allowed disabled:bg-surface-light-grey focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
               />
               <ChevronDown
                 className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-grey transition-transform ${isVendorOpen ? "rotate-180" : ""}`}
@@ -233,38 +241,40 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
                 <div className="absolute left-0 right-0 z-50 mt-1 max-h-64 overflow-y-auto rounded-xl border border-outline-variant/40 bg-surface-white p-1 shadow-elevation-4">
                   {filteredVendorParties.length > 0 ? filteredVendorParties.map((party) => (
                     <button
-                      key={party.id}
+                      key={`${party.id}:${party.relationship ?? "legacy"}`}
                       type="button"
                       onClick={() => {
+                        if (vendorPartyId !== party.id) setImportedLines([]);
                         setVendorPartyId(party.id);
                         setVendorSearch(`${party.code} — ${party.name}`);
                         setIsVendorOpen(false);
-                        // Auto-assign inventory model based on organization role
                         if (party.defaultInventoryModel) {
                           setFlowType(party.defaultInventoryModel);
+                        } else {
+                          setFlowType("");
                         }
                       }}
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left font-body text-body-sm text-on-surface hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left font-body text-body-sm text-on-surface hover:bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                     >
                       <div className="min-w-0">
                         <span className="font-mono font-bold text-brand-navy">{party.code}</span>
                         <span className="ml-2 truncate text-slate-700">— {party.name}</span>
                       </div>
-                      {party.defaultInventoryModel && (
-                        <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold uppercase text-slate-700 border border-slate-200 shrink-0">
-                          {party.defaultInventoryModel}
+                      {party.roles?.length && (
+                        <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700 border border-slate-200 shrink-0">
+                          {getBusinessRoleLabel(party)}{party.relationship ? ` · ${party.relationship === "vmi_customer" ? "VMI" : party.relationship === "trading_customer" ? "Trading Customer" : "Trading Supplier"}` : ""}
                         </span>
                       )}
                     </button>
                   )) : (
-                    <p className="px-3 py-3 font-body text-body-sm text-text-grey">No matching vendor organizations.</p>
+                    <p className="px-3 py-3 font-body text-body-sm text-text-grey">No matching organizations.</p>
                   )}
                   <div className="border-t border-outline-variant/30 bg-[#F0F4FF] p-2.5">
                     <Link
                       href={`/master-data/parties/new${vendorSearch.trim() ? `?code=${encodeURIComponent(vendorSearch.trim())}` : ""}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group flex min-w-0 items-center justify-between gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-2 font-label text-label-xs font-bold text-brand-navy shadow-sm transition-colors hover:bg-brand-navy hover:text-surface-white"
+                      className="group flex min-w-0 items-center justify-between gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-2 font-label text-label-xs font-bold text-brand-navy shadow-xs transition-colors hover:bg-brand-navy hover:text-surface-white"
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
                         <PlusCircle className="h-4 w-4 shrink-0 text-brand-royal-blue group-hover:text-surface-white" />
@@ -280,14 +290,14 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
             </div>
             {vendorParties.length === 0 && (
               <p className="mt-1 font-body text-body-sm text-status-held">
-                Create an active organization with the Vendor or Supplier role before creating a WRR.
+                No active organizations are available for receiving. Activate an organization with a receiving role before creating a WRR.
               </p>
             )}
           </div>
 
-          {/* Inventory Model — auto-assigned conditionally from party role */}
-          <div>
-            <div className="flex items-center justify-between">
+          {/* Inventory Model — inherited from the selected Organization */}
+          <div className="grid grid-rows-[1.75rem_3rem_auto]">
+            <div className="flex items-center justify-between gap-3">
               <label
                 htmlFor="flowType"
                 className="block font-label text-label text-text-grey"
@@ -298,25 +308,18 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
                 </span>
                 <span className="sr-only">(required)</span>
               </label>
-              {selectedVendor?.defaultInventoryModel && flowType === selectedVendor.defaultInventoryModel && (
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  Auto-assigned from role
-                </span>
-              )}
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                Inherited from organization
+              </span>
             </div>
-            <select
-              id="flowType"
-              name="flowType"
-              required
-              value={flowType}
-              onChange={(e) => setFlowType(e.target.value)}
-              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
-            >
-              <option value="">Select inventory model…</option>
-              <option value="vmi">VMI (Consignment)</option>
-              <option value="trading">Trading (Owned)</option>
-              <option value="supplies">Supplies</option>
-            </select>
+            <p className="overflow-hidden pt-1 font-body text-xs leading-5 text-text-grey">
+              The Inventory Model is inherited from the organization&apos;s active receiving relationship and cannot be overridden here.
+            </p>
+            <div className={`flex h-11 items-center justify-between rounded-lg border px-3 font-body text-body-md ${inheritedModel ? "border-emerald-200 bg-emerald-50/60 text-on-surface" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+              <span>{inheritedModel === "vmi" ? "VMI (Consignment)" : inheritedModel === "trading" ? "Trading (Owned)" : inheritedModel === "supplies" ? "Supplies" : "Select an organization with one active receiving model"}</span>
+              {inheritedModel && <span className="font-label text-xs font-bold uppercase tracking-wide text-emerald-700">Auto</span>}
+            </div>
+            <input type="hidden" id="flowType" name="flowType" value={inheritedModel} required />
           </div>
 
           {/* Commercial Invoice No — optional */}
@@ -332,58 +335,8 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
               name="commercialInvoiceNo"
               type="text"
               placeholder="CIPL / commercial invoice reference"
-              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
-          </div>
-
-          {/* CIPL / Packing List Document (Manual Attachment) */}
-          <div>
-            <label
-              htmlFor="ciplFile"
-              className="block font-label text-label text-text-grey"
-            >
-              CIPL / Packing List Document (Attachment)
-            </label>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <label
-                htmlFor="ciplFile"
-                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-200 bg-surface-white px-4 font-label text-label font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
-              >
-                <Upload size={15} className="text-slate-500" />
-                {ciplFileName && ciplStatus === "done" ? "Change Attached File" : "Choose File"}
-              </label>
-              {ciplFileName && (
-                <span className="truncate text-xs font-semibold text-slate-700 max-w-[200px]" title={ciplFileName}>
-                  {ciplFileName}
-                </span>
-              )}
-            </div>
-            <input
-              id="ciplFile"
-              type="file"
-              accept={CIPL_ACCEPT}
-              onChange={handleCiplFileChange}
-              className="sr-only"
-            />
-            <input type="hidden" name="ciplFileUrl" value={ciplPath ?? ""} />
-            {ciplStatus === "uploading" && (
-              <p className="mt-1.5 font-body text-body-sm text-text-grey">
-                Uploading {ciplFileName}…
-              </p>
-            )}
-            {ciplStatus === "done" && (
-              <p className="mt-1.5 font-body text-body-sm text-status-available">
-                ✓ Attached: {ciplFileName}
-              </p>
-            )}
-            {ciplStatus === "error" && (
-              <p role="alert" className="mt-1.5 font-body text-body-sm text-brand-red">
-                {ciplError}
-              </p>
-            )}
-            <p className="mt-1 font-body text-xs text-text-grey">
-              PDF, PNG, or JPEG — up to 10MB.
-            </p>
           </div>
 
           {/* IP Number — optional */}
@@ -399,7 +352,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
               name="ipNumber"
               type="text"
               placeholder="Import permit number"
-              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -416,39 +369,39 @@ export function WrrNewForm({ action, vendorParties, itemOptions, onUploadCipl }:
               name="mawbMblNumber"
               type="text"
               placeholder="Master Air Waybill / Bill of Lading number"
-              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
         </div>
       </div>
 
       {/* Incoming Shipment Details section — clean matching card container */}
-      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-sm space-y-4">
+      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-xs space-y-4">
         <div className="border-b border-slate-100 pb-3">
           <h2 className="font-heading text-title-md font-bold text-on-surface">
             Incoming Shipment Details
           </h2>
           <p className="mt-1 font-body text-body-sm text-text-grey">
-            At least one line is required. Specify item, shipping lot, expected quantity, unit CBM, and UOM.
+            At least one line is required. Specify the item, expected quantity, unit CBM, and UOM. Lot numbers are assigned during receiving.
           </p>
         </div>
         <div>
-          <WrrLineItems flowType={flowType} vendorPartyId={vendorPartyId} itemOptions={itemOptions} importedLines={importedLines} />
+          <WrrLineItems
+            flowType={flowType}
+            vendorPartyId={vendorPartyId}
+            itemOptions={itemOptions}
+            importedLines={importedLines}
+            onRefresh={() => router.refresh()}
+          />
         </div>
       </div>
 
       {/* Form actions */}
       <div className="flex flex-wrap items-center gap-3 pt-2">
-        <button
-          type="submit"
-          disabled={vendorParties.length === 0 || ciplStatus === "uploading"}
-          className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-navy px-7 font-label text-label font-bold text-surface-white shadow-sm hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
-        >
-          {ciplStatus === "uploading" ? "Uploading CIPL…" : "Create Staged WRR"}
-        </button>
+        <CreateWrrSubmitButton offline={offline} disabled={vendorParties.length === 0} />
         <Link
           href="/receiving"
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-6 font-label text-label text-slate-700 hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-6 font-label text-label text-slate-700 hover:bg-slate-50 transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           Cancel
         </Link>

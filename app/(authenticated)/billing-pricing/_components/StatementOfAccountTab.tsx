@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileText, Plus, Eye, Search, Filter, Building2, Calendar, DollarSign } from "lucide-react";
+import { FileText, Plus, Eye, Search, Filter, Building2, Calendar, DollarSign } from "@/components/ui/icons";
 import type { VmiBillingPeriodRow } from "@/lib/billing/queries/vmi-ledger";
 import { PeriodCloseModal } from "../vmi/periods/_components/PeriodCloseModal";
 import { SoaStatusSelect, type SoaStatus } from "@/components/billing/SoaStatusSelect";
@@ -132,7 +132,7 @@ export function StatementOfAccountTab({
             id="soa-party-select"
             value={selectedPartyId}
             onChange={(e) => handlePartyChange(e.target.value)}
-            className="h-10 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="h-10 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <option value="">All Organizations (Global Archive)</option>
             {parties.map((p) => (
@@ -152,7 +152,7 @@ export function StatementOfAccountTab({
             id="soa-status-select"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="h-10 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <option value="all">All Statuses</option>
             <option value="issued">Issued</option>
@@ -175,7 +175,7 @@ export function StatementOfAccountTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter by period #, date (e.g. 2026-09), or name..."
-              className="h-10 w-full rounded-lg border border-outline-variant/30 bg-surface-white pl-9 pr-3 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="h-10 w-full rounded-lg border border-outline-variant/30 bg-surface-white pl-9 pr-3 font-body text-body-sm text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
         </div>
@@ -247,7 +247,7 @@ export function StatementOfAccountTab({
                       <div className="inline-flex items-center gap-2">
                         <Link
                           href={`/billing-pricing/soa/${p.partyId.slice(0, 8)}?partyId=${p.partyId}&month=${selectedMonth}&year=${selectedYear}`}
-                          className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-brand-royal-blue/25 bg-surface px-4 font-label text-label font-bold text-brand-navy shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-royal-blue/50 hover:bg-background hover:shadow-elevation-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal-blue"
+                          className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-brand-royal-blue/25 bg-surface px-4 font-label text-label font-bold text-brand-navy shadow-xs transition-all hover:-translate-y-0.5 hover:border-brand-royal-blue/50 hover:bg-background hover:shadow-elevation-1 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-royal-blue"
                         >
                           <Eye size={14} /> View SOA Schedule
                         </Link>

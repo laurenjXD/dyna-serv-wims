@@ -69,6 +69,17 @@ export const ROUTE_REGISTRY: readonly RouteRegistryEntry[] = [
     group: "Main",
   },
   {
+    // Gap G2 (2026-12-10): the floor receive loop and putaway step live on
+    // their own route so navigation can hide during the scan flow.
+    id: "receiving-receive",
+    path: "/receiving/[wrr_id]/receive",
+    surface: "floor",
+    capability: "receiving.scan",
+    featureSpecs: ["07-incoming-receiving"],
+    launchStatus: "launch",
+    group: "Main",
+  },
+  {
     id: "inventory",
     path: "/inventory",
     surface: "shared",
@@ -147,7 +158,10 @@ export const ROUTE_REGISTRY: readonly RouteRegistryEntry[] = [
     id: "migration",
     path: "/migration",
     surface: "office",
-    capability: "users.read",
+    // Keep the route discoverable to administrators with the migration's
+    // operational master-data grant. The page and server actions perform the
+    // stricter administrator + item/location/rate-card checks themselves.
+    capability: "parties.manage",
     featureSpecs: ["24-data-migration-and-seeding"],
     launchStatus: "launch",
     group: "Master Data",

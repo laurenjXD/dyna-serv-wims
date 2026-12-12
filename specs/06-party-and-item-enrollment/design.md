@@ -1,7 +1,7 @@
 # Party & Item Enrollment — Design
 
 Status: Approved
-Updated: 2026-10-14 (Phase 2 amendment: canonical roles, RBE, Data Management, and billing boundary)
+Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 
 ## 1. Design intent
 
@@ -53,7 +53,7 @@ The following column names are final per the approved `01` schema. All forms, va
 
 No provisional field names (`sku`, `warehouse_id`, or flow-specific columns) appear in the approved schema. The cross-reference fields `supplier_item_code`, `customer_item_code`, and `dsgc_item_number` are the final names; forms and API contracts must not use alternate names for these columns.
 
-**`locations`** (added 2026-08-07, per `01-core-data-model/design.md`'s `locations` table) — `id`, `zone` (varchar 50, NOT NULL), `rack` (varchar 50, NOT NULL), `level` (varchar 50, NOT NULL), `position` (varchar 50, NOT NULL), `label` (varchar 100, NOT NULL, UNIQUE — server-generated as `Rack+Level-Position`, e.g. `A1-01`; never free-typed), `location_type` (`location_type` enum, NOT NULL, default `storage` — approved values `receiving_bay`, `inspection`, `storage`, `picking`, `dispatch`), `max_cbm_capacity` (decimal 10,4, NOT NULL), `is_active` (boolean NOT NULL, default `true`), `created_at`. No `updated_at` column in the approved `01` schema for `locations`; edits update the row in place without a tracked modification timestamp beyond what the audit boundary records separately.
+**`locations`** (amended 2026-10-23, pending reapproval) — `id`, `zone` (varchar 50, constrained to `storage`, `rcv`, or `hold`), `rack`, `level`, `position`, and `label` (all nullable for `rcv`/`hold`; label is server-generated and unique for `storage`), `location_type` (existing enum), `max_cbm_capacity` (nullable for `rcv`/`hold` and positive for `storage`), `is_active`, and `created_at`. Storage rows require rack `A`–`I`, level `1`–`4`, position `1`–`30` for A or `1`–`15` for B–I. RCV/Hold are tracking-only and never receive placeholder rack fields or labels.
 
 ## 3. Route and shell integration
 
@@ -115,18 +115,22 @@ The client may send a requested record identifier, but the server resolves the a
 
 1. User opens the party create route through an authorized capability (`parties.manage`).
 2. The form collects `code` (required, normalized, unique), `name` (required), `contact_person`, `email`, `phone`, `tax_id`, `address_1`, `address_2`, `payment_terms`, and `notes` using the exact column names from the approved `parties` schema. `is_active` defaults to `true`.
-3. The user selects one or more canonical business roles: `supplier`, `customer`, `end_customer`, or `internal_supplies`. These are business classifications only; they do not grant application access.
+3. The user selects one or more canonical business roles: `supplier`, `customer`, `end_customer`, or `internal_supplies`. These are business classifications only; they do not grant application access. Their relationship meanings are fixed: `supplier` is the Trading inbound source, `customer` is the company's direct commercial buyer for VMI and Trading, `end_customer` is the non-billable outbound recipient, and `internal_supplies` is internal warehouse use. Customer and End-Customer may coexist on a party master record; the transaction's bill-to/customer and ship-to/end-customer roles determine how that party is used.
 4. If `customer` is selected, the form exposes EE/ELSE/ETC RBE checkboxes with a maximum of three; otherwise RBE input is hidden and rejected if supplied.
 5. The server revalidates code uniqueness, canonical role validity, duplicate roles, RBE eligibility/cardinality, and actor capability in one transaction.
 6. The `parties`, `party_roles`, and applicable `party_rbe_classifications` rows are committed atomically, with an audit event if required by the approved audit design.
 
 ### 5b. Role-conditioned enrollment and billing boundary
 
-- Supplier enrollment supports the supplier relationship and purchase documents. Supplier invoices bill Dyna Serv directly; Supplier is not an SOA recipient by this feature.
-- Customer enrollment supports RBE classification and customer-facing operational records. Customers are eligible for SOA rules, but billing is not enabled for Customers.
-- End-Customer enrollment is a customer-of-customer reference and produces no billing or SOA records.
+- Supplier enrollment supports the Trading inbound source/procurement relationship and purchase documents. Supplier invoices bill Dyna Serv directly; Supplier is not an SOA recipient by this feature.
+- Customer enrollment supports the direct commercial buyer relationship for VMI and Trading, RBE classification, ownership/billing scope, and customer-facing operational records. A Customer is not the Trading inbound source merely because it is a customer.
+- End-Customer enrollment identifies the non-billable outbound delivery recipient. It produces no billing or SOA records when used as the recipient; it may coexist with Customer and Supplier.
 - Internal Supplies is for internal-use organization classification and is not a billable party.
 - A shared server-side policy function, owned by the billing/financial specs, is the only source of truth for SOA eligibility and billing eligibility; client role labels are display-only.
+
+### 5d. Flow-specific party relationships
+
+The Organization form presents a separate relationship section backed by `01-core-data-model`'s `party_flow_relationships`: `VMI Customer`, `Trading Customer`, and `Trading Supplier`. The server requires the corresponding business role (`customer` for the first two, `supplier` for the third), rejects duplicate relationship rows, and allows both customer relationships on one organization. Selectors render the organization name with the relationship label; they do not create duplicate party records.
 
 ### 5c. Data Management subtabs and export
 
@@ -185,9 +189,13 @@ The following rules are derived from the approved `01-core-data-model` precision
 - **`min_reorder_level`**: non-negative integer, default `0`. NOT NULL in the approved schema.
 - **Perishability**: `is_perishable = true` flags the downstream receiving requirement for manufacture and expiry data capture. Enrollment does not create a lot, a WRR record, or a receiving transaction.
 
-### Default supplier
+### Material Origin Organization and inherited Inventory Model
 
-The default supplier selector queries active authorized `parties` whose `party_roles` include `supplier` or `vendor`. It stores the selected party as `default_supplier_party_id` (FK to `parties.id`) on the `items` row. Inactive parties must not appear in the selector. The selector must not accept free-text party identifiers as the primary relation, and it must not create a party inline.
+The Material Origin Organization selector queries active authorized Organizations with an active `party_flow_relationships.relationship` of either `trading_supplier` or `vmi_customer`. It stores the selected source organization and inherited Inventory Model on the Material record. `trading_supplier` maps to `trading`; `vmi_customer` maps to `vmi`. The UI must show the inherited Inventory Model as read-only and must not allow a conflicting manual selection.
+
+Trading Customer, End-Customer, Internal Supplies, and Dyna-Serv internal organizations must not appear in this selector. The selector must not accept free-text organization identifiers or create an Organization inline. The source organization/default model is an enrollment default, not the final physical stock-owner decision: after receiving, Trading lots are Dyna-Serv-owned and VMI lots are owned by the selected VMI Customer.
+
+The current `items.default_supplier_party_id` field is a legacy supplier-only contract and cannot represent this rule. The amendment must add an additive compatibility model for the Material Origin Organization and inherited Inventory Model; existing records must remain readable until migrated.
 
 ### Price boundary
 
@@ -244,17 +252,18 @@ When `07-incoming-receiving` encounters a WRR line whose scanned barcode does no
 
 Ownership boundary: `06` owns the enrollment step (item master record creation, validation, and barcode assignment). `07` owns the exception/hold state on the WRR line, the trigger that flags the unknown barcode, and the resume logic after enrollment is confirmed.
 
-## 6a. Location model and workflows (added 2026-08-07)
+## 6a. Location model and workflows (amended 2026-10-23, pending reapproval)
 
 This is the spec's third master-data type, following the identical create/edit/deactivate pattern as parties (§5) and items (§6). It uses the same office-primary, mobile-reviewable surface treatment stated in `requirements.md` §3: creating/editing a rack is an office task, but a warehouseman must be able to look up a location's label and remaining capacity on a handheld device while working the floor — this is a lookup/review case, not a floor scan-and-mutate flow, so it does not require the floor-priority form treatment `ui-ux-design-plan.md` §3 reserves for scan-driven screens.
 
 ### Create
 
 1. User opens the location create route through an authorized capability (`locations.manage` — Administrator only per the `02` catalog).
-2. The form collects `zone`, `rack`, `level`, `position`, `location_type` (dropdown, default `storage`), and `max_cbm_capacity` using the exact column names from the approved `locations` schema. `is_active` defaults to `true`.
-3. The server (not the client) computes `label` as `Rack+Level-Position` from the submitted `rack`, `level`, `position` values, exactly matching `01-core-data-model`'s documented format (e.g. Rack `A`, Level `1`, Position `01` → `A1-01`). The computed label is shown to the user for confirmation before submit, but the authoritative value is server-computed and re-verified at write time — a client-supplied label is never trusted.
-4. The server revalidates `label` uniqueness (catching the case where two different `zone`/`rack`/`level`/`position` combinations would resolve to the same formatted label), `location_type` enum membership, `max_cbm_capacity` positivity, and actor capability in one transaction.
-5. The `locations` row is committed, with an audit event if required by the approved audit design.
+2. The form presents a required zone select with `Storage`, `RCV`, and `Hold`. Storage enables required rack/level/position/max-CBM controls. RCV and Hold disable and visually grey those controls, clear them, and submit NULL values.
+3. Storage validation is exact: rack `A`–`I`, level `1`–`4`, position `1`–`30` for A or `1`–`15` for B–I, and positive max CBM. The server generates the unique `Rack+Level-Position` label.
+4. RCV/Hold validation requires all rack-specific values and label to be NULL; these zones are tracking-only and do not create capacity-bearing physical slots.
+5. The server revalidates zone membership, `location_type` enum membership, conditional fields, label uniqueness where applicable, and actor capability in one transaction.
+6. The `locations` row is committed, with an audit event if required by the approved audit design.
 
 ### Edit/deactivate
 
@@ -281,7 +290,7 @@ This is a read-only view. No new capability is introduced: the ledger is gated b
 - Detail views show lifecycle status and safe related references. They do not become an inventory dashboard or expose lots/transactions without the owning feature's authorization.
 - Realtime, if enabled, invalidates the relevant list/detail query and triggers an authoritative refetch. It is not used as the sole source of truth.
 - Empty, loading, error, and stale-edit states use the shared shell and feature contracts from `05`.
-- **(Added 2026-08-07)** Location list/search matches normalized `zone`, `rack`, `level`, `position`, `label`, and `location_type`; results are filtered by `locations.read` scope. Location detail shows lifecycle status and provides a read-only Inventory View beside the Movement Ledger. It does not mutate stock or replace `01`'s Master Inventory projection.
+- **(Amended 2026-10-23)** Location list/search matches `zone`, `rack`, `level`, `position`, `label`, and `location_type`; results are filtered by `locations.read` scope and include all Storage, RCV, and Hold rows. RCV/Hold rows remain visible in Table View with blank rack-specific columns and are excluded only from rack-cell rendering. Location detail shows lifecycle status and provides a read-only Inventory View beside the Movement Ledger. It does not mutate stock or replace `01`'s Master Inventory projection.
 
 ## 8. Authorization and RLS
 
@@ -320,3 +329,29 @@ The final policy matrix and SQL policy implementation are supplied with the core
 - [ ] Confirm route, page-header, responsive, and feedback contracts with `05-ui-shell-and-navigation`.
 - [ ] Confirm no mutation is admitted to the offline queue under `03-offline-mode-and-client-storage`.
 - [ ] Run `rbac-rls-reviewer` and `design-system-auditor` before sign-off.
+
+## 11. Pending reapproval — Organization role-family correction (2026-10-22)
+
+The Organization form presents four role families: **Supplier**, **Customer**,
+**End Customer**, and **Internal Supplies**. Internal Supplies is an
+Organization business role limited to the Supplies Inventory Model; it remains
+distinct from the Inventory Model selector itself.
+
+The compatibility layer reads current `internal_supplies` and historical
+`internal_warehouse` classifications as the selectable Internal Supplies role.
+Internal Supplies has no `party_flow_relationships` record. Customer relationship
+controls remain separate and explicitly labeled **Trading Customer** and **VMI
+Customer**. Supplier controls create only `trading_supplier`; End Customer is
+available only for VMI recipient use; Internal Supplies is available only for
+Supplies use. The server rejects every invalid role/Inventory Model combination
+before persisting it without changing the existing role enum.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Expose Block release / Allow with acknowledgement as an explicit item policy independent of perishability, including audited changes and conservative legacy defaults.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.

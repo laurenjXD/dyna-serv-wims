@@ -12,10 +12,11 @@ import { locations } from "@/lib/db/schema/locations";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { lots } from "@/lib/db/schema/lots";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
-import { wrrDocuments } from "@/lib/db/schema/wrr";
+import { wrrDocuments, wrrItems } from "@/lib/db/schema/wrr";
 import { pickLists } from "@/lib/db/schema/pick_lists";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { allocate, type AllocationResult } from "@/lib/withdrawal/allocation";
+import { piecesToBoxes, piecesToPalletEquivalent } from "@/lib/inventory/quantities";
 
 const defaultSupplierParties = alias(parties, "default_supplier_parties");
 const parentCategories = alias(itemCategories, "parent_categories");
@@ -43,6 +44,8 @@ export type StockViewRow = {
   spq: number;
   spqMeter?: string | number | null;
   isPerishable: boolean;
+  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  expiryPolicyVersion?: number;
   flowType: "vmi" | "trading" | "supplies";
   lotId: string;
   lotNumber: string;
@@ -56,6 +59,7 @@ export type StockViewRow = {
   qtyCommitted: number;
   qtyReceived?: number;
   volumeCbm?: string | number;
+  boxesPerPallet?: number | null;
 };
 
 export type StockAllocationPreview =
@@ -82,18 +86,26 @@ export async function listStockView(db: DbLike): Promise<StockViewRow[]> {
       subcategoryName: sql<string | null>`CASE WHEN ${itemCategories.parentId} IS NOT NULL THEN ${itemCategories.name} ELSE NULL END`,
       inventoryModel: sql<string>`UPPER(${lots.flowType}::text)`,
       customerName: parties.name,
-      organizationName: defaultSupplierParties.name,
-      organizationId: items.defaultSupplierPartyId,
+      // VMI stock is owned by the organization on the lot. Trading/Supplies
+      // legacy rows may not have an owner party, so retain the item's default
+      // organization as the fallback. Pick List UI and server validation use
+      // this same resolved organization identity.
+      organizationName: sql<string | null>`COALESCE(${parties.name}, ${defaultSupplierParties.name})`,
+      organizationId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
       defaultSupplierPartyId: items.defaultSupplierPartyId,
       uom: items.uom,
       spq: items.spq,
       spqMeter: items.spqMeter,
       isPerishable: items.isPerishable,
+      expiryPolicy: items.expiryPolicy,
+      expiryPolicyVersion: items.expiryPolicyVersion,
       lotId: lots.id,
       flowType: lots.flowType,
       lotNumber: lots.lotNumber,
       lotStatus: lots.status,
-      manufactureDate: lots.manufactureDate,
+      // Lots are authoritative after receiving. Fall back to the originating
+      // WRR line for older receipts created before lot-date copying was wired.
+      manufactureDate: sql<string | null>`COALESCE(${lots.manufactureDate}, ${wrrItems.manufactureDate})`,
       expiryDate: lots.expiryDate,
       receivedAt: lots.createdAt,
       locationId: locations.id,
@@ -102,9 +114,11 @@ export async function listStockView(db: DbLike): Promise<StockViewRow[]> {
       qtyCommitted: lotLocationBalances.qtyCommitted,
       qtyReceived: lotLocationBalances.qtyReceived,
       volumeCbm: items.volumeCbm,
+      boxesPerPallet: items.boxesPerPallet,
     })
     .from(lotLocationBalances)
     .innerJoin(lots, eq(lotLocationBalances.lotId, lots.id))
+    .leftJoin(wrrItems, eq(lots.wrrItemId, wrrItems.id))
     .innerJoin(items, eq(lots.itemId, items.id))
     .innerJoin(locations, eq(lotLocationBalances.locationId, locations.id))
     .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
@@ -112,19 +126,74 @@ export async function listStockView(db: DbLike): Promise<StockViewRow[]> {
     .leftJoin(parties, eq(lots.ownerPartyId, parties.id))
     .leftJoin(defaultSupplierParties, eq(items.defaultSupplierPartyId, defaultSupplierParties.id))
     .where(and(
-      eq(lots.status, "available"),
-      gt(sql`${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}`, 0),
+      gt(lotLocationBalances.qtyRemaining, 0),
     ))
-    .orderBy(asc(items.code), asc(lots.expiryDate), asc(lots.createdAt))) as StockViewRow[];
+    .orderBy(
+      asc(items.code),
+      asc(lots.expiryDate),
+      asc(lots.createdAt),
+      asc(lotLocationBalances.id),
+    )) as StockViewRow[];
+}
+
+export type InventoryPositionSummary = {
+  distinctItems: number;
+  totalPieces: number;
+  totalBoxes: number;
+  knownPalletEquivalent: number;
+  stockRows: number;
+  rowsMissingPalletFactor: number;
+};
+
+/**
+ * One authoritative summary for current pickable stock. The balance columns
+ * are base-unit quantities; packaging is derived from the item's SPQ and
+ * pallet factor. A missing pallet factor is reported instead of guessed.
+ */
+export async function getInventoryPositionSummary(
+  db: DbLike,
+): Promise<InventoryPositionSummary> {
+  const rows = await listStockView(db);
+  const itemIds = new Set(rows.map((row) => row.itemId));
+  let totalPieces = 0;
+  let totalBoxes = 0;
+  let knownPalletEquivalent = 0;
+  let rowsMissingPalletFactor = 0;
+
+  for (const row of rows) {
+    const availablePieces = Math.max(0, row.qtyRemaining - row.qtyCommitted);
+    totalPieces += availablePieces;
+    const boxes = piecesToBoxes(availablePieces, row.spq);
+    totalBoxes += boxes;
+    const palletEquivalent = piecesToPalletEquivalent(
+      availablePieces,
+      row.spq,
+      row.boxesPerPallet,
+    );
+    if (palletEquivalent === null) rowsMissingPalletFactor += 1;
+    else knownPalletEquivalent += palletEquivalent;
+  }
+
+  return {
+    distinctItems: itemIds.size,
+    totalPieces,
+    totalBoxes,
+    knownPalletEquivalent,
+    stockRows: rows.length,
+    rowsMissingPalletFactor,
+  };
 }
 
 export type PartyVmiInventoryRow = {
   id: string;
   itemCode: string;
   itemName: string;
+  categoryName: string | null;
   lotNumber: string;
   locationLabel: string;
   qtyOnHand: number;
+  spq: number;
+  boxesOnHand: number;
   lotStatus: string;
 };
 
@@ -147,23 +216,33 @@ export type PartyVmiInventoryRow = {
 export async function listPartyVmiInventory(
   db: DbLike,
   partyId: string,
+  opts: { location?: string; category?: string } = {},
 ): Promise<PartyVmiInventoryRow[]> {
   return (await db
     .select({
       id: lotLocationBalances.id,
       itemCode: items.code,
       itemName: items.name,
+      categoryName: itemCategories.name,
       lotNumber: lots.lotNumber,
       locationLabel: locations.label,
       qtyOnHand: lotLocationBalances.qtyRemaining,
+      spq: items.spq,
+      boxesOnHand: sql<number>`${lotLocationBalances.qtyRemaining}::numeric / NULLIF(${items.spq}, 0)`,
       lotStatus: lots.status,
     })
     .from(lotLocationBalances)
     .innerJoin(lots, eq(lotLocationBalances.lotId, lots.id))
     .innerJoin(items, eq(lots.itemId, items.id))
+    .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
     .innerJoin(locations, eq(lotLocationBalances.locationId, locations.id))
     .where(
-      and(eq(lots.flowType, "vmi"), eq(lots.ownerPartyId, partyId)),
+      and(
+        eq(lots.flowType, "vmi"),
+        eq(lots.ownerPartyId, partyId),
+        opts.location ? eq(locations.label, opts.location) : undefined,
+        opts.category ? eq(itemCategories.name, opts.category) : undefined,
+      ),
     )
     .orderBy(asc(items.code), asc(lots.lotNumber))) as PartyVmiInventoryRow[];
 }
@@ -184,15 +263,19 @@ export function buildStockAllocationPreview(
   const result: AllocationResult = allocate(
     itemRows.map((row) => ({
       lotId: row.lotId,
+      lotNumber: row.lotNumber,
       locationId: row.locationId,
+      locationLabel: row.locationLabel,
       lotStatus: row.lotStatus,
       qtyRemaining: row.qtyRemaining,
       qtyCommitted: row.qtyCommitted,
       receivedAt: row.receivedAt,
       expiryDate: row.expiryDate ? new Date(`${row.expiryDate}T00:00:00.000Z`) : null,
+      expiryPolicy: row.expiryPolicy,
     })),
     requestedQty,
     isPerishable,
+    itemRows[0]?.spq,
   );
 
   return result.ok

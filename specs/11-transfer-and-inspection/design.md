@@ -171,7 +171,7 @@ All three contexts use the same `inspection_cases`, `inspection_evidence`, and `
 - Created when a `transfer_line` is flagged for inspection during an internal location movement.
 - `context_type = 'transfer'`, `source_ref_type = 'transfer_line'`.
 - Daily Aging Inspection is initiated from the Master Inventory dashboard: the user selects an aging candidate from `master_inventory_tracking`, then starts the inspection transfer from that selected lot/location row. No dedicated Quality Control/Aging page is introduced by this spec.
-- Daily Inspection captures start/end/date range, mandatory reason/remarks, and exact split dispositions. `return_to_stock` uses a system-suggested destination `location`; `reject` requires the designated rejects `location`.
+- Aging Inspection captures start/end/date range, mandatory reason/remarks, and exact split dispositions. `return_to_stock` uses a system-suggested destination `location`; `reject` requires the designated rejects `location`.
 - Returned quantity plus rejected quantity must equal inspected quantity before the transfer can complete.
 
 ### 6.2 Context isolation invariants
@@ -296,3 +296,22 @@ The transfer history reads transfer-owned request/inspection state plus the auth
 - [ ] Confirm evidence Storage, notifications, Realtime, idempotency, and runbooks with `04`.
 - [ ] Confirm floor/office routes and feedback with `05`.
 - [ ] Run `offline-sync-reviewer`, `rbac-rls-reviewer`, `design-system-auditor`, and `db-migration-verifier` before approval.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Preserve held/rejected/quarantined exclusions; record return, reject, hold, or authorized write-off without silently deleting physically present stock or bypassing reservations.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Reconciled design — inspection cases and sampling (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- Case per lot group, linked to the quarantined lot segment and the WRR line.
+- Sampling is a breakout event (`23` breakout rule). It writes the carton label event before the carton moves.
+- Outcome transitions update `lot_location_balances` and `lots` status; they do not reopen the receiving line.
+- Open: stored-stock case grain, sampling rule, hold reasons, re-inspection (`amendment-inspection-sampling-and-holds.md` §4).

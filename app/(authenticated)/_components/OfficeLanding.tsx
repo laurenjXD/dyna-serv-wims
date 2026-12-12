@@ -15,6 +15,7 @@ import type {
   DeliveryPerformanceMiniMetrics,
   LocationOccupancyDatum,
 } from "@/components/dashboard/types";
+import type { DashboardConfiguration } from "@/lib/dashboard/config";
 
 export type ItemPreviewRow = {
   itemId: string;
@@ -71,13 +72,17 @@ export function OfficeLanding({
   dashboardMonthlyFlow,
   dashboardLocationOccupancy,
   dashboardDeliveryPerformance,
+  dashboardConfiguration,
+  dashboardConfigurationUpdatedAt,
+  canCustomizeDashboard,
+  dataUnavailable,
 }: {
   dateString: string;
-  openWrrs: number;
-  openPickLists: number;
-  pendingTransfers: number;
-  openInspections: number;
-  pendingApprovals: number;
+  openWrrs: number | null;
+  openPickLists: number | null;
+  pendingTransfers: number | null;
+  openInspections: number | null;
+  pendingApprovals: number | null;
   inventoryKpis: { totalLotsInStock: number; totalCommittedQty: number; lowStockItemsCount: number } | null;
   hasReceivingAccess: boolean;
   quickJumpAction?: (formData: FormData) => void;
@@ -106,9 +111,18 @@ export function OfficeLanding({
     chartData: DeliveryPerformanceDatum[];
     miniMetrics: DeliveryPerformanceMiniMetrics;
   };
+  dashboardConfiguration?: DashboardConfiguration;
+  dashboardConfigurationUpdatedAt?: string | null;
+  canCustomizeDashboard?: boolean;
+  dataUnavailable?: boolean;
 }) {
   return (
     <div className="space-y-6">
+      {dataUnavailable && (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 font-body text-sm text-amber-900">
+          Some live dashboard data is unavailable. Affected values are withheld until the data source responds. Refresh the dashboard to try again.
+        </div>
+      )}
       {/* ── Direct WMS Operations Dashboard Suite ─────────────────────────────── */}
       <OperationsDashboard
         kpis={dashboardKpis}
@@ -116,6 +130,14 @@ export function OfficeLanding({
         occupancyData={dashboardLocationOccupancy}
         deliveryPerformance={dashboardDeliveryPerformance}
         recentActivity={recentActivity}
+        hasReceivingAccess={_hasReceivingAccess}
+        hasPickListAccess={hasPickListAccess}
+        hasReportingAccess={hasReportingAccess}
+        openWrrs={_openWrrs}
+        openPickLists={_openPickLists}
+        dashboardConfiguration={dashboardConfiguration}
+        dashboardConfigurationUpdatedAt={dashboardConfigurationUpdatedAt}
+        canCustomizeDashboard={canCustomizeDashboard}
       />
 
       {/* ── Accessible Metadata for Tests (Screen Reader / Headless Assertions) ── */}

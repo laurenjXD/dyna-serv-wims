@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Barcode, Camera, X } from "lucide-react";
+import { Barcode, Camera, X } from "@/components/ui/icons";
 import { MobileQRScanner } from "@/components/barcode/MobileQRScanner";
 
 export function QuickJumpScanner({ action }: { action: (formData: FormData) => void }) {
@@ -15,10 +15,10 @@ export function QuickJumpScanner({ action }: { action: (formData: FormData) => v
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-2xs">
+    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-1.5">
+          <h3 className="font-heading text-eyebrow uppercase text-brand-navy flex items-center gap-1.5">
             <Barcode size={15} /> Quick Barcode / WRR Scanner
           </h3>
           <p className="mt-0.5 font-body text-xs text-text-grey">
@@ -37,12 +37,12 @@ export function QuickJumpScanner({ action }: { action: (formData: FormData) => v
             type="text"
             autoComplete="off"
             placeholder="Scan or enter WRR number (e.g. WRR-2026-0001)..."
-            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 font-mono text-xs text-on-surface outline-none transition-all placeholder:font-body placeholder:text-slate-400 focus:border-brand-navy focus:bg-white focus:ring-2 focus:ring-brand-navy/20"
+            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 font-mono text-xs text-on-surface outline-hidden transition-all placeholder:font-body placeholder:text-slate-400 focus:border-brand-navy focus:bg-white focus:ring-2 focus:ring-brand-navy/20"
           />
         </div>
         <button
           type="submit"
-          className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-2xs hover:bg-brand-navy/90 active:scale-98 transition-all"
+          className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
         >
           Open WRR
         </button>

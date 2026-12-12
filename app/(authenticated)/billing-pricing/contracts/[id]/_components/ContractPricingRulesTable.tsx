@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { Sliders, Plus, Search, Filter } from "lucide-react";
+import { Sliders, Plus, Search, Filter } from "@/components/ui/icons";
 import type { ContractDetailResult } from "@/lib/actions/contracts";
 
 export interface PricingRuleRow {
@@ -99,7 +99,7 @@ export function ContractPricingRulesTable({ contractId, rules, currency }: Contr
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter rule name or code…"
-            className="h-10 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-4 font-body text-body-sm focus:border-brand-navy focus:bg-surface-white focus:outline-none"
+            className="h-10 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-4 font-body text-body-sm focus:border-brand-navy focus:bg-surface-white focus:outline-hidden"
           />
         </div>
 
@@ -108,7 +108,7 @@ export function ContractPricingRulesTable({ contractId, rules, currency }: Contr
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="h-10 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface focus:border-brand-navy focus:outline-none"
+            className="h-10 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface focus:border-brand-navy focus:outline-hidden"
           >
             <option value="all">All Categories</option>
             <option value="warehousing">Warehousing</option>

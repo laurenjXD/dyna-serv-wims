@@ -3,7 +3,7 @@ export function AlertBanner({ severity, message, linkTo, linkLabel }: { severity
   const critical = severity === "critical";
   return (
     <div
-      className={`flex flex-wrap items-center gap-3 rounded-lg border bg-surface p-4 shadow-sm transition-all ${
+      className={`flex flex-wrap items-center gap-3 rounded-lg border bg-surface p-4 shadow-xs transition-all ${
         critical ? "border-status-held/40 bg-status-held/5" : "border-status-pending/40 bg-status-pending/5"
       }`}
       role="alert"
@@ -19,7 +19,7 @@ export function AlertBanner({ severity, message, linkTo, linkLabel }: { severity
       <p className="flex-1 font-body text-body-md text-on-surface">{message}</p>
       <Link
         href={linkTo}
-        className="font-label text-label font-semibold text-brand-navy underline hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+        className="font-label text-label font-semibold text-brand-navy underline hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary focus:ring-offset-2"
       >
         {linkLabel}
       </Link>

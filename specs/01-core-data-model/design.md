@@ -1,6 +1,7 @@
 # Core Data Model — Design
+
 Status: Approved
-Updated: 2026-08-24 — WRR document-field ownership amendment
+Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Depends on: specs/00-steering/ (tech.md, structure.md), specs/01-core-data-model/requirements.md
 
 ## 1. Data Model & Schema Definitions
@@ -47,6 +48,7 @@ export const pickListStatusEnum = pgEnum("pick_list_status", [
   "allocated",
   "picked",
   "dispatched",
+  "cancelled", // added by migration 0076 (expiry recovery only); see "Canonical approved additive expiry model" below
 ]);
 
 export const movementTypeEnum = pgEnum("movement_type", [
@@ -262,7 +264,7 @@ export const itemCategories = pgTable("item_categories", {
 
 export const items = pgTable("items", {
   id: uuid("id").primaryKey().defaultRandom(),
-  code: varchar("code", { length: 100 }).notNull().unique(), // Dyna-Serv Item Code / SKU
+  code: varchar("code", { length: 100 }).notNull().unique(), // Dyna-Serv Item Code
   supplierItemCode: varchar("supplier_item_code", { length: 100 }), // Supplier Item Code
   customerItemCode: varchar("customer_item_code", { length: 100 }), // Customer Item Code
   dsgcItemNumber: varchar("dsgc_item_number", { length: 100 }), // DSGC Item Number
@@ -306,16 +308,21 @@ import { locationTypeEnum } from "./enums";
 export const locations = pgTable("locations", {
   id: uuid("id").primaryKey().defaultRandom(),
   zone: varchar("zone", { length: 50 }).notNull(),
-  rack: varchar("rack", { length: 50 }).notNull(),
-  level: varchar("level", { length: 50 }).notNull(),
-  position: varchar("position", { length: 50 }).notNull(),
-  label: varchar("label", { length: 100 }).notNull().unique(), // Format: Rack+Level-Position (e.g. 'A1-01' for Rack A, Level 1, Position 01)
+  rack: varchar("rack", { length: 50 }),
+  level: varchar("level", { length: 50 }),
+  position: varchar("position", { length: 50 }),
+  label: varchar("label", { length: 100 }).unique(), // Storage only: Rack+Level-Position (e.g. 'A1-01')
   locationType: locationTypeEnum("location_type").default("storage").notNull(),
-  maxCbmCapacity: decimal("max_cbm_capacity", { precision: 10, scale: 4 }).notNull(),
+  maxCbmCapacity: decimal("max_cbm_capacity", { precision: 10, scale: 4 }),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 ```
+
+The 2026-10-23 zone-only amendment is pending reapproval: `zone` is limited
+to `storage`, `rcv`, and `hold`; storage rows require rack A–I, level 1–4,
+position A 1–30/B–I 1–15, and positive capacity; RCV/Hold rows are tracking
+only and keep rack, level, position, label, and capacity NULL.
 
 #### `lots` (`lib/db/schema/lots.ts`)
 ```typescript
@@ -360,7 +367,7 @@ keeps the same lot/location quantity authority. The two source columns are
 mutually exclusive. This amendment is approved 2026-10-17 with the
 `24-data-migration-and-seeding` feature.
 
-**Lot-level `unit_cost` is a costing/reference snapshot, not a billing record (added 2026-08-20).** `lots.unit_cost` (above) and any place it is surfaced downstream — the receiving/incoming ledger, a lot's detail view, or a per-release document — is a costing/reference snapshot tied to that one physical lot. Per the locked, non-negotiable decision in `specs/00-steering/CLAUDE.md` ("Trading's price on a document is final; VMI's is a per-release reference only — the real VMI bill is always the period average, never a single document's total"): for `flow_type = 'trading'` lots, `unit_cost` is a final, authoritative figure once it appears on a document. For `flow_type = 'vmi'` lots, `unit_cost` (optionally converted USD/PHP via `forex_rates`, below) is a reference/costing figure only, wherever it is displayed — it is **never** the VMI bill of record, no matter how "real-time" or "precise" the per-lot figure looks at receiving or on a release document. The authoritative VMI bill of record is always the period-average CBM-occupancy calculation owned by `12-vmi-billing` design.md §1–§2 (`vmi_cbm_ledger`/`vmi_billing_statements`), never a single lot's or single document's price total. See `12-vmi-billing` design.md §5 for the corresponding cross-reference and its explicit statement that VMI billing does not consume this field.
+**Lot-level `unit_cost` is a costing/reference snapshot, not a billing record (added 2026-08-20).** `lots.unit_cost` (above) and any place it is surfaced downstream — the receiving/incoming ledger, a lot's detail view, or a per-release document — is a costing/reference snapshot tied to that one physical lot. Per the locked, non-negotiable decision in `CLAUDE.md` ("Trading's price on a document is final; VMI's is a per-release reference only — the real VMI bill is always the period average, never a single document's total"): for `flow_type = 'trading'` lots, `unit_cost` is a final, authoritative figure once it appears on a document. For `flow_type = 'vmi'` lots, `unit_cost` (optionally converted USD/PHP via `forex_rates`, below) is a reference/costing figure only, wherever it is displayed — it is **never** the VMI bill of record, no matter how "real-time" or "precise" the per-lot figure looks at receiving or on a release document. The authoritative VMI bill of record is always the period-average CBM-occupancy calculation owned by `12-vmi-billing` design.md §1–§2 (`vmi_cbm_ledger`/`vmi_billing_statements`), never a single lot's or single document's price total. See `12-vmi-billing` design.md §5 for the corresponding cross-reference and its explicit statement that VMI billing does not consume this field.
 
 #### `wrr_documents` & `wrr_items` (`lib/db/schema/wrr.ts`)
 ```typescript
@@ -398,8 +405,8 @@ export const wrrItems = pgTable("wrr_items", {
   lotNumber: varchar("lot_number", { length: 100 }).notNull(), // Source business lot number from the WRR
   manufactureDate: date("manufacture_date"), // Supplier-declared manufacturing date, copied to lots at receipt
   remarks: text("remarks"), // Receiving/CIPL line remarks; never an inventory adjustment
-  expectedQty: integer("expected_qty").notNull(),
-  scannedQty: integer("scanned_qty").default(0).notNull(),
+  expectedQty: integer("expected_qty").notNull(), // Total base units; complete-carton QR count is derived as expected_qty / items.spq
+  scannedQty: integer("scanned_qty").default(0).notNull(), // Accepted physical carton scans
   unitCbm: decimal("unit_cbm", { precision: 10, scale: 4 }).notNull(),
   uom: varchar("uom", { length: 50 }).notNull(),
   disposition: text("disposition").default("store").notNull(),
@@ -604,7 +611,7 @@ erDiagram
 2. **WRR Document Print & Barcode Scanning Confirmation Lifecycle**:
    - **Paper WRR Generation**: System generates and prints the official WRR document (with barcode reference `WRR-2026-00001`), which serves as the physical cross-reference sheet for floor receiving staff.
    - **Floor Barcode Scanning**: When pallets arrive at `receiving_bay`, floor staff scan each carton barcode against the printed WRR reference.
-   - **Conditional Item Enrollment Trigger**: If an incoming carton contains a new item/SKU not yet in the master catalog, the system prompts staff to complete a **New Item Enrollment Form** on-the-fly before confirmation.
+   - **Conditional Item Enrollment Trigger**: If an incoming carton contains a new item not yet in the master catalog, the system prompts staff to complete a **New Item Enrollment Form** on-the-fly before confirmation.
    - **Receipt Confirmation & Ledger Write**: Once physical barcode scans match expected quantities, confirming the receipt transitions WRR to `confirmed`:
      - Creates active physical `lots` (`status = 'available'`).
      - Transfers stock from standby staging tables into active inventory balance.
@@ -699,7 +706,7 @@ erDiagram
 
 11. **Party Enrollment Workflow**:
     - Enrolls corporate entities into `parties` capturing `code`, legal `name`, `contact_person`, `email`, `phone`, `tax_id` / TIN, PEZA `address`, and `notes`.
-    - Staff assign one or more multi-role flags in `party_roles`: `[ Vendor | Supplier | Customer | End-Customer | Internal Warehouse ]`.
+    - Staff assign one or more multi-role flags in `party_roles`: `[ Vendor | Supplier | Customer | End-Customer | Internal Supplies ]` (stored as `internal_supplies`; legacy `internal_warehouse` is mapped by migration 0049).
 
 12. **Location Enrollment & Physical Types**:
     - Enrolls physical warehouse storage slots into `locations` capturing `zone`, `rack`, `level`, and `position`.
@@ -724,6 +731,14 @@ erDiagram
     - Inspection triage screens, vendor email alerts, and vendor-quality analytics/dashboards are workflow behavior owned by `07-incoming-receiving` and `16-reporting-and-analytics`, which cite this table by name. This design guarantees only the underlying schema/constraint contract those features build on.
 
 ## 4. Access Control & RLS
+
+## 5. Approved amendment — outbound end-customer identity (2026-10-22)
+
+`pick_lists.end_customer_party_id` is the immutable physical outbound recipient. `customer_party_id` remains the VMI/commercial relationship for compatibility and VMI billing/ownership semantics. Existing pick lists are backfilled with `end_customer_party_id = customer_party_id`; new commitments write both values explicitly. Outgoing ledger, dispatch, and document projections resolve the recipient through `end_customer_party_id`.
+
+### Flow-specific party relationships
+
+`party_flow_relationships` is a relationship table, not a replacement for `party_roles`. It contains `id`, `party_id`, `relationship` (`vmi_customer`, `trading_customer`, or `trading_supplier`), `is_active`, `created_at`, and `updated_at`, with a unique constraint on `(party_id, relationship)`. `customer` remains the billable direct-buyer business role; `end_customer` remains the non-billable recipient role. A party may hold both `vmi_customer` and `trading_customer`, and may also hold `trading_supplier` when those relationships are real. Workflow selectors use this table to render context labels and must not infer VMI versus Trading from `party_roles` alone.
 - Supabase Row-Level Security policies restrict tenant/party visibility while keeping physical locations unified.
 
 ## 5. Offline Behavior
@@ -779,3 +794,374 @@ export const wrrAdvanceNoticeStatusEnum = pgEnum("wrr_advance_notice_status", [
 - **`submitted_by_user_id` (added 2026-08-06)**: **`db-migration-verifier` pass 4 (2026-08-06)** ran against this column: NOT NULL enforcement PASS; but the column was found genuinely spoofable — the RLS policy as it stood after pass 3 never referenced it, so a client could INSERT an arbitrary UUID (not their own `auth.uid()`) and the self-review check §7.4a exists to enable would silently never fire. **Fixed**: added condition 4 (`submitted_by_user_id = auth.uid()`) to `02` design.md §7.4's WITH CHECK clause. **`db-migration-verifier` pass 5 (2026-08-06)** confirmed the fix: the spoofed insert is now rejected outright (no row ever created), the honest case still succeeds, and a simulated confirm correctly blocks the same dual-role identity from self-reviewing. **This column and its RLS enforcement are now fully verified.**
 - **`db-migration-verifier` pass 1 (2026-08-06)**: real-Postgres run against this literal DDL — every FK (`party_id`, `item_id`, `matched_wrr_item_id`), the `status` enum, required-field NOT NULL constraints, `supplier_lot_number` nullability, and the documented no-uniqueness-on-`(party_id, item_id)` behavior all PASS. RESTRICT-by-default delete behavior on all three FK columns confirmed (no silent orphaning of `matched_wrr_item_id`). One real bug found and fixed: the code block's import line included an unused `text` import (no column uses `text`; `supplier_lot_number` is `varchar`), which fails a literal `tsc --noEmit` compile under `noUnusedLocals` — removed. RLS enforcement itself remains untested here (correctly out of scope for `01`, owned by `02`); a second `db-migration-verifier` pass is still needed once `02`'s corrected RLS pattern (the `rbac-rls-reviewer` fixes below) can be exercised together with this table.
 - No uniqueness constraint is proposed on `(party_id, item_id)` — a party may submit multiple advance notices for the same item across different shipments.
+
+## 7. Pending reapproval — Organization / Inventory Model compatibility and integrity design (2026-10-22)
+
+### 7.1 Compatibility boundary
+
+The existing `parties`, `party_roles`, `party_flow_relationships`,
+`*_party_id`, `flow_type`, and `flowType` physical names remain intact during
+the first migration release. New product-facing server contracts, query
+projections, TypeScript domain types, audit payloads, documents, and UI copy
+use `organization`/`organizationId` and `inventoryModel`.
+
+A compatibility mapper or database view may expose Organization-facing names,
+but it MUST be read/write-safe, RLS-equivalent to the underlying relation, and
+verified before any caller is migrated. Physical table/column renames are a
+later contract phase, after all callers, exports, jobs, RLS policies, and
+historical-document readers have moved.
+
+### 7.2 Role relationship model
+
+`party_flow_relationships` is the legacy physical relationship store for the
+Organization relationship model. Its target relationship values are:
+
+| Organization role | Inventory Model | Relationship value |
+|---|---|---|
+| Supplier | Trading | `trading_supplier` |
+| Customer | Trading | `trading_customer` |
+| Customer | VMI | `vmi_customer` |
+| End Customer | VMI | explicit end-customer role; no Trading relationship |
+| Internal Supplies | Supplies | existing `party_roles` classification (`internal_supplies`, with deployed `internal_warehouse` compatibility); no `party_flow_relationships` row |
+
+The compatibility layer must not infer any row from another. A single
+Organization may have multiple explicit, active relationships. Legacy
+`vendor` is historical compatibility data. `internal_supplies` is the current
+application-schema value; `internal_warehouse` is a deployed-database
+compatibility value rendered as **Internal Supplies**. This amendment does not
+rename either enum value. Internal Supplies is valid only for the Supplies
+Inventory Model and deliberately has no `party_flow_relationships` value.
+Stock owner/source/destination remain fields of a lot or transaction context
+rather than additional role values.
+
+### 7.3 Atomic transition and idempotency design
+
+All state-changing operations use a single authoritative transaction with:
+
+1. parent-record and scope validation;
+2. current-status/version lock or compare-and-swap predicate;
+3. item/lot/location/Inventory Model/Organization relationship validation;
+4. child-record insert or quantity mutation;
+5. audit/idempotency record;
+6. affected-row-count verification before returning success.
+
+For transfer creation, `transfer_requests` and every `transfer_lines` row are
+inserted in the same transaction. For inspection resolution, the transition is
+`UPDATE ... WHERE id = :id AND status = 'open'`; a zero-row result is a stale
+or already-resolved case and MUST NOT create another disposition. Equivalent
+conditional-update rules apply to WRR scans, commitments, dispatch, document
+retry, and billing-period close in their owning specs.
+
+Operation identities are unique per actor/command/parent-record/client key.
+On replay, the stored completed result is returned; no quantity, status, or
+ledger mutation is repeated. Any schema support for these records belongs in a
+dedicated approved migration with RLS and retention rules reviewed by `02` and
+`04`.
+
+## Offline scan replay receipts (2026-11-03)
+
+Canonical model: `offline_internal.scan_replay_receipts` contains `actor_user_id` UUID, `operation_id` text (1?128 characters), `action_type` (receiving/pick scan observations only), `payload_hash` (SHA-256 hex), `result` JSONB, and `created_at`. The composite primary key is `(actor_user_id, operation_id)`. Rows are immutable, retained permanently, and contain only the owning action's minimal success response; no tokens or full barcode payloads are retained.
+
+`offline_internal` is a non-PostgREST-exposed internal schema. No `anon`/`authenticated` table privileges are granted. Narrow SECURITY DEFINER receipt functions run as a NOLOGIN writer with SELECT/INSERT only, fixed empty search_path, current active actor/capability checks, and a transaction-scoped advisory lock keyed by actor/operation. The read function rejects a changed fingerprint/type; the write function persists only a successful result. These functions are called only by the backend SQL transaction, and this schema must never be added to exposed API schemas. Owning scan commands retain RLS and their existing authoritative validations; receipt functions do not mutate inventory.
+
+Migration `0072_offline_scan_replay_receipts.sql` follows `0071_dynamic_rbac_administration.sql`. The unapproved `0071_remove_approval_reason_min_length.sql` is removed from the integration candidate, restoring the approved minimum-reason constraint instead of renumbering an unauthorized policy relaxation. Verification must use disposable real PostgreSQL for duplicate/lost-response/concurrent retry, rollback, current authorization, cross-actor isolation, and denied direct table access.
+
+## Material expiry policy amendment (2026-11-04)
+
+### Canonical approved additive expiry model
+
+`items.expiry_policy` is NOT NULL text constrained to `block_release` or `allow_with_acknowledgement`, default `block_release`; `items.expiry_policy_version` is a NOT NULL positive integer default 1. Existing rows receive the conservative default without changing dates, quality states or quantities. A policy UPDATE locks the item, requires `items.manage`, rejects a missing/blank transaction-local `app.expiry_policy_reason`, increments the revision only when the policy actually changes, and inserts the old/new policy/version/reason/actor into `audit_log` in the same transaction. Versions cannot be supplied or decreased by a client. No policy edit changes lot state or reopens legacy expired stock.
+
+`expiry_acknowledgements` is the canonical immutable evidence table: `id` UUID primary key default generated; `stage` NOT NULL text constrained to `receiving`, `generation`, `dispatch`; `source_id` UUID NOT NULL; `actor_user_id` UUID NOT NULL references the authenticated user identity; `reason` text NOT NULL with trimmed non-empty constraint; `business_date` date NOT NULL; `fingerprint` text NOT NULL; `lines` JSONB NOT NULL constrained to a non-empty array; `created_at` timestamptz NOT NULL server default. Unique `(stage, source_id, fingerprint)` prevents duplicate command evidence. Index `(stage, source_id)` supports source lookup; `(actor_user_id, created_at)` supports audit review. `source_id` identifies `wrr_items.id` for receiving, and `pick_lists.id` for generation/dispatch. Because this is a typed polymorphic source, the guarded insert trigger validates existence, source type and current scope instead of an unsafe single-table FK; invalid/deleted sources are rejected. Actor is the current authenticated identity and cannot be impersonated. Referenced users/source history are retained rather than cascade-deleting evidence.
+
+Each `lines` entry snapshots exact `itemId`, `lotId` (or receiving WRR-line identity), lot number, location/allocation identity, base-unit quantity, expiry date, policy and revision. Receiving evidence snapshots the Storage destination quantities; missing cartons are excluded. Fingerprints bind stage/source, sorted exact lines, business date and allocation/document version using deterministic canonical serialization/hash. Server recomputation rejects changed evidence and stale client review. One successful transaction inserts evidence and inventory mutations together. Replays return the existing result; a mismatched fingerprint for an already-used operation identity is a conflict. Evidence is permanent under the approved hot/cold policy, with no UPDATE/DELETE grant for application roles.
+
+Shared eligibility requires operational `available` state and a valid date contract: a required missing date is ineligible; legitimately optional null expiry is allowed; otherwise a past date is eligible only with `allow_with_acknowledgement`. “Past” means recorded date strictly earlier than `(current server time AT TIME ZONE 'Asia/Manila')::date`. Final commands re-evaluate this predicate and require current-stage acknowledgement for past-date permissive lines. Quarantine/hold/reject/depleted/legacy expired states remain excluded. Reads derive releasable/blocked quantities without modifying `qty_remaining` or VMI occupied CBM. All allocation/read-model implementations consume this same predicate.
+
+Add `cancelled` to `pick_list_status`. Expiry recovery is permitted only when an allocated/picked pick list has a current active reserved lot now blocked by expiry. Lock parent, item/policy, commitments and balance/unit rows consistently; conditionally change the pick-list header to cancelled, set its active commitment header/lines to released with server release timestamps, decrement `qty_committed` by exactly their still-active reserved quantities, and release owned reserved/selected carton assignments. Preserve immutable scan/history rows and record release/audit events. Never decrement `qty_remaining`, delete the original document or enable stale scan evidence for replacement work. Concurrent dispatch/recovery has one winner; retries return the cancelled result. A new draft retains full original demand and old document identity, and only explicit generation creates replacement reservations.
+
+Stored-stock physical return/write-off uses `inventory_reconciliation` linked to exact `inspection_dispositions` and `audit_log` subtype/reason/recipient/evidence; reject-location movement uses `transfer`; hold produces no movement. Affect only the authorized uncommitted quantity and record before/after balances. Partial dispositions never zero unrelated quantity. Write-off requires the additional Administrator restriction specified in `02`; source scope and current conditional inspection resolution remain mandatory. Neither acknowledgement nor inspection pass bypasses expiry eligibility on return to stock.
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Own item expiry policy/version, durable acknowledgement storage, a shared date/policy eligibility contract, read-model quantities, and migration/backfill design.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Approved amendment — outbound carton reservation state (2026-11-04)
+
+`inventory_units.status` includes `reserved` for an exact physical carton
+assigned by an active Stage 1 outbound commitment but not yet scanned at
+Dispatch. The row's `pick_list_item_id` is required for `reserved`, `selected`,
+and `dispatched` states; it is null for `available` and `quarantined`.
+
+`reserved` means committed, not physically scanned. One unique carton QR from
+a line's exact reserved set confirms that line as an operator attestation and
+transitions the entire assigned set from `reserved` to `selected`. The system
+records which representative carton QR was scanned; `selected` does not claim
+that each assigned carton was scanned individually. Final dispatch transitions
+the full accepted sets to `dispatched`. Commitment expiry/release may return
+unconfirmed `reserved` rows to `available`; line-confirmed `selected` rows
+require the owning workflow's explicit recovery decision and cannot be silently
+treated as available. These states do not create a second quantity authority:
+`lot_location_balances` remains authoritative for aggregate stock.
+
+The database check constraint and RLS permit only the owning `pick_list`
+commitment/dispatch commands to perform these state transitions. The 2026-11-04
+carton reservation migration is migration `0075`.
+
+### Amendment sign-off
+
+- Technical Lead: User / System, 2026-11-04.
+- Product/Operations Lead: User / System, 2026-11-04.
+
+## Reconciled schema changes (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+1. `receiving_lot_groups` (`0077_receiving_lot_groups.sql`, already on `v1`; verify content matches the lot-group amendment §3.1 before reuse).
+2. `locations`: label free text, case-insensitive unique index, `pick_sequence`, optional dimensions. Migration `0078` (next free number).
+3. `pallets`: Pallet ID, item, lot (`lot_id`), optional `wrr_item_id`, lot number, carton count, status (`active`, `released`, `consumed`), parent pallet, `external_reference`, and the pallet-to-position link `location_id`. Migration `0079` (numbers swapped with the one-pallet migration on 2026-12-10: the constraint needs the table, so the table comes first).
+4. One active pallet per storage position: unique partial index on `pallets.location_id` for active pallets in storage locations only (receiving and hold zones may hold many pallets). Migration `0080`.
+5. `inventory_units`: derived carton identity, `reserved` state, breakout history. Migration `0081`.
+6. Inspection cases linked to lot groups. Migration `0082`.
+
+Migration numbers are proposals; confirm against `supabase/migrations/` before creating any file.
+
+## Reconciled schema — item scan mode and customer proof requirement (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
+
+1. **Migration `0083_item_scan_mode_and_party_proof_requirement.sql`** (next free number after `0082`, the inspection migration in the plan; renumber if the plan changes).
+   - `ALTER TABLE items ADD COLUMN scan_mode text NOT NULL DEFAULT 'pallet' CHECK (scan_mode IN ('pallet','carton'));`
+   - `ALTER TABLE parties ADD COLUMN proof_requirement text NOT NULL DEFAULT 'count' CHECK (proof_requirement IN ('count','carton'));`
+   - Backfill is the default for all existing rows. No existing row changes meaning.
+2. **Stored snapshots (new columns, same migration or the pick-stop migration `0082`):**
+   - `pick_list_items.proof_level text NOT NULL CHECK (proof_level IN ('count','carton'))`, set at commitment.
+   - `receiving_lot_groups.scan_mode text NOT NULL CHECK (scan_mode IN ('pallet','carton'))`, set at commit from `items.scan_mode`.
+3. **RLS:** no new policies. The existing `items` and `parties` policies cover the new columns. Real-Postgres check: a user without `items.manage` cannot update `scan_mode`; a user without `parties.manage` cannot update `proof_requirement`.
+4. **Audit:** triggers or application writes to `audit_log` on change, following the existing audit pattern.
+
+## Amendment — write-time `audit_log` classification (2026-12-11)
+
+Status: **Approved 2026-12-12** (both sign-offs recorded below). Closes finding **S9** of `00-steering/settings-page-audit-2026-12-11.md` §5.4. The `system_config` `audit_module` value (§D) and the `auth_password_changed` severity (§F) are confirmed as drafted. Approval authorizes implementation of this amendment; it is not a claim that any migration, test, or verification has run — the §L testing contract and a dedicated `db-migration-verifier` pass remain mandatory before implementation is complete.
+Depends on: this design's §1.2 `audit_log` definition, `00-steering/testing.md`, `00-steering/error-message-writing-guide.md`, `04` §10.4 (cold-tier archive destination, unimplemented).
+Amends: §1.2 `audit_log` (`lib/db/schema/audit.ts`). No other table in this document changes.
+
+### A. The defect being closed
+
+The Security audit ledger does not store what module or severity an audited event belongs to. It infers both at read time by substring-matching the stored `entity_type` and `action` strings inside `getSystemAuditEvents` (`app/(authenticated)/settings/security/actions.ts:437-460`), and the inference ends in two catch-alls: `else → "Security & BYOD"` for module and `else → "info"` for severity. The failure mode is silence. An action name that no branch recognises is still displayed, still exportable, and still wrong — a floor stock event filed under Security, a destructive event shown as routine, with nothing anywhere indicating that classification did not actually happen. The heuristic also treats any action string containing `"error"` as `critical` (`actions.ts:455`), which is pattern-matching on vocabulary rather than on meaning.
+
+Classification is a property of the event, decided by whoever defines the action, and therefore belongs in the row at write time. Because `01` owns the canonical schema and no feature spec may redefine it inline, the columns are defined here before any migration is written.
+
+### B. Why the single write point is the table, not a TypeScript function
+
+There are 21 `audit_log` write sites across the codebase producing 21 distinct action names, and they fall into two populations that do not share a code path.
+
+Twelve are TypeScript: `lib/actions/receiving-discrepancies.ts:34` (`receiving_discrepancy_resolved`), `lib/actions/trading-pricing.ts:459` (`trading_price_override`), `lib/actions/withdrawals.ts:1822` (`pick_list_shortage_reported`), `app/(authenticated)/profile/actions.ts:372` (`profile_updated`) and `:432` (`auth_password_changed`), `app/(authenticated)/settings/general/actions.ts:83` (`general_settings_updated`), `app/(authenticated)/settings/security/actions.ts:105` (`security_policy_updated`), `:305` (`session_revoked`) and `:351` (`emergency_killswitch_executed`), `app/(authenticated)/settings/team/actions.ts:601` (`user_invited`) and `:704` (`invite_resent`), and `app/accept-invite/actions.ts:169` (`user_onboarded_and_activated`).
+
+Nine are SQL, written from inside migration-defined functions and triggers and unreachable from any TypeScript helper: `0071` produces `dynamic_role_saved`, `dynamic_role_deactivated`, `user_roles_replaced`, `invite_cancelled`, and `user_reactivated`/`user_suspended` from a single `CASE` site; `0076` produces `expiry_policy_changed` and `expiry_recovery`; `0086` produces `scan_mode_changed` and `proof_requirement_changed`.
+
+That split is the controlling constraint of this design. A TypeScript-only solution cannot reach nine of the producers, and a database-only solution gives no compile-time signal to the twelve that can be checked. The model below therefore has three pieces with one source of truth, and both enforcement mechanisms are required: the trigger is the only thing that reaches the SQL producers and anything added later outside the helper, and the helper is the only thing that makes an unclassified new action a compile error and keeps the classification visible at the call site. Neither alone closes S9.
+
+### C. Amended `audit_log` and the new `audit_action_catalog`
+
+Two `NOT NULL` enum columns are added to `audit_log`. The stored values are stable snake_case keys; display labels ("Floor & Stock", "Security & BYOD", "Unclassified") live in the read layer, so renaming a label is a code change and never a migration.
+
+```typescript
+import { pgTable, uuid, varchar, text, jsonb, timestamp, index, check, pgEnum } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+export const auditModuleEnum = pgEnum("audit_module", [
+  "floor_stock",
+  "financial_billing",
+  "rbac_admin",
+  "security_byod",
+  "system_config",   // proposed 2026-12-11, see §D — needs Product Owner confirmation
+  "unclassified",    // never seeded; the honest landing place for an unregistered action
+]);
+
+export const auditSeverityEnum = pgEnum("audit_severity", ["info", "warning", "critical"]);
+
+export const auditLog = pgTable("audit_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  actorUserId: uuid("actor_user_id").notNull(),
+  actorRole: varchar("actor_role", { length: 50 }).notNull(), // role snapshot at event time
+  action: varchar("action", { length: 100 }).notNull(),
+  entityType: varchar("entity_type", { length: 100 }).notNull(),
+  entityId: uuid("entity_id").notNull(),
+  // Added 2026-12-11 (S9): classification is stored at write time, never derived at read time.
+  // Filled by the audit_log_classify() BEFORE INSERT trigger when the insert supplies NULL.
+  auditModule: auditModuleEnum("audit_module").notNull(),
+  auditSeverity: auditSeverityEnum("audit_severity").notNull(),
+  beforeData: jsonb("before_data"),
+  afterData: jsonb("after_data"),
+  diffData: jsonb("diff_data"),
+  // Canonical X-Correlation-Id from 04 §15.3: server-generated or validated UUID v4, max 64 chars.
+  correlationId: varchar("correlation_id", { length: 64 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  entityIdx: index("audit_log_entity_idx").on(table.entityType, table.entityId),
+  actorIdx: index("audit_log_actor_idx").on(table.actorUserId),
+  correlationIdx: index("audit_log_correlation_idx").on(table.correlationId),
+  // Added 2026-12-11: serve the ledger's module/severity filters server-side, newest first.
+  moduleCreatedIdx: index("audit_log_module_created_idx").on(table.auditModule, table.createdAt.desc()),
+  severityCreatedIdx: index("audit_log_severity_created_idx").on(table.auditSeverity, table.createdAt.desc()),
+  // Added 2026-12-11: free-text search over the two text columns the ledger actually searches.
+  actionTrgmIdx: index("audit_log_action_trgm_idx").using("gin", sql`${table.action} gin_trgm_ops`),
+  entityTypeTrgmIdx: index("audit_log_entity_type_trgm_idx").using("gin", sql`${table.entityType} gin_trgm_ops`),
+  payloadPresent: check(
+    "audit_log_payload_present",
+    sql`${table.beforeData} IS NOT NULL OR ${table.afterData} IS NOT NULL OR ${table.diffData} IS NOT NULL`,
+  ),
+}));
+```
+
+The catalog is the single source of truth for which action means what. It is a small, administrator-maintained reference table keyed by the action name, so adding an action is a seed row plus a matching entry in the TypeScript mirror — not a new branch in a read-time heuristic.
+
+```typescript
+export const auditActionCatalog = pgTable("audit_action_catalog", {
+  action: varchar("action", { length: 100 }).primaryKey(),
+  auditModule: auditModuleEnum("audit_module").notNull(),
+  auditSeverity: auditSeverityEnum("audit_severity").notNull(),
+  description: text("description").notNull(),
+});
+```
+
+A `BEFORE INSERT` trigger `audit_log_classify()` on `audit_log` looks the incoming `NEW.action` up in `audit_action_catalog` and fills `audit_module` / `audit_severity` only when the insert supplied `NULL`. An insert that supplies both values keeps them, so the TypeScript helper's explicit classification is authoritative and the trigger is a backstop. **On a catalog miss the trigger writes `unclassified` / `info`** — it never substitutes a plausible-looking module. `unclassified` is a visible defect marker, and the point of the amendment is that an unregistered action becomes visible rather than quietly joining Security & BYOD. This single mechanism covers all nine SQL producers with zero edits to `0071`, `0076`, or `0086`.
+
+The third piece is `lib/audit/record.ts`: a typed module exporting an `AUDIT_ACTIONS` const map — the catalog's TypeScript mirror — and a `recordAudit()` function whose `action` parameter type is keyed to that map, so writing an action name that is not in the catalog is a compile error rather than a row that silently lands in `unclassified`. The twelve TypeScript sites are migrated to `recordAudit()` and pass classification explicitly. The catalog values travel with the insert; the trigger confirms rather than supplies them.
+
+### D. Proposed sixth module value: `system_config`
+
+`general_settings_updated` and `security_policy_updated` fit none of the four module labels the current ledger offers. Filing configuration changes under `rbac_admin` misstates them as user/role administration, and filing them under `security_byod` reproduces exactly the mis-filing S9 is about — a catch-all absorbing events that simply have no home. A distinct `system_config` module states what these events are: changes to how the system is configured, by an administrator, affecting everyone.
+
+This is a **recommendation requiring Product Owner confirmation**, because it changes what the ledger's module filter offers to users and therefore how the Security tab reads. If it is rejected, the two actions must be assigned to an existing module by explicit decision and recorded as such — not defaulted. Nothing else in this amendment depends on the outcome.
+
+It goes forward as a recommendation rather than an open question: it was reviewed and endorsed during drafting on the ground that filing `general_settings_updated` under `rbac_admin` is S9 recurring in a new costume, which is the precise failure this amendment exists to stop. The confirmation still belongs to the Product Owner because it changes a user-visible filter.
+
+### E. Severity rule
+
+Severity describes the consequence of the event, not the vocabulary of its name.
+
+- **`critical`** — the action removes access, voids or loses stock, or cannot be undone.
+- **`warning`** — the action overrides a control, changes a policy, **or records a failed or denied attempt**.
+- **`info`** — a routine recorded change that succeeded.
+
+A recorded failure or denial is **never** `info`. The heuristic being replaced marked anything whose action string contained `"error"` as `critical` (`actions.ts:455`); none of the present 21 actions is a failure action, so the failure/denial clause is forward-looking — it governs the catalog entry for the first failure action added, and exists now so that the decision is already made when one appears.
+
+### F. Catalog seed — all 21 current actions
+
+| Action | Module | Severity | Producer |
+|---|---|---|---|
+| `user_invited` | `rbac_admin` | `info` | TS `settings/team/actions.ts:601` |
+| `invite_resent` | `rbac_admin` | `info` | TS `settings/team/actions.ts:704` |
+| `invite_cancelled` | `rbac_admin` | `info` | SQL `0071` |
+| `user_onboarded_and_activated` | `rbac_admin` | `info` | TS `accept-invite/actions.ts:169` |
+| `profile_updated` | `rbac_admin` | `info` | TS `profile/actions.ts:372` |
+| `dynamic_role_saved` | `rbac_admin` | `critical` | SQL `0071` |
+| `dynamic_role_deactivated` | `rbac_admin` | `critical` | SQL `0071` |
+| `user_roles_replaced` | `rbac_admin` | `critical` | SQL `0071` |
+| `user_reactivated` | `rbac_admin` | `info` | SQL `0071` (shared `CASE` site) |
+| `user_suspended` | `rbac_admin` | `critical` | SQL `0071` (shared `CASE` site) |
+| `auth_password_changed` | `security_byod` | `info` | TS `profile/actions.ts:432` (self-service only — see §F.2) |
+| `admin_password_reset_initiated` | `security_byod` | `warning` | TS `settings/team/actions.ts:716` — see §F.2 |
+| `session_revoked` | `security_byod` | `warning` | TS `settings/security/actions.ts:305` |
+| `emergency_killswitch_executed` | `security_byod` | `critical` | TS `settings/security/actions.ts:351` |
+| `general_settings_updated` | `system_config` | `info` | TS `settings/general/actions.ts:83` |
+| `security_policy_updated` | `system_config` | `warning` | TS `settings/security/actions.ts:105` |
+| `trading_price_override` | `financial_billing` | `warning` | TS `lib/actions/trading-pricing.ts:459` |
+| `receiving_discrepancy_resolved` | `floor_stock` | `info` | TS `lib/actions/receiving-discrepancies.ts:34` |
+| `pick_list_shortage_reported` | `floor_stock` | `warning` | TS `lib/actions/withdrawals.ts:1822` |
+| `expiry_policy_changed` | `floor_stock` | `warning` | SQL `0076` |
+| `expiry_recovery` | `floor_stock` | `critical` | SQL `0076` |
+| `scan_mode_changed` | `floor_stock` | `warning` | SQL `0086` |
+| `proof_requirement_changed` | `floor_stock` | `warning` | SQL `0086` |
+
+Nothing is seeded `unclassified`. That value exists only as the landing place for an action that was never registered.
+
+#### F.1 Assignments that are judgment calls, not facts
+
+Three of these were raised as open and have since been **resolved by applying the §E rule rather than by preference**. They are recorded here with their reasoning so the decision is auditable, not so it is reopened:
+
+1. **`dynamic_role_saved` → `critical`** (was proposed `warning`). §E puts "removes access" at `critical`, and editing a role's permission set removes access from every user holding that role simultaneously. It has the widest blast radius of any action in the catalog. That the edit is itself revertible does not make its effect reversible for work already blocked or data already exposed in the interval.
+2. **`scan_mode_changed` → `warning`** (was proposed `info`). §E puts "changes a policy" at `warning`, and altering what proof the floor must capture is exactly that. The earlier `info` reading treated it as item-level configuration, which understates it.
+3. **`auth_password_changed` stays `info`** — and the question behind it turned out to expose a real defect, recorded in §F.2.
+4. **The `system_config` module value** remains the one open item in this section. See §D.
+
+#### F.2 `auth_password_changed` covers only self-service, and the administrator path is mis-audited
+
+The question raised against this row was whether one action name covers both a self-service password change and an administrator resetting another account's credential — because those are different events and averaging them into one severity would dilute the tier until nobody reads it. They are indeed different events, and the answer is worse than an averaging problem.
+
+`auth_password_changed` is written at `app/(authenticated)/profile/actions.ts:432` with `actorUserId` set to the acting user's own id and `actorRole` hardcoded to `"user"`, immediately after `supabase.auth.updateUser({ password })`. It is **self-service only**, so `info` is correct for it: a person deliberately changing their own password is a routine expected event.
+
+The administrator path is `resendInvite` in `app/(authenticated)/settings/team/actions.ts`. When the target account's email is already confirmed, it calls `serviceClient.auth.resetPasswordForEmail(...)` (`:682`) — a genuine credential-reset mechanism for an existing, active account — and then writes an audit row with **`action: "invite_resent"`** (`:704`). So an administrator initiating a credential reset against another user's live account is recorded under an action name that says an invitation was re-sent, and `invite_resent` is seeded `rbac_admin` / `info`.
+
+This is the same defect class S9 exists to close, reached from the other direction: S9 is a correct action name landing in the wrong module because classification was guessed at read time, and this is a *wrong action name* that no classification scheme can rescue, because the catalog can only ever be as truthful as the string the producer writes. A classification column fixes derivation; it cannot fix a producer that misnames its own event.
+
+The amendment therefore seeds a 22nd action, **`admin_password_reset_initiated`** (`security_byod` / `warning`).
+
+**Resolved 2026-12-12: the producer now exists.** `resendInvite` derives `isCredentialReset` from `email_confirmed_at` once and uses it for both the Supabase and Resend branches, writing `action: isCredentialReset ? "admin_password_reset_initiated" : "invite_resent"` (`settings/team/actions.ts:716`) with `credentialReset` in `diffData`. Covered by `app/(authenticated)/settings/team/__tests__/resend-invite-audit.test.ts`, confirmed to fail against the pre-fix action name and pass after it.
+
+Two consequences for the rest of this amendment. The parity test's named exception for this row (§L) **is no longer required and must not be carried** — it was written to self-expire on exactly this event, and keeping it now would convert a temporary, visible gap into a permanent hole in the one test that guarantees the catalog has no holes. And the severity is unchanged: only the action name moved, because the classification columns do not exist until this amendment is signed off.
+
+The naming fix is therefore done; the classification of the action it produces still waits on sign-off like everything else here.
+
+### G. Backfill, and a recorded exception to audit immutability
+
+Both columns are `NOT NULL`, so existing rows must be classified before the constraint applies. The migration performs one `UPDATE` joining `audit_action_catalog` on `action`, in the same migration and before `SET NOT NULL`, so no NULL window ever exists. Rows whose `action` has no catalog match become `unclassified` / `info` by the same rule the trigger uses.
+
+The backfill has a known silent-failure mode that the migration must convert into a loud one. `audit_log` is `ENABLE` + `FORCE ROW LEVEL SECURITY` (`0008_rls_policies.sql:588-596`) with exactly one SELECT policy (`audit_log_select_admin`, gated on `has_permission('audit_log','read','global')`), only a SELECT grant to `authenticated` (`0008:946`), the two narrowly-scoped INSERT policies added by `0093_audit_log_insert_policies_narrowed.sql`, and **no UPDATE policy, no UPDATE grant, and no immutability trigger**. Immutability is enforced entirely by the absence of a policy under FORCE RLS. The consequence is that a plain `UPDATE` run by a non-bypassing role affects **zero rows and raises no error**. A backfill that silently did nothing would leave `SET NOT NULL` to fail later, or worse, succeed on an empty table and ship a half-classified ledger.
+
+One precision, so a later reader does not over-apply this. The silent zero-row outcome needs a role that **holds the UPDATE grant and is subject to RLS** — in practice the table owner under `FORCE ROW LEVEL SECURITY`. The other two cases behave differently: `authenticated` holds no UPDATE grant at all (`0008:946` grants `SELECT` only) and gets a hard permission error, while a superuser or a `BYPASSRLS` role ignores RLS entirely and the `UPDATE` simply succeeds. Which of the three occurs depends on the role the migration runner connects as, which is environment configuration rather than anything this file controls. That is the argument for the two safeguards below rather than against them: they collapse all three outcomes into either a verified success or a loud failure, and they do so without the migration needing to know which role it is running as.
+
+The migration must therefore do two things:
+
+1. Run the `UPDATE` with row security explicitly disabled — `SET LOCAL row_security = off` — which **errors** for a role lacking the privilege instead of silently updating nothing.
+2. Capture the affected row count and compare it against the pre-count of `audit_log`, raising an exception on any mismatch so the migration aborts rather than completing partially.
+
+This one-time migration `UPDATE` is a **deliberate, recorded exception to `audit_log`'s immutability contract**. It is acceptable because it adds classification to existing rows and alters no existing column — no actor, action, entity, payload, correlation id, or timestamp is touched — and because no equivalent UPDATE path is granted to any runtime role before, during, or after the migration. No UPDATE policy is created and no UPDATE grant is issued; the exception lives and dies inside the migration transaction. The revision-log entry for 2026-12-11 records this exception explicitly.
+
+### H. Cold tier
+
+No archived `audit_log` rows exist. The hot/cold tiering described in §1.2 and in the 2026-08-09 retention revision is policy that has not been implemented — there is no archive-and-verify job anywhere in `lib`, `app`, `supabase`, or `scripts`. The backfill therefore reaches every audit row in existence by construction, and there is no archived copy whose schema could diverge from the live table.
+
+That will not stay true. When the archive-and-verify job is built, its output format must carry a **schema-version marker**, because this amendment establishes that the live table's column set can change inside a permanent-retention window: an archive written before 2026-12-11 would have no classification columns and an archive written after would have two, and a reader with no version marker cannot tell those apart from a corrupt record.
+
+### I. Read path
+
+The substring derivation in `getSystemAuditEvents` (`actions.ts:437-460`) is **deleted, not retained as a fallback**. After the backfill no row lacks a classification, and a fallback that still substring-matches would re-introduce the same mis-filing for exactly the rows the amendment exists to catch. The server action reads `audit_module` and `audit_severity` as stored and maps the snake_case keys to display labels.
+
+`SystemAuditEvent["module"]` (`actions.ts:41`) widens from its four-label union to every module value, Unclassified included, and the ledger's module filter must offer an **Unclassified** option. Correct storage alone does not close S9 — an unregistered action must also be *findable*, or the defect is merely moved from the display to the filter.
+
+### J. Indexes and the search-term floor
+
+Module and severity filtering is served by `(audit_module, created_at DESC)` and `(audit_severity, created_at DESC)`, which match the ledger's newest-first ordering and let the filtering move off the client.
+
+Free-text search in the ledger (`components/settings/SecuritySettingsView.tsx:187-198`) covers four fields, and they need different treatment:
+
+- `action` and `entity_type` are substring-searched and are served by GIN trigram indexes. This requires `pg_trgm`, created into the `extensions` schema following the one existing extension precedent in this repo, `CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA extensions` in `0032`.
+- `correlation_id` and `entity_id` are searched by prefix only (first 8 characters are displayed) and are already served by `audit_log_correlation_idx` and the primary key. No new index.
+- Actor is matched on `user_profiles.display_name` through the join, against a small table. No new index.
+
+Trigram indexes do not serve patterns shorter than three characters. The server action must therefore **reject a search term under three characters** rather than fall back to a sequential scan over a table that is retained permanently and only grows. The rejection is a validation state per `00-steering/error-message-writing-guide.md` — it names the field and the correction needed, preserves the entered value, and does not clear the other filters. It is not an error state and not an empty-results state, both of which would misdescribe what happened.
+
+### K. Offline behavior
+
+This amendment adds no user action, so no new action needs tiering. Audit writes are server- and database-side and occur in the same transaction as the mutation they record; each inherits the Tier classification of the owning command already assigned in `03-offline-mode-and-client-storage` §5.1, and nothing here changes any of those assignments. The Security audit ledger read and its CSV export are **Tier 2, online-only**: they query a server-side table gated on `audit_log.read` and are never cached, queued, or served from the offline store.
+
+### L. Testing contract
+
+Per `00-steering/testing.md`:
+
+- **Unit (Vitest)** — a parity test asserting that the `AUDIT_ACTIONS` TypeScript map and the seeded SQL catalog are identical **in both directions** (no TS entry missing from the seed, no seed row missing from TS), and additionally asserting that **no seeded catalog row carries `unclassified`**, so a hole cannot ship inside the seed itself. No exceptions, and deliberately no mechanism for one. An earlier draft of this amendment carried a named allowlist entry for `admin_password_reset_initiated`, which was seeded before its producer existed; `resendInvite` was corrected on 2026-12-12 (§F.2) and the exception expired as designed, so the test asserts full parity with nothing excused. A general "producerless rows are fine" escape hatch must not be added in its place — it would defeat the only check that guarantees the catalog has no holes.
+- **Integration against real Postgres** — four cases: (1) a row inserted with NULL classification is filled from the catalog by `audit_log_classify()`; (2) an action absent from the catalog lands in `unclassified` / `info`; (3) the backfill's row-count assertion aborts the migration on a deliberately induced mismatch; (4) no runtime role gains an UPDATE path to `audit_log` — attempted UPDATE by `authenticated` and by each application role still affects zero rows or is refused, after the migration as before it.
+- **E2E (Playwright)** — the ledger's module filter offers Unclassified and returns the unregistered-action row; a two-character search term shows the validation message and does not run a query.
+- **Manual QA** — not required.
+
+### Amendment sign-off
+
+- [x] Technical Lead: Andj ("we both approve"), 2026-12-12.
+- [x] Product/Operations Lead: Lauren ("we both approve"), 2026-12-12.

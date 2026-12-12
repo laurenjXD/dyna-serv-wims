@@ -9,121 +9,92 @@ import { eq } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { withSettingsTimeout } from "@/lib/user-settings/with-timeout";
-import { DEFAULT_DOCUMENT_TEMPLATE, type DocumentTemplate } from "@/lib/documents/document-template";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
+import { generalSettingsSchema } from "@/lib/user-settings/settings-schemas";
+import { toIanaTimeZone } from "@/lib/user-settings/format";
+import { DEFAULT_GENERAL_SETTINGS, type GeneralSettingsData } from "@/lib/user-settings/defaults";
+import { createClient } from "@/lib/supabase/server";
+import { BRANDING_BUCKET, brandingObjectPath, classifyLogoRef } from "@/lib/user-settings/logo";
+import { randomUUID } from "node:crypto";
 
-export interface GeneralSettingsData {
-  facility: {
-    companyName: string;
-    facilityName: string;
-    physicalAddress: string;
-    contactPhone: string;
-    contactEmail: string;
-    tinNumber: string;
-    defaultZone: string;
-    timezone: string;
-    dateFormat: string;
-    timeClockFormat: "12h" | "24h";
-  };
-  scanner: {
-    continuousStream: boolean;
-    torchDefault: boolean;
-    tapToFocus: boolean;
-    symbologies: {
-      code128: boolean;
-      qrCode: boolean;
-      dataMatrix: boolean;
-      gs1128: boolean;
-    };
-    hapticFeedback: boolean;
-    audioAlertTone: boolean;
-  };
-  alerts: {
-    lowStockThresholdUnits: number;
-    lowStockThresholdCbm: number;
-    emailAlertsEnabled: boolean;
-    qcQuarantineAlerts: boolean;
-    dailyPdfReportSubscription: boolean;
-    subscriptionEmail: string;
-  };
-  printTemplate: DocumentTemplate;
-}
-
-const DEFAULT_SETTINGS: GeneralSettingsData = {
-  facility: {
-    companyName: "Dyna-Serv Logistics Philippines Inc.",
-    facilityName: "Main Warehouse & Logistics Hub — Biñan",
-    physicalAddress: "Lot 14 Block 3, Laguna Technopark Special Economic Zone, Biñan, Laguna 4024, Philippines",
-    contactPhone: "+63 (49) 541-2345 / +63 917 555 8899",
-    contactEmail: "warehouse.ops@dyna-serv.com",
-    tinNumber: "008-765-432-000",
-    defaultZone: "Zone A — Intake & Staging",
-    timezone: "Asia/Manila (GMT+8)",
-    dateFormat: "YYYY-MM-DD",
-    timeClockFormat: "12h",
-  },
-  scanner: {
-    continuousStream: true,
-    torchDefault: false,
-    tapToFocus: true,
-    symbologies: {
-      code128: true,
-      qrCode: true,
-      dataMatrix: true,
-      gs1128: true,
+function mergeGeneralSettings(value: unknown): GeneralSettingsData {
+  const stored = (value && typeof value === "object" ? value : {}) as Partial<GeneralSettingsData>;
+  const facility = { ...DEFAULT_GENERAL_SETTINGS.facility, ...(stored.facility ?? {}) };
+  return {
+    ...DEFAULT_GENERAL_SETTINGS,
+    ...stored,
+    facility: {
+      ...facility,
+      // Rows written before the timezone picker became data-driven hold a
+      // display label ("Asia/Manila (GMT+8)"). Normalize on read so every
+      // consumer sees a real IANA id without needing a data migration.
+      timezone: toIanaTimeZone(facility.timezone),
     },
-    hapticFeedback: true,
-    audioAlertTone: true,
-  },
-  alerts: {
-    lowStockThresholdUnits: 50,
-    lowStockThresholdCbm: 5.0,
-    emailAlertsEnabled: true,
-    qcQuarantineAlerts: true,
-    dailyPdfReportSubscription: true,
-    subscriptionEmail: "operations@dyna-serv.example",
-  },
-  printTemplate: {
-    companyName: DEFAULT_DOCUMENT_TEMPLATE.companyName,
-    subtitle: "Warehouse Inventory Management System (WIMS)",
-    facilityAddress: "Lot 14 Block 3, Laguna Technopark Special Economic Zone, Biñan, Laguna 4024",
-    contactInfo: "Tel: +63 (49) 541-2345 | Mobile: +63 917 555 8899 | Email: warehouse.ops@dyna-serv.com",
-    logoUrl: "/logo-hd.png",
-    taxOrPezaReg: "",
-    isoAccreditation: "",
-    headerAlignment: "left",
-    titleAlignment: "left",
-    showSignatures: true,
-    showDisclaimer: DEFAULT_DOCUMENT_TEMPLATE.showDisclaimer,
-    previewOrientation: "portrait",
-  },
-};
+    scanner: {
+      ...DEFAULT_GENERAL_SETTINGS.scanner,
+      ...(stored.scanner ?? {}),
+      symbologies: {
+        ...DEFAULT_GENERAL_SETTINGS.scanner.symbologies,
+        ...(stored.scanner?.symbologies ?? {}),
+      },
+    },
+    alerts: { ...DEFAULT_GENERAL_SETTINGS.alerts, ...(stored.alerts ?? {}) },
+    printTemplate: { ...DEFAULT_GENERAL_SETTINGS.printTemplate, ...(stored.printTemplate ?? {}) },
+  };
+}
 
 export async function getGeneralSettings(): Promise<{ ok: true; data: GeneralSettingsData } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "users.read");
+  const permission = await requirePermission(resolver, "settings.read");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access restricted to administrators." };
+    return { ok: false, error: "You need settings.read access to view general settings." };
   }
 
   const [stored] = await withSettingsTimeout(
     db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, "general")),
     [],
   );
-  return { ok: true, data: stored?.value ? ({ ...DEFAULT_SETTINGS, ...(stored.value as Partial<GeneralSettingsData>) } as GeneralSettingsData) : DEFAULT_SETTINGS };
+  return { ok: true, data: mergeGeneralSettings(stored?.value) };
 }
+
+// `getEffectiveGeneralSettings()` was removed with its last caller. The app
+// shell now reads only the three JSON paths it needs through
+// lib/user-settings/shell-settings.ts, rather than pulling the whole settings
+// row — including a possibly half-megabyte base64 logo — on every navigation
+// (specs/00-steering/settings-page-audit-2026-12-11.md findings X7 and G9).
+// Document rendering reads its own slice via lib/documents/document-template.ts.
 
 export async function saveGeneralSettings(settings: GeneralSettingsData): Promise<{ ok: true } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "users.read");
+  const permission = await requirePermission(resolver, "settings.manage");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access restricted to administrators." };
+    return { ok: false, error: "You need settings.manage access to change general settings." };
   }
 
-  await db.insert(systemSettings).values({ key: "general", value: settings, updatedBy: permission.context.userId }).onConflictDoUpdate({
+  const parsed = generalSettingsSchema.safeParse(settings);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Review the highlighted settings and try again." };
+  }
+
+  const [previous] = await db
+    .select({ value: systemSettings.value })
+    .from(systemSettings)
+    .where(eq(systemSettings.key, "general"));
+
+  await db.insert(systemSettings).values({ key: "general", value: parsed.data, updatedBy: permission.context.userId }).onConflictDoUpdate({
     target: systemSettings.key,
-    set: { value: settings, updatedAt: new Date(), updatedBy: permission.context.userId },
+    set: { value: parsed.data, updatedAt: new Date(), updatedBy: permission.context.userId },
   });
+
+  const previousLogo = classifyLogoRef(
+    (previous?.value as { printTemplate?: { logoUrl?: string } } | undefined)?.printTemplate?.logoUrl,
+  );
+  const nextLogo = classifyLogoRef(parsed.data.printTemplate.logoUrl);
+  if (previousLogo.kind === "storage" && (nextLogo.kind !== "storage" || nextLogo.path !== previousLogo.path)) {
+    const supabase = await createClient();
+    const { error } = await supabase.storage.from(BRANDING_BUCKET).remove([previousLogo.path]);
+    if (error) console.error("Unable to remove the replaced facility logo", error);
+  }
 
   // Record audit log
   try {
@@ -131,15 +102,18 @@ export async function saveGeneralSettings(settings: GeneralSettingsData): Promis
       actorUserId: permission.context.userId,
       actorRole: permission.context.activeRoleKeys[0] ?? "administrator",
       action: "general_settings_updated",
+      auditModule: "system_config",
+      auditSeverity: "info",
       entityType: "system_preferences",
       entityId: permission.context.userId,
       diffData: {
-        companyName: settings.facility.companyName,
-        facilityName: settings.facility.facilityName,
-        physicalAddress: settings.facility.physicalAddress,
-        defaultZone: settings.facility.defaultZone,
-        scannerContinuous: settings.scanner.continuousStream,
-        lowStockUnits: settings.alerts.lowStockThresholdUnits,
+        companyName: parsed.data.facility.companyName,
+        facilityName: parsed.data.facility.facilityName,
+        physicalAddress: parsed.data.facility.physicalAddress,
+        timezone: parsed.data.facility.timezone,
+        dateFormat: parsed.data.facility.dateFormat,
+        scannerContinuous: parsed.data.scanner.continuousStream,
+        lowStockUnits: parsed.data.alerts.lowStockThresholdUnits,
       },
       correlationId: `GEN-${Date.now()}`,
     });
@@ -151,4 +125,40 @@ export async function saveGeneralSettings(settings: GeneralSettingsData): Promis
   revalidatePath("/");
   await emitLowStockAlerts();
   return { ok: true };
+}
+
+/** Uploads a new facility logo to the branding-only public bucket. */
+export async function uploadFacilityLogo(
+  formData: FormData,
+): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+  const resolver = await createPageResolver();
+  const permission = await requirePermission(resolver, "settings.manage");
+  if (permission.kind !== "authorized") {
+    return { ok: false, error: "You need settings.manage access to upload the facility logo." };
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return { ok: false, error: "Choose a PNG or JPEG image before uploading." };
+  }
+  if (file.size > 1_048_576) {
+    return { ok: false, error: "That image is over 1 MB. Upload a smaller PNG or JPEG file." };
+  }
+  if (file.type !== "image/png" && file.type !== "image/jpeg") {
+    return { ok: false, error: "That file type is not supported. Choose a PNG or JPEG image." };
+  }
+
+  const path = brandingObjectPath(randomUUID(), file.name);
+  const supabase = await createClient();
+  const { error } = await supabase.storage.from(BRANDING_BUCKET).upload(path, file, {
+    contentType: file.type,
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) {
+    console.error("Unable to upload the facility logo", error);
+    return { ok: false, error: "The facility logo could not be uploaded. Try again or choose another image." };
+  }
+
+  return { ok: true, path };
 }

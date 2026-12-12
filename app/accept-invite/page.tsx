@@ -14,7 +14,7 @@ import {
   CheckCircle2,
   AlertCircle,
   ArrowRight,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { PhoneInputField } from "@/components/global/PhoneInputField";
 
 export default function AcceptInvitePage() {
@@ -168,7 +168,7 @@ export default function AcceptInvitePage() {
       <div className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-xl space-y-6">
         {/* Brand & Welcome Header */}
         <div className="flex flex-col items-center text-center space-y-2 border-b border-slate-100 pb-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white shadow-xs">
             <Warehouse className="h-6 w-6" />
           </div>
           <div className="space-y-1 pt-1">
@@ -222,7 +222,7 @@ export default function AcceptInvitePage() {
                   placeholder="e.g. Maria Santos"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
                 />
               </div>
               <p className="font-body text-[11px] text-slate-400 mt-1">
@@ -266,7 +266,7 @@ export default function AcceptInvitePage() {
                   placeholder="At least 8 characters"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
                 />
               </div>
             </div>
@@ -289,7 +289,7 @@ export default function AcceptInvitePage() {
                   placeholder="Re-enter your password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className={`h-10 w-full rounded-xl border bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:ring-2 ${
+                  className={`h-10 w-full rounded-xl border bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 outline-hidden focus:ring-2 ${
                     passwordsMatch
                       ? "border-emerald-300 focus:border-emerald-500 focus:ring-emerald-100"
                       : "border-slate-200 focus:border-brand-navy focus:ring-brand-navy/10"
@@ -310,7 +310,7 @@ export default function AcceptInvitePage() {
               className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>Your account was created successfully. Redirecting you to the login page…</span>
+              <span>{previewMode ? "Preview only: account setup was not saved." : "Your account is ready. Redirecting you to sign in…"}</span>
             </div>
           )}
 
@@ -328,7 +328,7 @@ export default function AcceptInvitePage() {
             type="submit"
             data-testid="accept-invite-submit"
             disabled={loadingInitial || !authenticated || pending || completed || !displayName.trim() || !newPassword || !confirmPassword}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
           >
             {loadingInitial ? (
               "Checking invitation..."

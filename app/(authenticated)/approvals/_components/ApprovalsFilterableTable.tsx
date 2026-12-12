@@ -2,8 +2,8 @@
 
 import React, { useState, useMemo, useTransition } from "react";
 import Link from "next/link";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import {
-  Search,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -23,10 +23,10 @@ import {
   ChevronRight,
   Trash2,
   Filter,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { ApprovalRequestRow } from "@/lib/db/queries/approvals";
 import type { StockViewRow } from "@/lib/db/queries/inventory";
-import { FilterSelect } from "@/components/ui/FilterSelect";
+import { FilterSearchInput, FilterSelect } from "@/components/ui";
 
 type ApprovalStatus =
   | "pending"
@@ -157,6 +157,7 @@ export function ApprovalsFilterableTable({
   rejectAction,
   createOverrideAction,
 }: ApprovalsFilterableTableProps) {
+  const { formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedReason, setSelectedReason] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "expired" | "self">("all");
@@ -280,7 +281,7 @@ export function ApprovalsFilterableTable({
           onClick={() => {
             setStatusFilter(statusFilter === "pending" ? "all" : "pending");
           }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all shadow-2xs hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 cursor-pointer ${
+          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-amber-400/50 cursor-pointer ${
             statusFilter === "pending"
               ? "border-amber-400 bg-surface ring-2 ring-amber-400/30"
               : "border-border bg-surface hover:border-amber-300"
@@ -306,7 +307,7 @@ export function ApprovalsFilterableTable({
           onClick={() => {
             setStatusFilter(statusFilter === "approved" ? "all" : "approved");
           }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all shadow-2xs hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 cursor-pointer ${
+          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-400/50 cursor-pointer ${
             statusFilter === "approved"
               ? "border-emerald-400 bg-surface ring-2 ring-emerald-400/30"
               : "border-border bg-surface hover:border-emerald-300"
@@ -332,7 +333,7 @@ export function ApprovalsFilterableTable({
           onClick={() => {
             setStatusFilter(statusFilter === "expired" ? "all" : "expired");
           }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all shadow-2xs hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50 cursor-pointer ${
+          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-400/50 cursor-pointer ${
             statusFilter === "expired"
               ? "border-rose-400 bg-surface ring-2 ring-rose-400/30"
               : "border-border bg-surface hover:border-rose-300"
@@ -355,7 +356,7 @@ export function ApprovalsFilterableTable({
         {/* Archived Audit Card */}
         <Link
           href="/approvals?tab=deleted"
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 transition-all shadow-2xs hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/50 ${
+          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy/50 ${
             showDeleted
               ? "border-brand-navy bg-brand-navy/5 ring-2 ring-brand-navy/30"
               : "border-border bg-surface hover:border-brand-navy/40"
@@ -374,32 +375,17 @@ export function ApprovalsFilterableTable({
       </div>
 
       {/* ── Toolbar & Filter Bar ───────────────────────────────────────── */}
-      <div className="mb-4 space-y-2.5 rounded-xl border border-slate-200/80 bg-surface-white p-3 shadow-2xs">
+      <div className="mb-4 space-y-2.5 rounded-xl border border-slate-200/80 bg-surface-white p-3">
         <div className="flex flex-wrap items-center gap-2">
           {/* Omni Search */}
-          <div className="relative min-w-[200px] flex-1">
-            <Search
-              size={15}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
+          <div className="min-w-[220px] flex-1">
+            <FilterSearchInput
+              aria-label="Search approvals"
+              placeholder="Search request, item, lot, requester, or reason"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Request #, Item, Lot, Requester, Reason…"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-7 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+              onClear={() => setSearchQuery("")}
             />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-                aria-label="Clear search"
-              >
-                <X size={13} />
-              </button>
-            )}
           </div>
 
           {/* Reason Filter Dropdown */}
@@ -419,7 +405,7 @@ export function ApprovalsFilterableTable({
             <button
               type="button"
               onClick={resetAllFilters}
-              className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-none focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
+              className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
             >
               <X size={13} />
               Reset
@@ -431,7 +417,7 @@ export function ApprovalsFilterableTable({
             <form action={archiveAllAction} className="inline-block">
               <button
                 type="submit"
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 font-body text-body-sm font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all shadow-2xs cursor-pointer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 font-body text-body-sm font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all cursor-pointer"
                 title="Move all expired requests to archived records"
               >
                 <Archive size={14} />
@@ -444,7 +430,7 @@ export function ApprovalsFilterableTable({
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-navy px-4 font-body text-body-sm font-bold text-surface-white hover:bg-brand-royal-blue active:scale-95 shadow-xs transition-all cursor-pointer shrink-0"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-navy px-4 font-body text-body-sm font-bold text-surface-white hover:bg-brand-royal-blue active:scale-95 transition-all cursor-pointer shrink-0"
           >
             <Plus size={15} />
             <span>Request Override</span>
@@ -532,7 +518,7 @@ export function ApprovalsFilterableTable({
       </div>
 
       {/* ── Table Container ────────────────────────────────────────────── */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-2xs">
+      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         {filteredAndSorted.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
@@ -737,7 +723,7 @@ export function ApprovalsFilterableTable({
                           <button
                             type="button"
                             onClick={() => setReviewModalRequest(req)}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-royal-blue active:scale-95 transition-all shadow-2xs"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-royal-blue active:scale-95 transition-all"
                           >
                             <span>{showDeleted ? "View" : "Review"}</span>
                             <ChevronRight size={13} />
@@ -772,7 +758,7 @@ export function ApprovalsFilterableTable({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in"
           onClick={() => setReviewModalRequest(null)}
         >
           <div
@@ -782,7 +768,7 @@ export function ApprovalsFilterableTable({
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border bg-surface-light-grey/40 px-6 py-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
                   <FileCheck size={20} />
                 </div>
                 <div>
@@ -831,7 +817,7 @@ export function ApprovalsFilterableTable({
                     {reviewModalRequest.requesterDisplayName ?? reviewModalRequest.requesterUserId}
                   </span>
                   <span className="text-text-grey block text-[11px]">
-                    {reviewModalRequest.createdAt.toLocaleString()} ({relativeTime(reviewModalRequest.createdAt, now)})
+                    {formatDateTime(reviewModalRequest.createdAt)} ({relativeTime(reviewModalRequest.createdAt, now)})
                   </span>
                 </div>
                 <div>
@@ -839,7 +825,7 @@ export function ApprovalsFilterableTable({
                     Expiry Window:
                   </span>
                   <span className="font-medium text-on-surface font-heading">
-                    {reviewModalRequest.expiryAt.toLocaleString()}
+                    {formatDateTime(reviewModalRequest.expiryAt)}
                   </span>
                   <span
                     className={`block text-[11px] font-bold ${
@@ -934,7 +920,7 @@ export function ApprovalsFilterableTable({
                       value={approveNote}
                       onChange={(e) => setApproveNote(e.target.value)}
                       placeholder="Optional approval note or condition (e.g. Approved per QA inspection)..."
-                      className="h-9 w-full rounded-lg border border-emerald-200 bg-white px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="h-9 w-full rounded-lg border border-emerald-200 bg-white px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                     />
                     <button
                       type="submit"
@@ -957,7 +943,7 @@ export function ApprovalsFilterableTable({
                         name="reason_category"
                         value={rejectCategory}
                         onChange={(e) => setRejectCategory(e.target.value)}
-                        className="h-9 rounded-lg border border-rose-200 bg-white px-2.5 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        className="h-9 rounded-lg border border-rose-200 bg-white px-2.5 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-rose-500"
                       >
                         {REASON_CATEGORIES.map((c) => (
                           <option key={c.value} value={c.value}>
@@ -971,12 +957,13 @@ export function ApprovalsFilterableTable({
                         value={rejectNote}
                         onChange={(e) => setRejectNote(e.target.value)}
                         placeholder="Rejection explanation..."
-                        className="h-9 rounded-lg border border-rose-200 bg-white px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        className="h-9 rounded-lg border border-rose-200 bg-white px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-rose-500"
                       />
                     </div>
                     <button
                       type="submit"
-                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all"
+                      disabled={reviewModalRequest.requesterUserId === currentUserId}
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:active:scale-100"
                     >
                       <XCircle size={16} />
                       <span>Reject Request</span>
@@ -993,7 +980,7 @@ export function ApprovalsFilterableTable({
                     Expired Request Maintenance
                   </span>
                   <p className="text-xs text-text-grey">
-                    This request has passed its 30-minute validity window and can be moved to the permanent archive queue.
+                    This request has passed its 24-hour validity window and can be moved to the permanent archive queue.
                   </p>
                   <button
                     type="submit"
@@ -1032,7 +1019,7 @@ export function ApprovalsFilterableTable({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in"
           onClick={() => setIsCreateModalOpen(false)}
         >
           <div
@@ -1041,7 +1028,7 @@ export function ApprovalsFilterableTable({
           >
             <div className="flex items-center justify-between border-b border-border bg-surface-light-grey/40 px-6 py-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
                   <Plus size={20} />
                 </div>
                 <div>
@@ -1092,7 +1079,7 @@ export function ApprovalsFilterableTable({
                     setSelectedItemId(e.target.value);
                     setSelectedLotId("");
                   }}
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   <option value="">Select an active item in inventory…</option>
                   {uniqueItems.map((item) => (
@@ -1113,7 +1100,7 @@ export function ApprovalsFilterableTable({
                     required
                     value={selectedLotId}
                     onChange={(e) => setSelectedLotId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                    className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   >
                     <option value="">Choose lot number &amp; location…</option>
                     {availableLotsForItem.map((lot) => (
@@ -1139,7 +1126,7 @@ export function ApprovalsFilterableTable({
                       max={selectedLotRow.qtyRemaining - selectedLotRow.qtyCommitted}
                       value={requestedQty}
                       onChange={(e) => setRequestedQty(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                      className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs font-bold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                     />
                   </div>
                   <div>
@@ -1162,7 +1149,7 @@ export function ApprovalsFilterableTable({
                   required
                   value={reasonCategory}
                   onChange={(e) => setReasonCategory(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   {REASON_CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>
@@ -1172,19 +1159,17 @@ export function ApprovalsFilterableTable({
                 </select>
               </div>
 
-              {/* Justification Note */}
+              {/* Optional Justification Note */}
               <div>
                 <label className="block font-label text-xs font-bold uppercase tracking-wider text-text-grey mb-1">
-                  Justification Note <span className="text-brand-red">*</span>
+                  Justification Note <span className="font-body text-[10px] font-normal normal-case text-text-grey">(optional)</span>
                 </label>
                 <textarea
-                  required
                   rows={3}
-                  minLength={5}
                   value={reasonNote}
                   onChange={(e) => setReasonNote(e.target.value)}
                   placeholder="Explain why this lot is being picked instead of standard FIFO order…"
-                  className="w-full rounded-xl border border-border bg-surface p-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="w-full rounded-xl border border-border bg-surface p-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
 
@@ -1198,8 +1183,8 @@ export function ApprovalsFilterableTable({
                 </button>
                 <button
                   type="submit"
-                  disabled={!selectedItemId || !selectedLotId || !requestedQty || !reasonNote}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white hover:bg-brand-royal-blue active:scale-95 transition-all shadow-xs disabled:opacity-50"
+                  disabled={!selectedItemId || !selectedLotId || !requestedQty}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white hover:bg-brand-royal-blue active:scale-95 transition-all disabled:opacity-50"
                 >
                   <span>Submit Override Request</span>
                   <ArrowRight size={14} />

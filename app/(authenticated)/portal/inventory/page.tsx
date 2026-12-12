@@ -7,7 +7,7 @@
 //   specs/22-parties-portal/requirements.md R2 (scoped lot_location_balances
 //     read), R2.4 (no inventory_transactions query from this view).
 //   specs/22-parties-portal/tasks.md Task 3 (VMI inventory-position view).
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation),
 //     §2 (typography), §9 (office table pattern, Roboto Mono for numeric cols).
 //
 // Surface: Party (office-style glassmorphism per design.md §3.3).
@@ -21,7 +21,7 @@
 // never from a client-supplied party_id/flow_type. Task 2's full
 // multi-assignment switcher is not yet built; see that helper's docstring.
 
-import { Download, Package } from "lucide-react";
+import { Download, Package } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { resolveActivePartyScope } from "@/lib/portal/resolve-party-scope";
@@ -41,9 +41,12 @@ function toInventoryRow(row: PartyVmiInventoryRow): InventoryRow {
     id: row.id,
     itemCode: row.itemCode,
     itemName: row.itemName,
+    categoryName: row.categoryName,
     lotNumber: row.lotNumber,
     location: row.locationLabel,
     qtyOnHand: row.qtyOnHand,
+    spq: row.spq,
+    boxesOnHand: Number(row.boxesOnHand),
     status: (row.lotStatus as LotStatus) ?? "staged",
   };
 }
@@ -55,7 +58,7 @@ interface PageProps {
 }
 
 export default async function PortalInventoryPage({ searchParams }: PageProps) {
-  await searchParams; // consumed for future filter wiring — TODO
+  const filters = await searchParams;
 
   const resolver = await createPageResolver();
   const resolution = await resolver.getContext();
@@ -78,7 +81,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
     return <PermissionDenied />;
   }
 
-  const rows = (await listPartyVmiInventory(db, partyScope.partyId)).map(
+  const rows = (await listPartyVmiInventory(db, partyScope.partyId, filters)).map(
     toInventoryRow,
   );
 
@@ -95,19 +98,17 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
           </p>
         </div>
 
-        {/* Export CSV — h-11 (44px) office touch target */}
-        {/* TODO: wire to CSV export server action scoped to session party */}
-        <button
-          type="button"
-          className="flex h-11 items-center gap-2 rounded bg-brand-navy px-4 font-label text-label text-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] hover:opacity-90"
+        <a
+          href={`/api/portal/inventory/export${filters.location || filters.category ? `?${new URLSearchParams(filters).toString()}` : ""}`}
+          className="flex h-11 items-center gap-2 rounded bg-brand-navy px-4 font-label text-label text-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] hover:opacity-90"
         >
           <Download size={16} aria-hidden="true" />
           Export CSV
-        </button>
+        </a>
       </div>
 
       {/* ── Filter bar ────────────────────────────────────────────────────────
-          TODO: wire to real filters once lot_location_balances query is built */}
+          Filters are applied server-side by the scoped inventory query. */}
       <div className="mt-6">
         <form method="GET" className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
@@ -120,10 +121,13 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
             <select
               id="location-filter"
               name="location"
-              className="h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              defaultValue={filters.location ?? ""}
+              className="h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">All locations</option>
-              {/* TODO: wire to locations query */}
+              {[...new Set(rows.map((row) => row.location))].sort().map((location) => (
+                <option key={location} value={location}>{location}</option>
+              ))}
             </select>
           </div>
           <div className="flex flex-col gap-1">
@@ -136,15 +140,18 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
             <select
               id="category-filter"
               name="category"
-              className="h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              defaultValue={filters.category ?? ""}
+              className="h-11 rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">All categories</option>
-              {/* TODO: wire to item categories via party_visible_items */}
+              {[...new Set(rows.map((row) => row.categoryName).filter((value): value is string => Boolean(value)))].sort().map((category) => (
+                <option key={category} value={category}>{category}</option>
+              ))}
             </select>
           </div>
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] hover:opacity-90"
+            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] hover:opacity-90"
           >
             Apply
           </button>

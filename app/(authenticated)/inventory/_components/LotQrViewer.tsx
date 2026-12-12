@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import QRCode from "react-qr-code";
+import { scheduleThermalPrint } from "@/lib/barcode/thermal-print";
 
 export function LotQrViewer({
   lotId,
@@ -16,29 +18,47 @@ export function LotQrViewer({
 }) {
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (!open) return;
+
+    document.body.dataset.lotQrPrintMode = "true";
+    return () => {
+      delete document.body.dataset.lotQrPrintMode;
+    };
+  }, [open]);
+
+  const handlePrint = () => {
+    scheduleThermalPrint();
+  };
+
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${compact ? "mt-2 h-8 px-2 text-xs" : "mt-4 h-11 px-3 font-label text-label"} inline-flex w-full items-center justify-center rounded border border-brand-navy/30 bg-surface-white font-bold text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy`}
+        className={`${compact ? "mt-2 h-8 px-2 text-xs" : "mt-4 h-11 px-3 font-label text-label"} inline-flex w-full items-center justify-center rounded border border-brand-navy/30 bg-surface-white font-bold text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy`}
       >
         View QR
       </button>
-      {open && (
+      {open && typeof document !== "undefined" && createPortal((
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby={`lot-qr-${lotId}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/60 p-4 print:p-0 print:bg-white print:static"
+          data-lot-qr-print-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/60 p-4 print:static print:block print:bg-white print:p-0"
         >
           <style>{`
             @page {
-              size: 2in 2in;
+              size: 50mm 50mm;
               margin: 0;
             }
             @media print {
               html, body {
+                width: 50mm !important;
+                min-width: 50mm !important;
+                height: 50mm !important;
+                min-height: 50mm !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #FFFFFF !important;
@@ -46,23 +66,33 @@ export function LotQrViewer({
                 print-color-adjust: exact !important;
                 text-rendering: geometricPrecision !important;
               }
-              body * {
-                visibility: hidden !important;
+              body[data-lot-qr-print-mode] > *:not([data-lot-qr-print-modal]) {
+                display: none !important;
               }
-              #lot-qr-print-card,
-              #lot-qr-print-card * {
-                visibility: visible !important;
+              body[data-lot-qr-print-mode] [data-lot-qr-print-modal] {
+                position: fixed !important;
+                left: 50% !important;
+                top: 50% !important;
+                display: block !important;
+                width: 50mm !important;
+                min-width: 50mm !important;
+                height: 50mm !important;
+                min-height: 50mm !important;
+                margin: 0 !important;
+                transform: translate(-50%, -50%) !important;
+                overflow: visible !important;
+                background: #FFFFFF !important;
               }
               #lot-qr-print-card {
-                position: fixed !important;
+                position: static !important;
                 left: 0 !important;
                 top: 0 !important;
-                width: 2in !important;
-                height: 2in !important;
-                max-width: 2in !important;
-                max-height: 2in !important;
+                width: 50mm !important;
+                height: 50mm !important;
+                max-width: 50mm !important;
+                max-height: 50mm !important;
                 margin: 0 !important;
-                padding: 1.5mm !important;
+                padding: 2mm !important;
                 border: none !important;
                 border-radius: 0 !important;
                 box-shadow: none !important;
@@ -72,9 +102,17 @@ export function LotQrViewer({
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
-                justify-content: space-between !important;
+                justify-content: center !important;
+                gap: 1mm !important;
                 image-rendering: pixelated !important;
                 image-rendering: crisp-edges !important;
+              }
+              #lot-qr-print-card svg {
+                display: block !important;
+                width: 40mm !important;
+                height: 40mm !important;
+                max-width: 40mm !important;
+                max-height: 40mm !important;
               }
               .print-hide {
                 display: none !important;
@@ -104,7 +142,7 @@ export function LotQrViewer({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close QR code"
-                className="grid size-11 place-items-center rounded border border-outline-variant text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="grid size-11 place-items-center rounded border border-outline-variant text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 ×
               </button>
@@ -126,7 +164,7 @@ export function LotQrViewer({
                   fgColor="#000000"
                   bgColor="#FFFFFF"
                   shapeRendering="crispEdges"
-                  style={{ height: "auto", maxWidth: "30mm", width: "100%" }}
+                  style={{ height: "auto", maxWidth: "40mm", width: "100%" }}
                   viewBox="0 0 256 256"
                 />
               </div>
@@ -147,8 +185,8 @@ export function LotQrViewer({
             <div className="mt-5 flex gap-2 print:hidden print-hide">
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="flex h-11 flex-1 items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-surface-white active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                onClick={handlePrint}
+                className="flex h-11 flex-1 items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-surface-white active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <span>&#128424;</span>
                 <span>Print 2&quot; × 2&quot; Label</span>
@@ -156,14 +194,14 @@ export function LotQrViewer({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="flex h-11 items-center justify-center rounded border border-outline-variant bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="flex h-11 items-center justify-center rounded border border-outline-variant bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 Close
               </button>
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }

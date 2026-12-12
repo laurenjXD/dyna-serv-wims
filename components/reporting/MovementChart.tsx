@@ -4,7 +4,7 @@
 // so this is split out from the server-rendered reports/page.tsx (same
 // pattern as any other client-only widget in an otherwise server page).
 //
-// brand-design-system.md §9 dashboard pattern: chart colors pull from the
+// ui-ux-design-plan.md §9 dashboard pattern: chart colors pull from the
 // existing brand/status/accent palette only, brand-red (#9A3412) used
 // sparingly as the single highlighted series/bar, accent-indigo-600
 // (#1E293B) for the rest.

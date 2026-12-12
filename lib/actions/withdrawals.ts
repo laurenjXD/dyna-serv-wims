@@ -31,6 +31,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
+import { verifyFloorNetworkAccess } from "@/app/(authenticated)/settings/security/actions";
 import { validateWithdrawal } from "@/lib/withdrawal/withdrawal-validator";
 import { allocate, checkProvisionalItemCodes } from "@/lib/withdrawal/allocation";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
@@ -44,8 +45,10 @@ import {
 } from "@/lib/db/schema/commitments";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { generatedDocuments } from "@/lib/db/schema/documents";
+import { auditLog } from "@/lib/db/schema/audit";
 import { approvalRequests } from "@/lib/db/schema/approvals";
-import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { inventoryUnits, cartonStatusHistory } from "@/lib/db/schema/inventory_units";
+import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import {
   listOutgoingLedger as queryListOutgoingLedger,
   type OutgoingLedgerRow,
@@ -59,11 +62,22 @@ import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { cartonIdFromUnitId } from "@/lib/barcode/carton";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
+import { positiveInteger } from "@/lib/inventory/quantities";
+import { expiryReleaseReview, recordExpiryAcknowledgement } from "@/lib/inventory/expiry-acknowledgement";
+import { evaluateExpiry, manilaBusinessDate, validateExpiryAcknowledgement, type ExpiryAcknowledgementInput, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
+import { freezeTradingPriceInTransaction } from "@/lib/billing/trading-price-freeze";
+import {
+  validateOutboundOrganization,
+  validateReceivingOrganization,
+  validateVmiEndCustomer,
+} from "@/lib/organizations/relationship-contract";
 
 const defaultRlsDeps: RlsTransactionDeps = {
   getAuthenticatedSession,
   pool: rlsPool,
 };
+
+const FIFO_OVERRIDE_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so
@@ -78,6 +92,20 @@ type DbLike = {
 
 type AnyRecord = Record<string, any>;
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+/**
+ * Resolves the organization that owns/scopes an outbound stock row.
+ *
+ * VMI rows carry the organization on lots.owner_party_id. Older
+ * Trading/Supplies rows use items.default_supplier_party_id instead.
+ */
+function stockOrganizationId(row: AnyRecord): string | null {
+  return row.organizationPartyId ?? row.defaultSupplierPartyId ?? null;
+}
+
+function stockOrganizationCondition(partyId: string) {
+  return sql`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId}) = ${partyId}`;
+}
 
 function hashSnapshot(data: unknown): string {
   return createHash("sha256").update(JSON.stringify(data)).digest("hex");
@@ -125,6 +153,17 @@ export type MarkPickListPickedResult =
   | { ok: true }
   | { ok: false; errors: string[] };
 
+export type UpdateCommittedPickListLine = {
+  lineId: string;
+  qty: number;
+  spq: number;
+  numberOfBoxes: number;
+};
+
+export type UpdateCommittedPickListResult =
+  | { ok: true }
+  | { ok: false; errors: string[] };
+
 export type SelectPickUnitResult =
   | { ok: true; selectedCount: number; requiredCount: number }
   | { ok: false; errors: string[] };
@@ -134,7 +173,10 @@ export type ListOutgoingLedgerResult =
   | { ok: false; errors: string[] };
 
 /**
- * Creates a bounded FIFO/FEFO override request for one exact pallet/location.
+ * Creates a bounded FIFO/FEFO override request for one exact alternate
+ * pallet/location. The submitted allocation may also contain the recommended
+ * FIFO/FEFO locations; only the quantity that exceeds the current standard
+ * plan is covered by the approval.
  * No stock is reserved here. A later Stage 1 command must consume an approved,
  * unexpired decision and revalidate the balance version atomically.
  */
@@ -151,13 +193,14 @@ export async function requestFifoOverride(
   if (!validation.ok) return { ok: false, errors: validation.errors };
   const data = validation.data;
   const trimmedReason = reason.trim();
-  if (trimmedReason.length < 10) return { ok: false, errors: ["override_reason_too_short"] };
-  if (data.lines.length !== 1) return { ok: false, errors: ["override_single_pallet_required"] };
 
   try {
     const result = await withRlsTransaction(rlsDeps, async (tx) => {
       const database = tx.db as DbLike;
-      const requested = data.lines[0];
+      const itemIds = new Set(data.lines.map((line) => line.itemId));
+      if (itemIds.size !== 1) throw new Error("override_single_pallet_required");
+      const itemId = data.lines[0].itemId;
+      const requestedQty = data.lines.reduce((sum, line) => sum + line.qty, 0);
       const rows = (await database
         .select({
           balanceId: lotLocationBalances.id,
@@ -166,8 +209,12 @@ export async function requestFifoOverride(
           qtyCommitted: lotLocationBalances.qtyCommitted,
           itemId: items.id,
           itemCode: items.code,
+          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
+          expiryPolicy: items.expiryPolicy,
+          expiryPolicyVersion: items.expiryPolicyVersion,
+          spq: items.spq,
           lotId: lots.id,
           lotNumber: lots.lotNumber,
           lotStatus: lots.status,
@@ -182,34 +229,71 @@ export async function requestFifoOverride(
         .innerJoin(items, eq(items.id, lots.itemId))
         .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
         .where(and(
-          eq(lots.itemId, requested.itemId),
+          eq(lots.itemId, itemId),
           eq(lots.status, "available"),
           eq(lots.flowType, data.flowType),
+          stockOrganizationCondition(data.partyId),
           sql`${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted} > 0`,
-        ))) as AnyRecord[];
+        ))
+        .orderBy(asc(lots.expiryDate), asc(lots.createdAt), asc(lotLocationBalances.id))) as AnyRecord[];
 
-      const selected = rows.find((row) =>
-        row.lotId === requested.lotId && row.locationId === requested.locationId,
-      );
-      if (!selected || selected.defaultSupplierPartyId !== data.partyId) {
+      const item = rows[0];
+      if (!item || stockOrganizationId(item) !== data.partyId) {
         throw new Error("unable_to_reserve_stock");
       }
-      const available = selected.qtyRemaining - selected.qtyCommitted;
-      if (requested.qty > available) throw new Error("unable_to_reserve_stock");
+      if (requestedQty <= 0 || requestedQty % positiveInteger(item.spq) !== 0) {
+        throw new Error("quantity_must_match_spq");
+      }
 
       const standard = allocate(rows.map((row) => ({
         lotId: row.lotId,
+        lotNumber: row.lotNumber,
         locationId: row.locationId,
+        locationLabel: row.locationLabel,
         lotStatus: row.lotStatus,
+        expiryPolicy: row.expiryPolicy,
         qtyRemaining: row.qtyRemaining,
         qtyCommitted: row.qtyCommitted,
         receivedAt: row.receivedAt,
         expiryDate: row.expiryDate ? new Date(`${row.expiryDate}T00:00:00.000Z`) : null,
-      })), requested.qty, selected.isPerishable);
+      })), requestedQty, item.isPerishable, positiveInteger(item.spq));
       if (!standard.ok) throw new Error("unable_to_reserve_stock");
-      if (standard.lines.length === 1 &&
-          standard.lines[0].lotId === requested.lotId &&
-          standard.lines[0].locationId === requested.locationId) {
+
+      const sourceKey = (lotId: string, locationId: string) => `${lotId}\u0000${locationId}`;
+      const selectedBySource = new Map<string, number>();
+      for (const line of data.lines) {
+        const key = sourceKey(line.lotId, line.locationId);
+        selectedBySource.set(key, (selectedBySource.get(key) ?? 0) + line.qty);
+      }
+      const standardBySource = new Map<string, number>();
+      for (const line of standard.lines) {
+        const key = sourceKey(line.lotId, line.locationId);
+        standardBySource.set(key, (standardBySource.get(key) ?? 0) + line.qtyAllocated);
+      }
+      const alternateSources = [...selectedBySource.entries()]
+        .map(([key, qty]) => ({ key, qty: qty - (standardBySource.get(key) ?? 0) }))
+        .filter(({ qty }) => qty > 0);
+      if (alternateSources.length === 0) {
+        throw new Error("override_not_required");
+      }
+      if (alternateSources.length !== 1) {
+        throw new Error("override_single_pallet_required");
+      }
+
+      const alternateKey = alternateSources[0].key;
+      const alternateQty = alternateSources[0].qty;
+      const [alternateLotId, alternateLocationId] = alternateKey.split("\u0000");
+      const selected = rows.find((row) =>
+        row.lotId === alternateLotId && row.locationId === alternateLocationId,
+      );
+      if (!selected || stockOrganizationId(selected) !== data.partyId) {
+        throw new Error("unable_to_reserve_stock");
+      }
+      const available = selected.qtyRemaining - selected.qtyCommitted;
+      if (alternateQty > available || alternateQty % positiveInteger(selected.spq) !== 0) {
+        throw new Error("unable_to_reserve_stock");
+      }
+      if (alternateQty <= 0) {
         throw new Error("override_not_required");
       }
 
@@ -227,7 +311,7 @@ export async function requestFifoOverride(
           lot_number: selected.lotNumber,
           location_id: selected.locationId,
           location_code: selected.locationLabel,
-          requested_qty: String(requested.qty),
+          requested_qty: String(alternateQty),
           available_qty_at_request: String(available),
           flow_type: data.flowType,
           actor_user_id: permission.context.userId,
@@ -238,7 +322,7 @@ export async function requestFifoOverride(
         partyId: data.partyId,
         requesterUserId: permission.context.userId,
         reason: trimmedReason,
-        expiryAt: new Date(now.getTime() + 30 * 60 * 1000),
+        expiryAt: new Date(now.getTime() + FIFO_OVERRIDE_EXPIRY_MS),
         sourceCommand: "requestFifoOverride",
         sourceReference: selected.balanceId,
       }).returning({ id: approvalRequests.id, requestNumber: approvalRequests.requestNumber });
@@ -306,6 +390,54 @@ export async function commitWithdrawal(
     rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
 
+    // VMI stock ownership is the selected source Organization. The UI no
+    // longer accepts a second customer selector for this flow, and the
+    // server normalizes direct/tampered payloads to the same organization.
+    const customerPartyId = data.flowType === "vmi" ? data.partyId : data.customerPartyId;
+
+    const recipientPartyId = data.flowType === "supplies"
+      ? data.partyId
+      : data.flowType === "trading"
+        ? customerPartyId
+        : data.endCustomerPartyId;
+    const organizationIds = [...new Set([data.partyId, customerPartyId, recipientPartyId])];
+    const organizationRows = (await db
+      .select({
+        id: parties.id,
+        isActive: parties.isActive,
+        role: partyRoles.role,
+        relationship: partyFlowRelationships.relationship,
+        relationshipIsActive: partyFlowRelationships.isActive,
+      })
+      .from(parties)
+      .leftJoin(partyRoles, eq(partyRoles.partyId, parties.id))
+      .leftJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
+      .where(inArray(parties.id, organizationIds))) as AnyRecord[];
+    const rowsFor = (organizationId: string) => organizationRows.filter((row) => row.id === organizationId) as Array<{
+      id: string;
+      isActive: boolean;
+      role: string;
+      relationship: string | null;
+      relationshipIsActive: boolean | null;
+    }>;
+
+    // `partyId` is the stock source/owner context; the customer/recipient
+    // fields are validated independently. This preserves the current schema
+    // while preventing a supplier from being used as a customer relationship.
+    const sourceValidation = validateReceivingOrganization(rowsFor(data.partyId), data.partyId, data.flowType);
+    if (!sourceValidation.ok) throw new Error(sourceValidation.error);
+    const customerValidation = validateOutboundOrganization(rowsFor(customerPartyId), customerPartyId, data.flowType);
+    if (!customerValidation.ok) throw new Error(customerValidation.error);
+    if (data.flowType === "vmi") {
+      const endCustomerValidation = validateVmiEndCustomer(rowsFor(data.endCustomerPartyId), data.endCustomerPartyId);
+      if (!endCustomerValidation.ok) throw new Error(endCustomerValidation.error);
+    }
+
+    // Trading always ships to its direct trading customer. VMI ships to the
+    // selected downstream end customer, which was already validated from the
+    // same organization snapshot above. The database column is the immutable
+    // recipient snapshot for both flows.
+
     // The browser may suggest a quantity, but it must never choose the lots
     // that will be reserved. Rebuild each item's FIFO/FEFO allocation against
     // the current authoritative balances inside this transaction.
@@ -332,11 +464,18 @@ export async function commitWithdrawal(
           itemId: items.id,
           itemCode: items.code,
           itemDescription: items.description,
+          // VMI acknowledgement receipts show the current item selling price
+          // only as a per-release reference. Trading uses its immutable rate
+          // card snapshot below; Supplies intentionally has no price.
+          sellingPrice: items.sellingPrice,
           customerItemCode: items.customerItemCode,
           dsgcItemNumber: items.dsgcItemNumber,
           supplierItemCode: items.supplierItemCode,
+          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
+          expiryPolicy: items.expiryPolicy,
+          expiryPolicyVersion: items.expiryPolicyVersion,
           spq: items.spq,
           lotId: lots.id,
           lotNumber: lots.lotNumber,
@@ -355,20 +494,24 @@ export async function commitWithdrawal(
           eq(lots.itemId, itemId),
           eq(lots.status, "available"),
           eq(lots.flowType, data.flowType),
+          stockOrganizationCondition(data.partyId),
           sql`${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted} > 0`,
         ))
-        .orderBy(asc(lots.expiryDate), asc(lots.createdAt))) as AnyRecord[];
+        .orderBy(asc(lots.expiryDate), asc(lots.createdAt), asc(lotLocationBalances.id))) as AnyRecord[];
 
       const item = rows[0];
-      if (!item || item.defaultSupplierPartyId !== data.partyId) {
+      if (!item || stockOrganizationId(item) !== data.partyId) {
         throw new Error("unable_to_reserve_stock");
       }
       const itemCodeIsProvisional =
         (data.flowType === "trading" || data.flowType === "supplies")
-          ? !item.dsgcItemNumber
-          : !item.supplierItemCode;
+          ? !item.dsgcItemNumber?.trim()
+          : !item.supplierItemCode?.trim() && !item.itemCode?.trim();
       if (itemCodeIsProvisional) {
         throw new Error("provisional_item_code");
+      }
+      if (requestedQty % positiveInteger(item.spq) !== 0) {
+        throw new Error("quantity_must_match_spq");
       }
 
       if (data.approvalRequestId) {
@@ -376,7 +519,7 @@ export async function commitWithdrawal(
         const selected = rows.find((row) =>
           row.lotId === requestedLine.lotId && row.locationId === requestedLine.locationId,
         );
-        if (!selected || requestedQty !== requestedLine.qty ||
+        if (!selected || !evaluateExpiry({ expiryDate: selected.expiryDate ?? null, expiryPolicy: selected.expiryPolicy, lotStatus: selected.lotStatus, isPerishable: selected.isPerishable }).eligible || requestedQty !== requestedLine.qty ||
             selected.qtyRemaining - selected.qtyCommitted < requestedQty || !db.execute) {
           throw new Error("approval_mismatch");
         }
@@ -393,15 +536,22 @@ export async function commitWithdrawal(
             ${overridePickListId}::uuid
           )
         `);
-        verifiedLines.push({ ...selected, qty: requestedQty });
+        verifiedLines.push({
+          ...selected,
+          qty: requestedQty,
+          customerItemCode: requestedLine.customerItemCode ?? selected.customerItemCode,
+        });
         continue;
       }
 
       const allocation = allocate(
         rows.map((row) => ({
           lotId: row.lotId,
+          lotNumber: row.lotNumber,
           locationId: row.locationId,
+          locationLabel: row.locationLabel,
           lotStatus: row.lotStatus,
+          expiryPolicy: row.expiryPolicy,
           qtyRemaining: row.qtyRemaining,
           qtyCommitted: row.qtyCommitted,
           receivedAt: row.receivedAt,
@@ -409,6 +559,7 @@ export async function commitWithdrawal(
         })),
         requestedQty,
         item.isPerishable,
+        positiveInteger(item.spq),
       );
       if (!allocation.ok) {
         throw new Error("unable_to_reserve_stock");
@@ -442,8 +593,27 @@ export async function commitWithdrawal(
             row.locationId === allocatedLine.locationId,
         );
         if (!source) throw new Error("unable_to_reserve_stock");
-        verifiedLines.push({ ...source, qty: allocatedLine.qtyAllocated });
+        const requestedLine = data.lines.find((line) =>
+          line.itemId === source.itemId &&
+          line.lotId === source.lotId &&
+          line.locationId === source.locationId,
+        );
+        verifiedLines.push({
+          ...source,
+          qty: allocatedLine.qtyAllocated,
+          customerItemCode: requestedLine?.customerItemCode ?? source.customerItemCode,
+        });
       }
+    }
+
+    const expiryNow = new Date();
+    const expiryLines = expiryReleaseReview(verifiedLines.map((line) => ({
+      itemId: line.itemId, lotId: line.lotId, locationId: line.locationId, qty: line.qty,
+      expiryDate: line.expiryDate ?? null, expiryPolicy: line.expiryPolicy,
+      expiryPolicyVersion: line.expiryPolicyVersion, lotStatus: line.lotStatus, isPerishable: line.isPerishable,
+    })), expiryNow);
+    if (expiryLines.length && !validateExpiryAcknowledgement(data.expiryAcknowledgement, expiryLines, expiryNow)) {
+      throw new Error("expiry_acknowledgement_required");
     }
 
     // Step 4: Insert pick_list record (design.md §6 step 6)
@@ -455,16 +625,18 @@ export async function commitWithdrawal(
       .values({
         ...(overridePickListId ? { id: overridePickListId } : {}),
         pickListNumber,
-        customerPartyId: data.partyId,
+        customerPartyId,
+        endCustomerPartyId: recipientPartyId,
         flowType: data.flowType,
         // Commitment reserves the stock but does not certify that warehouse
-        // picking is complete. The explicit Mark as Picked command is the
-        // only path from allocated into the Dispatch queue.
+        // picking is complete. Explicit approval is the only path from
+        // allocated into the Dispatch queue.
         status: "allocated",
       })
       .returning();
 
     const pickListId = (insertedPickList as { id: string }).id;
+    await recordExpiryAcknowledgement(db, "generation", pickListId, userId, data.expiryAcknowledgement, expiryLines, expiryNow);
 
     // Commitment TTL — 24 hours from creation, computed server-side (design.md
     // §6; revision-log.md "Pick-list expiry enforcement: Option C"; Product
@@ -502,13 +674,31 @@ export async function commitWithdrawal(
           locationLabel: line.locationLabel,
           qty: line.qty,
           spq: line.spq,
-          // Pick-list quantities are entered and reserved as physical boxes.
-          // SPQ describes pieces per box for display/reporting; it must not
-          // reduce the number of QR-labelled boxes required at dispatch.
-          numberOfBoxes: line.qty,
+          // Authoritative qty is base-unit pieces. The document also freezes
+          // the physical box count required at dispatch.
+          numberOfBoxes: line.qty / positiveInteger(line.spq),
+          ...(data.flowType === "vmi" ? { unitPrice: line.sellingPrice ?? null } : {}),
         })
         .returning();
       const pickListItemId = (insertedPickListItem as { id: string }).id;
+
+      // Trading documents require an immutable price snapshot before the
+      // reservation can become durable. VMI carries only a per-release
+      // reference and Supplies carries no price, so neither enters this path.
+      if (data.flowType === "trading") {
+        const price = await freezeTradingPriceInTransaction(db, {
+          partyId: customerPartyId,
+          itemId: line.itemId,
+          pickListItemId,
+          qty: String(line.qty),
+          createdByUserId: userId,
+        });
+        if (!price.ok) throw new Error(price.error);
+        await db
+          .update(pickListItems)
+          .set({ unitPrice: price.sellPrice })
+          .where(eq(pickListItems.id, pickListItemId));
+      }
 
       const reserved = await db
         .update(lotLocationBalances)
@@ -526,6 +716,53 @@ export async function commitWithdrawal(
       if (reserved.length !== 1) {
         throw new Error("insufficient_stock");
       }
+
+      const requiredCartons = line.qty / positiveInteger(line.spq);
+      const availableCartons = (await db
+        .select({
+          id: inventoryUnits.id,
+          unitId: inventoryUnits.unitId,
+          cartonId: inventoryUnits.cartonId,
+          unitIndex: inventoryUnits.unitIndex,
+          locationId: inventoryUnits.locationId,
+        })
+        .from(inventoryUnits)
+        .where(and(
+          eq(inventoryUnits.lotId, line.lotId),
+          eq(inventoryUnits.locationId, line.locationId),
+          eq(inventoryUnits.status, "available"),
+          sql`${inventoryUnits.pickListItemId} IS NULL`,
+        ))
+        .orderBy(asc(inventoryUnits.unitIndex), asc(inventoryUnits.id))
+        .limit(requiredCartons)
+        .for("update")) as AnyRecord[];
+
+      if (availableCartons.length !== requiredCartons) {
+        throw new Error("carton_traceability_incomplete");
+      }
+
+      const assignedCartons = (await db
+        .update(inventoryUnits)
+        .set({ status: "reserved", pickListItemId, updatedAt: new Date() })
+        .where(and(
+          inArray(inventoryUnits.id, availableCartons.map((carton) => carton.id as string)),
+          eq(inventoryUnits.status, "available"),
+          sql`${inventoryUnits.pickListItemId} IS NULL`,
+        ))
+        .returning({ id: inventoryUnits.id })) as AnyRecord[];
+      if (assignedCartons.length !== requiredCartons) {
+        throw new Error("carton_traceability_conflict");
+      }
+
+      await db.insert(cartonStatusHistory).values(availableCartons.map((carton) => ({
+        inventoryUnitId: carton.id as string,
+        cartonId: carton.cartonId as string,
+        previousStatus: "available",
+        newStatus: "reserved",
+        locationId: carton.locationId as string,
+        changedByUserId: userId,
+        reason: `Reserved for pick list ${pickListNumber}`,
+      })));
 
       await db
         .insert(inventoryCommitmentLines)
@@ -545,10 +782,20 @@ export async function commitWithdrawal(
     // the inventory reservation. generate_document_number acquires a row-level
     // lock on document_number_sequences so the sequence is atomic.
     try {
-      const numRows = (await db.execute!(
-        sql`SELECT generate_document_number('pick_list')`,
-      )) as Array<{ generate_document_number: string }>;
-      const documentNumber = numRows[0].generate_document_number;
+      let documentNumber: string;
+      let documentStatus: "pending" | "failed" = "pending";
+      try {
+        const numRows = (await db.execute!(
+          sql`SELECT generate_document_number('pick_list')`,
+        )) as Array<{ generate_document_number: string }>;
+        documentNumber = numRows[0]?.generate_document_number ?? "";
+        if (!documentNumber) throw new Error("missing_document_number");
+      } catch {
+        // Keep a durable retry target when the sequence or document service is
+        // unavailable. This row is never treated as a ready artifact.
+        documentNumber = `PL-PENDING-${randomUUID()}`;
+        documentStatus = "failed";
+      }
       await db
         .insert(generatedDocuments)
         .values({
@@ -557,8 +804,12 @@ export async function commitWithdrawal(
           templateVersion: "1.0",
           sourceType: "inventory_commitment",
           sourceId: commitmentId,
-          snapshotHash: hashSnapshot({ pickListId, commitmentId, lines: data.lines }),
-          status: "pending",
+          snapshotHash: hashSnapshot({
+            pickListId, commitmentId, lines: data.lines,
+            expiryReview: { businessDate: manilaBusinessDate(expiryNow), lines: expiryLines,
+              reason: expiryLines.length ? (data.expiryAcknowledgement as ExpiryAcknowledgementInput | undefined)?.reason.trim() ?? null : null },
+          }),
+          status: documentStatus,
           systemExecutor: "commitWithdrawal",
         });
     } catch {
@@ -578,12 +829,21 @@ export async function commitWithdrawal(
       "approval_consumed",
       "approval_forbidden",
     ].find((code) => message.includes(code));
+    const pricingError = ["no_rate_configured", "fx_rate_required", "price_invalid"]
+      .find((code) => message.includes(code));
+    const cartonError = ["carton_traceability_incomplete", "carton_traceability_conflict"]
+      .find((code) => message.includes(code));
     return {
       ok: false,
       errors: [
         message === "provisional_item_code"
           ? "provisional_item_code"
-          : approvalError ?? "unable_to_reserve_stock",
+          : message === "invalid_end_customer"
+            ? "invalid_end_customer"
+          : message.includes("stock_expiry_blocked") ? "material_expiry_blocked"
+          : message.includes("expiry_generation_acknowledgement_required") || message.includes("expiry_acknowledgement") ? "expiry_acknowledgement_required"
+          : ["material_expiry_blocked", "expiry_acknowledgement_required", "expiry_date_required", "expiry_date_invalid", "expiry_policy_unavailable"].includes(message)
+            ? message : cartonError ?? pricingError ?? approvalError ?? "unable_to_reserve_stock",
       ],
     };
   }
@@ -600,20 +860,23 @@ export async function commitWithdrawal(
 // ---------------------------------------------------------------------------
 
 /**
- * Counts one shared item/lot QR scan for its matching committed dispatch line.
- * Like WRR receiving, the same matching QR may be scanned repeatedly until
- * the line's required box count is reached. A physical inventory-unit row is
- * assigned server-side only to retain the existing commitment/accounting
- * invariant; its individual ID is never supplied or validated by the scanner.
+ * Accepts one matching carton/item/lot QR for its committed dispatch line.
+ * The scan verifies the line's full committed box quantity. Physical unit rows
+ * are assigned server-side to retain the commitment/accounting invariant; the
+ * scanned carton ID identifies the line but does not choose its quantity.
  */
 export async function selectPickUnit(
   resolver: RequestAuthorizationResolver,
   pickListId: string,
   rawBarcode: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  expectedPickListItemId?: string,
 ): Promise<SelectPickUnitResult> {
   const perm = await requirePermission(resolver, "dispatch.execute");
   if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
+
+  const network = await verifyFloorNetworkAccess();
+  if (!network.allowed) return { ok: false, errors: ["network_restricted"] };
 
   const scannedValue = rawBarcode.trim();
   if (!scannedValue) return { ok: false, errors: ["invalid_qr"] };
@@ -642,16 +905,45 @@ export async function selectPickUnit(
         return { ok: false as const, errors: ["invalid_status"] };
       }
 
-      // The scan determines the target line. Like WRR receiving, one shared
-      // item or lot QR may be scanned repeatedly. When an item appears on
-      // multiple lines, scan the lot QR to target a specific lot; otherwise
-      // the first incomplete matching line is counted.
-      const matchingLines = lineRows.filter((candidate) => [
-        candidate.itemBarcode,
-        candidate.itemCode,
-        candidate.lotId,
-        candidate.lotNumber,
-      ].some((value) => value === scannedValue));
+      // Migration-origin carton labels carry the durable inventory-unit ID.
+      // Resolve and reserve that exact carton instead of falling back to the
+      // shared lot/item QR behavior below.
+      let inventoryUnitId: string | null = null;
+      let inventoryUnitLineId: string | null = null;
+      let preferredInventoryUnitRowId: string | null = null;
+      try {
+        const parsed = JSON.parse(scannedValue) as { type?: string; unit_id?: string };
+        if (parsed.type === "inventory_unit" && typeof parsed.unit_id === "string") inventoryUnitId = parsed.unit_id;
+      } catch {
+        // Ordinary item/lot QR values are handled by the shared path.
+      }
+      if (inventoryUnitId) {
+        const [unit] = (await db
+          .select({ id: inventoryUnits.id, lotId: inventoryUnits.lotId, locationId: inventoryUnits.locationId, status: inventoryUnits.status, pickListItemId: inventoryUnits.pickListItemId })
+          .from(inventoryUnits)
+          .where(eq(inventoryUnits.unitId, inventoryUnitId))
+          .limit(1)) as AnyRecord[];
+        if (!unit) return { ok: false as const, errors: ["wrong_item_or_lot_qr"] };
+        if (unit.status !== "available" || unit.pickListItemId) return { ok: false as const, errors: ["box_already_selected"] };
+        const line = lineRows.find((candidate) => candidate.lotId === unit.lotId && candidate.locationId === unit.locationId);
+        if (!line) return { ok: false as const, errors: ["wrong_item_or_lot_qr"] };
+        inventoryUnitLineId = line.id;
+        preferredInventoryUnitRowId = unit.id;
+      }
+
+      // The scan determines the target line. One matching shared item/lot QR
+      // verifies its full committed quantity. When an item appears on multiple
+      // lines, scan the lot QR to target a specific lot; otherwise the first
+      // incomplete matching line is selected.
+      const matchingLines = lineRows.filter((candidate) => {
+        if (inventoryUnitLineId) return candidate.id === inventoryUnitLineId;
+        return (!expectedPickListItemId || candidate.id === expectedPickListItemId) && [
+          candidate.itemBarcode,
+          candidate.itemCode,
+          candidate.lotId,
+          candidate.lotNumber,
+        ].some((value) => value === scannedValue);
+      });
       if (matchingLines.length === 0) {
         return { ok: false as const, errors: ["wrong_item_or_lot_qr"] };
       }
@@ -678,9 +970,9 @@ export async function selectPickUnit(
       const neededCount = requiredCount - selectedRows.length;
       if (neededCount <= 0) return { ok: false as const, errors: ["line_complete"] };
 
-      // Shared QR labels verify the line on the pallet. Assign all remaining
+      // The matching QR verifies the line on the pallet. Assign all remaining
       // physical units for this line from this committed lot/location.
-      const unitRows = (await db
+      const availableUnitRows = (await db
         .select({
           id: inventoryUnits.id,
           lotId: inventoryUnits.lotId,
@@ -696,6 +988,16 @@ export async function selectPickUnit(
           sql`${inventoryUnits.pickListItemId} IS NULL`,
         ))
         .limit(neededCount)) as AnyRecord[];
+
+      // A unique carton QR identifies its committed line too. Include that
+      // scanned unit first, then assign the rest of the line's committed units
+      // server-side so the user confirms a jackwrapped location line once.
+      const unitRows = preferredInventoryUnitRowId
+        ? [
+            { id: preferredInventoryUnitRowId },
+            ...availableUnitRows.filter((unit) => unit.id !== preferredInventoryUnitRowId),
+          ].slice(0, neededCount)
+        : availableUnitRows;
 
       for (const unit of unitRows) {
         await db
@@ -713,16 +1015,21 @@ export async function selectPickUnit(
         const sourceRows = (await db
           .select({
             wrrItemId: lots.wrrItemId,
+            migrationBatchId: lots.migrationBatchId,
             unitIndex: inventoryUnits.unitIndex,
           })
           .from(lots)
           .leftJoin(inventoryUnits, eq(inventoryUnits.lotId, lots.id))
           .where(eq(lots.id, line.lotId))) as Array<{
-          wrrItemId: string;
-          unitIndex: number | null;
-        }>;
-        const wrrItemId = sourceRows[0]?.wrrItemId;
-        if (!wrrItemId) return { ok: false as const, errors: ["box_unavailable"] };
+            wrrItemId: string | null;
+            migrationBatchId: string | null;
+            unitIndex: number | null;
+          }>;
+        // Older aggregate and migration lots may not have a WRR source line.
+        // The lot/location commitment is still authoritative, so create
+        // durable box identities with whichever provenance is available.
+        const wrrItemId = sourceRows[0]?.wrrItemId ?? null;
+        const migrationBatchId = sourceRows[0]?.migrationBatchId ?? null;
         let nextUnitIndex = Math.max(0, ...sourceRows.map((row) => row.unitIndex ?? 0)) + 1;
 
         for (let i = 0; i < stillMissingCount; i++) {
@@ -734,6 +1041,7 @@ export async function selectPickUnit(
               cartonId: cartonIdFromUnitId(unitId),
               unitIndex: nextUnitIndex++,
               wrrItemId,
+              migrationBatchId,
               lotId: line.lotId,
               locationId: line.locationId,
               status: "selected",
@@ -765,6 +1073,9 @@ export async function completeExactPick(
 ): Promise<MarkPickListPickedResult> {
   const perm = await requirePermission(resolver, "pick_list.execute");
   if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
+
+  const network = await verifyFloorNetworkAccess();
+  if (!network.allowed) return { ok: false, errors: ["network_restricted"] };
 
   try {
     const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
@@ -818,6 +1129,30 @@ export async function markPickListPicked(
   return completeExactPick(resolver, pickListId, rlsDeps);
 }
 
+/**
+ * Legacy mutation entry point retained for old form submissions.
+ *
+ * A committed pick-list snapshot and its reservation are intentionally
+ * immutable. Corrections must be submitted as a new draft so the server can
+ * recalculate FIFO/FEFO and reserve the replacement atomically. Keeping this
+ * guard in the server action prevents stale bookmarks or forged requests from
+ * changing reserved stock even though the edit UI is now read-only.
+ */
+export async function updateCommittedPickListLineItems(
+  resolver: RequestAuthorizationResolver,
+  pickListId: string,
+  updates: UpdateCommittedPickListLine[],
+  _rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+): Promise<UpdateCommittedPickListResult> {
+  const perm = await requirePermission(resolver, "pick_list.execute");
+  if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
+  if (!pickListId || updates.length === 0) {
+    return { ok: false, errors: ["invalid_payload"] };
+  }
+
+  return { ok: false, errors: ["pick_list_replacement_required"] };
+}
+
 // ---------------------------------------------------------------------------
 // dispatchPickList — Stage 2
 //
@@ -834,6 +1169,7 @@ export async function dispatchPickList(
   pickListId: string,
   scannedPickListItemIds: string[],
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  expiryAcknowledgement?: unknown,
 ): Promise<DispatchPickListResult> {
   // Step 1: Authorization — dispatch.execute required (design.md §7).
   // 2026-08-08: was "withdrawal.execute" — see commitWithdrawal's note above.
@@ -841,6 +1177,9 @@ export async function dispatchPickList(
   if (perm.kind !== "authorized") {
     return { ok: false, errors: ["forbidden"] };
   }
+
+  const network = await verifyFloorNetworkAccess();
+  if (!network.allowed) return { ok: false, errors: ["network_restricted"] };
 
   const userId = perm.context.userId;
 
@@ -906,7 +1245,7 @@ export async function dispatchPickList(
 
       // Step 4a: Load pick_list_items — one row per requested line, iterated
       // below per design.md §7's per-line "for each affected row" framing.
-      const items = (await db
+      const committedItems = (await db
         .select({
           id: pickListItems.id,
           itemId: pickListItems.itemId,
@@ -914,9 +1253,25 @@ export async function dispatchPickList(
           locationId: pickListItems.locationId,
           qty: pickListItems.qty,
           numberOfBoxes: pickListItems.numberOfBoxes,
+          expiryDate: lots.expiryDate,
+          lotStatus: lots.status,
+          expiryPolicy: items.expiryPolicy,
+          expiryPolicyVersion: items.expiryPolicyVersion,
+          isPerishable: items.isPerishable,
         })
         .from(pickListItems)
+        .innerJoin(lots, eq(lots.id, pickListItems.lotId))
+        .innerJoin(items, eq(items.id, pickListItems.itemId))
         .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
+      const dispatchExpiryNow = new Date();
+      const dispatchExpiryLines = expiryReleaseReview(committedItems.map((line) => ({
+        itemId: line.itemId, lotId: line.lotId, locationId: line.locationId, qty: line.qty,
+        expiryDate: line.expiryDate ?? null, expiryPolicy: line.expiryPolicy,
+        expiryPolicyVersion: line.expiryPolicyVersion, lotStatus: line.lotStatus, isPerishable: line.isPerishable,
+      })), dispatchExpiryNow);
+      if (dispatchExpiryLines.length && !validateExpiryAcknowledgement(expiryAcknowledgement, dispatchExpiryLines, dispatchExpiryNow)) {
+        return { ok: false as const, errors: ["expiry_acknowledgement_required"] };
+      }
 
       // Step 4b: Load the parent inventory_commitments header for this pick
       // list (exactly one per pick list — see commitments.ts's unique
@@ -945,6 +1300,14 @@ export async function dispatchPickList(
         return { ok: false as const, errors: ["commitment_not_found"] };
       }
 
+      // A commitment is executable only while it is active. The pick-list
+      // row lock above serializes this check with another dispatch/release,
+      // so a stale page cannot execute a released or already-consumed
+      // reservation.
+      if (commitmentRows[0].status !== "active") {
+        return { ok: false as const, errors: ["invalid_transition"] };
+      }
+
       // Reservation-state recheck (design.md §7) — a commitment past its 24h
       // TTL is rejected here, in real time, rather than being allowed to
       // proceed to the physical dispatch writes below. This is the same
@@ -958,11 +1321,11 @@ export async function dispatchPickList(
         | null;
       if (
         commitmentExpiresAt &&
-        new Date(commitmentExpiresAt).getTime() < Date.now()
+        new Date(commitmentExpiresAt).getTime() <= Date.now()
       ) {
         // Release every reserved balance back to its pre-reservation state —
         // stock never left the shelf, only the reservation is undone.
-        for (const line of items) {
+        for (const line of committedItems) {
           const commitLineRows = (await db
             .select({
               id: inventoryCommitmentLines.id,
@@ -1014,8 +1377,8 @@ export async function dispatchPickList(
       // than dispatching only the confirmed lines.
       const scanned = new Set(scannedPickListItemIds);
       if (
-        items.some((line) => !scanned.has(line.id)) ||
-        scanned.size !== items.length
+        committedItems.some((line) => !scanned.has(line.id)) ||
+        scanned.size !== committedItems.length
       ) {
         return { ok: false as const, errors: ["scan_evidence_incomplete"] };
       }
@@ -1030,7 +1393,7 @@ export async function dispatchPickList(
         .select({ pickListItemId: inventoryUnits.pickListItemId })
         .from(inventoryUnits)
         .where(and(
-          inArray(inventoryUnits.pickListItemId, items.map((line) => line.id)),
+          inArray(inventoryUnits.pickListItemId, committedItems.map((line) => line.id)),
           eq(inventoryUnits.status, "selected"),
         ))) as Array<{ pickListItemId: string | null }>;
       const selectedCounts = new Map<string, number>();
@@ -1043,12 +1406,14 @@ export async function dispatchPickList(
         }
       }
       if (
-        items.some(
+        committedItems.some(
           (line) => (selectedCounts.get(line.id) ?? 0) !== line.numberOfBoxes,
         )
       ) {
         return { ok: false as const, errors: ["scan_evidence_incomplete"] };
       }
+
+      await recordExpiryAcknowledgement(db, "dispatch", pickListId, userId, expiryAcknowledgement, dispatchExpiryLines, dispatchExpiryNow);
 
       const insertedTransactions: AnyRecord[] = [];
 
@@ -1057,8 +1422,8 @@ export async function dispatchPickList(
       // inventory_commitment_line to 'executed', and insert one immutable
       // inventory_transactions 'pick' row carrying that line's own real data
       // (never a placeholder/aggregate row).
-      for (let i = 0; i < items.length; i++) {
-        const line = items[i];
+      for (let i = 0; i < committedItems.length; i++) {
+        const line = committedItems[i];
 
         // Resolve the affected lot_location_balances row for this line.
         const balanceRows = (await db
@@ -1217,31 +1582,39 @@ export async function dispatchPickList(
       // transaction stands in for the whole dispatch event; the full set of
       // transaction ids is still captured in the snapshot hash below for audit.
       try {
-        const lastTransaction = insertedTransactions[insertedTransactions.length - 1] as
-          | { id: string }
-          | undefined;
-        if (!lastTransaction) throw new Error("missing_dispatch_transaction");
-        const transactionId = lastTransaction.id;
-        const numRows = (await db.execute!(
-          sql`SELECT generate_document_number('acknowledgement_receipt')`,
-        )) as Array<{ generate_document_number: string }>;
-        const documentNumber = numRows[0].generate_document_number;
+        if (!commitmentId) throw new Error("missing_dispatch_commitment");
+        let documentNumber: string;
+        let documentStatus: "pending" | "failed" = "pending";
+        try {
+          const numRows = (await db.execute!(
+            sql`SELECT generate_document_number('acknowledgement_receipt')`,
+          )) as Array<{ generate_document_number: string }>;
+          documentNumber = numRows[0]?.generate_document_number ?? "";
+          if (!documentNumber) throw new Error("missing_document_number");
+        } catch {
+          // Keep a durable retry target when the document-number sequence is
+          // unavailable. This row is never treated as a ready artifact.
+          documentNumber = `AR-PENDING-${randomUUID()}`;
+          documentStatus = "failed";
+        }
         await db
           .insert(generatedDocuments)
           .values({
             documentType: "acknowledgement_receipt",
             documentNumber,
             templateVersion: "1.0",
-            sourceType: "inventory_transaction",
-            sourceId: transactionId,
+            sourceType: "inventory_commitment",
+            sourceId: commitmentId,
             snapshotHash: hashSnapshot({
               pickListId,
               commitmentId,
               transactionIds: insertedTransactions.map(
                 (t) => (t as { id: string }).id,
               ),
+              expiryReview: { businessDate: manilaBusinessDate(dispatchExpiryNow), lines: dispatchExpiryLines,
+                reason: dispatchExpiryLines.length ? (expiryAcknowledgement as ExpiryAcknowledgementInput).reason.trim() : null },
             }),
-            status: "pending",
+            status: documentStatus,
             systemExecutor: "dispatchPickList",
           });
       } catch {
@@ -1255,6 +1628,12 @@ export async function dispatchPickList(
       return { ok: false, errors: ["concurrent_modification"] };
     }
     console.error("Pick-list dispatch failed", error);
+    if (error instanceof Error && error.message.includes("expiry")) {
+      if (error.message.includes("review_changed") || error.message.includes("stale")) return { ok: false, errors: ["expiry_review_stale"] };
+      if (error.message.includes("acknowledgement")) return { ok: false, errors: ["expiry_acknowledgement_required"] };
+      if (error.message.includes("stock_expiry_blocked") || error.message.includes("material_expiry_blocked")) return { ok: false, errors: ["material_expiry_blocked"] };
+      if (["expiry_date_required", "expiry_date_invalid", "expiry_policy_unavailable"].includes(error.message)) return { ok: false, errors: [error.message] };
+    }
     return { ok: false, errors: ["dispatch_stock_conflict"] };
   }
 
@@ -1271,6 +1650,26 @@ export async function dispatchPickList(
 // Requires pick_list.read capability.
 // Delegates data fetching to the query layer.
 // ---------------------------------------------------------------------------
+
+/** Expiry-only cancellation; database command serializes the complete reservation release. */
+export async function releaseExpiryBlockedPickList(
+  resolver: RequestAuthorizationResolver, pickListId: string, reason: string, physicallyReturned: boolean,
+  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+): Promise<DispatchPickListResult> {
+  const permission = await requirePermission(resolver, "pick_list.generate");
+  if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
+  if (!reason.trim() || reason.trim().length > 1000) return { ok: false, errors: ["expiry_recovery_reason_required"] };
+  try {
+    const result = await withRlsTransaction(rlsDeps, async (tx) => {
+      const db = tx.db as DbLike;
+      await db.execute!(sql`select public.release_expiry_blocked_pick_list(${pickListId}::uuid, ${reason.trim()}, ${physicallyReturned})`);
+      return { ok: true as const };
+    });
+    return result.kind === "unauthenticated" ? { ok: false, errors: ["forbidden"] } : result.value;
+  } catch {
+    return { ok: false, errors: ["expiry_recovery_failed"] };
+  }
+}
 
 export async function listOutgoingLedger(
   resolver: RequestAuthorizationResolver,
@@ -1315,23 +1714,127 @@ export async function reportLocationShortage(
   try {
     const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
       const db = tx.db as DbLike;
+      // A fully missing line needs a dedicated release/reallocation command;
+      // leaving a zero-quantity commitment line would violate the database's
+      // positive-commitment invariant. Keep this command for partial,
+      // physically found shortages only.
+      if (!Number.isFinite(opts.actualFoundQty) || !Number.isInteger(opts.actualFoundQty) || opts.actualFoundQty < 1) {
+        return { ok: false, error: "invalid_shortage_quantity" };
+      }
+      if (!opts.pickListId || !opts.pickListItemId) {
+        return { ok: false, error: "invalid_parent_reference" };
+      }
+
+      const [pickList] = await db
+        .select({ id: pickLists.id, status: pickLists.status })
+        .from(pickLists)
+        .where(eq(pickLists.id, opts.pickListId))
+        .limit(1);
+      if (!pickList) return { ok: false, error: "not_found" };
+      if (pickList.status === "dispatched") return { ok: false, error: "invalid_transition" };
+
       const [item] = await db
         .select()
         .from(pickListItems)
-        .where(eq(pickListItems.id, opts.pickListItemId))
+        .where(and(eq(pickListItems.id, opts.pickListItemId), eq(pickListItems.pickListId, opts.pickListId)))
         .limit(1);
 
       if (!item) {
         return { ok: false, error: "not_found" };
       }
+      if (opts.actualFoundQty > Number(item.qty)) {
+        return { ok: false, error: "shortage_quantity_exceeds_requested" };
+      }
 
-      await db
+      const selectedUnits = (await db
+        .select({ id: inventoryUnits.id })
+        .from(inventoryUnits)
+        .where(and(
+          eq(inventoryUnits.pickListItemId, opts.pickListItemId),
+          eq(inventoryUnits.status, "selected"),
+        ))) as AnyRecord[];
+      if (selectedUnits.length > 0) {
+        return { ok: false, error: "shortage_after_selection" };
+      }
+
+      const commitmentLines = (await db
+        .select({
+          id: inventoryCommitmentLines.id,
+          commitmentId: inventoryCommitmentLines.commitmentId,
+          balanceId: inventoryCommitmentLines.lotLocationBalanceId,
+          qtyCommitted: inventoryCommitmentLines.qtyCommitted,
+        })
+        .from(inventoryCommitmentLines)
+        .where(eq(inventoryCommitmentLines.pickListItemId, opts.pickListItemId))
+        .limit(1)) as AnyRecord[];
+      const commitmentLine = commitmentLines[0];
+      if (!commitmentLine) return { ok: false, error: "commitment_not_found" };
+
+      const previousQty = Number(item.qty);
+      const committedQty = Number(commitmentLine.qtyCommitted);
+      if (committedQty !== previousQty) {
+        return { ok: false, error: "stale_record" };
+      }
+      const releasedQty = previousQty - opts.actualFoundQty;
+      if (releasedQty > 0) {
+        const released = await db
+          .update(lotLocationBalances)
+          .set({
+            qtyCommitted: sql`${lotLocationBalances.qtyCommitted} - ${releasedQty}`,
+            version: sql`${lotLocationBalances.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(lotLocationBalances.id, commitmentLine.balanceId),
+            sql`${lotLocationBalances.qtyCommitted} >= ${releasedQty}`,
+          ))
+          .returning({ id: lotLocationBalances.id });
+        if (released.length !== 1) return { ok: false, error: "stale_record" };
+      }
+
+      const updatedItem = await db
         .update(pickListItems)
         .set({
           qty: opts.actualFoundQty,
           numberOfBoxes: Math.ceil(opts.actualFoundQty / Math.max(item.spq ?? 1, 1)),
         })
-        .where(eq(pickListItems.id, opts.pickListItemId));
+        .where(and(
+          eq(pickListItems.id, opts.pickListItemId),
+          eq(pickListItems.qty, previousQty),
+        ))
+        .returning({ id: pickListItems.id });
+      if (updatedItem.length !== 1) return { ok: false, error: "stale_record" };
+
+      const updatedCommitment = await db
+        .update(inventoryCommitmentLines)
+        .set({
+          qtyCommitted: opts.actualFoundQty,
+          status: opts.actualFoundQty === 0 ? "released" : "active",
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(inventoryCommitmentLines.id, commitmentLine.id),
+          eq(inventoryCommitmentLines.qtyCommitted, committedQty),
+        ))
+        .returning({ id: inventoryCommitmentLines.id });
+      if (updatedCommitment.length !== 1) return { ok: false, error: "stale_record" };
+
+      await db.insert(auditLog).values({
+        actorUserId: perm.context.userId,
+        actorRole: perm.context.activeRoleKeys[0] ?? "unknown",
+        action: "pick_list_shortage_reported",
+        auditModule: "floor_stock",
+        auditSeverity: "warning",
+        entityType: "pick_list_item",
+        entityId: opts.pickListItemId,
+        beforeData: { qty: previousQty, qtyCommitted: committedQty },
+        afterData: {
+          qty: opts.actualFoundQty,
+          qtyCommitted: opts.actualFoundQty,
+          notes: opts.notes?.trim() || null,
+        },
+        correlationId: randomUUID(),
+      });
 
       return { ok: true };
     });

@@ -3,9 +3,7 @@
 import React, { useState } from "react";
 import {
   FileText,
-  Download,
   Play,
-  Calendar,
   Clock,
   CheckCircle2,
   Share2,
@@ -13,7 +11,7 @@ import {
   Layers,
   ArrowRight,
   FileSpreadsheet,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { PreBuiltTemplate, ReportFormat } from "./types";
 
 interface TemplateCardGridProps {
@@ -27,10 +25,10 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     title: "Master Inventory Valuation & Balance Sheet",
     description: "Executive valuation summary of all active VMI and Trading item lots with aging tier breakdown.",
     category: "Financial",
-    lastRunDate: "Today at 08:30",
+    lastRunDate: "No run recorded",
     scheduleFrequency: "Daily at 08:00 AM",
     supportedFormats: ["PDF", "CSV", "XLSX"],
-    recordCount: 1420,
+    recordCount: 0,
     estimatedGenerationSec: 2,
   },
   {
@@ -38,10 +36,10 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     title: "VMI Storage & CBM Reconciliation Statement",
     description: "Monthly customer billable CBM logs, dwell days, and accrued storage charges ready for invoicing.",
     category: "Settlement",
-    lastRunDate: "Yesterday at 17:00",
+    lastRunDate: "No run recorded",
     scheduleFrequency: "Monthly on 1st",
     supportedFormats: ["PDF", "XLSX"],
-    recordCount: 380,
+    recordCount: 0,
     estimatedGenerationSec: 3,
   },
   {
@@ -49,10 +47,10 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     title: "Warehouse Throughput & Movement Audit",
     description: "Detailed inbound receipts, outbound picks, and internal transfer transactions with badge operator signatures.",
     category: "Operations",
-    lastRunDate: "Aug 31 at 18:00",
+    lastRunDate: "No run recorded",
     scheduleFrequency: "Weekly on Monday",
     supportedFormats: ["CSV", "XLSX"],
-    recordCount: 4890,
+    recordCount: 0,
     estimatedGenerationSec: 4,
   },
   {
@@ -60,10 +58,10 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     title: "Delivery OTIF & Carrier SLA Performance",
     description: "On-time in-full delivery metrics, lead time distributions, and carrier damage claim rates.",
     category: "Operations",
-    lastRunDate: "Aug 30 at 19:15",
+    lastRunDate: "No run recorded",
     scheduleFrequency: "Weekly on Friday",
     supportedFormats: ["PDF", "CSV"],
-    recordCount: 650,
+    recordCount: 0,
     estimatedGenerationSec: 2,
   },
   {
@@ -71,10 +69,10 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     title: "Trading Revenue & Realized Margin Report",
     description: "Consolidated sales revenue vs. cost of goods sold (COGS) with product line margin percentages.",
     category: "Financial",
-    lastRunDate: "Aug 31 at 20:00",
+    lastRunDate: "No run recorded",
     scheduleFrequency: "Monthly on End",
     supportedFormats: ["PDF", "XLSX"],
-    recordCount: 920,
+    recordCount: 0,
     estimatedGenerationSec: 3,
   },
 ];
@@ -172,7 +170,7 @@ export function TemplateCardGrid({
                       onClick={() => handleFormatChange(tpl.id, fmt)}
                       className={`px-2 py-0.5 rounded-md transition-all ${
                         activeFormat === fmt
-                          ? "bg-white text-brand-navy shadow-2xs font-black"
+                          ? "bg-white text-brand-navy font-black"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -182,14 +180,24 @@ export function TemplateCardGrid({
                 </div>
 
                 {/* Run CTA Button */}
-                <button
-                  type="button"
-                  onClick={() => onRunTemplate(tpl, activeFormat)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3 font-label text-xs font-bold text-white shadow-2xs hover:bg-brand-navy/90 active:scale-95 transition-all"
-                >
-                  <Play size={12} fill="white" />
-                  <span>Run</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onScheduleTemplate(tpl)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 font-label text-xs font-bold text-brand-navy hover:bg-slate-50 transition-all"
+                  >
+                    <Clock size={12} />
+                    <span>Schedule</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRunTemplate(tpl, activeFormat)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-navy/90 active:scale-95 transition-all"
+                  >
+                    <Play size={12} fill="white" />
+                    <span>Run</span>
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -205,7 +213,7 @@ export function TemplateCardGrid({
             return (
               <div
                 key={tpl.id}
-                className="min-w-[280px] snap-start rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between"
+                className="min-w-[280px] snap-start rounded-2xl border border-slate-200 bg-white p-4 shadow-xs flex flex-col justify-between"
               >
                 <div>
                   <div className="flex justify-between items-center">
@@ -215,7 +223,7 @@ export function TemplateCardGrid({
                     <span className="font-mono text-[10px] text-text-grey">{tpl.recordCount} rows</span>
                   </div>
 
-                  <h4 className="mt-2 font-heading text-sm font-bold text-brand-navy">
+                  <h4 className="mt-2 font-heading text-subgroup-title text-brand-navy">
                     {tpl.title}
                   </h4>
                   <p className="mt-1 font-body text-xs text-text-grey line-clamp-2">
@@ -239,14 +247,24 @@ export function TemplateCardGrid({
                     ))}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onRunTemplate(tpl, activeFormat)}
-                    className="flex min-h-[40px] items-center gap-1 rounded-xl bg-brand-navy px-3 font-label text-xs font-bold text-white shadow-2xs"
-                  >
-                    <Play size={12} fill="white" />
-                    <span>Run</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onScheduleTemplate(tpl)}
+                      className="flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 font-label text-xs font-bold text-brand-navy"
+                    >
+                      <Clock size={12} />
+                      <span>Schedule</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRunTemplate(tpl, activeFormat)}
+                      className="flex min-h-[40px] items-center gap-1 rounded-xl bg-brand-navy px-3 font-label text-xs font-bold text-white"
+                    >
+                      <Play size={12} fill="white" />
+                      <span>Run</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             );

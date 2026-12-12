@@ -1,5 +1,5 @@
 import React, { forwardRef } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "@/components/ui/icons";
 
 export interface TextareaProps
   extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -77,7 +77,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           disabled={disabled}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
-          className={`w-full min-h-[96px] p-3 rounded-xl border font-body text-sm transition-all duration-150 outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs ${baseStyles} ${errorStyles} ${className}`}
+          className={`w-full min-h-[96px] p-3 rounded-xl border font-body text-sm transition-all duration-150 outline-hidden focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed ${baseStyles} ${errorStyles} ${className}`}
           {...props}
         />
 

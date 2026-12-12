@@ -21,6 +21,8 @@ import { items as itemsTable } from "@/lib/db/schema/items";
 // otherwise collide with the schema table.
 import { parties as partiesTable } from "@/lib/db/schema/parties";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
+import { exactCartonCount } from "@/lib/inventory/quantities";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy.
@@ -66,6 +68,7 @@ export type WrrItemRow = {
   id: string;
   wrrId: string;
   lotNumber: string;
+  cartonCount: number;
   expectedQty: number;
   scannedQty: number;
   disposition: string;
@@ -74,6 +77,8 @@ export type WrrItemRow = {
   // via a join on wrr_items.item_id. Null when the line's item is not yet
   // enrolled, matching the itemId nullability pattern above.
   itemCode: string | null;
+  /** Canonical enrolled barcode used by the offline floor matcher. */
+  itemBarcode?: string | null;
   // items.name — resolved via the same join as itemCode above. Required by
   // design.md §5.3's printed per-line field contract ("item name/description").
   itemName: string | null;
@@ -81,6 +86,9 @@ export type WrrItemRow = {
   customerItemCode: string | null;
   manufactureDate: string | null;
   expiryDate: string | null;
+  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  expiryPolicyVersion?: number;
+  isPerishable?: boolean;
   remarks: string | null;
   // wrr_items.uom — not resolved via a join, a native column on this table.
   uom: string;
@@ -125,11 +133,15 @@ type RawJoinRow = {
   itemDisposition: string | null;
   itemItemId: string | null;
   itemItemCode: string | null;
+  itemItemBarcode?: string | null;
   itemItemName: string | null;
   itemSupplierItemCode: string | null;
   itemCustomerItemCode: string | null;
   itemManufactureDate: string | null;
   itemExpiryDate: string | null;
+  itemExpiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  itemExpiryPolicyVersion?: number;
+  itemIsPerishable?: boolean;
   itemRemarks: string | null;
   itemUom: string | null;
   itemUnitCbm: string | number | null;
@@ -147,6 +159,11 @@ type RawJoinRow = {
  * Orders by createdAt ASC (oldest first).
  * Returns { rows, total } where total is the unpaginated count.
  *
+ * The total is returned by the same query using COUNT(*) OVER (). Keeping the
+ * page rows and count in one round trip matters on the Supabase transaction
+ * pooler: issuing two concurrent requests here can contend for a short-lived
+ * serverless connection and make the receiving queue appear to time out.
+ *
  * Authorization is enforced at the call site — not re-checked here.
  */
 export async function listWrrDocuments(
@@ -155,6 +172,7 @@ export async function listWrrDocuments(
 ): Promise<{ rows: WrrDocumentRow[]; total: number }> {
   // Left-join to parties to resolve the human-readable vendor name for the
   // list-view display. getWrrDocument uses the same join for the detail view.
+  // COUNT(*) OVER () preserves the unpaginated total without a second query.
   const dataBase = db
     .select({
       id: wrrDocuments.id,
@@ -167,28 +185,34 @@ export async function listWrrDocuments(
       stagedByUserId: wrrDocuments.stagedByUserId,
       createdAt: wrrDocuments.createdAt,
       confirmedAt: wrrDocuments.confirmedAt,
+      totalCount: sql<string>`count(*) over ()`,
     })
     .from(wrrDocuments)
     .leftJoin(partiesTable, eq(partiesTable.id, wrrDocuments.vendorPartyId));
 
-  const countBase = db
-    .select({ count: sql<string>`count(*)` })
-    .from(wrrDocuments);
-
   if (opts.status) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const whereExpr = eq(wrrDocuments.status, opts.status as any);
-    const [rows, countResult] = await Promise.all([
-      dataBase.where(whereExpr).orderBy(asc(wrrDocuments.createdAt)).limit(opts.limit).offset(opts.offset),
-      countBase.where(whereExpr),
-    ]);
-    return { rows: rows as WrrDocumentRow[], total: Number((countResult as Array<{ count: string }>)[0].count) };
+    const resultRows = await dataBase
+      .where(whereExpr)
+      .orderBy(asc(wrrDocuments.createdAt))
+      .limit(opts.limit)
+      .offset(opts.offset);
+    const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
+    return {
+      rows: rows as WrrDocumentRow[],
+      total: rows.length > 0 ? Number(rows[0].totalCount) : 0,
+    };
   } else {
-    const [rows, countResult] = await Promise.all([
-      dataBase.orderBy(asc(wrrDocuments.createdAt)).limit(opts.limit).offset(opts.offset),
-      countBase,
-    ]);
-    return { rows: rows as WrrDocumentRow[], total: Number((countResult as Array<{ count: string }>)[0].count) };
+    const resultRows = await dataBase
+      .orderBy(asc(wrrDocuments.createdAt))
+      .limit(opts.limit)
+      .offset(opts.offset);
+    const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
+    return {
+      rows: rows as WrrDocumentRow[],
+      total: rows.length > 0 ? Number(rows[0].totalCount) : 0,
+    };
   }
 }
 
@@ -277,17 +301,31 @@ export async function getWrrDocument(
       // Item fields — aliased with "item" prefix to avoid collision
       itemRowId: wrrItems.id,
       itemWrrId: wrrItems.wrrId,
-      itemLotNumber: wrrItems.lotNumber,
+      // Lot numbers are assigned during receiving now. Keep the legacy WRR
+      // field as a fallback, but surface the persisted lot-group numbers once
+      // the line has been committed.
+      itemLotNumber: sql<string | null>`coalesce(
+        (
+          select string_agg(distinct rlg.lot_number, ', ' order by rlg.lot_number)
+          from ${receivingLotGroups} rlg
+          where rlg.wrr_item_id = ${wrrItems.id}
+        ),
+        ${wrrItems.lotNumber}
+      )`,
       itemExpectedQty: wrrItems.expectedQty,
       itemScannedQty: wrrItems.scannedQty,
       itemDisposition: wrrItems.disposition,
       itemItemId: wrrItems.itemId,
       itemItemCode: itemsTable.code,
+      itemItemBarcode: itemsTable.barcode,
       itemItemName: itemsTable.name,
       itemSupplierItemCode: wrrItems.itemCode,
       itemCustomerItemCode: wrrItems.customerItemCode,
       itemManufactureDate: wrrItems.manufactureDate,
       itemExpiryDate: wrrItems.expiryDate,
+      itemExpiryPolicy: itemsTable.expiryPolicy,
+      itemExpiryPolicyVersion: itemsTable.expiryPolicyVersion,
+      itemIsPerishable: itemsTable.isPerishable,
       itemRemarks: wrrItems.remarks,
       itemUom: wrrItems.uom,
       itemUnitCbm: wrrItems.unitCbm,
@@ -316,19 +354,24 @@ export async function getWrrDocument(
       wrrId: row.itemWrrId!,
       lotNumber: row.itemLotNumber ?? "",
       expectedQty: Number(row.itemExpectedQty ?? 0),
+      cartonCount: exactCartonCount(Number(row.itemExpectedQty ?? 0), row.itemSpq == null ? undefined : Number(row.itemSpq)) ?? 0,
       scannedQty: Number(row.itemScannedQty ?? 0),
       disposition: row.itemDisposition ?? "store",
       itemId: row.itemItemId,
       itemCode: row.itemItemCode ?? row.itemSupplierItemCode,
+      itemBarcode: row.itemItemBarcode ?? row.itemItemCode ?? row.itemSupplierItemCode,
       itemName: row.itemItemName ?? row.itemSupplierItemCode,
       supplierItemCode: row.itemSupplierItemCode,
       customerItemCode: row.itemCustomerItemCode,
       manufactureDate: row.itemManufactureDate,
       expiryDate: row.itemExpiryDate,
+      expiryPolicy: row.itemExpiryPolicy,
+      expiryPolicyVersion: row.itemExpiryPolicyVersion,
+      isPerishable: row.itemIsPerishable,
       remarks: row.itemRemarks,
       uom: row.itemUom ?? "",
       unitCbm: Number(row.itemUnitCbm ?? 0),
-      spq: Number(row.itemSpq ?? 1) > 0 ? Number(row.itemSpq) : 1,
+      spq: Number(row.itemSpq ?? 0) > 0 ? Number(row.itemSpq) : 0,
       putawayLocationId: row.itemPutawayLocationId,
       committedAt: row.itemCommittedAt,
     }));
@@ -379,7 +422,15 @@ export async function getWrrPutawayAllocations(
         wrrItemId: wrrItemPutawayAllocations.wrrItemId,
         itemCode: itemsTable.code,
         itemName: itemsTable.name,
-        lotNumber: wrrItems.lotNumber,
+        lotNumber: sql<string>`coalesce(
+          (
+            select string_agg(distinct rlg.lot_number, ', ' order by rlg.lot_number)
+            from ${receivingLotGroups} rlg
+            where rlg.wrr_item_id = ${wrrItems.id}
+          ),
+          ${wrrItems.lotNumber},
+          ''
+        )`,
         locationId: wrrItemPutawayAllocations.locationId,
         locationLabel: locations.label,
         locationType: locations.locationType,

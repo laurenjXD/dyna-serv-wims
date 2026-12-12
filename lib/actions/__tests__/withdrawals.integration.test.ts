@@ -7,6 +7,7 @@ import path from "node:path";
 import postgres, { type Sql } from "postgres";
 import type { AuthorizationContext, RequestAuthorizationResolver } from "@/lib/rbac/session";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
+import { truncateForTests } from "@/lib/db/__tests__/helpers/real-postgres";
 
 const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "";
 const hasLiveDb = connectionString.length > 0;
@@ -22,6 +23,7 @@ const context: AuthorizationContext = {
   activeRoleKeys: ["supervisor"],
   grants: [
     { resource: "pick_list", action: "generate", scopeKind: "global" },
+    { resource: "pick_list", action: "execute", scopeKind: "global" },
     { resource: "dispatch", action: "execute", scopeKind: "global" },
   ],
   partyScopes: [],
@@ -29,6 +31,18 @@ const context: AuthorizationContext = {
 const resolver: RequestAuthorizationResolver = {
   getContext: async () => ({ kind: "authorized", context }),
 };
+
+// Stage 1 reserves existing inventory_units rows (one per carton) that receiving
+// creates. Seed one available carton per unit of stock so reservations have cartons
+// to lock. With spq = 1 (the items default used here), cartons equal quantity.
+async function seedCartons(
+  sql: Sql,
+  args: { lotId: string; locationId: string; wrrItemId: string; count: number; prefix: string },
+) {
+  await sql`INSERT INTO inventory_units (unit_id, carton_id, unit_index, wrr_item_id, lot_id, location_id, status)
+    SELECT gen_random_uuid(), ${args.prefix} || '-' || g, g, ${args.wrrItemId}, ${args.lotId}, ${args.locationId}, 'available'
+    FROM generate_series(1, ${args.count}) AS g`;
+}
 
 describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres", () => {
   let sql: Sql;
@@ -38,10 +52,13 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   let locationId: string;
 
   beforeAll(async () => {
-    sql = postgres(connectionString, { prepare: false, max: 5 });
+    // The migration chain includes explicit BEGIN/COMMIT scripts; replay
+    // them through a single postgres.js connection.
+    sql = postgres(connectionString, { prepare: false, max: 1 });
     await sql.unsafe("DROP SCHEMA IF EXISTS public CASCADE");
     await sql.unsafe("DROP SCHEMA IF EXISTS auth CASCADE");
     await sql.unsafe("DROP SCHEMA IF EXISTS rbac_internal CASCADE");
+    await sql.unsafe("DROP SCHEMA IF EXISTS offline_internal CASCADE");
     await sql.unsafe("CREATE SCHEMA public");
     await sql.unsafe("CREATE SCHEMA auth");
     await sql.unsafe(`CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
@@ -89,16 +106,26 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   }
 
   beforeEach(async () => {
-    await sql.unsafe(`TRUNCATE TABLE inventory_transactions, inventory_commitment_lines,
+    await truncateForTests(sql, `inventory_transactions, inventory_commitment_lines,
       inventory_commitments, pick_list_items, pick_lists, lot_location_balances, lots,
-      wrr_items, wrr_documents, items, locations, parties RESTART IDENTITY CASCADE`);
+      wrr_items, wrr_documents, items, locations, parties`);
     const [party] = await sql`INSERT INTO parties (code, name) VALUES ('CUST-01', 'Customer One') RETURNING id`;
     partyId = party.id as string;
+    await sql`INSERT INTO party_roles (party_id, role) VALUES (${partyId}, 'customer')`;
+    await sql`INSERT INTO party_roles (party_id, role) VALUES (${partyId}, 'supplier')`;
+    await sql`INSERT INTO party_flow_relationships (party_id, relationship) VALUES (${partyId}, 'trading_customer')`;
+    await sql`INSERT INTO party_flow_relationships (party_id, relationship) VALUES (${partyId}, 'trading_supplier')`;
     const [item] = await sql`INSERT INTO items (code, name, barcode, dsgc_item_number, default_supplier_party_id, volume_cbm)
       VALUES ('ITEM-01', 'Test Item', 'BARCODE-01', 'DSGC-01', ${partyId}, 0.1) RETURNING id`;
     itemId = item.id as string;
+    await sql`INSERT INTO trading_policies
+      (party_id, item_id, buy_cost, buy_currency, margin_type, margin_value,
+       sell_price, sell_price_is_override, sell_currency, is_active,
+       created_by_user_id)
+      VALUES (${partyId}, ${itemId}, 100, 'PHP', 'percentage', 0,
+        100, true, 'PHP', true, ${userId})`;
     const [location] = await sql`INSERT INTO locations (zone, rack, level, position, label, location_type, max_cbm_capacity)
-      VALUES ('A', '1', '1', '01', 'A1-01', 'storage', 100) RETURNING id`;
+      VALUES ('storage', 'A', '1', '01', 'A1-01', 'storage', 100) RETURNING id`;
     locationId = location.id as string;
     const [wrr] = await sql`INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id)
       VALUES ('WRR-OUTBOUND-01', ${partyId}, 'trading', 'confirmed', ${userId}) RETURNING id`;
@@ -109,10 +136,11 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     lotId = lot.id as string;
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotId}, ${locationId}, 20, 20, 0)`;
+    await seedCartons(sql, { lotId, locationId, wrrItemId: wrrItem.id as string, count: 20, prefix: "CTN-LOT-01" });
   });
 
   it("reserves without decrementing, then dispatches once with the committed scan evidence", async () => {
-    const { commitWithdrawal, dispatchPickList } = await import("../withdrawals");
+    const { commitWithdrawal, completeExactPick, selectPickUnit, dispatchPickList } = await import("../withdrawals");
     const committed = await commitWithdrawal(resolver, {
       partyId,
       flowType: "trading",
@@ -125,6 +153,13 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     expect(balance[0]).toMatchObject({ qty_remaining: 20, qty_committed: 10 });
     const line = await sql`SELECT id FROM pick_list_items WHERE pick_list_id = ${committed.pickListId}`;
     expect(line).toHaveLength(1);
+
+    expect(await completeExactPick(resolver, committed.pickListId, await rlsDeps())).toEqual({ ok: true });
+    expect(await selectPickUnit(resolver, committed.pickListId, "BARCODE-01", await rlsDeps())).toEqual({
+      ok: true,
+      selectedCount: 10,
+      requiredCount: 10,
+    });
 
     const dispatched = await dispatchPickList(resolver, committed.pickListId, [line[0].id as string], await rlsDeps());
     expect(dispatched).toEqual({ ok: true });
@@ -179,8 +214,10 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
 
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotA.id}, ${locationId}, 15, 15, 0)`;
+    await seedCartons(sql, { lotId: lotA.id as string, locationId, wrrItemId: wrrItemA.id as string, count: 15, prefix: "CTN-LOT-A" });
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotB.id}, ${locationId}, 15, 15, 0)`;
+    await seedCartons(sql, { lotId: lotB.id as string, locationId, wrrItemId: wrrItemB.id as string, count: 15, prefix: "CTN-LOT-B" });
 
     const committed = await commitWithdrawal(resolver, {
       partyId,
@@ -234,7 +271,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   // assertion below fails, not because of a thrown error.
   // ---------------------------------------------------------------------
   it("(AC: expired commitment rejects dispatch, releases reservation, writes no pick transaction) rejects dispatch with commitment_expired, marks the commitment 'expired', releases qty_committed back to its pre-reservation value, and creates no inventory_transactions row", async () => {
-    const { commitWithdrawal, dispatchPickList } = await import("../withdrawals");
+    const { commitWithdrawal, completeExactPick, selectPickUnit, dispatchPickList } = await import("../withdrawals");
     const committed = await commitWithdrawal(resolver, {
       partyId,
       flowType: "trading",
@@ -251,6 +288,13 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
 
     const line = await sql`SELECT id FROM pick_list_items WHERE pick_list_id = ${committed.pickListId}`;
     expect(line).toHaveLength(1);
+
+    expect(await completeExactPick(resolver, committed.pickListId, await rlsDeps())).toEqual({ ok: true });
+    expect(await selectPickUnit(resolver, committed.pickListId, "BARCODE-01", await rlsDeps())).toEqual({
+      ok: true,
+      selectedCount: 10,
+      requiredCount: 10,
+    });
 
     const dispatched = await dispatchPickList(resolver, committed.pickListId, [line[0].id as string], await rlsDeps());
     expect(dispatched).toEqual({ ok: false, errors: ["commitment_expired"] });

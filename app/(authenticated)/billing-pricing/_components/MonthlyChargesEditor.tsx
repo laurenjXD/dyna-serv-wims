@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { Truck, FileText, Users, Plus, Save, Clock } from "lucide-react";
+import { Truck, FileText, Users, Plus, Save, Clock } from "@/components/ui/icons";
 import { logManpowerHoursAction } from "@/lib/actions/vmi-manpower";
 import type { VmiChargeLineRow, VmiManpowerSummary } from "@/lib/billing/queries/vmi-ledger";
 
@@ -121,7 +121,7 @@ export function MonthlyChargesEditor({
                 value={manpowerHours}
                 onChange={(e) => setManpowerHours(e.target.value)}
                 placeholder="e.g. 12.5"
-                className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 required
               />
               <span className="mt-1 block font-body text-body-xs text-text-grey">
@@ -138,14 +138,14 @@ export function MonthlyChargesEditor({
                 value={manpowerNotes}
                 onChange={(e) => setManpowerNotes(e.target.value)}
                 placeholder="e.g. Weekend destuffing overtime, sorting lot #..."
-                className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               />
             </div>
           </div>
 
           {feedback && (
             <div className={`p-3 rounded-lg text-body-sm font-body ${feedback.ok ? "bg-status-available/10 text-status-available" : "bg-status-held/10 text-status-held"}`}>
-              {feedback.ok ? "Manpower hours saved successfully." : feedback.error}
+              {feedback.ok ? "Manpower hours saved." : feedback.error}
             </div>
           )}
 
@@ -153,7 +153,7 @@ export function MonthlyChargesEditor({
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 font-label text-label font-bold text-white shadow hover:bg-primary-hover transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 font-label text-label font-bold text-white shadow-sm hover:bg-primary-hover transition-colors disabled:opacity-50"
             >
               <Save size={16} />
               {isPending ? "Saving..." : "Save Manpower Log"}

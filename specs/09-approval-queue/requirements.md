@@ -1,7 +1,7 @@
 # Approval Queue — Requirements
 
 Status: Approved
-Updated: 2026-08-30 (Approved soft-delete monitoring amendment)
+Updated: 2026-11-04 (Product Owner decision: fifo_override expiry extended to 24 hours)
 
 ## 1. Purpose and scope
 
@@ -50,7 +50,7 @@ Across all user-facing approval screens, tables, headers, and UI feedback:
 1. Reviewers see requests within their capability and Organization/Inventory Model scope.
 2. Filters support category selection, approval type, status, and age.
 3. All error states, rejection prompts, and failure boundaries display 3-component error feedback (**What happened**, **Why it failed**, **Next Action / Solution**).
-4. Visual design uses Level 0 Cream White (`#FFF7ED`) background, Level 1 Solid White (`#FFFFFF`) cards with `#2563EB` Vibrant Blue accents, and Etna Sans Serif + Glacial Indifference typography.
+4. Visual design uses Level 0 Cream White (`#F3F6FE`) background, Level 1 Solid White (`#FFFFFF`) cards with `#0A2FAE` Vibrant Blue accents, and Inter + Inter typography.
 
 ### R3. Expired request monitoring
 
@@ -65,5 +65,5 @@ Across all user-facing approval screens, tables, headers, and UI feedback:
 - [ ] Self-approval is blocked; requesters cannot approve their own requests.
 - [ ] User-facing labels use Organization, Inventory Model, and Organization Portal exclusively.
 - [ ] 3-component error feedback is present on all error/rejection prompts.
-- [ ] Visual design system rules (#2563EB, #0F172A, #64748B, #FFF7ED, #FFFFFF) are fully applied.
+- [ ] Visual design system rules (#0A2FAE, #33414F, #64748B, #F3F6FE, #FFFFFF) are fully applied.
 - [ ] Expired requests can be soft-archived into a read-only Deleted tab without deleting approval history.

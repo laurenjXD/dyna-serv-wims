@@ -3,10 +3,10 @@
 // Traceability:
 //   specs/11-transfer-and-inspection/design.md §3 (route), §7 (physical execution/commit)
 //   specs/11-transfer-and-inspection/requirements.md R2.1–R2.3
-//   specs/00-steering/brand-design-system.md §3 (floor surface rules — mobile-first
+//   specs/00-steering/ui-ux-design-plan.md §3 (floor surface rules — mobile-first
 //     base styles, NO glassmorphism, active: press not hover:, one primary action,
 //     primary action in bottom third full-width, 64px minimum touch targets),
-//     §6 (solid bg-surface-white — no backdrop-blur on floor), §1.5 (AAA contrast
+//     §6 (solid bg-surface-white — no backdrop-blur-sm on floor), §1.5 (AAA contrast
 //     for time-critical text), §2 (no text below 16px on floor),
 //     §8 (no backdrop-blur, animation constraints), §9 (card-based list not table)
 //
@@ -26,13 +26,13 @@ import { getTransferRequest } from "@/lib/db/queries/transfers";
 import { updateTransferStatus } from "@/lib/actions/transfers";
 import type { TransferLineRow } from "@/lib/db/queries/transfers";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
   AlertTriangle,
   AlertCircle,
-} from "lucide-react";
+} from "@/components/ui/icons";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 // ─── Error reason → plain language ──────────────────────────────────────────
 
@@ -104,7 +104,7 @@ export default async function ExecuteTransferPage({
     );
   }
 
-  const transferComplete = result === "completed";
+  const transferComplete = result === "completed" && transfer.status === "completed";
   const transferError = result === "error";
   const errorReason = reasonParam ?? "";
 
@@ -115,19 +115,17 @@ export default async function ExecuteTransferPage({
 
   return (
     // Floor screen: solid bg-surface-light-grey, no glassmorphism, 16px padding.
-    // brand-design-system.md §4: floor screens use 16px page padding.
+    // ui-ux-design-plan.md §4: floor screens use 16px page padding.
     <div className="flex min-h-screen flex-col bg-surface-light-grey">
       {/* Top bar — compact, floor-appropriate, brand-navy background */}
       <div className="bg-brand-navy px-4 py-3">
         <div className="flex items-center justify-between">
-          {/* Back link — h-14 (56px) minimum floor touch target per §3 */}
-          <Link
-            href={`/transfers/${transferId}`}
-            className="inline-flex h-14 items-center gap-2 font-label text-body-md text-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy active:scale-[0.97]"
-          >
-            <ArrowLeft size={18} aria-hidden="true" />
-            <span>Back to Transfer</span>
-          </Link>
+          <PageBreadcrumb
+            backHref={`/transfers/${transferId}`}
+            backLabel="Transfer Request"
+            currentLabel="Execute Transfer"
+            className="mb-0"
+          />
           {/* Inventory model badge — Epilogue, floor-visible */}
           <span className="font-label text-body-md text-white/70 uppercase">
             {transfer.flowType.toUpperCase()}
@@ -171,7 +169,7 @@ export default async function ExecuteTransferPage({
         </div>
 
         {/* Execution feedback — full-screen flash equivalent via solid color block.
-            brand-design-system.md §9 §10: scan feedback is a solid color fill,
+            ui-ux-design-plan.md §9 §10: scan feedback is a solid color fill,
             not a gradient or blurred overlay. AAA contrast (7:1) for
             time-critical text per §1.5.
             text-on-surface (#0F172A) on status-available (#10B981) → 7.04:1, meets AAA. */}
@@ -181,16 +179,16 @@ export default async function ExecuteTransferPage({
             aria-live="assertive"
             // White background + status-available left border — text-on-surface (#0F172A)
             // on white (#FFFFFF) → >15:1, meets AAA (7:1 floor requirement per
-            // brand-design-system.md §1.5). Left border + icon carry the semantic
+            // ui-ux-design-plan.md §1.5). Left border + icon carry the semantic
             // color signal per §1.3 floor color-blind rule.
-            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-sm"
+            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-xs"
           >
             {/* Icon paired with color per §1.3 floor color-blind rule */}
             <p className="font-heading font-semibold text-headline-md text-on-surface flex items-center gap-2">
               <CheckCircle2 size={22} className="text-status-available" aria-hidden="true" /> Transfer Completed
             </p>
             <p className="mt-1 font-body text-body-md text-on-surface">
-              Stock movement has been recorded successfully.
+              Stock movement recorded for this transfer.
             </p>
           </div>
         )}
@@ -201,9 +199,9 @@ export default async function ExecuteTransferPage({
             aria-live="assertive"
             // White background + status-held left border — text-on-surface (#0F172A)
             // on white (#FFFFFF) → >15:1, meets AAA (7:1 floor requirement per
-            // brand-design-system.md §1.5). The left border + icon carry the
+            // ui-ux-design-plan.md §1.5). The left border + icon carry the
             // color-semantic signal per §1.3 floor color-blind rule.
-            className="mt-4 rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-4 shadow-sm"
+            className="mt-4 rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-4 shadow-xs"
           >
             {/* Icon paired with color per §1.3 floor color-blind rule */}
             <p className="font-heading font-semibold text-headline-md text-on-surface flex items-center gap-2">
@@ -216,7 +214,7 @@ export default async function ExecuteTransferPage({
         )}
 
         {/* Transfer lines — card-based list, NOT a table.
-            brand-design-system.md §9: floor tables are a fail case;
+            ui-ux-design-plan.md §9: floor tables are a fail case;
             use card-based list, one item per row. */}
         <div className="mt-4 space-y-2">
           {transfer.lines.map((line: TransferLineRow) => {
@@ -281,7 +279,7 @@ export default async function ExecuteTransferPage({
       </div>
 
       {/* Primary action — full-width, sticky bottom, 64px minimum height.
-          brand-design-system.md §3: primary action in the bottom third of the
+          ui-ux-design-plan.md §3: primary action in the bottom third of the
           viewport, full-width, always visible. 64px minimum for floor primary actions.
           No hover: on floor — active: press feedback only (§3 §10).
           focus:ring-brand-navy — NEVER focus:ring-brand-red (§9 forms). */}
@@ -302,13 +300,13 @@ export default async function ExecuteTransferPage({
               step="0.0001"
               placeholder="Enter transferred quantity…"
               // h-14 = 56px — floor secondary input, min floor default per §3
-              className="h-14 w-full rounded border-2 border-surface-white bg-surface-white px-4 font-mono text-mono-lg text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-4 focus:ring-brand-navy"
+              className="h-14 w-full rounded border-2 border-surface-white bg-surface-white px-4 font-mono text-mono-lg text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
             />
             {/* Mark Transferred — 64px (h-16) full-width primary action per §3 */}
             <button
               type="submit"
               // active: press feedback, no hover: (floor screen per §3 §10)
-              className="flex h-16 w-full items-center justify-center rounded bg-primary font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-none focus:ring-4 focus:ring-brand-navy"
+              className="flex h-16 w-full items-center justify-center rounded bg-primary font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
             >
               Mark Transferred
             </button>
@@ -321,7 +319,7 @@ export default async function ExecuteTransferPage({
         <div className="sticky bottom-0 bg-brand-navy px-4 pb-6 pt-4 shadow-elevation-2">
           <Link
             href={`/transfers/${transferId}`}
-            className="flex h-16 w-full items-center justify-center rounded bg-brand-navy border-2 border-surface-white font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-none focus:ring-4 focus:ring-brand-navy"
+            className="flex h-16 w-full items-center justify-center rounded bg-brand-navy border-2 border-surface-white font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
           >
             Return to Transfer
           </Link>

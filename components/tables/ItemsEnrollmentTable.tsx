@@ -3,10 +3,11 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Package, Plus, Barcode } from "lucide-react";
+import { Package, Plus, Barcode, Upload } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export function ItemsEnrollmentTable({
   data,
@@ -15,6 +16,7 @@ export function ItemsEnrollmentTable({
   data: ItemListRow[];
   canManage?: boolean;
 }) {
+  const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<ItemListRow, unknown>[]>(() => [
     // 1. Item Code
     {
@@ -106,7 +108,7 @@ export function ItemsEnrollmentTable({
       },
       cell: (info) => (
         <span className="font-mono text-sm text-text-grey font-medium">
-          {new Date(info.getValue() as string | Date).toLocaleDateString()}
+          {formatDate(info.getValue() as string | Date)}
         </span>
       ),
     },
@@ -124,7 +126,7 @@ export function ItemsEnrollmentTable({
           <div className="flex items-center justify-end gap-1.5">
             <Link
               href={`/master-data/items/${item.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-sm"
+              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-xs"
             >
               View
             </Link>
@@ -132,7 +134,7 @@ export function ItemsEnrollmentTable({
         );
       },
     },
-  ], []);
+  ], [formatDate]);
 
   return (
     <DataTable
@@ -158,12 +160,10 @@ export function ItemsEnrollmentTable({
             ]}
           />
           {canManage && (
-            <Link
-              href="/master-data/items/new"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-sm"
-            >
-              <Plus size={14} /> New Material
-            </Link>
+            <>
+              <Link href="/master-data/items/import" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-primary px-3 text-xs font-bold text-primary hover:bg-primary/5 transition-all shadow-xs"><Upload size={14} /> Import Materials</Link>
+              <Link href="/master-data/items/new" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"><Plus size={14} /> New Material</Link>
+            </>
           )}
         </div>
       }

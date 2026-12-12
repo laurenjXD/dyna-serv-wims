@@ -413,7 +413,7 @@ export interface OfflineStatus {
 
 ### 9.1 UI indicators
 
-- **Connectivity pill** — persistent in the top nav bar. Three states: `Online` (green), `Offline` (amber), `Syncing` (blue with spinner). Never hidden, never only an icon without a label.
+- **Connectivity pill** — persistent in the top nav bar. Three states: `Online` (green), `Offline` (amber), `Syncing` (blue status indicator with a text label). Sync is a live status, not content loading, so it uses no spinner and no skeleton (decision D3, 2026-12-10). Never hidden, never only an icon without a label.
 - **Offline banner** — shown at the top of any page that is disabled or read-only while offline. States clearly what is unavailable and why, and that actions will resume when connectivity is restored.
 - **Cache staleness warning** — shown on Inventory and Notifications when the offline cache has exceeded its TTL. Does not block the page but flags that data may be outdated.
 - **Sync conflict badge** — a count badge on the Notifications nav item when unresolved sync conflicts exist. Supervisor sees this; floor staff do not (conflicts surface to their manager, not back to them).
@@ -464,3 +464,9 @@ Feature endpoints should use the owning domain transaction and idempotency mecha
 - [x] Decide whether queue review belongs in a shared office surface or in each owning feature — unresolved entries appear in the shared Notifications/Sync Conflicts office surface, while owning features provide domain-specific resolution detail.
 - [x] Have `offline-sync-reviewer` review the final design for Tier 2 leakage, replay authorization, and conflict handling — completed and recorded in `revision-log.md`; the malicious-client actor-forgery scenario remains an explicitly accepted residual risk.
 - [x] Decide whether a `pending` (not-yet-synced) outbox entry can be corrected or cancelled by the operator before sync — no edit/cancel is permitted in v1; malformed or wrong-quantity observations become a supervisor-visible conflict and are never silently rewritten.
+
+## Pre-integration replay/cache repair (2026-11-03)
+
+This implements existing R4.4/R4.7 using the canonical `01` model `offline_internal.scan_replay_receipts`, not a client-local deduplication map. `/api/sync` authenticates and checks current owning-command capabilities on every attempt, including duplicates. One RLS transaction locks the actor/operation key, reads/compares the stored command fingerprint, invokes the existing receiving/pick action on the same borrowed transaction, and stores the successful result before committing. Any failed command/receipt write rolls back the entire transaction. The borrowed action transaction must never independently commit or roll back the outer transaction. Distinct operation identities remain distinct physical observations. Unsupported inspection replay continues to fail closed.
+
+Service-worker CacheStorage is restricted to explicit public shell assets. Protected HTML, RSC, API, auth, and arbitrary data responses are never cached or replayed. Navigation failures may show only the static offline page; non-document fetches never receive HTML fallback. Activation deletes this app's legacy runtime caches without deleting other apps' caches. Existing on-screen capture remains usable during network loss; full protected-page reloads offline show the safe fallback until the approved user-partitioned cache is implemented.

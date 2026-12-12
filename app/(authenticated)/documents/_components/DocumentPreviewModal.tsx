@@ -11,7 +11,9 @@ import {
   ChevronUp,
   AlertTriangle,
   RotateCw,
-} from "lucide-react";
+} from "@/components/ui/icons";
+import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export interface PreviewDocData {
   id: string;
@@ -43,6 +45,7 @@ export function DocumentPreviewModal({
   onClose,
   onReprint,
 }: DocumentPreviewModalProps) {
+  const { formatDateTime } = useFormatSettings();
   const [showMetadata, setShowMetadata] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [activeTab, setActiveTab] = useState<"primary" | "secondary">("primary");
@@ -134,7 +137,10 @@ export function DocumentPreviewModal({
               <div className="flex items-center gap-2 flex-wrap">
                 <h2
                   id="preview-modal-title"
-                  className="truncate font-heading text-[18px] leading-6 font-extrabold text-on-surface"
+                  // Slice 6: was an arbitrary `text-[18px] leading-6`. This is
+                  // modal chrome, not the document body, so it takes the
+                  // scale's subgroup step rather than the 11pt PDF contract.
+                  className="truncate font-heading text-subgroup-title text-on-surface"
                 >
                   {activeTitle}
                 </h2>
@@ -150,7 +156,7 @@ export function DocumentPreviewModal({
                       onClick={() => setActiveTab("primary")}
                       className={`rounded-lg px-2.5 py-1 transition-all ${
                         activeTab === "primary"
-                          ? "bg-brand-navy text-white shadow-sm"
+                          ? "bg-brand-navy text-white shadow-xs"
                           : "text-brand-navy hover:bg-brand-navy/10"
                       }`}
                     >
@@ -161,7 +167,7 @@ export function DocumentPreviewModal({
                       onClick={() => setActiveTab("secondary")}
                       className={`rounded-lg px-2.5 py-1 transition-all ${
                         activeTab === "secondary"
-                          ? "bg-brand-navy text-white shadow-sm"
+                          ? "bg-brand-navy text-white shadow-xs"
                           : "text-brand-navy hover:bg-brand-navy/10"
                       }`}
                     >
@@ -178,7 +184,7 @@ export function DocumentPreviewModal({
                       onClick={() => setActiveTab("primary")}
                       className={`rounded-lg px-2.5 py-1 transition-all ${
                         activeTab === "primary"
-                          ? "bg-brand-navy text-white shadow-sm"
+                          ? "bg-brand-navy text-white shadow-xs"
                           : "text-brand-navy hover:bg-brand-navy/10"
                       }`}
                     >
@@ -189,7 +195,7 @@ export function DocumentPreviewModal({
                       onClick={() => setActiveTab("secondary")}
                       className={`rounded-lg px-2.5 py-1 transition-all ${
                         activeTab === "secondary"
-                          ? "bg-brand-navy text-white shadow-sm"
+                          ? "bg-brand-navy text-white shadow-xs"
                           : "text-brand-navy hover:bg-brand-navy/10"
                       }`}
                     >
@@ -235,7 +241,7 @@ export function DocumentPreviewModal({
               <button
                 type="button"
                 onClick={() => onReprint(doc)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-status-pending/40 bg-status-pending/10 px-3 font-label text-label font-bold text-status-pending hover:bg-status-pending/20 focus:outline-none focus:ring-2 focus:ring-status-pending transition-colors"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-status-pending/40 bg-status-pending/10 px-3 font-label text-label font-bold text-status-pending hover:bg-status-pending/20 focus:outline-hidden focus:ring-2 focus:ring-status-pending transition-colors"
               >
                 <RotateCw size={15} />
                 Reprint
@@ -244,18 +250,20 @@ export function DocumentPreviewModal({
 
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 const linkToCopy = activeDownloadUrl?.startsWith("http")
                   ? activeDownloadUrl
                   : typeof window !== "undefined"
                   ? `${window.location.origin}${activePreviewUrl || ""}`
                   : "";
-                if (linkToCopy && typeof navigator !== "undefined") {
-                  navigator.clipboard.writeText(linkToCopy);
-                  alert(`Document link for ${activeNumber} copied to clipboard!`);
+                if (linkToCopy) {
+                  const copied = await copyTextToClipboard(linkToCopy);
+                  alert(copied
+                    ? `Document ${activeNumber} link copied. Paste it where you need it.`
+                    : `Could not copy the link for ${activeNumber}. Open the document and copy its address instead.`);
                 }
               }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
               title="Copy Link"
             >
               Share
@@ -264,7 +272,7 @@ export function DocumentPreviewModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Printer size={15} />
               Print
@@ -276,7 +284,7 @@ export function DocumentPreviewModal({
                 download
                 target={activeDownloadUrl.startsWith("http") ? "_blank" : undefined}
                 rel={activeDownloadUrl.startsWith("http") ? "noopener noreferrer" : undefined}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-none focus:ring-2 focus:ring-brand-navy transition-colors"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
               >
                 <Download size={15} />
                 Download
@@ -286,7 +294,7 @@ export function DocumentPreviewModal({
             <button
               type="button"
               onClick={onClose}
-              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               aria-label="Close preview modal"
             >
               <X size={18} />
@@ -378,7 +386,7 @@ export function DocumentPreviewModal({
             <button
               type="button"
               onClick={() => setShowMetadata(!showMetadata)}
-              className="flex w-full items-center justify-between px-4 py-3 font-label text-label text-on-surface focus:outline-none"
+              className="flex w-full items-center justify-between px-4 py-3 font-label text-label text-on-surface focus:outline-hidden"
             >
               <span className="flex items-center gap-2 font-bold">
                 <ShieldCheck size={18} className="text-brand-navy" />
@@ -407,7 +415,7 @@ export function DocumentPreviewModal({
                   <div>
                     <dt className="font-label text-label text-text-grey">Generated Date (Asia/Manila)</dt>
                     <dd className="font-mono text-mono-sm text-on-surface">
-                      {doc.generatedAt ? new Date(doc.generatedAt).toLocaleString("en-PH") : "N/A"}
+                      {doc.generatedAt ? formatDateTime(doc.generatedAt) : "N/A"}
                     </dd>
                   </div>
                 </dl>

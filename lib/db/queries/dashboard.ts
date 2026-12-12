@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // lib/db/queries/dashboard.ts
 //
 // Real-time operations telemetry, inventory valuation, flow movement, and heatmap analytics
 // backing the Operations Dashboard (/dashboard).
 
-import { sql, eq, inArray } from "drizzle-orm";
+import { and, gte, inArray, lt, or, sql, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { lots } from "@/lib/db/schema/lots";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
@@ -16,6 +15,8 @@ import { pickLists } from "@/lib/db/schema/pick_lists";
 import { wrrDocuments, wrrInspectionLogs } from "@/lib/db/schema/wrr";
 import { vmiContractTerms, vmiBillingPeriods } from "@/lib/db/schema/vmi_billing";
 import { tradingPolicies } from "@/lib/db/schema/trading_pricing";
+import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { getInventoryPositionSummary } from "@/lib/db/queries/inventory";
 import type {
   DashboardKpiData,
   MonthlyFlowDatum,
@@ -30,10 +31,12 @@ import type {
 /**
  * 1. Live Dashboard KPIs & Financial / Stock Telemetry
  */
-export async function getDashboardKpis(): Promise<DashboardKpiData> {
+export async function getDashboardKpis(options: { includeFinancial?: boolean } = {}): Promise<DashboardKpiData> {
   try {
+    const includeFinancial = options.includeFinancial ?? true;
+    const inventoryPosition = await getInventoryPositionSummary(db);
     // A. Valuation (Lots available quantity * items unit/buying price grouped by flow type)
-    const valuationRows = await db
+    const valuationRows = includeFinancial ? await db
       .select({
         flowType: lots.flowType,
         totalValue: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}) * coalesce(${lots.unitCost}, ${items.buyingPrice}, 0) else 0 end), 0)`,
@@ -41,7 +44,7 @@ export async function getDashboardKpis(): Promise<DashboardKpiData> {
       .from(lots)
       .leftJoin(lotLocationBalances, eq(lots.id, lotLocationBalances.lotId))
       .leftJoin(items, eq(lots.itemId, items.id))
-      .groupBy(lots.flowType);
+      .groupBy(lots.flowType) : [];
 
     let vmiValuation = 0;
     let tradingValuation = 0;
@@ -103,29 +106,29 @@ export async function getDashboardKpis(): Promise<DashboardKpiData> {
     const passRate =
       qcInspectionStats && qcInspectionStats.total > 0
         ? Number(((qcInspectionStats.passed / qcInspectionStats.total) * 100).toFixed(1))
-        : 98.5;
+        : 0;
 
     // D. Financial Summary
-    const [vmiAvgRateRow] = await db
+    const [vmiAvgRateRow] = includeFinancial ? await db
       .select({
-        avgRate: sql<string>`coalesce(avg(${vmiContractTerms.storageRatePerCbmDay}), 0.48)`,
+        avgRate: sql<string>`coalesce(avg(${vmiContractTerms.storageRatePerCbmDay}), 0)`,
         clientCount: sql<number>`count(distinct ${vmiContractTerms.partyId})::int`,
       })
       .from(vmiContractTerms)
-      .where(eq(vmiContractTerms.isActive, true));
+      .where(eq(vmiContractTerms.isActive, true)) : [];
 
-    const [tradingMarginAgg] = await db
+    const [tradingMarginAgg] = includeFinancial ? await db
       .select({
-        avgTarget: sql<string>`coalesce(avg(${tradingPolicies.marginValue}), 20.0)`,
+        avgTarget: sql<string>`coalesce(avg(${tradingPolicies.marginValue}), 0)`,
       })
-      .from(tradingPolicies);
+      .from(tradingPolicies) : [];
 
-    const [pendingBillingAgg] = await db
+    const [pendingBillingAgg] = includeFinancial ? await db
       .select({
         totalAmount: sql<string>`coalesce(sum(${vmiBillingPeriods.billingStatementTotalUsd}), 0)`,
         openCount: sql<number>`count(case when ${vmiBillingPeriods.status} = 'draft' then 1 end)::int`,
       })
-      .from(vmiBillingPeriods);
+      .from(vmiBillingPeriods) : [];
 
     return {
       valuation: {
@@ -153,15 +156,11 @@ export async function getDashboardKpis(): Promise<DashboardKpiData> {
         pendingBillingAmount: parseFloat(pendingBillingAgg?.totalAmount || "0"),
         pendingInvoicesCount: pendingBillingAgg?.openCount || 0,
       },
+      inventoryPosition,
     };
   } catch (error) {
     console.error("Error fetching dashboard KPIs:", error);
-    return {
-      valuation: { total: 0, trendPct: 0, trendDirection: "flat" as const, vmiAmount: 0, tradingAmount: 0 },
-      floorQueues: { pendingReceivingWrrs: 0, activePickLists: 0, pendingQcInspections: 0 },
-      stockHealth: { lowStockCount: 0, heldLotsCount: 0, qcPassRatePct: 0 },
-      financialSummary: { vmiDailyCbmRate: 0, vmiClientCount: 0, tradingMarginPct: 0, tradingMarginTargetPct: 0, pendingBillingAmount: 0, pendingInvoicesCount: 0 },
-    };
+    throw error;
   }
 }
 
@@ -186,7 +185,7 @@ export async function getDashboardMonthlyFlow(): Promise<Record<string, MonthlyF
       )
       .orderBy(sql`extract(month from ${inventoryTransactions.createdAt})`);
 
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
+    const months = Array.from(new Set(rawMovements.map((row) => row.monthStr)));
     const flowResult: Record<string, MonthlyFlowDatum[]> = {
       all: [],
       vmi: [],
@@ -228,12 +227,7 @@ export async function getDashboardMonthlyFlow(): Promise<Record<string, MonthlyF
     return flowResult;
   } catch (error) {
     console.error("Error fetching dashboard monthly flow:", error);
-    return {
-      all: [],
-      vmi: [],
-      trading: [],
-      supplies: [],
-    };
+    throw error;
   }
 }
 
@@ -242,28 +236,58 @@ export async function getDashboardMonthlyFlow(): Promise<Record<string, MonthlyF
  */
 export async function getDashboardLocationOccupancy(): Promise<LocationOccupancyDatum[]> {
   try {
-    const zoneRows = await db
-      .select({
-        zone: locations.zone,
-        totalCapacityCbm: sql<string>`coalesce(sum(${locations.maxCbmCapacity}), 0)`,
-        usedCbm: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining}::numeric * coalesce(${items.volumeCbm}, 0.05)) else 0 end), 0)`,
-      })
-      .from(locations)
-      .leftJoin(lotLocationBalances, eq(locations.id, lotLocationBalances.locationId))
-      .leftJoin(lots, eq(lotLocationBalances.lotId, lots.id))
-      .leftJoin(items, eq(lots.itemId, items.id))
-      .groupBy(locations.zone);
+    // Aggregate capacities independently from balances. Joining locations to
+    // lot_location_balances before summing capacity multiplies each location's
+    // capacity once per balance row, making occupancy look effectively empty.
+    const [locationRows, usedRows] = await Promise.all([
+      db
+        .select({
+          id: locations.id,
+          zone: locations.zone,
+          totalCapacityCbm: locations.maxCbmCapacity,
+        })
+        .from(locations)
+        .where(eq(locations.isActive, true)),
+      db
+        .select({
+          locationId: lotLocationBalances.locationId,
+          usedCbm: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then ((${lotLocationBalances.qtyRemaining}::numeric / nullif(${items.spq}, 0)) * coalesce(${items.volumeCbm}, 0.05)) else 0 end), 0)`,
+        })
+        .from(lotLocationBalances)
+        .leftJoin(lots, eq(lotLocationBalances.lotId, lots.id))
+        .leftJoin(items, eq(lots.itemId, items.id))
+        .groupBy(lotLocationBalances.locationId),
+    ]);
+
+    const usedByLocation = new Map(
+      usedRows.map((row) => [row.locationId, parseFloat(row.usedCbm) || 0]),
+    );
+    const zoneTotals = new Map<string, { total: number; used: number }>();
+
+    for (const location of locationRows) {
+      const current = zoneTotals.get(location.zone) ?? { total: 0, used: 0 };
+      current.total += parseFloat(location.totalCapacityCbm ?? "0") || 0;
+      current.used += usedByLocation.get(location.id) ?? 0;
+      zoneTotals.set(location.zone, current);
+    }
+
+    const zoneRows = Array.from(zoneTotals, ([zone, totals]) => ({
+      zone,
+      totalCapacityCbm: totals.total,
+      usedCbm: totals.used,
+    }));
 
     const colors = ["#002B49", "#00A8B5", "#2563EB", "#F59E0B", "#10B981", "#8B5CF6"];
 
     if (zoneRows.length > 0) {
       return zoneRows.map((z, idx) => {
-        const total = parseFloat(z.totalCapacityCbm) || 0;
-        const used = parseFloat(z.usedCbm) || 0;
-        const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+        const total = z.totalCapacityCbm || 0;
+        const used = z.usedCbm || 0;
+        const pct = total > 0 ? Math.min(100, Number(((used / total) * 100).toFixed(2))) : 0;
         return {
           name: z.zone.startsWith("Zone") ? z.zone : `Zone ${z.zone}`,
           value: pct,
+          chartValue: used,
           color: colors[idx % colors.length],
           cbmUsed: Math.round(used),
           cbmTotal: Math.round(total),
@@ -274,7 +298,7 @@ export async function getDashboardLocationOccupancy(): Promise<LocationOccupancy
     return [];
   } catch (error) {
     console.error("Error fetching location occupancy:", error);
-    return [];
+    throw error;
   }
 }
 
@@ -286,22 +310,21 @@ export async function getDashboardDeliveryPerformance(): Promise<{
   miniMetrics: DeliveryPerformanceMiniMetrics;
 }> {
   try {
+    const monthBucket = sql`date_trunc('month', ${pickLists.createdAt})`;
     const rawDelivery = await db
       .select({
-        monthStr: sql<string>`to_char(${pickLists.createdAt}, 'Mon')`,
+        monthStr: sql<string>`to_char(${monthBucket}, 'Mon YYYY')`,
         totalPicks: sql<number>`count(*)::int`,
         completedPicks: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
       })
       .from(pickLists)
-      .groupBy(sql`to_char(${pickLists.createdAt}, 'Mon')`, sql`extract(month from ${pickLists.createdAt})`)
-      .orderBy(sql`extract(month from ${pickLists.createdAt})`);
+      .groupBy(monthBucket)
+      .orderBy(monthBucket);
 
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
-    const chartData: DeliveryPerformanceDatum[] = months.map((m) => {
-      const found = rawDelivery.find((d) => d.monthStr === m);
-      const otif = found && found.totalPicks > 0 ? (found.completedPicks / found.totalPicks) * 100 : 0.0;
+    const chartData: DeliveryPerformanceDatum[] = rawDelivery.map((found) => {
+      const otif = found.totalPicks > 0 ? (found.completedPicks / found.totalPicks) * 100 : 0;
       return {
-        month: m,
+        month: found.monthStr,
         otifRate: Number(otif.toFixed(1)),
         otdRate: Number(otif.toFixed(1)),
         inFullRate: Number(otif.toFixed(1)),
@@ -331,19 +354,27 @@ export async function getDashboardDeliveryPerformance(): Promise<{
     };
   } catch (error) {
     console.error("Error fetching delivery performance:", error);
-    return {
-      chartData: [],
-      miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95.0 },
-    };
+    throw error;
   }
 }
 
 /**
- * 5. Live 31-Day Bin Activity Heatmap & Interactive Audit Drawer Data
+ * 5. Live monthly Bin Activity Heatmap & Interactive Audit Drawer Data
  */
-export async function getDashboardHeatmapData(): Promise<HeatmapCellDatum[][]> {
+export async function getDashboardHeatmapData(
+  requestedMonth?: { year: number; month: number },
+): Promise<HeatmapCellDatum[][]> {
   try {
-    const locRows = await db
+    const now = new Date();
+    const year = Number.isInteger(requestedMonth?.year) ? requestedMonth!.year : now.getFullYear();
+    const month = Number.isInteger(requestedMonth?.month) && requestedMonth!.month >= 1 && requestedMonth!.month <= 12
+      ? requestedMonth!.month
+      : now.getMonth() + 1;
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const rangeStart = new Date(Date.UTC(year, month - 1, 1));
+    const rangeEnd = new Date(Date.UTC(year, month, 1));
+    const monthName = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(rangeStart);
+    const queriedLocRows = await db
       .select({
         label: locations.label,
         zone: locations.zone,
@@ -353,6 +384,10 @@ export async function getDashboardHeatmapData(): Promise<HeatmapCellDatum[][]> {
       .where(eq(locations.isActive, true))
       .limit(6);
 
+    const locRows = queriedLocRows.filter(
+      (row): row is typeof row & { label: string } => Boolean(row.label),
+    );
+
     if (locRows.length === 0) {
       return [];
     }
@@ -360,7 +395,6 @@ export async function getDashboardHeatmapData(): Promise<HeatmapCellDatum[][]> {
     const locIds = locRows.map((l) => l.id);
     const locMap = new Map(locRows.map((l) => [l.id, l.label]));
     const binRows = locRows.map((l) => l.label);
-    const days = 31;
     const grid: HeatmapCellDatum[][] = [];
 
     // Query transactions efficiently with limit
@@ -368,7 +402,7 @@ export async function getDashboardHeatmapData(): Promise<HeatmapCellDatum[][]> {
       .select({
         toLocationId: inventoryTransactions.toLocationId,
         fromLocationId: inventoryTransactions.fromLocationId,
-        dayNumber: sql<number>`extract(day from ${inventoryTransactions.createdAt})::int`,
+        dayDate: sql<string>`to_char(${inventoryTransactions.createdAt}, 'YYYY-MM-DD')`,
         action: inventoryTransactions.movementType,
         qty: inventoryTransactions.qty,
         sku: items.code,
@@ -381,7 +415,14 @@ export async function getDashboardHeatmapData(): Promise<HeatmapCellDatum[][]> {
       .leftJoin(items, eq(inventoryTransactions.itemId, items.id))
       .leftJoin(lots, eq(inventoryTransactions.lotId, lots.id))
       .where(
-        sql`${inventoryTransactions.toLocationId} IN (${sql.join(locIds.map((id) => sql`${id}`), sql`, `)}) OR ${inventoryTransactions.fromLocationId} IN (${sql.join(locIds.map((id) => sql`${id}`), sql`, `)})`
+        and(
+          or(
+            inArray(inventoryTransactions.toLocationId, locIds),
+            inArray(inventoryTransactions.fromLocationId, locIds),
+          ),
+          gte(inventoryTransactions.createdAt, rangeStart),
+          lt(inventoryTransactions.createdAt, rangeEnd),
+        ),
       )
       .limit(300);
 
@@ -398,9 +439,11 @@ export async function getDashboardHeatmapData(): Promise<HeatmapCellDatum[][]> {
       const rowData: HeatmapCellDatum[] = [];
       const binName = binRows[r];
 
-      for (let day = 1; day <= days; day++) {
-        const isWeekend = (day % 7 === 1 || day % 7 === 2);
-        const dayTxns = locationTxns.filter((t) => t.locationLabel === binName && t.dayNumber === day);
+      for (let day = 1; day <= daysInMonth; day++) {
+        const currentDate = new Date(Date.UTC(year, month - 1, day));
+        const dateKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const isWeekend = currentDate.getUTCDay() === 0 || currentDate.getUTCDay() === 6;
+        const dayTxns = locationTxns.filter((t) => t.locationLabel === binName && t.dayDate === dateKey);
         const basePick = dayTxns.length;
 
         rowData.push({
@@ -412,10 +455,10 @@ export async function getDashboardHeatmapData(): Promise<HeatmapCellDatum[][]> {
           varianceRatePct: 0,
           auditRecord: {
             binId: binName,
-            date: `2026-08-${String(day).padStart(2, "0")}`,
+            date: dateKey,
             dayNumber: day,
-            monthName: "August",
-            year: 2026,
+            monthName,
+            year,
             metricType: "pickActivity",
             metricValue: basePick,
             metricFormatted: `${basePick} Picks`,
@@ -438,8 +481,8 @@ export async function getDashboardHeatmapData(): Promise<HeatmapCellDatum[][]> {
                 qty: t.qty || 0,
                 uom: t.uom || "piece",
                 lotNumber: t.lotNumber || "N/A",
-                timestamp: t.timestamp || `2026-08-${String(day).padStart(2, "0")}`,
-                operatorBadge: "System Floor Scan",
+                timestamp: t.timestamp || dateKey,
+                operatorBadge: "Recorded warehouse transaction",
               };
             }),
           },
@@ -471,13 +514,14 @@ export async function getDashboardMasterInventory(params?: {
         id: items.id,
         itemCode: items.code,
         description: items.name,
-        flowType: sql<string>`coalesce(min(${lots.flowType}), 'trading')`,
+        flowType: sql<string>`coalesce(min(case when ${lots.status} = 'available' then ${lots.flowType} end), 'trading')`,
         partyName: sql<string>`coalesce(min(${parties.name}), 'Dyna-Serv General')`,
-        availableQty: sql<number>`coalesce(sum(${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}), 0)::int`,
+        availableQty: sql<number>`coalesce(sum(case when ${lots.status} = 'available' then greatest(${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}, 0) else 0 end), 0)::int`,
+        availableBoxes: sql<number>`coalesce(sum(case when ${lots.status} = 'available' then greatest(${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}, 0)::numeric / nullif(${items.spq}, 0) else 0 end), 0)`,
         uom: items.uom,
         reorderLevel: items.minReorderLevel,
-        lotCount: sql<number>`count(distinct ${lots.id})::int`,
-        primaryLocation: sql<string>`coalesce(min(${locations.label}), 'Unassigned')`,
+        lotCount: sql<number>`count(distinct case when ${lots.status} = 'available' and ${lotLocationBalances.qtyRemaining} > ${lotLocationBalances.qtyCommitted} then ${lots.id} end)::int`,
+        primaryLocation: sql<string>`coalesce(min(case when ${lots.status} = 'available' and ${lotLocationBalances.qtyRemaining} > ${lotLocationBalances.qtyCommitted} then ${locations.label} end), 'Unassigned')`,
         heldQty: sql<number>`coalesce(sum(case when ${lots.status} IN ('quarantined') then (${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}) else 0 end), 0)::int`,
       })
       .from(items)
@@ -506,6 +550,7 @@ export async function getDashboardMasterInventory(params?: {
         flowType: (row.flowType as "vmi" | "trading" | "supplies") || "trading",
         partyName: row.partyName,
         availableQty: avail,
+        availableBoxes: Number(row.availableBoxes || 0),
         uom: row.uom,
         reorderLevel: reorder,
         status,
@@ -520,7 +565,7 @@ export async function getDashboardMasterInventory(params?: {
     };
   } catch (error) {
     console.error("Error fetching master inventory:", error);
-    return { items: [], total: 0 };
+    throw error;
   }
 }
 
@@ -530,12 +575,61 @@ export async function getDashboardMasterInventory(params?: {
 export async function lookupBarcodeOrQr(code: string): Promise<{
   found: boolean;
   type: "item" | "location" | "lot";
+  id: string;
   title: string;
   code: string;
   details: string;
 } | null> {
   try {
     const cleanCode = code.trim();
+
+    // Carton labels intentionally encode machine-readable JSON rather than a
+    // human-facing item code. Resolve both current WRR labels and migrated
+    // inventory labels by their durable unit/carton identity first.
+    let qrUnitId: string | null = null;
+    let qrCartonId: string | null = null;
+    try {
+      const payload = JSON.parse(cleanCode) as { unit_id?: unknown; carton_id?: unknown };
+      if (typeof payload.unit_id === "string") qrUnitId = payload.unit_id;
+      if (typeof payload.carton_id === "string") qrCartonId = payload.carton_id;
+    } catch {
+      // Plain item, location, lot, or carton text is handled below.
+    }
+
+    if (qrUnitId || qrCartonId) {
+      const [unitMatch] = await db
+        .select({
+          lotId: inventoryUnits.lotId,
+          unitId: inventoryUnits.unitId,
+          cartonId: inventoryUnits.cartonId,
+          unitIndex: inventoryUnits.unitIndex,
+          status: inventoryUnits.status,
+          lotNumber: lots.lotNumber,
+          itemCode: items.code,
+          itemName: items.name,
+          locationLabel: locations.label,
+        })
+        .from(inventoryUnits)
+        .innerJoin(lots, eq(inventoryUnits.lotId, lots.id))
+        .innerJoin(items, eq(lots.itemId, items.id))
+        .leftJoin(locations, eq(inventoryUnits.locationId, locations.id))
+        .where(or(
+          qrUnitId ? eq(inventoryUnits.unitId, qrUnitId) : sql`false`,
+          qrCartonId ? eq(inventoryUnits.cartonId, qrCartonId) : sql`false`,
+        ))
+        .limit(1);
+
+      if (unitMatch) {
+        return {
+          found: true,
+          type: "lot",
+          id: unitMatch.lotId,
+          title: `${unitMatch.itemName} · Carton ${unitMatch.cartonId}`,
+          code: unitMatch.cartonId,
+          details: `Lot ${unitMatch.lotNumber} · Unit ${unitMatch.unitIndex} · ${unitMatch.status}${unitMatch.locationLabel ? ` · ${unitMatch.locationLabel}` : ""}`,
+        };
+      }
+    }
 
     // Check items table
     const [itemMatch] = await db
@@ -554,6 +648,7 @@ export async function lookupBarcodeOrQr(code: string): Promise<{
       return {
         found: true,
         type: "item",
+        id: itemMatch.id,
         title: itemMatch.name,
         code: itemMatch.code,
         details: `Barcode: ${itemMatch.barcode} · UOM: ${itemMatch.uom}`,
@@ -572,10 +667,11 @@ export async function lookupBarcodeOrQr(code: string): Promise<{
       .where(eq(locations.label, cleanCode))
       .limit(1);
 
-    if (locMatch) {
+    if (locMatch?.label) {
       return {
         found: true,
         type: "location",
+        id: locMatch.id,
         title: `Bin Location ${locMatch.label}`,
         code: locMatch.label,
         details: `Zone ${locMatch.zone} · Rack ${locMatch.rack}`,
@@ -591,13 +687,14 @@ export async function lookupBarcodeOrQr(code: string): Promise<{
         status: lots.status,
       })
       .from(lots)
-      .where(eq(lots.lotNumber, cleanCode))
+      .where(or(eq(lots.lotNumber, cleanCode), eq(lots.id, cleanCode)))
       .limit(1);
 
     if (lotMatch) {
       return {
         found: true,
         type: "lot",
+        id: lotMatch.id,
         title: `Lot ${lotMatch.lotNumber}`,
         code: lotMatch.lotNumber,
         details: `Flow: ${lotMatch.flowType.toUpperCase()} · Status: ${lotMatch.status}`,

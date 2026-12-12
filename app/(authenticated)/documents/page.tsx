@@ -4,13 +4,13 @@
 //   specs/10-pick-list-and-acknowledgement-receipt/requirements.md §3, §4
 //   specs/10-pick-list-and-acknowledgement-receipt/design.md §9
 //   specs/10-pick-list-and-acknowledgement-receipt/tasks.md Task 7
-//   specs/00-steering/brand-design-system.md §6, §2, §9
+//   specs/00-steering/ui-ux-design-plan.md §6, §2, §9
 //
 // Surface: Office. Capability gate: documents.read (SOAs additionally require reporting.financial_read).
 // Offline: Tier 2 — online only, never cached.
 
 import Link from "next/link";
-import { FileText, ShieldAlert } from "lucide-react";
+import { FileText, ShieldAlert } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -83,6 +83,9 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
     );
   }
 
+  const authorization = await resolver.getContext();
+  const authorizationContext = authorization.kind === "authorized" ? authorization.context : null;
+
   // Financial clearance check for the Statements of Account tab
   const financialPerm = await requirePermission(resolver, "reporting.financial_read");
   const canReadFinancial = financialPerm.kind === "authorized";
@@ -93,9 +96,33 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
   type DocTab = typeof validTabs[number];
   const activeTab: DocTab = validTabs.includes(tabParam as DocTab) ? (tabParam as DocTab) : "wrr";
 
+  const documentScope = authorizationContext?.grants.find(
+    (grant) => grant.resource === "documents" && grant.action === "read",
+  );
+  const scopedOrganizationIds = documentScope?.scopeKind === "assigned_party"
+    ? [...new Set(authorizationContext?.partyScopes.map((scope) => scope.partyId) ?? [])]
+    : [];
+  const organizationFilterVisible = activeTab !== "reports" && scopedOrganizationIds.length !== 1;
+  // Keep the tab-specific role scoping below, but use one clear label for the
+  // shared organization filter across document tabs.
+  const organizationFilterLabel = "Organization";
+  const allowedPartyRoles = activeTab === "wrr" || activeTab === "cipl"
+    ? new Set(["supplier", "customer"])
+    : activeTab === "pick-lists" || activeTab === "acknowledgement-receipts"
+    ? new Set(["customer", "end_customer"])
+    : new Set(["customer"]);
+
   const filters = {
     search: searchQuery,
-    partyId: partyParam,
+    partyId: organizationFilterVisible
+      ? (scopedOrganizationIds.length > 1 && partyParam && scopedOrganizationIds.includes(partyParam)
+        ? partyParam
+        : scopedOrganizationIds.length > 1
+        ? undefined
+        : partyParam)
+      : scopedOrganizationIds.length === 1
+      ? scopedOrganizationIds[0]
+      : undefined,
     flowType: flowParam,
     status: statusParam,
     from: fromParam,
@@ -103,62 +130,27 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
     limit: 50,
   };
 
-  // Parallel loading of organization options & active tab data
+  // Load every permitted archive category so tab badges remain accurate even
+  // before the operator opens that tab. The active tab still controls which
+  // rows are rendered below.
   const [partiesResult, wrrRows, ciplRows, pickListRows, arRows, soaRows, reportRows] = await Promise.all([
     listParties(db, { limit: 100 }),
-    activeTab === "wrr" ? listWrrArchiveDocuments(db, filters) : Promise.resolve([]),
-    activeTab === "cipl" ? listCiplArchiveDocuments(db, filters) : Promise.resolve([]),
-    activeTab === "pick-lists" ? listPickListArchiveDocuments(db, filters) : Promise.resolve([]),
-    activeTab === "acknowledgement-receipts" ? listAcknowledgementReceiptArchiveDocuments(db, filters) : Promise.resolve([]),
-    activeTab === "soa" && canReadFinancial ? listStatementOfAccountArchiveDocuments(db, filters) : Promise.resolve([]),
-    activeTab === "reports" ? listGeneratedReportArchiveDocuments(db, filters) : Promise.resolve([]),
+    listWrrArchiveDocuments(db, filters),
+    listCiplArchiveDocuments(db, filters),
+    listPickListArchiveDocuments(db, filters),
+    listAcknowledgementReceiptArchiveDocuments(db, filters),
+    canReadFinancial ? listStatementOfAccountArchiveDocuments(db, filters) : Promise.resolve([]),
+    listGeneratedReportArchiveDocuments(db, filters),
   ]);
 
-  const organizationOptions: FilterPartyOption[] = partiesResult.rows.map((p) => ({
+  const organizationOptions: FilterPartyOption[] = partiesResult.rows
+    .filter((p) => allowedPartyRoles.has(p.roles?.[0] ?? "") || (p.roles ?? []).some((role) => allowedPartyRoles.has(role)))
+    .filter((p) => scopedOrganizationIds.length === 0 || scopedOrganizationIds.includes(p.id))
+    .map((p) => ({
     id: p.id,
     name: p.name,
     code: p.code,
   }));
-
-  // Status options per tab
-  const statusOptionsMap: Record<DocTab, { label: string; value: string }[]> = {
-    wrr: [
-      { label: "Pending Arrival", value: "staged_pending_arrival" },
-      { label: "In Progress", value: "receiving_in_progress" },
-      { label: "Completed", value: "completed" },
-      { label: "Quarantined", value: "quarantined" },
-    ],
-    cipl: [
-      { label: "Pending Arrival", value: "staged_pending_arrival" },
-      { label: "In Progress", value: "receiving_in_progress" },
-      { label: "Received & Matched", value: "completed" },
-      { label: "Quarantined", value: "quarantined" },
-    ],
-    "pick-lists": [
-      { label: "Ready", value: "ready" },
-      { label: "Pending", value: "pending" },
-      { label: "Generating", value: "generating" },
-      { label: "Failed", value: "failed" },
-    ],
-    "acknowledgement-receipts": [
-      { label: "Ready", value: "ready" },
-      { label: "Pending", value: "pending" },
-      { label: "Generating", value: "generating" },
-      { label: "Failed", value: "failed" },
-      { label: "Voided", value: "voided" },
-    ],
-    soa: [
-      { label: "Draft", value: "draft" },
-      { label: "Issued", value: "issued" },
-      { label: "Voided", value: "voided" },
-    ],
-    reports: [
-      { label: "Ready", value: "ready" },
-      { label: "Pending", value: "pending" },
-      { label: "Generating", value: "generating" },
-      { label: "Failed", value: "failed" },
-    ],
-  };
 
   const tabLabelMap: Record<DocTab, string> = {
     wrr: "WRR (Receiving Report)",
@@ -194,15 +186,15 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
       <div
         role="tablist"
         aria-label="Document archive sections"
-        className="mb-6 grid grid-cols-2 gap-1 border-b border-outline-variant/30 pb-px sm:grid-cols-3 lg:flex lg:gap-1"
+        className="mb-6 flex w-full items-center gap-1 overflow-x-auto border-b border-slate-200/80 pb-px scrollbar-none sm:gap-2 lg:gap-1"
       >
         {[
-          { key: "wrr", label: "WRRs & Receipts", count: wrrRows.length },
-          { key: "cipl", label: "Inbound CI/PL & Invoices", count: ciplRows.length },
-          { key: "pick-lists", label: "Pick Lists & DRA", count: pickListRows.length },
-          { key: "acknowledgement-receipts", label: "Delivery Receipts (POD / AR)", count: arRows.length },
-          { key: "soa", label: "Statements of Account (SOA)", count: soaRows.length },
-          { key: "reports", label: "Reports & Audit Logs", count: reportRows.length },
+          { key: "wrr", label: "WRRs & Receipts", shortLabel: "WRRs", count: wrrRows.length },
+          { key: "cipl", label: "Inbound CI/PL & Invoices", shortLabel: "CI/PL", count: ciplRows.length },
+          { key: "pick-lists", label: "Pick Lists & DRA", shortLabel: "Pick Lists", count: pickListRows.length },
+          { key: "acknowledgement-receipts", label: "Delivery Receipts (POD / AR)", shortLabel: "Receipts", count: arRows.length },
+          { key: "soa", label: "Statements of Account (SOA)", shortLabel: "SOA", count: soaRows.length },
+          { key: "reports", label: "Reports & Audit Logs", shortLabel: "Reports", count: reportRows.length },
         ].map((tab) => {
           const isActive = activeTab === tab.key;
           return (
@@ -211,27 +203,18 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
               href={`/documents?tab=${tab.key}`}
               role="tab"
               aria-selected={isActive}
-              className={`flex min-h-11 min-w-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-1.5 text-center font-body text-xs font-bold leading-none tracking-normal transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy sm:px-2 lg:flex-1 lg:px-1 ${
+              className={`flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 text-center font-body text-xs sm:text-sm font-semibold transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy lg:flex-1 ${
                 isActive
-                  ? "border-brand-navy text-brand-navy font-extrabold"
-                  : "border-transparent text-text-grey hover:border-slate-300 hover:text-on-surface"
+                  ? "border-brand-navy text-brand-navy font-bold -mb-px"
+                  : "border-transparent text-text-grey hover:border-slate-300 hover:text-on-surface -mb-px"
               }`}
             >
               <span>
-                <span className="sm:hidden">
-                  {{
-                    wrr: "WRRs",
-                    cipl: "CI/PL",
-                    "pick-lists": "Pick Lists",
-                    "acknowledgement-receipts": "Receipts",
-                    soa: "SOA",
-                    reports: "Reports",
-                  }[tab.key]}
-                </span>
+                <span className="sm:hidden">{tab.shortLabel}</span>
                 <span className="hidden sm:inline">{tab.label}</span>
               </span>
               <span
-                className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
                   isActive
                     ? "bg-brand-navy text-white"
                     : "bg-slate-100 text-slate-600"
@@ -247,8 +230,9 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
       {/* Unified Search & Filters */}
       <DocumentsFilterBar
         organizations={organizationOptions}
-        statusOptions={statusOptionsMap[activeTab] ?? []}
         activeTab={activeTab}
+        organizationLabel={organizationFilterLabel}
+        showOrganizationFilter={organizationFilterVisible}
       />
 
       {/* Tab Table Body */}

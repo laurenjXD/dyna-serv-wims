@@ -6,7 +6,7 @@
 //     §7 (queue UI — office surface, one primary action, rejection secondary)
 //   specs/09-approval-queue/requirements.md R4 (decision recording), R4.5
 //     (self-approval prohibition), R5 (consumption), R8 (offline: Tier 2 only)
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation:
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation:
 //     bg-surface-white), §9 (buttons: h-11 office target, brand-red
 //     primary, diagonal-cut motif), §10 (motion: motion-safe: prefix always)
 //
@@ -17,7 +17,7 @@
 
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronLeft, User, Clock, AlertTriangle } from "lucide-react";
+import { User, Clock, AlertTriangle } from "@/components/ui/icons";
 import { eq, and } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -26,6 +26,9 @@ import { getApprovalRequest } from "@/lib/db/queries/approvals";
 import { approveRequest, rejectRequest, archiveExpiredApprovalRequest } from "@/lib/actions/approvals";
 import { listStockView, buildStockAllocationPreview } from "@/lib/db/queries/inventory";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateTime } from "@/lib/user-settings/format";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -170,6 +173,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   const snapshot = request.targetSnapshot as FifoOverrideSnapshot | null;
   const status = request.status as ApprovalStatus;
 
+  const formatPreferences = await getFormatPreferences();
   const now = new Date();
   const isExpired = request.expiryAt.getTime() <= now.getTime();
   const isDeleted = Boolean(request.deletedAt);
@@ -278,16 +282,12 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
   return (
     <div className="mx-auto max-w-container">
-      {/* Back link — ChevronLeft + touch target h-11 (44px) */}
-      <nav aria-label="Breadcrumb" className="mb-4">
-        <Link
-          href="/approvals"
-          className="inline-flex h-11 items-center gap-1 rounded font-label text-label text-brand-navy hover:text-brand-royal-blue focus:outline-none focus:ring-2 focus:ring-brand-navy"
-        >
-          <ChevronLeft size={16} aria-hidden="true" />
-          {isDeleted ? "Archived Approvals" : "Approval Queue"}
-        </Link>
-      </nav>
+      <PageBreadcrumb
+        backHref={isDeleted ? "/approvals?tab=deleted" : "/approvals"}
+        backLabel={isDeleted ? "Archived Approvals" : "Approval Queue"}
+        currentLabel={request.requestNumber}
+        monoCurrent
+      />
 
       {/* Page heading — Fira Sans SemiBold per §2 type scale */}
       <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
@@ -345,7 +345,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             <div className="mt-2 flex items-center gap-2">
               {/* Status badge — radius-full, §1.3 semantic colors */}
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${STATUS_CLASSES[status] ?? ""}`}
+                className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[status] ?? ""}`}
               >
                 {STATUS_LABELS[status] ?? status.toUpperCase()}
               </span>
@@ -381,13 +381,13 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           <div>
             <dt className="font-label text-label text-text-grey">Created</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.createdAt.toLocaleString()}
+              {formatDateTime(request.createdAt, formatPreferences)}
             </dd>
           </div>
           <div>
             <dt className="font-label text-label text-text-grey">Expires</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.expiryAt.toLocaleString()}
+              {formatDateTime(request.expiryAt, formatPreferences)}
             </dd>
           </div>
           <div>
@@ -417,7 +417,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           <div>
             <dt className="font-label text-label text-text-grey">Requested At</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.createdAt.toLocaleString()}
+              {formatDateTime(request.createdAt, formatPreferences)}
             </dd>
           </div>
           {snapshot?.actor_user_id && (
@@ -513,7 +513,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
         </h2>
         <div className="mt-3 flex flex-wrap items-start gap-3">
           {/* Category chip — Epilogue SemiBold uppercase, neutral color by default */}
-          <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-label text-label text-status-neutral uppercase tracking-[0.05em]">
+          <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-label text-label text-status-neutral uppercase tracking-wider">
             {REASON_CATEGORY_LABELS[request.reason] ?? request.reason}
           </span>
           {/* Optional reason note from snapshot */}
@@ -546,7 +546,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               shared 08 allocation engine (lib/db/queries/inventory.ts), never
               a duplicate implementation. */}
           <div className="rounded-xl border border-outline-variant/30 p-4">
-            <h3 className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+            <h3 className="font-label text-label uppercase tracking-wider text-text-grey">
               System {systemRecommendationStrategy ?? "FIFO"} Order
             </h3>
             <p className="mt-2 font-body text-body-sm text-text-grey">
@@ -588,7 +588,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
           {/* Override request */}
           <div className="rounded-xl border border-status-pending/40 bg-status-pending/5 p-4">
-            <h3 className="font-label text-label uppercase tracking-[0.05em] text-status-pending">
+            <h3 className="font-label text-label uppercase tracking-wider text-status-pending">
               Override Request
             </h3>
             {snapshot ? (
@@ -653,7 +653,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               {/* Approve — primary CTA: brand-red h-11 px-6 per task spec */}
               <button
                 type="submit"
-                className="flex h-11 items-center justify-center rounded-xl bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
+                className="flex h-11 items-center justify-center rounded-xl bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
               >
                 Approve
               </button>
@@ -685,7 +685,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   name="reason_category"
                   required
                   defaultValue=""
-                  className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   <option value="" disabled>
                     Select a reason…
@@ -714,14 +714,14 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   name="reason_note"
                   rows={2}
                   placeholder="Any additional context for the requester…"
-                  className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
 
               {/* Reject — outline secondary button per task spec */}
               <button
                 type="submit"
-                className="flex h-11 items-center justify-center rounded-xl border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
+                className="flex h-11 items-center justify-center rounded-xl border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
               >
                 Reject
               </button>
@@ -785,7 +785,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${
                       dec.outcome === "approved"
                         ? "bg-status-available/10 text-status-available"
                         : "bg-status-held/10 text-status-held"
@@ -798,7 +798,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   </span>
                   <span className="inline-flex items-center gap-1 font-body text-body-sm text-text-grey">
                     <Clock size={16} aria-hidden="true" />
-                    {dec.decidedAt.toLocaleString()}
+                    {formatDateTime(dec.decidedAt, formatPreferences)}
                   </span>
                 </div>
                 {dec.reason && (
@@ -808,7 +808,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                 )}
                 {dec.consumedAt && (
                   <p className="mt-1 font-body text-body-sm text-status-neutral">
-                    Consumed at {dec.consumedAt.toLocaleString()}
+                    Consumed at {formatDateTime(dec.consumedAt, formatPreferences)}
                   </p>
                 )}
               </li>

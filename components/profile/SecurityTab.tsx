@@ -2,10 +2,50 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { OwnProfile } from "@/app/(authenticated)/profile/actions";
+import type { PasswordExpiryStatus } from "@/lib/user-settings/password-expiry";
 import { changePassword } from "@/app/(authenticated)/profile/actions";
 import { changePasswordSchema } from "@/lib/user-settings/schemas";
 import { createClient } from "@/lib/supabase/client";
-import { KeyRound, ShieldCheck, Smartphone, CheckCircle2, AlertCircle, QrCode, Lock, Check } from "lucide-react";
+import { KeyRound, ShieldCheck, Smartphone, CheckCircle2, AlertCircle, QrCode, Lock, Check } from "@/components/ui/icons";
+
+/**
+ * Surfaces the Settings > Security "Password Expiry Interval" policy to the
+ * person who can act on it. Renders nothing when the policy is off ("Never
+ * Expire"), when this account has no recorded password change (migration
+ * 0083's NULL case), or when the credential is comfortably inside the window.
+ */
+function PasswordExpiryNotice({ status }: { status?: PasswordExpiryStatus }) {
+  if (!status || (!status.expired && !status.expiringSoon)) return null;
+
+  const expired = status.expired;
+  const days = status.daysRemaining ?? 0;
+
+  return (
+    <div
+      role={expired ? "alert" : "status"}
+      data-testid="password-expiry-notice"
+      className={`flex items-start gap-3 rounded-lg border p-4 ${
+        expired
+          ? "border-status-held/30 bg-status-held/5"
+          : "border-status-pending/30 bg-status-pending/5"
+      }`}
+    >
+      <AlertCircle
+        className={`mt-0.5 h-5 w-5 shrink-0 ${expired ? "text-status-held" : "text-status-pending"}`}
+      />
+      <div className="min-w-0">
+        <p className="font-heading text-body-md font-bold text-heading">
+          {expired ? "Your password has expired" : "Your password expires soon"}
+        </p>
+        <p className="mt-1 font-body text-body-sm text-text-primary">
+          {expired
+            ? "Set a new password below to stay within your warehouse's password policy."
+            : `Set a new password below within ${days} day${days === 1 ? "" : "s"} to stay within your warehouse's password policy.`}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function ChangePasswordForm() {
   const [newPassword, setNewPassword] = useState("");
@@ -38,7 +78,7 @@ function ChangePasswordForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+        <h3 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-brand-navy" />
           Change Password
         </h3>
@@ -66,7 +106,7 @@ function ChangePasswordForm() {
               setStatus("idle");
             }}
             placeholder="Enter new password"
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
           />
         </div>
 
@@ -88,7 +128,7 @@ function ChangePasswordForm() {
               setStatus("idle");
             }}
             placeholder="Confirm new password"
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
           />
         </div>
       </div>
@@ -102,7 +142,7 @@ function ChangePasswordForm() {
       {status === "saved" && (
         <div role="status" className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-medium text-emerald-800 border border-emerald-200">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>Password updated successfully.</span>
+          <span>Password updated.</span>
         </div>
       )}
 
@@ -111,7 +151,7 @@ function ChangePasswordForm() {
           type="submit"
           disabled={status === "saving"}
           data-testid="save-password"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
         >
           <KeyRound className="h-4 w-4" />
           {status === "saving" ? "Updating..." : "Update Password"}
@@ -126,7 +166,7 @@ interface MfaFactor {
   status: string;
 }
 
-function MfaSection() {
+function MfaSection({ mfaRequiredByPolicy }: { mfaRequiredByPolicy: boolean }) {
   const [factors, setFactors] = useState<MfaFactor[]>([]);
   const [enrolling, setEnrolling] = useState(false);
   const [qrCode, setQrCode] = useState<string | null>(null);
@@ -134,8 +174,6 @@ function MfaSection() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
-
-  const mfaRequiredByPolicy = false;
 
   useEffect(() => {
     const supabase = createClient();
@@ -195,7 +233,7 @@ function MfaSection() {
   return (
     <div className="border-t border-slate-100 pt-6 space-y-4">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+        <h3 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
           Two-Factor Authentication (2FA)
         </h3>
@@ -240,7 +278,7 @@ function MfaSection() {
           onClick={handleEnroll}
           disabled={enrolling}
           data-testid="mfa-enroll"
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 font-label text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors disabled:opacity-60"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-60"
         >
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
           {enrolling ? "Starting..." : "Set Up Two-Factor Authentication"}
@@ -253,7 +291,7 @@ function MfaSection() {
             <QrCode className="h-4 w-4 text-brand-navy" />
             Scan QR Code in Authenticator App
           </div>
-          <div className="p-2 bg-white rounded-lg border border-slate-200 inline-block shadow-2xs">
+          <div className="p-2 bg-white rounded-lg border border-slate-200 inline-block">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qrCode} alt="Scan with your authenticator app" className="h-36 w-36" />
           </div>
@@ -272,13 +310,13 @@ function MfaSection() {
               placeholder="000000"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm tracking-widest text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm tracking-widest text-slate-900 outline-hidden focus:border-brand-navy"
             />
           </div>
           <button
             type="submit"
             data-testid="mfa-verify"
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors"
           >
             <Check className="h-4 w-4" />
             Verify and Enable
@@ -289,7 +327,7 @@ function MfaSection() {
       {verified && (
         <div role="status" className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-medium text-emerald-800 border border-emerald-200">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>Two-factor authentication enabled successfully.</span>
+          <span>Two-factor authentication is on.</span>
         </div>
       )}
       {error && (
@@ -306,7 +344,7 @@ function ActiveSessionsList({ profile }: { profile: OwnProfile }) {
   return (
     <div className="border-t border-slate-100 pt-6 space-y-3">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+        <h3 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
           <Smartphone className="h-4 w-4 text-primary" />
           Active Device Session
         </h3>
@@ -333,11 +371,20 @@ function ActiveSessionsList({ profile }: { profile: OwnProfile }) {
   );
 }
 
-export function SecurityTab({ profile }: { profile: OwnProfile }) {
+export function SecurityTab({
+  profile,
+  mfaRequiredByPolicy = false,
+  passwordExpiry,
+}: {
+  profile: OwnProfile;
+  mfaRequiredByPolicy?: boolean;
+  passwordExpiry?: PasswordExpiryStatus;
+}) {
   return (
     <div className="space-y-6">
+      <PasswordExpiryNotice status={passwordExpiry} />
       <ChangePasswordForm />
-      <MfaSection />
+      <MfaSection mfaRequiredByPolicy={mfaRequiredByPolicy} />
       <ActiveSessionsList profile={profile} />
     </div>
   );

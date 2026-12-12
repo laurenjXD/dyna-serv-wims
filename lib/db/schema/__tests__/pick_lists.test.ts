@@ -38,7 +38,8 @@ describe("pick_lists.ts — pick_lists table", () => {
     const status = column(pickLists, "status");
     expect(status.notNull).toBe(true);
     expect(status.hasDefault).toBe(true);
-    expect(status.enumValues).toEqual(["allocated", "picked", "dispatched"]);
+    // Includes `cancelled` per specs/10 and migration 0076 (see enums.test.ts).
+    expect(status.enumValues).toEqual(["allocated", "picked", "dispatched", "cancelled"]);
   });
 
   it("has createdAt and updatedAt notNull with defaults", async () => {

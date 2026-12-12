@@ -46,6 +46,24 @@ data remain database fields.
     remain compatible during migration. This feature adds carton identity and
     history; it does not create a second inventory ledger.
 
+11. Stage 1 pick-list commitment SHALL assign and reserve exactly one existing
+    Carton ID for each committed box, tied to the exact pick-list line, item,
+    lot, and location. Carton identities are selected by the server from
+    current eligible inventory; client-supplied Carton IDs are never authority.
+12. Dispatch SHALL accept one QR belonging to the assigned carton set for
+    each committed line. That scan confirms the line's full preassigned carton
+    set by operator attestation that the line was gathered and jackwrapped;
+    it is not independent per-carton verification. An unassigned carton QR
+    SHALL NOT confirm a line.
+13. The To Pick review/approval screen SHALL remain non-scanning. Dispatch is
+    the only carton scan phase, and the final dispatch command SHALL reuse the
+    accepted carton scans without requiring an additional line scan.
+14. Carton assignment, line-level scan evidence, status transition, and
+    carton history SHALL stay consistent with aggregate commitment/dispatch
+    quantities. If exact carton identities cannot cover a line, commitment
+    SHALL fail closed instead of inventing identities or falling back to
+    aggregate-only tracking.
+
 ## Out of scope for the first vertical slice
 
 Delivery/POD and contract-specific billing events will consume the carton
@@ -55,3 +73,35 @@ history contract in their owning approved specs. They are not duplicated here.
 
 - Technical Lead: User / System, 2026-08-28
 - Product/Operations Lead: User / System, 2026-08-28
+
+## Approved amendment — exact outbound carton assignment and scan evidence (2026-11-04)
+
+- Product Owner sign-off: Lauren, 2026-11-04 (explicit approval to proceed and selection of the verifiable workflow).
+- Second sign-off: System standing approval convention, 2026-11-04.
+
+### Product Owner refinement (2026-11-04)
+
+- Reserve exact existing carton IDs at commitment, but use one matching assigned-carton QR per line in Dispatch to reduce floor scanning. This is an operator attestation of the preassigned jackwrapped line, not independent verification of each carton.
+- Product Owner sign-off: Lauren, 2026-11-04.
+- Second sign-off: System standing approval convention, 2026-11-04.
+
+## Reconciled amendments — pallet-first identity and scanning (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+Sources: `amendment-pallet-label-format.md`, `amendment-scan-per-pallet.md`, `amendment-label-printing-placement.md`, `amendment-one-pallet-per-position.md`, `amendment-inspection-sampling-and-holds.md`. `amendment-gs1-logistics-units.md` is **withdrawn** and is not reconciled.
+
+### Supersessions
+
+- **R1 (unique Carton ID per physical carton):** identity still exists for every carton in the database, derived from Pallet ID and position. A physical carton label is applied only at breakout, sampling, a loose move, or for `carton` scan-mode items.
+- **R9 (labels):** payload remains the ID only. Label content comes from the database at print time.
+- **R11, R12, R14:** unchanged in effect. Reservation still names exact carton rows; dispatch still takes one scan per line.
+
+### New requirements (R-PL, R-SP, R-LP, R-PP, R-IN)
+
+- **Pallet identity:** every pallet has a unique, never-reused internal ID; one item and one lot per pallet; splits create child pallets; combines only for identical item and lot (R-PL-1 to R-PL-9).
+- **Scan unit:** items default to `pallet` scan mode; items flagged `carton` keep per-carton scans (R-SP-1 to R-SP-3, R-SP-9).
+- **Counts:** blind count at receiving; unwrap re-verifies counts (R-SP-10, R-SP-11).
+- **Label printing:** labels print at the event only; reprints keep the ID and are logged; print failure does not roll back the event (R-LP-1 to R-LP-9).
+- **Positions:** one active pallet per storage position, enforced by the database (R-PP-1 to R-PP-10).
+- **Inspection:** one case per lot group; sampling takes one carton out without moving the pallet; whole-pallet hold only for pallet-wide problems (R-IN-1 to R-IN-9).

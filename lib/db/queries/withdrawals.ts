@@ -20,6 +20,7 @@
 // Outgoing Ledger — only movement_type = 'pick' rows are included.
 
 import { eq, asc, desc, sql, and, gte, lte } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { items } from "@/lib/db/schema/items";
@@ -28,6 +29,8 @@ import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { wrrItems } from "@/lib/db/schema/wrr";
+import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so
@@ -45,6 +48,8 @@ export type PickListRow = {
   status: string;
   customerPartyId: string;
   customerPartyName?: string | null;
+  endCustomerPartyId: string;
+  endCustomerPartyName?: string | null;
   flowType: string;
   createdAt: Date;
   deliveryReceiptPath?: string | null;
@@ -69,6 +74,11 @@ export type PickListItemRow = {
   spqMeter?: string | number | null;
   numberOfBoxes: number;
   manufactureDate?: string | null;
+  expiryDate?: string | null;
+  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  expiryPolicyVersion?: number;
+  lotStatus?: string;
+  isPerishable?: boolean;
   unitPrice: string | null;
 };
 
@@ -98,6 +108,7 @@ export type OutgoingLedgerRow = {
   fromLocationLabel: string;
   pickListNumber: string | null;
   customerPartyName: string | null;
+  endCustomerPartyName: string | null;
   performedByUserId: string;
   performedByDisplayName?: string | null;
   pickListId: string | null;
@@ -121,6 +132,7 @@ export async function listPickLists(
   db: DbLike,
   opts: { limit: number; offset: number; status?: string; deleted?: boolean },
 ): Promise<{ rows: PickListRow[]; total: number }> {
+  const endCustomerParties = alias(parties, "pick_list_end_customer_parties");
   const dataBase = db
     .select({
       id: pickLists.id,
@@ -128,12 +140,15 @@ export async function listPickLists(
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
       customerPartyName: parties.name,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
+      endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
       deletedAt: pickLists.deletedAt,
     })
     .from(pickLists)
-    .leftJoin(parties, eq(parties.id, pickLists.customerPartyId));
+    .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId));
 
   const countBase = db
     .select({ count: sql<string>`count(*)` })
@@ -171,6 +186,7 @@ export async function listRecentPickLists(
   db: DbLike,
   opts: { limit: number },
 ): Promise<PickListRow[]> {
+  const endCustomerParties = alias(parties, "recent_pick_list_end_customer_parties");
   return (await db
     .select({
       id: pickLists.id,
@@ -178,11 +194,14 @@ export async function listRecentPickLists(
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
       customerPartyName: parties.name,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
+      endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
     })
     .from(pickLists)
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
     .orderBy(desc(pickLists.createdAt))
     .limit(opts.limit)) as PickListRow[];
 }
@@ -260,6 +279,7 @@ export async function getPickList(
       pickListNumber: pickLists.pickListNumber,
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
     })
@@ -301,16 +321,33 @@ export async function getPickListItems(
       spq: pickListItems.spq,
       spqMeter: items.spqMeter,
       numberOfBoxes: pickListItems.numberOfBoxes,
-      manufactureDate: lots.manufactureDate,
+      // Preserve dates for legacy receipts whose lot row is blank by reading
+      // the dates originally declared on the linked WRR line.
+      manufactureDate: sql<string | null>`COALESCE(${lots.manufactureDate}, ${wrrItems.manufactureDate})`,
+      expiryDate: lots.expiryDate,
+      expiryPolicy: items.expiryPolicy,
+      expiryPolicyVersion: items.expiryPolicyVersion,
+      lotStatus: lots.status,
+      isPerishable: items.isPerishable,
       unitPrice: pickListItems.unitPrice,
     })
     .from(pickListItems)
     .leftJoin(items, eq(items.id, pickListItems.itemId))
     .leftJoin(lots, eq(lots.id, pickListItems.lotId))
+    .leftJoin(wrrItems, eq(lots.wrrItemId, wrrItems.id))
     .where(eq(pickListItems.pickListId, pickListId))
     .orderBy(asc(pickListItems.createdAt))) as PickListItemRow[];
 
   return rows;
+}
+
+export async function getExpiryAcknowledgementLines(
+  db: DbLike, pickListId: string, stage: "generation" | "dispatch",
+): Promise<unknown[]> {
+  const rows = await db.select({ lines: expiryAcknowledgements.lines })
+    .from(expiryAcknowledgements)
+    .where(and(eq(expiryAcknowledgements.sourceId, pickListId), eq(expiryAcknowledgements.stage, stage))) as Array<{ lines: unknown }>;
+  return rows.flatMap((row) => Array.isArray(row.lines) ? row.lines : []);
 }
 
 /** Physical boxes already selected for a pick list, grouped by their exact line. */
@@ -395,6 +432,7 @@ export async function listOutgoingLedger(
   db: DbLike,
   opts: { limit: number; offset: number; dateRange?: LedgerDateRange; deliveryReceiptStatus?: DeliveryReceiptStatus },
 ): Promise<{ rows: OutgoingLedgerRow[]; total: number }> {
+  const endCustomerParties = alias(parties, "outgoing_end_customer_parties");
   // movement_type = 'pick' filter — required by R9.1 and verified by the
   // test suite (where() call is expected on the data chain).
   const pickFilter = buildPickLedgerFilter(opts.dateRange, opts.deliveryReceiptStatus);
@@ -411,6 +449,7 @@ export async function listOutgoingLedger(
       fromLocationLabel: locations.label,
       pickListNumber: pickLists.pickListNumber,
       customerPartyName: parties.name,
+      endCustomerPartyName: endCustomerParties.name,
       performedByUserId: inventoryTransactions.performedByUserId,
       performedByDisplayName: userProfiles.displayName,
       pickListId: inventoryTransactions.pickListId,
@@ -424,6 +463,7 @@ export async function listOutgoingLedger(
     .leftJoin(locations, eq(locations.id, inventoryTransactions.fromLocationId))
     .leftJoin(pickLists, eq(pickLists.id, inventoryTransactions.pickListId))
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
     .leftJoin(userProfiles, eq(userProfiles.id, inventoryTransactions.performedByUserId))
     .where(pickFilter)
     .orderBy(asc(inventoryTransactions.createdAt))

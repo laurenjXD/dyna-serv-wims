@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Building2, Plus } from "lucide-react";
+import { Building2, Plus } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { PartyListRow } from "@/lib/db/queries/parties";
 
@@ -15,7 +15,13 @@ const ROLE_BADGE_STYLES: Record<string, { label: string; bg: string; text: strin
   internal_supplies: { label: "Internal Supplies", bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
 };
 
+const ROLE_FILTER_OPTIONS = Object.entries(ROLE_BADGE_STYLES).map(([value, style]) => ({
+  value,
+  label: style.label,
+}));
+
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export function OrganizationsEnrollmentTable({
   data,
@@ -24,6 +30,7 @@ export function OrganizationsEnrollmentTable({
   data: PartyListRow[];
   canManage?: boolean;
 }) {
+  const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<PartyListRow, unknown>[]>(() => [
     // 1. Organization Code
     {
@@ -64,10 +71,14 @@ export function OrganizationsEnrollmentTable({
     // 3. Business Roles
     {
       id: "roles",
+      // The roles value is an array on the row model. Defining an accessor is
+      // required for TanStack Table to mark this id-only column filterable.
+      accessorFn: (row) => row.roles ?? [],
       header: "Business Roles",
       meta: {
-        filterVariant: "text",
-        filterLabel: "Role",
+        filterVariant: "multi-select",
+        filterLabel: "Business Roles",
+        filterOptions: ROLE_FILTER_OPTIONS,
       },
       cell: (info) => {
         const roles = info.row.original.roles ?? [];
@@ -143,7 +154,7 @@ export function OrganizationsEnrollmentTable({
       },
       cell: (info) => (
         <span className="font-mono text-sm text-text-grey font-medium">
-          {new Date(info.getValue() as string | Date).toLocaleDateString()}
+          {formatDate(info.getValue() as string | Date)}
         </span>
       ),
     },
@@ -161,7 +172,7 @@ export function OrganizationsEnrollmentTable({
           <div className="flex items-center justify-end gap-1.5">
             <Link
               href={`/master-data/parties/${party.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-sm"
+              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-xs"
             >
               View
             </Link>
@@ -169,7 +180,7 @@ export function OrganizationsEnrollmentTable({
         );
       },
     },
-  ], []);
+  ], [formatDate]);
 
   return (
     <DataTable
@@ -198,7 +209,7 @@ export function OrganizationsEnrollmentTable({
           {canManage && (
             <Link
               href="/master-data/parties/new"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-sm"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
             >
               <Plus size={14} /> New Organization
             </Link>

@@ -1,17 +1,15 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { ChevronLeft } from "lucide-react";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
-import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
+import { getPickList, getPickListItems, getExpiryAcknowledgementLines } from "@/lib/db/queries/withdrawals";
 import { PickListPrintButton } from "./_components/PickListPrintButton";
-import { WrrBarcode } from "../../../receiving/[wrrId]/print/_components/WrrBarcode";
 import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 const FLOW_LABELS: Record<string, string> = {
   vmi: "VMI (Vendor Managed Inventory)",
@@ -32,14 +30,20 @@ export default async function PickListPrintPage({
   const pickList = await getPickList(db, pickListId);
   if (!pickList) notFound();
 
-  const [lines, partyRows] = await Promise.all([
+  const [lines, partyRows, expiryAcknowledgementLines] = await Promise.all([
     getPickListItems(db, pickListId),
     db
       .select({ name: parties.name, address1: parties.address1, address2: parties.address2 })
       .from(parties)
-      .where(eq(parties.id, pickList.customerPartyId))
+    .where(eq(parties.id, pickList.endCustomerPartyId))
       .limit(1),
+    getExpiryAcknowledgementLines(db, pickListId, "generation"),
   ]);
+  const expiryAcknowledged = (line: (typeof lines)[number]) => expiryAcknowledgementLines.some((value) => {
+    if (!value || typeof value !== "object") return false;
+    const snapshot = value as Record<string, unknown>;
+    return snapshot.lotId === line.lotId && snapshot.locationId === line.locationId && snapshot.qty === line.qty;
+  });
 
   const party = partyRows[0];
   const template = await getDocumentTemplate(db);
@@ -47,8 +51,8 @@ export default async function PickListPrintPage({
   const totalPieces = lines.reduce((total, line) => total + line.qty, 0);
 
   return (
-    <main className="mx-auto w-full max-w-7xl bg-surface-white pb-10 print:max-w-none print:p-0">
-      <DocumentPrintStyles orientation="portrait" />
+    <main data-document-root className="mx-auto w-full max-w-7xl bg-surface-white pb-10 print:max-w-none print:p-0">
+      <DocumentPrintStyles orientation="landscape" />
       {/* Print media rules */}
       <style
         dangerouslySetInnerHTML={{
@@ -68,7 +72,7 @@ export default async function PickListPrintPage({
                 width: 100% !important;
               }
               @page {
-                size: A4 portrait;
+                size: A4 landscape;
                 margin: 10mm 12mm 12mm 12mm;
               }
               table {
@@ -96,13 +100,13 @@ export default async function PickListPrintPage({
 
       {/* Screen Toolbar */}
       <div className="print-hide mb-6 flex items-center justify-between gap-4 rounded-xl border border-outline-variant/30 bg-surface-light-grey p-4 shadow-elevation-1">
-        <Link
-          href="/inventory?tab=pick-lists"
-          className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/40 bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
-        >
-          <ChevronLeft size={18} aria-hidden="true" />
-          Back to Pick Lists
-        </Link>
+        <PageBreadcrumb
+          backHref="/inventory?tab=pick-lists"
+          backLabel="Pick Lists"
+          currentLabel={pickList.pickListNumber}
+          monoCurrent
+          className="mb-0"
+        />
         <PickListPrintButton />
       </div>
 
@@ -123,21 +127,18 @@ export default async function PickListPrintPage({
           isoAccreditation={template.isoAccreditation}
           headerAlignment={template.headerAlignment}
           titleAlignment={template.titleAlignment}
-          orientation="portrait"
+          orientation="landscape"
           showPrintButton={false}
+          documentQrValue={pickList.pickListNumber}
         />
-
-        <div className="flex justify-end mb-2 print:hidden">
-          <WrrBarcode wrrNumber={pickList.pickListNumber} />
-        </div>
 
         <header className="border-b-2 border-slate-800 pb-3">
 
           {/* Delivery & Shipment Info Grid */}
           <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 font-mono text-[11px] sm:grid-cols-4">
             <div className="col-span-2">
-              <p className="text-[9px] font-bold uppercase text-slate-500">Delivery To (Customer)</p>
-              <p className="mt-0.5 font-bold text-slate-900">{party?.name ?? pickList.customerPartyId}</p>
+              <p className="text-[9px] font-bold uppercase text-slate-500">Delivery To ({pickList.flowType === "vmi" ? "End Customer" : "Customer"})</p>
+              <p className="mt-0.5 font-bold text-slate-900">{party?.name ?? pickList.endCustomerPartyId}</p>
               <p className="text-[10px] text-slate-500 truncate">
                 {[party?.address1, party?.address2].filter(Boolean).join(", ") || "Address on file"}
               </p>
@@ -167,7 +168,7 @@ export default async function PickListPrintPage({
           </div>
 
           <div className="overflow-x-auto">
-            <table data-document-table className="w-full border-collapse border border-slate-300 font-mono text-[11px]">
+            <table data-document-table className="w-full min-w-[1080px] border-collapse border border-slate-300 font-mono text-[11px]">
               <thead>
                 <tr className="bg-slate-100 text-[10px]">
                   <th className="border border-slate-300 px-2 py-1.5 text-center uppercase font-bold tracking-wider text-slate-700 w-10">
@@ -178,6 +179,9 @@ export default async function PickListPrintPage({
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Customer PN</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Description</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Lot Number</th>
+                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Mfg Date</th>
+                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Expiry Date</th>
+                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Expiry Condition at Generation</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Location</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">SPQ</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Boxes</th>
@@ -197,6 +201,9 @@ export default async function PickListPrintPage({
                       <td className="border border-slate-300 px-2 py-1.5 text-slate-600">{line.customerItemCode ?? "—"}</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-slate-800 max-w-[200px] truncate">{line.itemDescription ?? "—"}</td>
                       <td className="border border-slate-300 px-2 py-1.5 font-bold text-slate-900">{line.lotNumber}</td>
+                      <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{line.manufactureDate ?? "—"}</td>
+                      <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{line.expiryDate ?? "—"}</td>
+                      <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{expiryAcknowledged(line) ? "Past expiry — acknowledged by warehouse staff" : "—"}</td>
                       <td className="border border-slate-300 px-2 py-1.5 font-bold text-brand-navy">{line.locationLabel}</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-right text-slate-700">{line.spq.toLocaleString()}</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">
@@ -211,7 +218,7 @@ export default async function PickListPrintPage({
               </tbody>
               <tfoot className="border-t-2 border-slate-800 bg-slate-100 font-bold">
                 <tr>
-                  <td colSpan={8} className="border border-slate-300 px-2 py-1.5 text-right text-[10px] uppercase text-slate-800">
+                  <td colSpan={11} className="border border-slate-300 px-2 py-1.5 text-right text-[10px] uppercase text-slate-800">
                     Total Pick Allocation:
                   </td>
                   <td className="border border-slate-300 px-2 py-1.5 text-right text-brand-navy">

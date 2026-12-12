@@ -7,7 +7,7 @@
 //     the same key are rejected at the DB constraint, not silently de-duped.
 //   - target_snapshot holds the typed workflow snapshot (FifoOverrideSnapshot
 //     for fifo_override) frozen at request time; never mutated after insert.
-//   - expiry_at is set to now() + 30 minutes at request-creation time by the
+//   - expiry_at is set to now() + 24 hours at request-creation time by the
 //     server command (design.md §5).
 //
 // approval_decisions: append-only record of each reviewer decision.
@@ -53,10 +53,10 @@ export const approvalRequests = pgTable(
     partyId: uuid("party_id").references(() => parties.id),
     // auth.users UID of the requesting user.
     requesterUserId: uuid("requester_user_id").notNull(),
-    // Business justification; minimum 10 chars (CHECK in SQL migration).
+    // Optional business justification; empty string is allowed when no comment is provided.
     reason: text("reason").notNull(),
     status: approvalRequestStatusEnum("status").default("pending").notNull(),
-    // Set to now() + 30 min at creation time per design.md §5.
+    // Set to now() + 24 hours at creation time per design.md §5.
     expiryAt: timestamp("expiry_at", { withTimezone: true }).notNull(),
     // Optional tracing fields.
     correlationId: uuid("correlation_id"),
@@ -72,13 +72,7 @@ export const approvalRequests = pgTable(
     // Soft archive only; request and decision history remain durable.
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     deletedByUserId: uuid("deleted_by_user_id"),
-  },
-  (table) => ({
-    reasonMinLength: check(
-      "reason_min_length",
-      sql`char_length(${table.reason}) >= 10`
-    ),
-  })
+  }
 );
 
 export const approvalDecisions = pgTable(

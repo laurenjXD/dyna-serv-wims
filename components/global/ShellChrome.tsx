@@ -7,11 +7,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronDown, ChevronLeft, Keyboard, PanelLeftClose, PanelLeftOpen, Settings, Wifi, WifiOff } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, Keyboard, PanelLeftClose, PanelLeftOpen, Settings, Wifi, WifiOff } from "@/components/ui/icons";
 import { resolveSessionPresentationTier } from "@/lib/shell/surface";
 import { isScanLoopRoute } from "@/lib/shell/scan-loop";
 import { useShellSidebar, useDesktopSidebar } from "@/lib/shell/state";
 import { useConnectivityStatus } from "@/lib/shell/use-connectivity";
+import { useOfflineStatus } from "@/lib/offline/provider";
 import { useShellAuthorizationContext } from "./AuthenticatedShellBoundary";
 import { ShellNavigation } from "./ShellNavigation";
 import { filterVisibleRoutes, selectRoutesForPresentation } from "@/lib/shell/navigation";
@@ -27,6 +28,7 @@ import {
   markNotificationReadAction,
   markAllNotificationsReadAction,
 } from "@/lib/actions/notifications";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const CONNECTIVITY_LABEL: Record<
   ReturnType<typeof useConnectivityStatus>,
@@ -37,17 +39,16 @@ const CONNECTIVITY_LABEL: Record<
   checking: "Checking connection…",
 };
 
-function formatTimeAgo(isoString: string): string {
+// Beyond 24h the notification falls back to an absolute date, which must read
+// in the facility's configured zone like every other date in the app.
+function formatTimeAgo(isoString: string, formatAbsolute: (value: string) => string): string {
   const diffMs = Date.now() - new Date(isoString).getTime();
   const diffMins = Math.floor(diffMs / 60000);
   if (diffMins < 1) return "Just now";
   if (diffMins < 60) return `${diffMins}m ago`;
   const diffHours = Math.floor(diffMins / 60);
   if (diffHours < 24) return `${diffHours}h ago`;
-  return new Date(isoString).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+  return formatAbsolute(isoString);
 }
 
 function initials(name: string | null): string {
@@ -60,11 +61,21 @@ function initials(name: string | null): string {
 
 export function ShellChrome({ children }: { children: ReactNode }) {
   const context = useShellAuthorizationContext();
+  const { formatDateMedium } = useFormatSettings();
   const pathname = usePathname();
   const router = useRouter();
   const { isOpen, toggle, close } = useShellSidebar();
   const { isOpen: isDesktopOpen, toggle: toggleDesktop } = useDesktopSidebar();
   const connectivityStatus = useConnectivityStatus();
+  const offlineStatus = useOfflineStatus();
+  const effectiveConnectivity = offlineStatus.connectivity === "checking"
+    ? connectivityStatus
+    : offlineStatus.connectivity;
+  const statusLabel = offlineStatus.sync === "syncing"
+    ? "Syncing queued scans…"
+    : effectiveConnectivity === "offline"
+      ? "Offline"
+      : CONNECTIVITY_LABEL[connectivityStatus];
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [organizationScope, setOrganizationScope] = useState<string | null>(null);
@@ -273,7 +284,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
     );
   }
 
-  const tier = resolveSessionPresentationTier(context?.activeRoleKeys ?? []);
+  const tier = resolveSessionPresentationTier(context?.activeRoleKeys ?? [], context ?? undefined);
   const showFloorTabBar = tier === "floor" && !isScanLoopRoute(pathname);
   const pageTitle = getPageTitle(pathname);
   const canManageAccess = context?.grants.some(
@@ -300,6 +311,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
       inventory: "Master Inventory",
       portal: "Organization Portal",
       "billing-pricing": "Billing & Pricing",
+      migration: "Data Migration",
     };
     return labels[id] ?? id.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join(" ");
   }
@@ -315,7 +327,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             aria-label="Open navigation"
             aria-expanded={isOpen}
             onClick={toggle}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
           >
             <PanelLeftOpen size={25} strokeWidth={2} aria-hidden="true" />
           </button>
@@ -334,22 +346,22 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             </button>
           )}
           <img src="/logo-hd.png" alt="Dyna-Serv WIMS" className="h-8 w-8 shrink-0 object-contain" />
-          <span className={`min-w-0 flex-1 break-words font-body font-semibold leading-[1.1] tracking-normal text-text-primary ${tier === "floor" ? "text-[10px]" : "text-sm"}`}>
+          <span className={`min-w-0 flex-1 wrap-break-word font-body font-semibold leading-[1.1] tracking-normal text-text-primary ${tier === "floor" ? "text-[10px]" : "text-sm"}`}>
             {pathname !== "/" ? pageTitle : "Dyna-Serv WIMS"}
           </span>
           <span
             data-testid="connectivity-indicator-mobile"
-            aria-label={CONNECTIVITY_LABEL[connectivityStatus]}
+            aria-label={statusLabel}
             className="ml-auto flex shrink-0 items-center"
           >
-            {connectivityStatus === "offline" ? (
+            {effectiveConnectivity === "offline" ? (
               <WifiOff size={18} aria-hidden="true" className="text-warning" />
             ) : (
               <Wifi
                 size={18}
                 aria-hidden="true"
                 className={
-                  connectivityStatus === "online"
+                  effectiveConnectivity === "online" && offlineStatus.sync !== "syncing"
                     ? "text-status-available"
                     : "text-status-neutral"
                 }
@@ -364,7 +376,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             aria-haspopup="dialog"
             aria-expanded={isNotificationPanelOpen}
             onClick={() => setIsNotificationPanelOpen((open) => !open)}
-            className="relative flex h-14 w-14 shrink-0 items-center justify-center text-text-primary active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="relative flex h-14 w-14 shrink-0 items-center justify-center text-text-primary active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Bell size={20} aria-hidden="true" />
             {unreadCount > 0 && (
@@ -380,15 +392,15 @@ export function ShellChrome({ children }: { children: ReactNode }) {
 
         {/* Desktop Header Left Brand Area (matches sidebar width and line exactly) */}
         <div
-          className={`hidden h-full shrink-0 items-center border-r border-primary/15 transition-[width] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:flex ${
-            isDesktopOpen ? "w-[304px] px-5 justify-start" : "w-[88px] justify-center px-0"
+          className={`hidden h-full shrink-0 items-center border-r border-primary/15 transition-[width] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:flex ${
+            isDesktopOpen ? "w-[272px] px-5 justify-start" : "w-[72px] justify-center px-0"
           }`}
         >
           {isDesktopOpen ? (
             <Link
               href="/"
               aria-label="Dyna-Serv WIMS home"
-              className="flex shrink-0 items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex shrink-0 items-center gap-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
                 <Image src="/logo-hd.png" alt="" width={32} height={32} priority />
@@ -401,7 +413,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             <Link
               href="/"
               aria-label="Dyna-Serv WIMS home"
-              className="flex h-full w-full items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex h-full w-full items-center justify-center focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
                 <Image src="/logo-hd.png" alt="" width={28} height={28} priority />
@@ -419,7 +431,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               aria-expanded={isDesktopOpen}
               onClick={toggleDesktop}
               title={isDesktopOpen ? "Collapse sidebar" : "Expand sidebar"}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/[0.04] text-text-secondary shadow-sm transition-all hover:border-primary/30 hover:bg-primary/10 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/4 text-text-secondary shadow-xs transition-all hover:border-primary/30 hover:bg-primary/10 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               {isDesktopOpen ? (
                 <PanelLeftClose size={20} strokeWidth={2.2} aria-hidden="true" />
@@ -441,22 +453,22 @@ export function ShellChrome({ children }: { children: ReactNode }) {
           <div className="ml-auto flex min-w-0 items-center gap-3.5">
             <span
               data-testid="connectivity-indicator"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-status-available/20 bg-status-available/[0.06] px-3 py-1.5 text-body-md font-bold text-text-primary shadow-sm"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-status-available/20 bg-status-available/6 px-3 py-1.5 text-body-md font-bold text-text-primary shadow-xs"
             >
-              {connectivityStatus === "offline" ? (
+              {effectiveConnectivity === "offline" ? (
                 <WifiOff size={18} aria-hidden="true" className="text-warning" />
               ) : (
                 <Wifi
                   size={18}
                   aria-hidden="true"
                   className={
-                    connectivityStatus === "online"
+                    effectiveConnectivity === "online" && offlineStatus.sync !== "syncing"
                       ? "text-status-available"
                       : "text-status-neutral"
                   }
                 />
               )}
-              {CONNECTIVITY_LABEL[connectivityStatus]}
+              {statusLabel}
             </span>
             <button
               ref={desktopBellRef}
@@ -466,13 +478,13 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               aria-haspopup="dialog"
               aria-expanded={isNotificationPanelOpen}
               onClick={() => setIsNotificationPanelOpen((open) => !open)}
-              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/[0.06] hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/6 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <Bell size={22} aria-hidden="true" />
               {unreadCount > 0 && (
                 <span
                   data-testid="notification-badge"
-                  className="absolute -right-0.5 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-status-held px-1.5 font-label text-mono-md font-bold leading-none text-surface shadow-sm"
+                  className="absolute -right-0.5 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-status-held px-1.5 font-label text-mono-md font-bold leading-none text-surface shadow-xs"
                 >
                   {unreadCount}
                 </span>
@@ -482,7 +494,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               <Link
                 href="/settings"
                 aria-label="Settings"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/[0.06] hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/6 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Settings size={21} aria-hidden="true" />
               </Link>
@@ -493,7 +505,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                 aria-label="Keyboard shortcuts"
                 aria-expanded={isShortcutPanelOpen}
                 onClick={() => setIsShortcutPanelOpen((open) => !open)}
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/[0.06] hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/6 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Keyboard size={21} aria-hidden="true" />
               </button>
@@ -506,7 +518,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                         key={entry.id}
                         href={entry.path}
                         onClick={() => setIsShortcutPanelOpen(false)}
-                        className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 font-body text-body-sm text-text-primary hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 font-body text-body-sm text-text-primary hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         <span className="truncate">{navigationLabel(entry.id)}</span>
                         <kbd className="shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] font-semibold text-text-secondary">
@@ -528,7 +540,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                 aria-haspopup="dialog"
                 aria-expanded={isAccountMenuOpen}
                 onClick={() => setIsAccountMenuOpen((open) => !open)}
-                className="flex h-11 items-center gap-2 rounded-xl px-1.5 font-label text-body-md text-text-primary transition-colors hover:bg-primary/[0.05] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex h-11 items-center gap-2 rounded-xl px-1.5 font-label text-body-md text-text-primary transition-colors hover:bg-primary/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-surface">
                   {initials(displayName)}
@@ -566,7 +578,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                   <Link
                     href="/profile"
                     aria-label="Profile"
-                    className="block rounded-xl px-3 py-2 font-label text-body-sm font-semibold text-text-primary hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="block rounded-xl px-3 py-2 font-label text-body-sm font-semibold text-text-primary hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                     onClick={() => setIsAccountMenuOpen(false)}
                   >
                     Profile
@@ -577,7 +589,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                       setIsAccountMenuOpen(false);
                       void signOutAction();
                     }}
-                    className="mt-1 flex w-full items-center justify-start rounded-xl px-3 py-2 font-label text-body-sm font-semibold text-text-secondary hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="mt-1 flex w-full items-center justify-start rounded-xl px-3 py-2 font-label text-body-sm font-semibold text-text-secondary hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     Sign Out
                   </button>
@@ -648,7 +660,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                           </span>
                         )}
                         <span className="font-mono text-[11px] text-text-secondary shrink-0">
-                          {formatTimeAgo(notification.createdAt)}
+                          {formatTimeAgo(notification.createdAt, formatDateMedium)}
                         </span>
                       </div>
                       <p
@@ -681,7 +693,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                           handleNotificationClick(notification);
                           setIsNotificationPanelOpen(false);
                         }}
-                        className="block px-4 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="block px-4 py-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         {content}
                       </Link>
@@ -690,7 +702,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                         type="button"
                         data-testid="notification-list-item"
                         onClick={() => handleNotificationClick(notification)}
-                        className="block w-full px-4 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="block w-full px-4 py-3 text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         {content}
                       </button>
@@ -723,17 +735,17 @@ export function ShellChrome({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         data-surface={tier}
-        className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:pt-[76px] print:!min-h-0 print:!p-0 print:!m-0 ${
-          isDesktopOpen ? "lg:pl-[304px]" : "lg:pl-[88px]"
-        } ${showFloorTabBar ? "pb-20" : "lg:pb-6"} ${
+        className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:pt-[76px] print:min-h-0! print:p-0! print:m-0! ${
+          isDesktopOpen ? "lg:pl-[272px]" : "lg:pl-[72px]"
+        } ${showFloorTabBar ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : "lg:pb-6"} ${
           tier === "floor" ? "bg-surface" : "bg-background"
         }`}
       >
         <div
           className={
             tier === "floor"
-              ? "min-w-0 max-w-full px-floor-padding py-5 lg:px-office-margin lg:py-6 print:!p-0 print:!m-0"
-              : "min-w-0 max-w-full px-4 py-5 md:px-6 lg:px-office-margin lg:py-6 print:!p-0 print:!m-0"
+              ? "min-w-0 max-w-full px-floor-padding py-5 lg:px-office-margin lg:py-6 print:p-0! print:m-0!"
+              : "min-w-0 max-w-full px-4 py-5 md:px-6 lg:px-office-margin lg:py-6 print:p-0! print:m-0!"
           }
         >
           {children}

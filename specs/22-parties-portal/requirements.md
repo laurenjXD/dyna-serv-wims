@@ -1,6 +1,7 @@
 # Organization Portal — Requirements
 
-Status: Approved
+Status: Approved (documented contract only)
+Runtime status: **Deferred by Product Owner.** No Organization Portal runtime is in scope for the current delivery. No supplier-facing pre-arrival labels (`WAN:<uuid>`) are issued by the system today. The requirements below describe the contract for a future phase and must not be read as built or scheduled.
 Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 
 ## 1. Purpose and scope
@@ -56,7 +57,7 @@ The Organization Portal encompasses 6 primary sub-routes:
 ### R4. Visual Design & 3-Component Error Feedback
 
 1. Employs shared authenticated shell with `surface: "party"`.
-2. Solid Level 0 Cream White (`#FFF7ED`) background, Level 1 Solid White (`#FFFFFF`) cards with `#2563EB` Vibrant Blue accents, and Etna Sans Serif + Glacial Indifference typography.
+2. Solid Level 0 Cream White (`#F3F6FE`) background, Level 1 Solid White (`#FFFFFF`) cards with `#0A2FAE` Vibrant Blue accents, and Inter + Inter typography.
 3. Zero glassmorphism or backdrop blur.
 4. All portal error states display 3-component error feedback (**What happened**, **Why it failed**, **Next Action / Solution**).
 
@@ -66,4 +67,4 @@ The Organization Portal encompasses 6 primary sub-routes:
 - [ ] User-facing UI labels use Organization Portal, Organization, Inventory Model, Delivery Receipt / Acknowledgement Receipt, and Pre-arrival Label Form exclusively.
 - [ ] Pre-arrival Label Form generates 1D barcode labels (`WAN:<uuid>`) for inbound-supplying Organizations.
 - [ ] 3-component error feedback is present on all portal errors.
-- [ ] Visual design system tokens and Etna + Glacial typography are fully applied.
+- [ ] Visual design system tokens and Inter / JetBrains Mono typography (decision D1, 2026-12-10) are fully applied.

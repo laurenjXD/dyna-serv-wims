@@ -28,9 +28,11 @@ describe("Button component", () => {
     );
     const btn = screen.getByRole("button", { name: /saving\.\.\./i });
     expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute("aria-busy", "true");
+    expect(btn.innerHTML).toContain("animate-pulse");
+    expect(btn.innerHTML).not.toContain("animate-spin");
     fireEvent.click(btn);
     expect(handleClick).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toBeInTheDocument();
   });
 
   it("supports floor-specific 64px CTA variants", () => {

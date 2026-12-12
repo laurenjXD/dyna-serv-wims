@@ -5,7 +5,7 @@
 // (specs/21-user-profile-and-settings design.md §1.1's 2026-08-08
 // amendment, tasks.md Task 21.1). Tabs were replaced by three always-
 // rendered `<section>`s (Account/Security/Preferences) per
-// brand-design-system.md §3 ("tabs... are office patterns").
+// ui-ux-design-plan.md §3 ("tabs... are office patterns").
 
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -42,6 +42,7 @@ const profile: OwnProfile = {
   phone: "+63 917 123 4567",
   avatarUrl: null,
   status: "active",
+  passwordChangedAt: null,
   roles: [
     {
       key: "supervisor",
@@ -102,7 +103,7 @@ describe("ProfileContainer (design.md §1.1, 2026-08-08 amendment, Task 21.1)", 
     expect(screen.getByRole("button", { name: "Sign Out" })).toBeInTheDocument();
   });
 
-  it("never renders a tablist/tab role — tabs are an office-only pattern (brand-design-system.md §3)", () => {
+  it("never renders a tablist/tab role — tabs are an office-only pattern (ui-ux-design-plan.md §3)", () => {
     render(<ProfileContainer profile={profile} />);
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();

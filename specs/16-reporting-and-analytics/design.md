@@ -120,14 +120,14 @@ All values from `ui-ux-design-plan.md` §4:
 
 | Usage | Token | Family / Weight / Size |
 | --- | --- | --- |
-| Section headers | `headline-md` | Fira Sans SemiBold 24px / 32px |
-| KPI metric value | `data-display` | Fira Sans SemiBold 20px / 24px |
-| KPI label | `label` | Epilogue SemiBold 14px / 16px |
-| Table headers | `label` uppercase | Epilogue SemiBold 14px + letter-spacing 0.05em |
-| Table body | `body-md` | Outfit Regular 16px / 24px |
-| Codes, lot numbers, quantities | `mono` | Roboto Mono Regular 14px |
-| Chart axis labels | `label` | Epilogue SemiBold 14px |
-| Tooltip text | `body-sm` + `mono` | Outfit 14px + Roboto Mono for values |
+| Section headers | `headline-md` | heading role SemiBold 24px / 32px |
+| KPI metric value | `data-display` | heading role SemiBold 20px / 24px |
+| KPI label | `label` | label role SemiBold 14px / 16px |
+| Table headers | `label` uppercase | label role SemiBold 14px + letter-spacing 0.05em |
+| Table body | `body-md` | body role Regular 16px / 24px |
+| Codes, lot numbers, quantities | `mono` | mono role Regular 14px |
+| Chart axis labels | `label` | label role SemiBold 14px |
+| Tooltip text | `body-sm` + `mono` | body role 14px + mono role for values |
 
 ### 3.4 Elevation
 
@@ -156,8 +156,8 @@ A single metric display card.
 
 - Card: Level 1 elevation, `radius-default` (8px), padding 24px.
 - Icon: 24px, `brand-navy` color, top-left.
-- Metric value: `data-display` — Fira Sans SemiBold 20px. Color is `on-surface` by default; overridden by `statusColor` when provided (maps to `status-available` / `status-pending` / `status-held` / `status-neutral` tokens from `ui-ux-design-plan.md` §1.3).
-- Label: `label` — Epilogue SemiBold 14px, `text-grey`, uppercase, letter-spacing 0.05em.
+- Metric value: `data-display` — heading role SemiBold 20px. Color is `on-surface` by default; overridden by `statusColor` when provided (maps to `status-available` / `status-pending` / `status-held` / `status-neutral` tokens from `ui-ux-design-plan.md` §1.3).
+- Label: `label` — label role SemiBold 14px, `text-grey`, uppercase, letter-spacing 0.05em.
 - Trend indicator: arrow icon (↑ / ↓ / →) + percentage string. `status-available` (#10B981) for up, `status-held` (#EF4444) for down, `status-neutral` (#64748B) for flat. Arrow icon is always rendered alongside the color — color is never the sole signal.
 - Hover: scale to 1.02, 150ms transition (office — `ui-ux-design-plan.md` §10).
 
@@ -208,9 +208,9 @@ A 52-column × 7-row calendar grid showing daily transaction volume over the tra
 | 3 (busy) | count 51–100 | `brand-navy` at 60% opacity |
 | 4 (peak) | count > 100 | `brand-navy` at 85% opacity |
 
-All five levels SHALL be accompanied by a visible legend strip below the heatmap mapping each color swatch to its range label. The legend uses `label` typography (Epilogue SemiBold 14px) alongside each swatch — color is not the sole differentiator.
+All five levels SHALL be accompanied by a visible legend strip below the heatmap mapping each color swatch to its range label. The legend uses `label` typography (label role SemiBold 14px) alongside each swatch — color is not the sole differentiator.
 
-**Tooltip:** On hover or keyboard focus, shows: `"{count} transactions on {date}"`. Typography: `body-sm` (Outfit 14px) for the date label, `mono` (Roboto Mono) for the count. Background: solid `on-surface`, white text — Level 2 elevation pattern.
+**Tooltip:** On hover or keyboard focus, shows: `"{count} transactions on {date}"`. Typography: `body-sm` (body role 14px) for the date label, `mono` (mono role) for the count. Background: solid `on-surface`, white text — Level 2 elevation pattern.
 
 **Filter tabs:** Rendered above the grid. Active tab uses `brand-red` background, Inter SemiBold 14px white label, `rounded` corners (diagonal-cut motif retired — see `ui-ux-design-plan.md` §7). Inactive tabs use `surface-light-grey` background, `on-surface` label.
 
@@ -243,10 +243,10 @@ A time-series line chart for any metric that varies over time.
 **Visual specification:**
 
 - Chart background: `surface-white`.
-- Line stroke: `brand-royal-blue` (#2E4094), 2px weight.
+- Line stroke: `brand-royal-blue` (brand-royal-blue token), 2px weight.
 - Data points: filled circles, 4px radius, `brand-royal-blue`.
-- X-axis labels: Roboto Mono Regular 11px, `text-grey`.
-- Y-axis labels: Epilogue SemiBold 12px, `text-grey`.
+- X-axis labels: mono role Regular 11px, `text-grey`.
+- Y-axis labels: label role SemiBold 12px, `text-grey`.
 - Chart title: rendered above in `headline-md` by the parent section — not inside the SVG.
 - Period selector tabs: above the chart, same tab style as `<ActivityHeatmap>`.
 - Grid lines: horizontal dashed lines, `outline-variant` at 30% opacity.
@@ -277,8 +277,8 @@ A categorical comparison chart.
 **Visual specification:**
 
 - Bars: `brand-royal-blue` by default. When the chart represents a status-partitioned breakdown (e.g., inspection outcomes), bars use the relevant status tokens: `status-available`, `status-pending`, `status-held`, `status-neutral`.
-- Every bar is labeled with its value above/beside it in `mono` (Roboto Mono 12px) — color is not the sole encoding.
-- Category labels: `label` typography, Epilogue SemiBold 14px.
+- Every bar is labeled with its value above/beside it in `mono` (mono role 12px) — color is not the sole encoding.
+- Category labels: `label` typography, label role SemiBold 14px.
 - Hover: bar brightens to `brand-navy` tint, tooltip shows exact value.
 
 **Accessibility:** Same SVG + hidden data table pattern as `<TrendLineChart>`.
@@ -306,13 +306,13 @@ A distribution/composition chart.
 | `staged` | `status-pending` | #F59E0B |
 | `quarantined` | `status-held` | #EF4444 |
 | `depleted` | `status-neutral` | #64748B |
-| `expired` | `brand-royal-blue` (muted) | #2E4094 at 50% opacity |
+| `expired` | `brand-royal-blue` (muted) | brand-royal-blue token at 50% opacity |
 
 **Visual specification:**
 
 - Donut ring: 60% outer radius, 35% inner radius (clear donut hole).
 - Legend: rendered beside or below the donut, showing a color swatch + status label + count + percentage. `label` typography for the label, `mono` for the count. Swatch is 12px × 12px `radius-sm`.
-- Center label/value (if provided): `data-display` (Fira Sans SemiBold 20px) for value, `label` for the center text.
+- Center label/value (if provided): `data-display` (heading role SemiBold 20px) for value, `label` for the center text.
 - Every segment has a visible text label in the legend — color is never the sole encoding.
 
 **Accessibility:** `role="img"`, `aria-label` with full breakdown, hidden data table for screen readers.
@@ -337,11 +337,11 @@ A sortable data table for lot/item/qty data.
 
 **Visual specification:**
 
-- Table headers: `label` uppercase, Epilogue SemiBold 14px, letter-spacing 0.05em, `brand-navy` header background strip, white text. Sortable headers show a sort-direction chevron icon.
-- Table body: `body-md` (Outfit Regular 16px). Alternating row background: `surface-white` / `surface-light-grey`.
-- Quantity columns (`qtyAvailable`, `qtyCommitted`, `qtyRemaining`): `mono` (Roboto Mono Regular 14px), right-aligned.
-- Item code, lot number, location label columns: `mono` (Roboto Mono Regular 14px).
-- Status badge: `radius-full` pill, Epilogue SemiBold uppercase, colored per §1.3 status tokens. Badge is always text + color — never color alone.
+- Table headers: `label` uppercase, label role SemiBold 14px, letter-spacing 0.05em, `brand-navy` header background strip, white text. Sortable headers show a sort-direction chevron icon.
+- Table body: `body-md` (body role Regular 16px). Alternating row background: `surface-white` / `surface-light-grey`.
+- Quantity columns (`qtyAvailable`, `qtyCommitted`, `qtyRemaining`): `mono` (mono role Regular 14px), right-aligned.
+- Item code, lot number, location label columns: `mono` (mono role Regular 14px).
+- Status badge: `radius-full` pill, label role SemiBold uppercase, colored per §1.3 status tokens. Badge is always text + color — never color alone.
 - Expiry date within 30 days: `status-held` (`#EF4444`) row highlight with a warning icon in the expiry cell.
 - Row hover: `surface-light-grey` background, cursor pointer if `onRowClick` is provided.
 
@@ -368,7 +368,7 @@ An inline attention notice that links to the relevant workflow action.
 | `linkTo` | string | Route to the relevant action (e.g., `/inventory/low-stock`) |
 | `linkLabel` | string | CTA text for the link |
 
-**Visual specification:** Horizontal banner, `radius-default` (8px), 16px padding. Left border 4px in severity color. Icon (warning triangle for `warning`, X-circle for `critical`) + `body-md` message text + right-aligned Epilogue SemiBold 14px link. Background: `surface-light-grey`. Color is paired with icon — never color alone.
+**Visual specification:** Horizontal banner, `radius-default` (8px), 16px padding. Left border 4px in severity color. Icon (warning triangle for `warning`, X-circle for `critical`) + `body-md` message text + right-aligned label role SemiBold 14px link. Background: `surface-light-grey`. Color is paired with icon — never color alone.
 
 ---
 
@@ -387,8 +387,8 @@ A scrollable list of recent `inventory_transactions` entries.
 
 **Visual specification:**
 
-- Each row: card-style row, `body-md` (Outfit 16px) for names, `mono` (Roboto Mono 14px) for codes, lot numbers, and quantities. Movement type shown as a text badge — `status-available` for receiving/putaway, `status-neutral` for transfer, `status-pending` for pick, `status-held` for inventory_reconciliation.
-- Timestamp: `body-sm` (Outfit 14px), `text-grey`, right-aligned.
+- Each row: card-style row, `body-md` (body role 16px) for names, `mono` (mono role 14px) for codes, lot numbers, and quantities. Movement type shown as a text badge — `status-available` for receiving/putaway, `status-neutral` for transfer, `status-pending` for pick, `status-held` for inventory_reconciliation.
+- Timestamp: `body-sm` (body role 14px), `text-grey`, right-aligned.
 - Divider between rows: `outline-variant` at 30% opacity.
 
 ---
@@ -711,3 +711,13 @@ Testing follows the patterns defined in `specs/00-steering/testing.md`.
 - The `daily_transaction_counts` materialized view refresh job requires spec `04` (scheduled infrastructure) to be at least partially approved before the production heatmap path is available.
 - The FIFO override count (FR-4.3) depends on the `approval_requests` table schema from spec `09`. Until `09` is approved, this metric is shown as "pending spec `09` approval" in the UI.
 - Outbound inspection analytics (FR-7.2) covers inbound inspection only until spec `11` defines its inspection record schema.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Distinguish physically present, date-expired, blocked, and permitted-with-acknowledgement quantities using the shared eligibility contract without double counting or changing billing.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.

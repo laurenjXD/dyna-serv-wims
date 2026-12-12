@@ -9,18 +9,19 @@
 //   6. Summary of Charges
 //   7. Detailed Warehousing Charges (Daily CBM Schedule)
 
-import { FileText } from "lucide-react";
+import { FileText } from "@/components/ui/icons";
 import { notFound } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listParties } from "@/lib/db/queries/parties";
-import { getVmiDailyBalanceRows } from "@/lib/billing/queries/vmi-ledger";
+import { getVmiDailyBalanceRows, listVmiBillingPeriods } from "@/lib/billing/queries/vmi-ledger";
 import { getDailyForexRate } from "@/lib/billing/forex-service";
 import { getVmiHandlingForPeriod } from "@/lib/billing/vmi-handling";
 import { getVmiChargeAggregationForPeriod } from "@/lib/billing/vmi-charge-aggregation";
 import { getVmiRecurringFeeAggregationForPeriod } from "@/lib/billing/vmi-recurring-fee-aggregation";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
+import { WorkflowState } from "@/components/ui/WorkflowState";
 import {
   SoaDetailClient,
   type SoaData,
@@ -90,7 +91,24 @@ export default async function SoaDetailPage({ params, searchParams }: PageProps)
   const periodEndDate = `${year}-${monthPadded}-${String(daysInMonth).padStart(2, "0")}`;
 
   const targetDate = `${year}-${monthPadded}-01`;
-  const exchangeRate = await getDailyForexRate(targetDate);
+  const billingPeriod = (await listVmiBillingPeriods(party.id, 100)).find(
+    (period) => period.periodStartDate === periodStartDate,
+  );
+  const exchangeRate = billingPeriod?.lockedExchangeRatePhp ?? await getDailyForexRate(targetDate);
+
+  if (exchangeRate === null || exchangeRate <= 0) {
+    return (
+      <div className="mx-auto max-w-container px-8 py-12">
+        <WorkflowState
+          kind="unavailable"
+          title="Exchange rate unavailable"
+          description="This billing period has no locked exchange rate and no recorded daily rate is available. The statement is withheld until a valid rate is recorded."
+          actionLabel="Back to SOA directory"
+          actionHref="/billing-pricing/soa"
+        />
+      </div>
+    );
+  }
 
   let storageAmount = 0;
   let handlingInUsd = 0;
@@ -102,11 +120,12 @@ export default async function SoaDetailPage({ params, searchParams }: PageProps)
   let suretyBondUsd = 0;
   const ctfUsd = 0.0;
   let customCbmRows: DailyStorageRow[] | undefined = undefined;
+  let calculationUnavailable = false;
 
   {
       // 1. Warehousing CBM Daily Ledger Rows & Storage Sum
-      const dailyRows = await getVmiDailyBalanceRows(party.id, monthIdx, year);
-      if (dailyRows.length > 0) {
+      try {
+        const dailyRows = await getVmiDailyBalanceRows(party.id, monthIdx, year);
         storageAmount = Number(
           dailyRows.reduce((sum, r) => sum + r.storageAmountUsd, 0).toFixed(2)
         );
@@ -121,6 +140,9 @@ export default async function SoaDetailPage({ params, searchParams }: PageProps)
           rate: r.appliedStorageRateUsd,
           amount: r.storageAmountUsd,
         }));
+      } catch (error) {
+        calculationUnavailable = true;
+        console.error("SOA detail: daily balance data unavailable", error);
       }
 
       // 2. Handling In / Out Movement Aggregation
@@ -134,6 +156,7 @@ export default async function SoaDetailPage({ params, searchParams }: PageProps)
         handlingInUsd = Number(handling.handlingInUsd.toFixed(2));
         handlingOutUsd = Number(handling.handlingOutUsd.toFixed(2));
       } catch (error) {
+        calculationUnavailable = true;
         console.error("SOA detail: handling data unavailable", error);
       }
 
@@ -148,6 +171,7 @@ export default async function SoaDetailPage({ params, searchParams }: PageProps)
         documentationUsd = Number(charges.documentationUsd.toFixed(2));
         deliveryUsd = Number(charges.deliveryUsd.toFixed(2));
       } catch (error) {
+        calculationUnavailable = true;
         console.error("SOA detail: charge data unavailable", error);
       }
 
@@ -166,8 +190,23 @@ export default async function SoaDetailPage({ params, searchParams }: PageProps)
         if (truckLine) truckingAdminUsd = Number(truckLine.amountUsd.toFixed(2));
         if (suretyLine) suretyBondUsd = Number(suretyLine.amountUsd.toFixed(2));
       } catch (error) {
+        calculationUnavailable = true;
         console.error("SOA detail: recurring fee data unavailable", error);
       }
+  }
+
+  if (calculationUnavailable) {
+    return (
+      <div className="mx-auto max-w-container px-8 py-12">
+        <WorkflowState
+          kind="unavailable"
+          title="Statement data unavailable"
+          description="The system could not load every billing component for this Organization and period. No zero-value substitute was shown. Refresh and retry, or contact an administrator if the issue continues."
+          actionLabel="Back to SOA directory"
+          actionHref="/billing-pricing/soa"
+        />
+      </div>
+    );
   }
 
   const customerName = party.name;
@@ -207,6 +246,7 @@ export default async function SoaDetailPage({ params, searchParams }: PageProps)
     creditsUsd: 0.0,
     paymentsAppliedUsd: 0.0,
     outstandingBalanceUsd: totalAmount,
+    status: billingPeriod?.status ?? "draft",
     categories: [
       { name: "Warehousing (Daily CBM Storage)", code: "WH-STORAGE", amount: storageAmount, sectionId: "section-7" },
       { name: "Delivery & Distribution Charges", code: "DELIVERY", amount: deliveryUsd, sectionId: "section-2" },

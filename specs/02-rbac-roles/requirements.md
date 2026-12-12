@@ -1,7 +1,7 @@
 # RBAC & Roles — Requirements
 
 Status: Approved
-Updated: 2026-08-05
+Updated: 2026-10-22 — Organization / Inventory Model authorization amendment approved
 
 Depends on:
 
@@ -125,7 +125,9 @@ Party users receive read or action capabilities only for one or more explicitly 
 6. The system SHALL prevent deactivation or revocation that would leave no active user with the required global administrator capability.
 7. The system SHALL NOT automatically promote another account.
 8. Deactivation SHALL preserve the user profile, assignment history, and audit records.
-9. v1 SHALL NOT support user impersonation, custom-role editing, delegation, or break-glass access.
+9. v1 SHALL NOT support user impersonation, delegation, or break-glass access.
+10. Authorized administrators SHALL be able to create persistent custom roles and combine canonical permissions from different modules.
+11. Custom-role grants SHALL be stored in `role_permissions`; effective access SHALL be the additive union of all active assigned roles.
 
 ### FR-8: Security events and auditability
 
@@ -227,7 +229,7 @@ The RBAC design owns canonical capability identifiers. The operational capabilit
 ## 8. Out of scope
 
 - Public self-service registration.
-- Custom role creation or capability editing in v1.
+- User-defined deny rules; access not granted by an active role remains denied.
 - User impersonation, delegation, or break-glass access.
 - Approval workflow state machines; this spec only defines their capability boundary.
 - Offline queue and conflict-resolution mechanics, owned by `03-offline-mode-and-client-storage`.
@@ -242,3 +244,82 @@ These are not unresolved RBAC model choices, but the final capability matrix can
 - `04-services-and-infrastructure`: Auth administration boundary, email templates, rate-limit values, retention, and monitoring alerts.
 - `05-ui-shell-and-navigation`: protected route groups and navigation behavior.
 - `07` through `19`: workflow-specific view, execute, approve, document, report, notification, and file capabilities.
+
+## 10. Pending reapproval — Organization / Inventory Model authorization amendment (2026-10-22)
+
+- **Organization** and **Inventory Model** SHALL replace party/flow terminology
+  in new product-facing authorization contracts, administration UI, audit
+  events, errors, and feature APIs. Legacy `party`/`flow_type` names may remain
+  only behind the approved compatibility boundary defined by `01`.
+- An Organization assignment SHALL be authorized by both its active
+  Organization relationship and its Inventory Model. The permitted relationships
+  are Trading Supplier, Trading Customer, VMI Customer, VMI End Customer, and
+  Internal Supplies for the Supplies Inventory Model. Internal Supplies is an
+  internal/global-staff classification, not an `assigned_party` relationship;
+  it MUST NOT weaken the existing Supplies exclusion for party-user scope.
+  The same Organization may hold several explicit relationships; no role or
+  scope SHALL be inferred from another relationship.
+- Supplier, Customer, End Customer, Internal Supplies, and any legacy role
+  compatibility value are business classifications only; none grants or
+  expands application access by itself. Internal Supplies operations remain
+  protected by existing global staff capabilities, never party-user scope.
+- RLS helpers and direct server-action authorization SHALL derive scope from
+  the actual protected resource, not from a client-supplied organization ID or
+  inventory-model value. A scope failure SHALL be indistinguishable from
+  not-found where disclosing record existence would leak data.
+- Permission revocation, Organization-relationship deactivation, and
+  Inventory Model scope changes SHALL take effect on the next protected request
+  and at offline replay. Every denial/replay rejection SHALL be auditable with
+  actor, requested resource, actual scope, result code, and correlation ID.
+
+## Dynamic RBAC implementation approval â€” 2026-11-03
+
+Status: Approved. Supersedes conflicting v1 read-only/custom-role deferral text
+for this amendment only. The Product Owner approved implementation of the
+2026-11-03 dynamic RBAC audit recommendation in this session.
+
+- [x] Product Owner sign-off: Lauren ("okay implement that i sign and approve"), 2026-11-03.
+- [x] Second sign-off: System standing approval convention, 2026-11-03.
+
+Approved implementation contract (also appended to requirements/design):
+configurable custom roles; exact canonical permission IDs with explicit global
+or assigned_party scopes; additive multi-role assignment to existing accounts;
+no direct per-user grants or explicit denies. Built-in roles remain immutable.
+Only a current active built-in administrator with access_assignments.grant and
+access_assignments.revoke may manage roles/assignments. Database-controlled
+functions independently enforce that rule using auth.uid(), validate complete
+payloads, serialize administrative mutations, preserve the last active built-in
+administrator, and append before/after audit events in the mutation transaction.
+Role deletion is soft deactivation to preserve history. No scope may silently
+broaden. Only canonical permission/scope pairs seeded by migrations are allowed.
+Organization scope assignment remains a separate existing data boundary;
+assigning a scoped role requires valid Organization scope. Existing invitation
+remains compatible with its built-in single-role contract; custom/multiple roles
+can be assigned afterward through the account access editor. Role/catalog
+readouts must use live data and fail explicitly. The editor shows exact grants,
+resulting effective access, confirmation, and a required reason. Permission changes
+apply to the next protected request; already-rendered pages refresh on navigation.
+Supabase Auth session revocation remains separate from database authorization.
+
+Implementation tasks:
+- [ ] Add migration 0071 for canonical scope catalog and controlled admin functions.
+- [ ] Replace unsafe role mutations/readouts; add atomic existing-user role replacement.
+- [ ] Add custom role editor and existing-account multi-role/effective-grants editor.
+- [ ] Add last-admin-safe account suspension and honest directory state.
+- [ ] Convert the seven audit expected failures to normal regression tests.
+- [ ] Run unit/component/type/lint/build checks and independent RBAC/RLS review.
+- [ ] Verify actual migration/function/RLS behavior in disposable Postgres.
+- [ ] Exercise browser E2E with independent account sessions.
+
+Runtime/database/E2E verification remains unchecked until actually executed;
+this approval authorizes implementation and does not certify test results.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Bind policy edits to items.manage and acknowledgements to the existing authorized receiving/pick-list/dispatch command; retain Organization/Inventory Model scope and independent inspection/write-off authorization.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
