@@ -116,6 +116,9 @@ export interface DataTableProps<TData> {
   renderMobileCard?: (props: { row: Row<TData> }) => ReactNode;
   actions?: ReactNode;
   emptyMessage?: string;
+  /** True when the authoritative read failed; never present this as no data. */
+  unavailable?: boolean;
+  unavailableMessage?: string;
   className?: string;
 }
 
@@ -138,6 +141,8 @@ export function DataTable<TData>({
   renderMobileCard,
   actions,
   emptyMessage = "No records found matching current criteria.",
+  unavailable = false,
+  unavailableMessage = "This data is unavailable right now. Try again or contact a supervisor.",
   className = "",
 }: DataTableProps<TData>) {
   // Table State
@@ -223,6 +228,14 @@ export function DataTable<TData>({
   };
 
   const hasActiveFilters = columnFilters.length > 0 || Boolean(globalFilter);
+  const rows = unavailable ? [] : table.getRowModel().rows;
+  const emptyReason = unavailable ? "unavailable" : data.length === 0 ? "no-data" : "no-match";
+  const visibleEmptyMessage = unavailable
+    ? unavailableMessage
+    : emptyReason === "no-match"
+      ? "No records match the current filters."
+      : emptyMessage;
+  const emptyStateRole = unavailable ? "alert" : "status";
 
   const clearAllFilters = () => {
     setColumnFilters([]);
@@ -440,13 +453,27 @@ export function DataTable<TData>({
 
             {/* Table Body */}
             <tbody>
-              {table.getRowModel().rows.length === 0 ? (
+              {rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="px-4 py-12 text-center text-sm text-text-grey italic"
+                    className="px-4 py-12 text-center text-text-grey"
                   >
-                    {emptyMessage}
+                    <div
+                      data-testid="data-table-empty-state"
+                      data-empty-reason={emptyReason}
+                      role={emptyStateRole}
+                      className="mx-auto max-w-md space-y-1"
+                    >
+                      <p className="font-heading text-body-md font-semibold text-on-surface">
+                        {visibleEmptyMessage}
+                      </p>
+                      {emptyReason === "no-match" && (
+                        <p className="font-body text-body-sm text-text-grey">
+                          Clear a filter or search for a different value to see more records.
+                        </p>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -517,9 +544,21 @@ export function DataTable<TData>({
 
       {/* ── Mobile Bento-Cards (Stacked Rows for Handhelds / Screens < 1024px) ── */}
       <div className="space-y-3 block lg:hidden">
-        {table.getRowModel().rows.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-surface-white p-8 text-center text-sm text-text-grey italic">
-            {emptyMessage}
+        {rows.length === 0 ? (
+          <div
+            data-testid="data-table-empty-state"
+            data-empty-reason={emptyReason}
+            role={emptyStateRole}
+            className="rounded-2xl border border-slate-200 bg-surface-white p-8 text-center"
+          >
+            <p className="font-heading text-body-md font-semibold text-on-surface">
+              {visibleEmptyMessage}
+            </p>
+            {emptyReason === "no-match" && (
+              <p className="mt-1 font-body text-body-sm text-text-grey">
+                Clear a filter or search for a different value to see more records.
+              </p>
+            )}
           </div>
         ) : (
           table.getRowModel().rows.map((row) => {

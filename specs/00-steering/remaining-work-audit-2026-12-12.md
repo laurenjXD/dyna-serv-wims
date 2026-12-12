@@ -225,3 +225,18 @@ settings package was preserved in commit `1721814e`.
 Focused slice tests pass: 3 files, 11 tests. The remaining slice-11 work
 (unavailable/data-table audit, the floor sizing fixes, and the `text-label-xs`
 decision) remains separate and was not inferred from this pass.
+
+## 10. Data-table state contract — 2026-12-12
+
+The shared `DataTable` now distinguishes three terminal read states in both its
+desktop table and mobile stacked-card renderings:
+
+- `no-data` uses the caller's truthful empty message.
+- `no-match` explains that current filters/search exclude the visible rows and
+  gives the user a clear-filter direction.
+- `unavailable` is opt-in for a failed authoritative read and uses an alert
+  role plus caller-provided unavailable copy, so a provider failure cannot look
+  like an empty warehouse.
+
+The focused `DataTable` suite passes 8 tests. Floor sizing and typography
+decisions remain intentionally separate.

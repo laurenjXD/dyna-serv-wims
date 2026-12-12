@@ -12,6 +12,12 @@ surface. Focused verification passed 11 tests across 3 files; floor sizing,
 `text-label-xs`, unavailable/data-table coverage, and other decisions listed in
 the remaining-work audit remain open.
 
+The shared `DataTable` was then extended with explicit `no-data`, `no-match`,
+and opt-in `unavailable` states for both desktop and mobile renderings. Failed
+authoritative reads now have an alert role and cannot be presented as an empty
+dataset. Its focused suite passes 8 tests; floor sizing and typography remain
+open decisions.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to

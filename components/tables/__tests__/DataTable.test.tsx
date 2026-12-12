@@ -6,7 +6,7 @@ import { MasterInventoryTable, type MasterInventoryRow } from "../MasterInventor
 import { TransactionLedgerTable, type TransactionLedgerRow } from "../TransactionLedgerTable";
 import { OrganizationsEnrollmentTable } from "../OrganizationsEnrollmentTable";
 import type { PartyListRow } from "@/lib/db/queries/parties";
-import { customFilterFns } from "../DataTable";
+import { customFilterFns, DataTable } from "../DataTable";
 
 const mockInventoryData: MasterInventoryRow[] = [
   {
@@ -159,5 +159,60 @@ describe("TransactionLedgerTable", () => {
     expect(screen.getAllByText("WRR-2026-0891")[0]).toBeInTheDocument();
     expect(screen.getAllByText("PL-2026-0042")[0]).toBeInTheDocument();
     expect(screen.getAllByText(/0 Match/i)[0]).toBeInTheDocument();
+  });
+});
+
+describe("DataTable empty states", () => {
+  const columns = [{ accessorKey: "name", header: "Name" }];
+
+  it("distinguishes an empty source from a filtered result", () => {
+    const { rerender } = render(
+      <DataTable
+        columns={columns}
+        data={[]}
+        enableGlobalSearch={false}
+        emptyMessage="No warehouse records are available yet."
+      />,
+    );
+
+    expect(screen.getAllByTestId("data-table-empty-state")).toHaveLength(2);
+    for (const state of screen.getAllByTestId("data-table-empty-state")) {
+      expect(state).toHaveTextContent("No warehouse records are available yet.");
+      expect(state).toHaveAttribute("data-empty-reason", "no-data");
+    }
+
+    rerender(
+      <DataTable
+        columns={columns}
+        data={[{ name: "Receiving" }]}
+        emptyMessage="No warehouse records are available yet."
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText("Quick search records…"), {
+      target: { value: "dispatch" },
+    });
+
+    expect(screen.getAllByTestId("data-table-empty-state")).toHaveLength(2);
+    for (const state of screen.getAllByTestId("data-table-empty-state")) {
+      expect(state).toHaveTextContent("No records match the current filters.");
+      expect(state).toHaveAttribute("data-empty-reason", "no-match");
+    }
+  });
+
+  it("renders an unavailable read distinctly from an empty source", () => {
+    render(
+      <DataTable
+        columns={columns}
+        data={[]}
+        unavailable
+        unavailableMessage="Inventory data is unavailable right now."
+      />,
+    );
+
+    for (const state of screen.getAllByTestId("data-table-empty-state")) {
+      expect(state).toHaveTextContent("Inventory data is unavailable right now.");
+      expect(state).toHaveAttribute("data-empty-reason", "unavailable");
+      expect(state).toHaveAttribute("role", "alert");
+    }
   });
 });
