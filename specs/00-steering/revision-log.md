@@ -56,6 +56,12 @@ to a layout-shaped skeleton with `aria-busy` semantics. After ten seconds it
 shows a truthful connection/retry message and a 44px office recovery control.
 Focused loading-state tests pass 2 tests.
 
+`ShellStateView` then gained skeleton visuals and `aria-busy` semantics for
+transient session/route/retry/navigation progress states, including connection
+checks, synchronization, and pending sign-out. Terminal failure and access
+states retain their explicit recovery copy without loading UI. Focused
+ShellStateView tests pass 42 tests.
+
 The final floor readability slice raised landing-dashboard and dispatch
 checklist copy to the 16px floor minimum, raised checklist and shortage
 controls to at least 56px, and removed two unused landing icon imports.

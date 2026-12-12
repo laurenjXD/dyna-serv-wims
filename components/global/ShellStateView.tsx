@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "@/components/ui/icons";
 import type { ShellState } from "@/lib/shell/state";
+import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { ShellExitActions } from "./ShellExitActions";
 
 function messageFor(state: ShellState): string {
@@ -78,6 +79,24 @@ function messageFor(state: ShellState): string {
 
 function roleFor(state: ShellState): "status" | "alert" {
   return state.kind === "revoked_session" || state.kind === "error" ? "alert" : "status";
+}
+
+function usesLoadingSkeleton(state: ShellState): boolean {
+  switch (state.kind) {
+    case "session_checking":
+    case "deep_link_pending":
+    case "sign_out_transition":
+    case "loading":
+    case "retrying":
+    case "navigation_transition":
+      return state.kind !== "sign_out_transition" || state.status === "pending";
+    case "connectivity":
+      return state.status === "checking";
+    case "synchronization":
+      return state.status === "syncing";
+    default:
+      return false;
+  }
 }
 
 // R6.2 — the mandatory 3-component structure (What happened / Why it
@@ -170,12 +189,14 @@ function threePartFor(state: ShellState): ThreePartMessage | null {
 
 export function ShellStateView({ state }: { state: ShellState }) {
   const threePart = threePartFor(state);
+  const showLoadingSkeleton = usesLoadingSkeleton(state);
 
   return (
     <div
       data-testid={`shell-state-${state.kind}`}
       role={roleFor(state)}
       aria-live={roleFor(state) === "alert" ? "assertive" : "polite"}
+      aria-busy={showLoadingSkeleton ? "true" : undefined}
       className="flex min-h-[220px] w-full flex-col items-center justify-center gap-3 p-floor-padding text-center font-body text-body-md text-on-surface"
     >
       {threePart ? (
@@ -197,7 +218,17 @@ export function ShellStateView({ state }: { state: ShellState }) {
           )}
         </>
       ) : (
-        <p>{messageFor(state)}</p>
+        showLoadingSkeleton ? (
+          <>
+            <div aria-hidden="true" className="w-full max-w-xl space-y-4">
+              <Skeleton className="mx-auto h-8 w-48" />
+              <SkeletonText lines={3} />
+            </div>
+            <span className="sr-only">{messageFor(state)}</span>
+          </>
+        ) : (
+          <p>{messageFor(state)}</p>
+        )
       )}
     </div>
   );

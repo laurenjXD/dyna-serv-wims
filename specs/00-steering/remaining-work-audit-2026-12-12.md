@@ -362,3 +362,14 @@ seconds, the fallback presents a truthful connection/retry message and a
 44px office recovery control.
 
 Focused loading-state tests pass 2 tests.
+
+## 20. Shell transient-state skeletons — 2026-12-12
+
+`ShellStateView` now pairs transient session, route, retry, navigation,
+connectivity-check, synchronization, and pending sign-out states with a
+visible skeleton and `aria-busy="true"`. The canonical state message remains
+available to assistive technology. Terminal error, forbidden, not-found,
+offline, timeout, and empty-access states remain explicit messages with their
+existing recovery structure and do not show loading UI.
+
+Focused ShellStateView tests pass 42 tests.
