@@ -37,7 +37,7 @@ export type WrrLine = {
   id: string;
   itemId: string | null;
   itemBarcode: string | null;
-  lotNumber: string;
+  lotNumber?: string | null;
   /** Derived physical carton-label count; not persisted on wrr_items. */
   cartonCount?: number;
   spq?: number;

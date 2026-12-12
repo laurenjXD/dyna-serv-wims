@@ -128,8 +128,8 @@ describe("validateCreateWrr — lines array must be non-empty (requirements.md R
   });
 });
 
-describe("validateCreateWrr — line lotNumber is required (design.md §5.1, requirements.md R1.3)", () => {
-  it("AC-R1.3: returns { ok: false } when a line is missing lotNumber", async () => {
+describe("validateCreateWrr — line lotNumber is assigned at receiving (receiving lot-group amendment R-LG-1)", () => {
+  it("AC-R-LG-1: returns { ok: true } when a new expected line omits lotNumber", async () => {
     const { validateCreateWrr } = await import("@/lib/receiving/wrr-schema");
 
     const lineWithoutLot = { ...VALID_LINE };
@@ -140,7 +140,7 @@ describe("validateCreateWrr — line lotNumber is required (design.md §5.1, req
       lines: [lineWithoutLot],
     });
 
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
   });
 });
 

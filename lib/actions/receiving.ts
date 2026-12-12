@@ -32,9 +32,10 @@ import { emitQuarantineAlert } from "@/lib/notifications/quarantine";
 import { validateCreateWrr } from "@/lib/receiving/wrr-schema";
 import { matchScan } from "@/lib/receiving/scan-matcher";
 import type { WrrLine } from "@/lib/receiving/scan-matcher";
-import { validateLineCommit } from "@/lib/receiving/commit-validation";
-import type { CommitLocation } from "@/lib/receiving/commit-validation";
+import { validateLineCommit, validateLotGroups } from "@/lib/receiving/commit-validation";
+import type { CommitLocation, LotGroupInput } from "@/lib/receiving/commit-validation";
 import { wrrDocuments, wrrItems, wrrItemUnitScans, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
+import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { items as itemCatalog } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
@@ -1137,6 +1138,7 @@ export async function commitWrrLine(
     allocations?: Array<{ locationId: string; qty: number }>;
     unitLocationIds?: string[];
     presenceAttested?: boolean;
+    lotGroups?: LotGroupInput[];
     expiryAcknowledgement?: ExpiryAcknowledgementInput;
   },
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
@@ -1263,6 +1265,49 @@ export async function commitWrrLine(
         : [];
       const normalizedLocationRows = locationRows as Array<{ id: string; isActive: boolean; locationType: string }>;
       const locationsById = new Map(normalizedLocationRows.map((row) => [row.id, row]));
+      if (Array.isArray(params.lotGroups) && params.lotGroups.some((group) => !group || typeof group !== "object")) {
+        return { ok: false, errors: ["Lot groups are invalid. Enter a lot number and carton count for each receiving group."] } satisfies CommitWrrLineResult;
+      }
+      const hasExplicitLotGroups = Array.isArray(params.lotGroups);
+      const suppliedLotGroups = params.lotGroups?.length
+        ? params.lotGroups
+        : line.lotNumber
+          ? [{
+              lotNumber: line.lotNumber,
+              cartonCount: allocatedTotal,
+              quantity: boxesToPieces(allocatedTotal, spq),
+              destination: (locationsById.get(targetLocationIds[0])?.locationType === "inspection" ? "inspection" : "storage") as "storage" | "inspection",
+            }]
+          : [];
+      if (!hasExplicitLotGroups && suppliedLotGroups.length === 0) {
+        return { ok: false, errors: ["Add at least one lot group before committing this line."] } satisfies CommitWrrLineResult;
+      }
+      const lotGroupCheck = validateLotGroups(suppliedLotGroups, line.expectedQty);
+      if (hasExplicitLotGroups && (!lotGroupCheck.ok || suppliedLotGroups.reduce((sum, group) => sum + group.quantity, 0) !== line.expectedQty)) {
+        return { ok: false, errors: lotGroupCheck.ok ? ["Lot group quantities must account for the expected line quantity, including Missing cartons."] : lotGroupCheck.errors } satisfies CommitWrrLineResult;
+      }
+      if (hasExplicitLotGroups && suppliedLotGroups.some((group) => group.cartonCount * spq !== group.quantity)) {
+        return { ok: false, errors: ["Each lot group's carton count must match its quantity using the enrolled item's SPQ."] } satisfies CommitWrrLineResult;
+      }
+      const groupForCarton = (index: number): LotGroupInput | null => {
+        let offset = 0;
+        for (const group of suppliedLotGroups) {
+          if (index < offset + group.cartonCount) return group;
+          offset += group.cartonCount;
+        }
+        return null;
+      };
+      if (hasExplicitLotGroups && requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
+        for (let index = 0; index < cartonCount; index++) {
+          const group = groupForCarton(index);
+          const locationId = requestedUnitLocations[index];
+          if (!group) return { ok: false, errors: ["Lot group carton counts do not match the expected line quantity."] } satisfies CommitWrrLineResult;
+          const locationType = locationId ? locationsById.get(locationId)?.locationType : "missing";
+          if (locationType !== group.destination && !(group.destination === "missing" && locationType === "missing")) {
+            return { ok: false, errors: ["Each lot group must keep all of its cartons in the selected destination."] } satisfies CommitWrrLineResult;
+          }
+        }
+      }
       const validationLine = {
         ...line,
         // A normal commit must validate the persisted scan count. The
@@ -1277,7 +1322,7 @@ export async function commitWrrLine(
           return { ok: false, errors: [`WRR ${doc.id} must be in 'receiving_in_progress' status to commit (current: '${doc.status}')`] } satisfies CommitWrrLineResult;
         }
         if (validationLine.scannedQty < cartonCount) {
-          return { ok: false, errors: [`Line ${line.id} (lot: ${line.lotNumber}) is under-scanned (scanned ${validationLine.scannedQty} of ${cartonCount} cartons)`] } satisfies CommitWrrLineResult;
+          return { ok: false, errors: [`Line ${line.id} is under-scanned (scanned ${validationLine.scannedQty} of ${cartonCount} cartons)`] } satisfies CommitWrrLineResult;
         }
       }
       for (const targetLocationId of targetLocationIds) {
@@ -1360,30 +1405,55 @@ export async function commitWrrLine(
           ? batchAllocations
           : [{ locationId: targetLocationIds[0], qty: cartonCount }];
         const storageAllocations = committedAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "storage");
-        const inspectionAllocations = committedAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "inspection");
 
-        const lotDefaults = {
-          lotNumber: line.lotNumber,
-          wrrItemId: line.id,
-          itemId: line.itemId!,
-          flowType: doc.flowType as "vmi" | "trading" | "supplies",
-          ownerPartyId: doc.flowType === "vmi" ? doc.vendorPartyId : null,
-          pezaNumber: doc.pezaNumber,
-          commercialInvoiceNo: doc.commercialInvoiceNo,
-          ipNumber: doc.ipNumber,
-          manufactureDate: line.manufactureDate,
-          expiryDate: line.expiryDate,
-        };
-        async function createLot(status: "available" | "quarantined"): Promise<string> {
-          const [createdLot] = await tx.insert(lots).values({ ...lotDefaults, status }).returning({ id: lots.id });
-          return createdLot.id;
+        const groupsToPersist = suppliedLotGroups.filter((group) => group.cartonCount > 0 && group.quantity > 0);
+        if (groupsToPersist.length > 0) await tx.insert(receivingLotGroups).values(
+          groupsToPersist.map((group) => ({
+            wrrItemId: line.id,
+            lotNumber: group.lotNumber.trim(),
+            cartonCount: group.cartonCount,
+            quantity: group.quantity,
+            destination: group.destination,
+            createdBy: userId,
+          })),
+        ).returning({ id: receivingLotGroups.id });
+        const lotIdByGroup = new Map<number, string>();
+        for (let groupIndex = 0; groupIndex < suppliedLotGroups.length; groupIndex++) {
+          const group = suppliedLotGroups[groupIndex];
+          if (group.destination === "missing" || group.cartonCount <= 0 || group.quantity <= 0) continue;
+          const [createdLot] = await tx.insert(lots).values({
+            lotNumber: group.lotNumber.trim(),
+            wrrItemId: line.id,
+            itemId: line.itemId!,
+            flowType: doc.flowType as "vmi" | "trading" | "supplies",
+            ownerPartyId: doc.flowType === "vmi" ? doc.vendorPartyId : null,
+            pezaNumber: doc.pezaNumber,
+            commercialInvoiceNo: doc.commercialInvoiceNo,
+            ipNumber: doc.ipNumber,
+            manufactureDate: line.manufactureDate,
+            expiryDate: line.expiryDate,
+            status: group.destination === "inspection" ? "quarantined" : "available",
+          }).returning({ id: lots.id });
+          lotIdByGroup.set(groupIndex, createdLot.id);
         }
-
-        const storageLotId = storageAllocations.length > 0 ? await createLot("available") : null;
-        const inspectionLotId = inspectionAllocations.length > 0 ? await createLot("quarantined") : null;
-        const lotIdByLocation = new Map<string, string>();
-        if (storageLotId) storageAllocations.forEach((allocation) => lotIdByLocation.set(allocation.locationId, storageLotId));
-        if (inspectionLotId) inspectionAllocations.forEach((allocation) => lotIdByLocation.set(allocation.locationId, inspectionLotId));
+        const groupLocationCounts = new Map<string, { groupIndex: number; locationId: string; qty: number }>();
+        if (requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
+          requestedUnitLocations.forEach((locationId, index) => {
+            if (!locationId) return;
+            const group = groupForCarton(index);
+            if (!group) return;
+            const groupIndex = suppliedLotGroups.indexOf(group);
+            const key = `${groupIndex}:${locationId}`;
+            const existing = groupLocationCounts.get(key);
+            groupLocationCounts.set(key, existing ? { ...existing, qty: existing.qty + 1 } : { groupIndex, locationId, qty: 1 });
+          });
+        } else {
+          const fallbackGroupIndex = suppliedLotGroups.findIndex((group) => group.destination !== "missing");
+          if (targetLocationIds[0] && fallbackGroupIndex >= 0) {
+            groupLocationCounts.set(`${fallbackGroupIndex}:${targetLocationIds[0]}`, { groupIndex: fallbackGroupIndex, locationId: targetLocationIds[0], qty: allocatedTotal });
+          }
+        }
+        const groupedLocationAllocations = [...groupLocationCounts.values()];
 
         if (storageAllocations.length > 0) {
           await tx.insert(wrrItemPutawayAllocations).values(
@@ -1396,9 +1466,9 @@ export async function commitWrrLine(
           );
         }
 
-        if (committedAllocations.length > 0) {
-          await tx.insert(lotLocationBalances).values(committedAllocations.map((allocation) => ({
-            lotId: lotIdByLocation.get(allocation.locationId)!,
+        if (groupedLocationAllocations.length > 0) {
+          await tx.insert(lotLocationBalances).values(groupedLocationAllocations.map((allocation) => ({
+            lotId: lotIdByGroup.get(allocation.groupIndex)!,
             locationId: allocation.locationId,
             // WRR placement quantities are physical boxes; authoritative
             // inventory balances are base-unit pieces.
@@ -1409,12 +1479,16 @@ export async function commitWrrLine(
         }
 
         const committedUnitPlacements = requestedUnitLocations && requestedUnitLocations.length === cartonCount
-          ? requestedUnitLocations.flatMap((locationId, index) => locationId ? [{ locationId, unitIndex: index + 1 }] : [])
+          ? requestedUnitLocations.flatMap((locationId, index) => {
+              if (!locationId) return [];
+              const group = groupForCarton(index);
+              return group ? [{ locationId, groupIndex: suppliedLotGroups.indexOf(group), unitIndex: index + 1 }] : [];
+            })
           : (isBatch
             ? committedAllocations.flatMap((allocation) =>
-                Array.from({ length: allocation.qty }, () => ({ locationId: allocation.locationId, unitIndex: 0 })),
+                Array.from({ length: allocation.qty }, () => ({ locationId: allocation.locationId, groupIndex: suppliedLotGroups.findIndex((group) => group.destination !== "missing"), unitIndex: 0 })),
               )
-            : Array.from({ length: cartonCount }, (_, index) => ({ locationId: targetLocationIds[0], unitIndex: index + 1 })));
+            : Array.from({ length: cartonCount }, (_, index) => ({ locationId: targetLocationIds[0], groupIndex: suppliedLotGroups.findIndex((group) => group.destination !== "missing"), unitIndex: index + 1 })));
         let nextImplicitUnitIndex = 1;
         const normalizedUnitPlacements = committedUnitPlacements.map((placement) => ({
           ...placement,
@@ -1423,7 +1497,7 @@ export async function commitWrrLine(
 
         if (normalizedUnitPlacements.length > 0) {
           await tx.insert(inventoryUnits).values(
-            normalizedUnitPlacements.map(({ locationId, unitIndex }) => {
+            normalizedUnitPlacements.map(({ locationId, groupIndex, unitIndex }) => {
               const unitId = deriveWrrUnitId(line.id, unitIndex);
               const isInspectLocation = locationsById.get(locationId)?.locationType === "inspection";
               return {
@@ -1431,7 +1505,7 @@ export async function commitWrrLine(
                 cartonId: cartonIdFromUnitId(unitId),
                 unitIndex,
                 wrrItemId: line.id,
-                lotId: lotIdByLocation.get(locationId)!,
+                lotId: lotIdByGroup.get(groupIndex)!,
                 locationId,
                 status: isInspectLocation ? "quarantined" : "available",
               };
@@ -1439,10 +1513,10 @@ export async function commitWrrLine(
           );
         }
 
-        if (committedAllocations.length > 0) {
-          await tx.insert(inventoryTransactions).values(committedAllocations.map((allocation) => ({
-            transactionNumber: `RCV-${line.id.slice(0, 8)}-${allocation.locationId.slice(0, 8)}`,
-            lotId: lotIdByLocation.get(allocation.locationId)!,
+        if (groupedLocationAllocations.length > 0) {
+          await tx.insert(inventoryTransactions).values(groupedLocationAllocations.map((allocation) => ({
+            transactionNumber: `RCV-${line.id.slice(0, 8)}-${allocation.groupIndex}-${allocation.locationId.slice(0, 8)}`,
+            lotId: lotIdByGroup.get(allocation.groupIndex)!,
             itemId: line.itemId!,
             movementType: "receiving",
             toLocationId: allocation.locationId,
@@ -1454,19 +1528,22 @@ export async function commitWrrLine(
           })));
         }
 
-        if (inspectionLotId) {
+        const inspectionGroupIndexes = suppliedLotGroups
+          .map((group, index) => group.destination === "inspection" ? index : -1)
+          .filter((index) => index >= 0 && lotIdByGroup.has(index));
+        if (inspectionGroupIndexes.length > 0) {
           quarantinedCommit = true;
-          await tx.insert(inspectionCases).values({
-            contextType: "inbound",
-            sourceRefType: "wrr_item",
-            sourceRefId: line.id,
-            lotId: inspectionLotId,
-            itemId: line.itemId!,
-            partyId: doc.vendorPartyId,
-            flowType: doc.flowType as "vmi" | "trading" | "supplies",
-            status: "open",
-            openedBy: userId,
-          });
+          await tx.insert(inspectionCases).values(inspectionGroupIndexes.map((groupIndex) => ({
+              contextType: "inbound",
+              sourceRefType: "wrr_item",
+              sourceRefId: line.id,
+              lotId: lotIdByGroup.get(groupIndex)!,
+              itemId: line.itemId!,
+              partyId: doc.vendorPartyId,
+              flowType: doc.flowType as "vmi" | "trading" | "supplies",
+              status: "open",
+              openedBy: userId,
+            })));
         }
       }
       // If claimed.length === 0, this line was already committed by a prior

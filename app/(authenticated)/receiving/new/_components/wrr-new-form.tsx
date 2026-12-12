@@ -119,7 +119,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
                 </span>
               </div>
               <p className="mt-0.5 font-body text-body-xs text-text-grey">
-                Upload an Excel spreadsheet (.xlsx, .csv) or PDF/image to automatically extract lines, quantities, lot numbers, and invoice references.
+                Upload an Excel spreadsheet (.xlsx, .csv) or PDF/image to automatically extract lines, quantities, and invoice references.
               </p>
             </div>
           </div>
@@ -382,7 +382,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
             Incoming Shipment Details
           </h2>
           <p className="mt-1 font-body text-body-sm text-text-grey">
-            At least one line is required. Specify item, shipping lot, expected quantity, unit CBM, and UOM.
+            At least one line is required. Specify the item, expected quantity, unit CBM, and UOM. Lot numbers are assigned during receiving.
           </p>
         </div>
         <div>

@@ -119,9 +119,9 @@ describe("wrr.ts — wrr_items table (Req 6)", () => {
     }
   });
 
-  it("has lotNumber as notNull (Req 6: required for receipt confirmation)", async () => {
+  it("has nullable lotNumber because receiving assigns lot groups per line", async () => {
     const { wrrItems } = await import("../wrr");
-    expect(column(wrrItems, "lotNumber").notNull).toBe(true);
+    expect(column(wrrItems, "lotNumber").notNull).toBe(false);
   });
 
   it("has expectedQty notNull, with scannedQty notNull default 0", async () => {

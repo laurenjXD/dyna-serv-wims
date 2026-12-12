@@ -14,7 +14,7 @@ interface PutawayLocationSelectorProps {
   unitCbm: number;
   spq?: number;
   uom?: string;
-  lotNumber?: string;
+  lotNumber?: string | null;
   expiryReview?: { itemId: string; wrrItemId: string; expiryDate: string | null; expiryPolicy?: "block_release" | "allow_with_acknowledgement"; expiryPolicyVersion: number; isPerishable?: boolean };
 }
 
@@ -22,6 +22,8 @@ type SplitLocationRow = {
   locationId: string;
   qty: string;
 };
+
+type LotGroupDraft = { lotNumber: string; cartonCount: string };
 
 function maxBoxesFor(candidate: PutawayCandidate | undefined, unitCbm: number, quantity: number): number {
   if (!candidate) return 0;
@@ -60,6 +62,9 @@ export function PutawayLocationSelector({
     { locationId: "", qty: "" },
   ]);
   const [attested, setAttested] = useState(true);
+  const [lotGroups, setLotGroups] = useState<LotGroupDraft[]>([
+    { lotNumber: lotNumber ?? "", cartonCount: String(safeQuantity) },
+  ]);
 
   function expandedLocations(rows: SplitLocationRow[]): string[] {
     const assigned = rows.flatMap((row) => {
@@ -116,6 +121,28 @@ export function PutawayLocationSelector({
     return [...storageOpts, ...inspectOpts];
   }, [candidates, inspectionCandidates]);
 
+  const lotGroupSlots = useMemo(() => {
+    const slots: Array<{ groupIndex: number; locationId: string }> = [];
+    lotGroups.forEach((group, groupIndex) => {
+      const count = Math.max(0, Math.floor(Number(group.cartonCount) || 0));
+      for (let i = 0; i < count && slots.length < safeQuantity; i++) {
+        slots.push({ groupIndex, locationId: locationsBySlot[slots.length] ?? "" });
+      }
+    });
+    return slots;
+  }, [lotGroups, locationsBySlot, safeQuantity]);
+
+  const lotGroupsTotal = lotGroups.reduce((sum, group) => sum + Math.max(0, Math.floor(Number(group.cartonCount) || 0)), 0);
+  const lotGroupsReady = lotGroupsTotal === safeQuantity && lotGroups.every((group) => group.lotNumber.trim() !== "");
+  const lotGroupDestinations = lotGroups.map((_, groupIndex) => {
+    const groupSlots = lotGroupSlots.filter((slot) => slot.groupIndex === groupIndex);
+    const types = new Set(groupSlots.filter((slot) => slot.locationId).map((slot) => allLocationOptions.find((option) => option.id === slot.locationId)?.locationType));
+    if (types.size === 0) return "missing" as const;
+    if (types.size === 1 && groupSlots.every((slot) => slot.locationId)) return [...types][0] as "storage" | "inspection";
+    return null;
+  });
+  const lotGroupsPlacementReady = lotGroupsReady && lotGroupDestinations.every(Boolean);
+
   const allocations = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const locationId of locationsBySlot) {
@@ -131,7 +158,7 @@ export function PutawayLocationSelector({
 
   const assignedBoxesCount = allocations.reduce((sum, a) => sum + a.qty, 0);
   const missingBoxesCount = Math.max(0, safeQuantity - assignedBoxesCount);
-  const readyToCommit = attested && (assignedBoxesCount > 0 || missingBoxesCount === safeQuantity);
+  const readyToCommit = attested && lotGroupsPlacementReady && (assignedBoxesCount > 0 || missingBoxesCount === safeQuantity);
 
   const selectedIds = allocations.map((allocation) => allocation.locationId);
   const singleLocationId =
@@ -166,7 +193,7 @@ export function PutawayLocationSelector({
   const expiryLines: ExpiryReviewLine[] = expiryState?.requiresAcknowledgement
     ? allocations.filter((allocation) => allLocationOptions.find((option) => option.id === allocation.locationId)?.locationType === "storage")
     .map((allocation) => ({ itemId: expiryReview!.itemId, lotId: expiryReview!.wrrItemId,
-        lotNumber, locationId: allocation.locationId, qty: allocation.qty * safeSpq,
+        lotNumber: lotNumber ?? undefined, locationId: allocation.locationId, qty: allocation.qty * safeSpq,
         expiryDate: expiryReview!.expiryDate, expiryPolicy: expiryReview!.expiryPolicy!,
         expiryPolicyVersion: expiryReview!.expiryPolicyVersion }))
     : [];
@@ -176,6 +203,12 @@ export function PutawayLocationSelector({
     <div className="flex flex-col gap-4">
       <input type="hidden" name="allocations" value={JSON.stringify(allocations)} />
       <input type="hidden" name="unitLocationIds" value={JSON.stringify(locationsBySlot)} />
+      <input type="hidden" name="lotGroups" value={JSON.stringify(lotGroups.map((group, index) => ({
+        lotNumber: group.lotNumber.trim(),
+        cartonCount: Math.max(0, Math.floor(Number(group.cartonCount) || 0)),
+        quantity: Math.max(0, Math.floor(Number(group.cartonCount) || 0)) * safeSpq,
+        destination: lotGroupDestinations[index] ?? "missing",
+      })))} />
       {expiryLines.length > 0 && <section role="group" aria-label="Past expiry receiving review" className="rounded-xl border border-status-held/40 bg-status-held/5 p-4">
         <h2 className="font-label text-body-md font-bold text-on-surface">Past expiry — acknowledgement required</h2>
         <p className="mt-1 font-body text-body-md text-on-surface">Storage placement is allowed by this item’s policy after review. Inspection placements remain quarantined.</p>
@@ -188,7 +221,7 @@ export function PutawayLocationSelector({
       <section className="rounded-2xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 1 · Primary location</p>
+            <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 2 · Primary location</p>
             <label htmlFor="all-boxes-location" className="mt-1 block font-heading text-title-md font-bold text-on-surface">
               Put all {safeQuantity} declared boxes in
             </label>
@@ -200,6 +233,32 @@ export function PutawayLocationSelector({
             {safeQuantity} boxes{safeSpq > 1 ? ` (${(safeQuantity * safeSpq).toLocaleString()} ${safeUom})` : ""}
           </span>
         </div>
+        <div className="mt-4 rounded-xl border border-primary/20 bg-[#F7F9FF] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 1 · Lot groups</p>
+              <p className="mt-1 font-body text-body-md text-on-surface">Enter the lot number for each carton group before choosing its location. A line may contain multiple lots; the same lot may also appear on another line.</p>
+            </div>
+            <span className="font-mono text-mono-sm text-text-grey">{lotGroupsTotal} / {safeQuantity} cartons grouped</span>
+          </div>
+          <div className="mt-3 space-y-3">
+            {lotGroups.map((group, index) => (
+              <div key={index} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
+                <label className="block font-label text-label font-bold text-on-surface">Lot number {index + 1}
+                  <input value={group.lotNumber} onChange={(event) => setLotGroups((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, lotNumber: event.target.value } : item))} placeholder="e.g. LOT-2026-001" className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />
+                </label>
+                <label className="block font-label text-label font-bold text-on-surface">Cartons
+                  <input type="number" min="1" step="1" value={group.cartonCount} onChange={(event) => setLotGroups((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, cartonCount: event.target.value } : item))} className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />
+                </label>
+                {lotGroups.length > 1 && <button type="button" onClick={() => setLotGroups((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="h-14 rounded-lg border border-status-held/40 px-3 font-label text-label font-bold text-status-held">Remove</button>}
+              </div>
+            ))}
+            <button type="button" onClick={() => setLotGroups((current) => [...current, { lotNumber: "", cartonCount: "1" }])} className="min-h-14 rounded-lg border border-primary/30 bg-surface-white px-4 font-label text-label-xs font-bold text-primary">+ Add another lot group</button>
+          </div>
+          {!lotGroupsReady && <p role="alert" className="mt-3 font-body text-body-md text-status-held">Enter every lot number and make the lot-group carton total equal {safeQuantity}.</p>}
+          {lotGroupsReady && lotGroupDestinations.some((destination) => destination === null) && <p role="alert" className="mt-3 font-body text-body-md text-status-held">Keep each lot group in one destination. Split a lot group if its cartons go to both Storage and Inspection.</p>}
+        </div>
+
         <div className="mt-3">
           <LocationCombobox
             id="all-boxes-location"
@@ -222,7 +281,7 @@ export function PutawayLocationSelector({
       <details className="rounded-2xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 sm:p-5">
         <summary className="cursor-pointer list-none font-label text-body-md font-bold text-on-surface marker:hidden">
           <span className="flex items-center justify-between gap-3">
-          <span><span className="mr-2 text-primary">Step 2</span>{showIndividualSlots ? "Assign Storage / Inspection / Missing per box" : "Assign Storage / Inspection / Missing by quantity"}</span>
+          <span><span className="mr-2 text-primary">Step 3</span>{showIndividualSlots ? "Assign Storage / Inspection / Missing per box" : "Assign Storage / Inspection / Missing by quantity"}</span>
             <span aria-hidden="true" className="text-title-md text-text-grey">⌄</span>
           </span>
         </summary>
@@ -364,7 +423,7 @@ export function PutawayLocationSelector({
       <section className="rounded-2xl border border-primary/10 bg-[#EEF3FF] p-4 sm:p-5" aria-live="polite">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 3 · Review</p>
+            <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 4 · Review</p>
             <p className="mt-1 font-heading text-title-md font-bold text-on-surface">Placement summary</p>
           </div>
           <span className="font-mono text-mono-sm font-bold text-brand-navy">

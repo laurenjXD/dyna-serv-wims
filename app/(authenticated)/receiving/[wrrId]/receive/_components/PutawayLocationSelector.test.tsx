@@ -7,6 +7,38 @@ import { PutawayLocationSelector } from "./PutawayLocationSelector";
 afterEach(() => cleanup());
 
 describe("PutawayLocationSelector whole-line receiving", () => {
+  it("captures multiple lot groups before location assignment", () => {
+    const { container } = render(
+      <PutawayLocationSelector
+        candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
+        contents={{}}
+        quantity={3}
+        scannedQuantity={1}
+        unitCbm={1}
+        spq={10}
+      />,
+    );
+
+    expect(screen.getByText(/Step 1 · Lot groups/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Lot number 1"), { target: { value: "LOT-A" } });
+    fireEvent.change(screen.getByLabelText("Cartons"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Add another lot group" }));
+    fireEvent.change(screen.getByLabelText("Lot number 2"), { target: { value: "LOT-B" } });
+
+    const lotGroups = container.querySelector<HTMLInputElement>('input[name="lotGroups"]');
+    expect(JSON.parse(lotGroups?.value ?? "null")).toEqual([
+      { lotNumber: "LOT-A", cartonCount: 2, quantity: 20, destination: "missing" },
+      { lotNumber: "LOT-B", cartonCount: 1, quantity: 10, destination: "missing" },
+    ]);
+
+    fireEvent.focus(screen.getByLabelText("Put all 3 declared boxes in"));
+    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
+    expect(JSON.parse(lotGroups?.value ?? "null")).toEqual([
+      { lotNumber: "LOT-A", cartonCount: 2, quantity: 20, destination: "storage" },
+      { lotNumber: "LOT-B", cartonCount: 1, quantity: 10, destination: "storage" },
+    ]);
+  });
+
   it("assigns the entire declared store line after one confirmation scan", () => {
     const { container } = render(
       <PutawayLocationSelector

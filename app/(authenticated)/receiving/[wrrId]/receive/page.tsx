@@ -41,6 +41,7 @@ import { OfflineReceivingScanForm } from "./_components/OfflineReceivingScanForm
 import { PutawayLocationSelector } from "./_components/PutawayLocationSelector";
 import { ReceiveDiscrepancyClient } from "./_components/ReceiveDiscrepancyClient";
 import { OnlineOnlySubmitButton } from "@/components/floor/OnlineOnlySubmitButton";
+import type { LotGroupInput } from "@/lib/receiving/commit-validation";
 import {
   ArrowDown,
   ArrowLeft,
@@ -92,6 +93,9 @@ function getCommitErrorMessage(reason: string): string {
   }
   if (reason.includes("missing_location")) {
     return "Assign each carton to Storage or Inspection, or mark it Missing, before confirming placement.";
+  }
+  if (reason.includes("lot group") || reason.includes("Lot group")) {
+    return "Add a lot number and carton count for every group before confirming placement. Split groups when their destinations differ.";
   }
   if (reason.includes("under-scanned")) {
     return "Scan carton or item barcode first, then assign its locations.";
@@ -281,8 +285,10 @@ export default async function ReceiveFloorPage({
     const locationId = (formData.get("locationId") as string | null) ?? "";
     const serializedAllocations = (formData.get("allocations") as string | null) ?? "";
     const serializedUnitLocations = (formData.get("unitLocationIds") as string | null) ?? "";
+    const serializedLotGroups = (formData.get("lotGroups") as string | null) ?? "";
     let allocations: Array<{ locationId: string; qty: number }> | undefined;
     let unitLocationIds: string[] | undefined;
+    let lotGroups: LotGroupInput[] | undefined;
     try {
       const parsed = JSON.parse(serializedAllocations || "null");
       if (Array.isArray(parsed)) allocations = parsed;
@@ -296,6 +302,12 @@ export default async function ReceiveFloorPage({
       }
     } catch {
       // The server command validates the missing/malformed unit assignment.
+    }
+    try {
+      const parsed = JSON.parse(serializedLotGroups || "null");
+      if (Array.isArray(parsed)) lotGroups = parsed;
+    } catch {
+      // The server command returns the normal lot-group validation error.
     }
     const presenceAttested = formData.get("presenceAttested") === "true";
     const expiryAcknowledgement = {
@@ -315,6 +327,7 @@ export default async function ReceiveFloorPage({
         locationId,
         allocations,
         unitLocationIds,
+        lotGroups,
         presenceAttested,
         expiryAcknowledgement,
       });
@@ -581,7 +594,7 @@ export default async function ReceiveFloorPage({
                     {/* Lot number & SPQ Badge */}
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-mono text-mono-lg font-bold text-on-surface">
-                        {item.lotNumber}
+                        {item.lotNumber || "Lot assigned at receiving"}
                       </p>
                       <span className="rounded-md bg-surface-light-grey px-2 py-0.5 font-label text-label-xs font-bold text-text-grey">
                         SPQ: {itemSpq} {itemUom}/Box
@@ -683,7 +696,7 @@ export default async function ReceiveFloorPage({
                   <div>
                     <p className="font-label text-label-xs font-bold uppercase tracking-wider text-primary">Active Line For Putaway</p>
                     <p className="font-mono text-headline-sm font-bold text-on-surface">
-                      {primaryReadyLine.lotNumber}
+                      {primaryReadyLine.lotNumber || "Lot assigned at receiving"}
                     </p>
                   </div>
                   <span className="rounded-md bg-brand-navy/10 px-3 py-1 font-label text-label-sm font-bold text-brand-navy">
