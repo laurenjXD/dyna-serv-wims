@@ -18,6 +18,13 @@ production build pass. The existing `print:hidden` CSS optimizer warning
 remains. Live 375px/430px browser validation is still pending because no
 connected browser was available in this session.
 
+The remaining-work audit's decision list was reconciled as well: the Sentry
+bump, `text-label-xs` sizing, targeted floor sizing, and floor breadcrumb
+choices are resolved by the shipped follow-up passes. LoadingSpinner
+retirement, design-plan/token reconciliation, pagination consolidation, floor
+toast policy, audit-write failure behavior, and FEFO received-at semantics
+remain explicitly open for owner/spec decisions.
+
 ## BoardUI slice 11 floor-state pass (2026-12-12)
 
 The decision-free floor-state portion of BoardUI slice 11 was implemented on

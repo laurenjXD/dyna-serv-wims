@@ -168,6 +168,14 @@ decisions and environment-blocked checks remain open until separately resolved.
 10. `fifoFefoRankKey`'s UTC-day grouping of `receivedAt` (§5) — a FEFO semantics
     change, needs a spec amendment if it's to change at all.
 
+Status update — 2026-12-12: decision items 1 (`@sentry/nextjs`), 2
+(`text-label-xs`), 4 (targeted floor sizing), and 7 (floor breadcrumbs) were
+resolved by the follow-up entries in §§11–17 and are no longer blockers. Item
+3 (`LoadingSpinner` retirement), item 5 (design-plan/token reconciliation),
+item 6 (pagination consolidation), item 8 (floor toast policy), item 9
+(audit-write failure behavior), and item 10 (FEFO received-at semantics)
+remain open because they require an explicit owner/spec decision.
+
 ## 7. Recommended next steps
 
 1. Resume slices 12–14 from a clean survey (they never got past the first read).
