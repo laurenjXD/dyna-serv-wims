@@ -25,6 +25,13 @@ retirement, design-plan/token reconciliation, pagination consolidation, floor
 toast policy, audit-write failure behavior, and FEFO received-at semantics
 remain explicitly open for owner/spec decisions.
 
+The dashboard then received a responsive card-layout pass. Dense KPI/chart and
+customizable-dashboard grids stay stacked until `2xl`, the dashboard header
+toolbar wraps below its title at constrained widths, and long card labels and
+values now have `min-w-0`/wrap protections. The shared `Card` primitive applies
+the same protections to its header/content regions. Focused dashboard/card
+tests pass 29 tests; scoped ESLint, TypeScript, and the production build pass.
+
 ## BoardUI slice 11 floor-state pass (2026-12-12)
 
 The decision-free floor-state portion of BoardUI slice 11 was implemented on

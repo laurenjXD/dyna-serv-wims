@@ -58,16 +58,16 @@ export function DashboardHeader({
   };
 
   return (
-    <header className="mb-6 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-card">
-      <div className={`flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6 ${title ? "lg:justify-between" : "lg:justify-end"}`}>
+    <header className="mb-6 min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
+      <div className={`flex min-w-0 flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:gap-6 ${title ? "2xl:justify-between" : "2xl:justify-end"}`}>
         {/* Title & Subtitle */}
         {title && (
           <div className="min-w-0 flex-1">
-            <h1 className="whitespace-nowrap font-heading text-title-lg sm:text-headline-md font-extrabold text-brand-navy tracking-tight">
+            <h1 className="wrap-break-word font-heading text-title-lg font-extrabold tracking-tight text-brand-navy sm:text-headline-md">
               {title}
             </h1>
             {description && (
-              <p className="mt-0.5 font-body text-body-xs text-text-grey sm:text-body-sm lg:whitespace-nowrap">
+              <p className="mt-0.5 wrap-break-word font-body text-body-xs text-text-grey sm:text-body-sm">
                 {description}
               </p>
             )}
@@ -75,9 +75,9 @@ export function DashboardHeader({
         )}
 
         {/* Global Toolbar Controls */}
-        <div className="flex w-full shrink-0 flex-wrap items-center gap-2.5 sm:gap-3 lg:w-auto lg:flex-nowrap">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:gap-3 2xl:w-auto 2xl:justify-end">
           {/* Date Horizon Switcher */}
-          <div className="flex h-10 w-full min-w-0 items-center gap-1 overflow-x-auto rounded-xl bg-surface-light-grey p-1 font-label text-[11px] font-bold sm:w-auto sm:text-label-xs lg:shrink-0">
+          <div className="flex h-10 min-w-0 w-full shrink-0 items-center gap-1 overflow-x-auto rounded-xl bg-surface-light-grey p-1 font-label text-[11px] font-bold sm:w-auto sm:text-label-xs">
             {presets.map((preset) => (
               <button
                 key={preset}

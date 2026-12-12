@@ -184,25 +184,25 @@ export function OperationsDashboard({
 
       {/* ── 3. Charts & Analytics Section ─────────────────────────────────── */}
       {/* 🖥️ DESKTOP BENTO GRID (>= 1024px) */}
-      <div className="hidden lg:grid grid-cols-3 gap-6">
+      <div className="hidden min-w-0 grid-cols-1 gap-6 2xl:grid 2xl:grid-cols-3">
         {/* Monthly Flow Movement (2 Cols on Desktop) */}
-        <div className="col-span-2">
+        <div className="min-w-0 2xl:col-span-2">
           <FlowMovementChart initialData={flowData} />
         </div>
 
         {/* Warehouse Location Occupancy (1 Col on Desktop) */}
-        <div className="col-span-1 h-full">
+        <div className="min-w-0 h-full 2xl:col-span-1">
           <LocationOccupancyChart initialData={occupancyData} />
         </div>
 
         {/* Total Delivery Performance Multi-Line Chart (Full Width) */}
-        <div className="col-span-3">
+        <div className="min-w-0 2xl:col-span-3">
           <DeliveryPerformanceChart initialData={filteredDeliveryPerformance} />
         </div>
       </div>
 
       {/* 📱 MOBILE COMBINED PERFORMANCE CARDS (< 1024px) */}
-      <div className="block lg:hidden space-y-4">
+      <div className="block space-y-4 2xl:hidden">
         {/* Throughput Flow Movement */}
         <FlowMovementChart initialData={flowData} />
 

@@ -63,7 +63,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
           tabIndex={floorInteractive ? 0 : undefined}
           onClick={onClick}
           onKeyDown={floorInteractive ? handleKeyDown : onKeyDown}
-          className={`flex flex-col overflow-hidden ${baseStyles} ${paddingStyles[padding]} ${hoverStyles} ${className}`}
+          className={`flex min-w-0 flex-col overflow-hidden ${baseStyles} ${paddingStyles[padding]} ${hoverStyles} ${className}`}
           {...props}
         >
           {children}
@@ -84,10 +84,10 @@ export const CardHeader = forwardRef<HTMLDivElement, CardHeaderProps>(
     return (
       <div
         ref={ref}
-        className={`flex flex-wrap items-center justify-between gap-3 pb-4 ${className}`}
+        className={`flex min-w-0 flex-wrap items-center justify-between gap-3 pb-4 ${className}`}
         {...props}
       >
-        <div className="flex-1 min-w-0">{children}</div>
+        <div className="min-w-0 flex-1 wrap-break-word">{children}</div>
         {action && <div className="shrink-0 flex items-center gap-2">{action}</div>}
       </div>
     );
@@ -136,7 +136,7 @@ export const CardContent = forwardRef<
   React.HTMLAttributes<HTMLDivElement>
 >(({ className = "", children, ...props }, ref) => {
   return (
-    <div ref={ref} className={`flex-1 text-inherit ${className}`} {...props}>
+    <div ref={ref} className={`min-w-0 flex-1 text-inherit ${className}`} {...props}>
       {children}
     </div>
   );

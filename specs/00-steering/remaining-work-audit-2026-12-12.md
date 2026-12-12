@@ -418,3 +418,17 @@ Focused Receiving suites pass 23 tests; TypeScript, scoped ESLint, and the
 production build pass. The build retains the existing CSS optimizer warning
 for `print:hidden`. Live 375px/430px browser validation remains pending
 because no connected browser was available in this session.
+
+## 24. Responsive card and dashboard layout pass — 2026-12-12
+
+Dashboard cards no longer assume that `lg` viewport width means the content
+area is wide enough for a four-column layout. Dense KPI/chart/customizable
+dashboard layouts now stay stacked until `2xl`, dashboard header controls wrap
+below the title when space is constrained, and card content uses explicit
+`min-w-0`/wrapping rules for long labels and values. The shared `Card`
+primitive now propagates the same minimum-width protection to its header and
+content regions.
+
+Focused dashboard/card tests pass 29 tests; scoped ESLint, TypeScript, and the
+production build pass. The existing `print:hidden` CSS optimizer warning
+remains.
