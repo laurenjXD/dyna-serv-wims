@@ -58,6 +58,12 @@ controls to at least 56px, and removed blur from the sticky carton-placement
 surface. Receiving state transitions and server actions were unchanged.
 Focused receive-page and putaway suites pass 21 tests.
 
+The floor bottom tab bar and its `More` control then moved from hard-coded 11px
+labels to the shared `text-label-xs` floor override. Compact labels remain
+compact through wording rather than undersized type; 56px targets and office
+sidebar typography are unchanged. Focused ShellNavigation suites pass 57
+tests.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to

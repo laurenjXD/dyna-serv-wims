@@ -334,3 +334,12 @@ floor contract for this pass:
 
 This pass leaves the existing receiving state machine and server actions
 unchanged. Focused receive-page and putaway suites pass 21 tests.
+
+## 17. Floor bottom-tab label readability — 2026-12-12
+
+The persistent floor bottom tab bar and its `More` control now use the shared
+`text-label-xs` floor override instead of hard-coded 11px labels. The existing
+mobile label overrides keep the wording compact, while the 56px navigation
+targets and office sidebar typography remain unchanged.
+
+Focused ShellNavigation suites pass 57 tests.
