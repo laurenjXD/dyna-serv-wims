@@ -261,7 +261,7 @@ export function PutawayLocationSelector({
       <section className="rounded-2xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 2 · Primary location</p>
+            <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Carton placement</p>
             <label htmlFor="all-boxes-location" className="mt-1 block font-heading text-title-md font-bold text-on-surface">
               Put all {safeQuantity} declared boxes in
             </label>
@@ -302,23 +302,32 @@ export function PutawayLocationSelector({
           {lotGroupsReady && lotGroupDestinations.some((destination) => destination === null) && <p role="alert" className="mt-3 font-body text-body-md text-status-held">Keep each lot group in one destination. Split a lot group if its cartons go to both Storage and Inspection.</p>}
         </div>
 
-        <div className="mt-3">
-          <LocationCombobox
-            id="all-boxes-location"
-            options={allLocationOptions.map((opt) => ({
-              id: opt.id,
-              label: opt.label,
-              disabled: opt.raw ? maxBoxesFor(opt.raw, safeUnitCbm, safeQuantity) < safeQuantity : false,
-              capacity: opt.capacity,
-            }))}
-            value={singleLocationId}
-            onChange={assignAll}
-            placeholder={selectedIds.length > 1 ? "Multiple destinations selected" : "Search or choose a storage or inspection bay"}
-          />
+        <div className="mt-3 rounded-xl border border-primary/20 bg-[#F7F9FF] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 2 · Location</p>
+              <p className="mt-1 font-body text-body-md text-on-surface">Choose the primary Storage or Inspection destination for the declared cartons.</p>
+            </div>
+            <span className="font-mono text-mono-sm text-text-grey">{safeQuantity} cartons</span>
+          </div>
+          <div className="mt-3">
+            <LocationCombobox
+              id="all-boxes-location"
+              options={allLocationOptions.map((opt) => ({
+                id: opt.id,
+                label: opt.label,
+                disabled: opt.raw ? maxBoxesFor(opt.raw, safeUnitCbm, safeQuantity) < safeQuantity : false,
+                capacity: opt.capacity,
+              }))}
+              value={singleLocationId}
+              onChange={assignAll}
+              placeholder={selectedIds.length > 1 ? "Multiple destinations selected" : "Search or choose a storage or inspection bay"}
+            />
+          </div>
+          <p className="mt-2.5 font-body text-body-md text-text-grey">
+            Use Step 3 to assign individual cartons to Storage, Inspection, or Missing.
+          </p>
         </div>
-        <p className="mt-2.5 font-body text-body-md text-text-grey">
-          Use Step 2 to assign individual cartons to Storage, Inspection, or Missing.
-        </p>
       </section>
 
       <details className="rounded-2xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 sm:p-5">
