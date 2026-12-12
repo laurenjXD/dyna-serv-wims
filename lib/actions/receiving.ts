@@ -158,7 +158,7 @@ export type SetWrrLineDispositionResult = { ok: true } | { ok: false; errors: st
 
 export type UpdateWrrLineInput = {
   id: string;
-  lotNumber: string;
+  lotNumber?: string | null;
   expectedQty: number;
   unitCbm: number;
   uom: string;
@@ -228,7 +228,7 @@ async function fetchWrrForAction(
       itemSupplierCode: (enrolledItem?.supplierItemCode ?? null) as string | null,
       itemCustomerCode: (enrolledItem?.customerItemCode ?? null) as string | null,
       itemDsgcNumber: (enrolledItem?.dsgcItemNumber ?? null) as string | null,
-      lotNumber: line.lotNumber as string,
+      lotNumber: (line.lotNumber ?? null) as string | null,
       spq: enrolledItem?.spq == null ? undefined : Number(enrolledItem.spq),
       cartonCount: exactCartonCount(Number(line.expectedQty ?? 0), enrolledItem?.spq == null ? undefined : Number(enrolledItem.spq)) ?? 0,
       manufactureDate: (line.manufactureDate ?? null) as string | null,
@@ -502,7 +502,7 @@ export async function createWrr(
           itemId: line.itemId ?? null,
           itemCode: line.itemCode ?? null,
           customerItemCode: line.customerItemCode ?? null,
-          lotNumber: line.lotNumber,
+          lotNumber: line.lotNumber ?? null,
           manufactureDate: line.manufactureDate ?? null,
           expiryDate: line.expiryDate ?? null,
           remarks: line.remarks ?? null,
@@ -679,8 +679,8 @@ export async function updateWrrLines(
   if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
   if (!Array.isArray(lines) || lines.length === 0) return { ok: false, errors: ["At least one expected line is required."] };
   for (const line of lines) {
-    if (!line.id || !line.lotNumber.trim() || !line.uom.trim() || line.expectedQty <= 0 || line.unitCbm <= 0) {
-      return { ok: false, errors: ["Each expected line needs a lot, total quantity, UOM, and unit CBM."] };
+    if (!line.id || !line.uom.trim() || line.expectedQty <= 0 || line.unitCbm <= 0) {
+      return { ok: false, errors: ["Each expected line needs an item, total quantity, UOM, and unit CBM."] };
     }
     if (line.manufactureDate && !/^\d{4}-\d{2}-\d{2}$/.test(line.manufactureDate)) {
       return { ok: false, errors: ["Manufacturing dates must use YYYY-MM-DD."] };
@@ -720,7 +720,7 @@ export async function updateWrrLines(
     for (const line of lines) {
       const existing = existingById.get(line.id);
       const changed = await database.update(wrrItems).set({
-        lotNumber: line.lotNumber.trim(), expectedQty: line.expectedQty, unitCbm: String(line.unitCbm),
+        expectedQty: line.expectedQty, unitCbm: String(line.unitCbm),
         uom: existing?.enrolledUom ? canonicalItemUom(existing.enrolledUom) : line.uom.trim(),
         itemCode: line.itemCode?.trim() || null, customerItemCode: line.customerItemCode?.trim() || null,
         manufactureDate: line.manufactureDate || null, expiryDate: line.expiryDate || null, remarks: line.remarks?.trim() || null,

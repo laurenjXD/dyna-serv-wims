@@ -7,7 +7,8 @@
 //   specs/07-incoming-receiving/design.md §5.2 — derived carton QR count from expectedQty/SPQ
 //   specs/07-incoming-receiving/design.md §7.1 — disposition defaults to 'store'
 //   specs/07-incoming-receiving/requirements.md R1.2 — vendorPartyId, flowType, commercialInvoiceNo
-//   specs/07-incoming-receiving/requirements.md R1.3 — line fields: item, lot_number, expected_qty, UOM, unit_cbm, disposition
+//   specs/07-incoming-receiving/requirements.md R1.3 — line fields: item, expected_qty, UOM, unit_cbm, disposition
+//   specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md R-LG-1 — lot is captured at receiving
 //   specs/07-incoming-receiving/requirements.md R5.1 — disposition must be 'store' or 'inspect'
 //   specs/07-incoming-receiving/requirements.md R1.4 (amended 2026-08-10) — a store-disposition
 //     line SHALL NOT be required to carry a putawayLocationId at WRR creation or staging time;
@@ -24,7 +25,8 @@ const CIPL_OBJECT_PATH_PATTERN =
   /^cipl\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[^/]{1,120}$/i;
 
 export type CreateWrrLine = {
-  lotNumber: string;
+  /** Legacy compatibility only. New WRRs leave this null; receiving captures lot groups. */
+  lotNumber?: string | null;
   expectedQty: number;
   unitCbm: number;
   uom: string;
@@ -181,9 +183,11 @@ function validateLine(
 
   const line = rawLine as Record<string, unknown>;
 
-  // lotNumber: required, non-empty string
-  if (typeof line["lotNumber"] !== "string" || line["lotNumber"].trim() === "") {
-    errors.push(`Line[${index}]: lotNumber is required and must be a non-empty string`);
+  // lotNumber is legacy compatibility only. If supplied, reject blank values;
+  // new WRR lines omit it and receive lot identity later per group.
+  if (line["lotNumber"] !== undefined && line["lotNumber"] !== null &&
+      (typeof line["lotNumber"] !== "string" || line["lotNumber"].trim() === "")) {
+    errors.push(`Line[${index}]: lotNumber must be a non-empty string when provided`);
   }
 
   // expectedQty: total base-unit count; carton QR count is derived from SPQ
@@ -259,7 +263,7 @@ function validateLine(
   return {
     errors: [],
     line: {
-      lotNumber: (line["lotNumber"] as string).trim(),
+      lotNumber: typeof line["lotNumber"] === "string" ? line["lotNumber"].trim() : null,
       expectedQty: expectedQty as number,
       unitCbm: unitCbm as number,
       uom: (uom as string).trim(),
