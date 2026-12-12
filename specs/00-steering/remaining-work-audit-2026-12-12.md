@@ -373,3 +373,13 @@ offline, timeout, and empty-access states remain explicit messages with their
 existing recovery structure and do not show loading UI.
 
 Focused ShellStateView tests pass 42 tests.
+
+## 21. Shared button pending state — 2026-12-12
+
+`Button.isLoading` no longer renders the legacy spinner. It preserves the
+button's dimensions and loading copy, disables interaction, exposes
+`aria-busy="true"`, and shows an inline skeleton pulse. The standalone
+`LoadingSpinner` component remains available pending the separate slice-8
+retirement decision; this pass removes its Button dependency only.
+
+Focused Button tests pass 5 tests.

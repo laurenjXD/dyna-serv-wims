@@ -62,6 +62,11 @@ checks, synchronization, and pending sign-out. Terminal failure and access
 states retain their explicit recovery copy without loading UI. Focused
 ShellStateView tests pass 42 tests.
 
+The shared `Button.isLoading` path then replaced its legacy spinner with an
+inline skeleton pulse, preserved loading text and dimensions, and added
+`aria-busy="true"`. The standalone `LoadingSpinner` export remains pending
+the separate component-retirement decision. Focused Button tests pass 5 tests.
+
 The final floor readability slice raised landing-dashboard and dispatch
 checklist copy to the 16px floor minimum, raised checklist and shortage
 controls to at least 56px, and removed two unused landing icon imports.

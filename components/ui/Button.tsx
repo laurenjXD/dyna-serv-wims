@@ -48,7 +48,6 @@
 import React, { forwardRef } from "react";
 import { cx, sortCx } from "@/lib/ui/cx";
 import { directionalIconClass } from "@/lib/ui/directional-icon";
-import { LoadingSpinner } from "./LoadingSpinner";
 
 export type ButtonVariant =
   | "primary"
@@ -190,6 +189,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       disabled={disabled || isLoading}
+      aria-busy={isLoading ? "true" : undefined}
       className={cx(
         styles.base,
         // `link` carries its own height and padding; it is not a sized control.
@@ -202,11 +202,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     >
       {isLoading ? (
         <>
-          <LoadingSpinner
-            size={effectiveSize === "sm" ? "xs" : effectiveSize === "floor" ? "lg" : "sm"}
-            variant="current"
-          />
-          {loadingText || children}
+          <span aria-hidden="true" className="h-4 w-8 shrink-0 animate-pulse rounded bg-current/25" />
+          <span>{loadingText || children}</span>
         </>
       ) : (
         <>
