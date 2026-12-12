@@ -352,3 +352,13 @@ translucency (`bg-white/10` and `border-white/20`). Office skeleton colors and
 the route-level skeleton structure remain unchanged.
 
 Focused skeleton and floor-boundary suites pass 8 tests.
+
+## 19. Authenticated root loading skeleton — 2026-12-12
+
+The authenticated route-group fallback no longer presents a spinner-only
+loading state. It now renders a layout-shaped office skeleton with
+`aria-busy="true"` and a concise screen-reader status. If loading exceeds ten
+seconds, the fallback presents a truthful connection/retry message and a
+44px office recovery control.
+
+Focused loading-state tests pass 2 tests.

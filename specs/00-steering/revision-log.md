@@ -51,6 +51,11 @@ warehouse surface: `Skeleton`, `SkeletonCard`, and `SkeletonTable` use visible
 surface/border tokens rather than white translucency. Office skeleton styling
 is unchanged. Focused skeleton and floor-boundary suites pass 8 tests.
 
+The authenticated root loading fallback then moved from a spinner-only state
+to a layout-shaped skeleton with `aria-busy` semantics. After ten seconds it
+shows a truthful connection/retry message and a 44px office recovery control.
+Focused loading-state tests pass 2 tests.
+
 The final floor readability slice raised landing-dashboard and dispatch
 checklist copy to the 16px floor minimum, raised checklist and shortage
 controls to at least 56px, and removed two unused landing icon imports.
