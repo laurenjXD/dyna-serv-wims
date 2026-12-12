@@ -7,6 +7,11 @@ notes in the shared notes folder, read directly — nothing here is inferred.
 `v1` is pushed at `e98aadc9`. Suite green: 270 files, 3581 tests, 0 failures.
 Typecheck clean.
 
+The first seven sections are the baseline snapshot that this audit consolidated.
+Follow-up implementation and verification entries in §§8–15 supersede the
+corresponding stale findings where they explicitly say an item landed; open
+decisions and environment-blocked checks remain open until separately resolved.
+
 ## 1. What landed today
 
 | Branch | What | State |
@@ -302,3 +307,16 @@ Office and its header has no equivalent floor back action. That route/shell
 surface mismatch remains a separate audit item and was not silently changed.
 
 Focused receiving, pick approval, and dispatch suites pass 28 tests.
+
+## 15. Floor readability and dispatch checklist sizing — 2026-12-12
+
+The remaining undersized copy on the floor landing dashboard and dispatch
+checklist was raised to the floor minimum: visible floor copy now uses the
+16px body or floor label step, checklist toggles and shortage controls are at
+least 56px, and the dispatch recovery checkbox/link use floor-sized targets.
+The checklist no longer relies on 12px/14px metadata classes for operational
+instructions.
+
+Focused FloorLanding and dispatch suites pass 13 tests. TypeScript passes and
+scoped ESLint reports zero errors; the previously unused `ShieldCheck` and
+`CheckCircle2` imports in FloorLanding were removed during this pass.

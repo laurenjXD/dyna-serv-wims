@@ -46,6 +46,12 @@ its breadcrumb because its page contract is Office and its header has no safe
 replacement yet. Focused receiving, pick approval, and dispatch suites pass 28
 tests.
 
+The final floor readability slice raised landing-dashboard and dispatch
+checklist copy to the 16px floor minimum, raised checklist and shortage
+controls to at least 56px, and removed two unused landing icon imports.
+Focused FloorLanding and dispatch suites pass 13 tests; typecheck is clean and
+scoped lint has zero errors.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to

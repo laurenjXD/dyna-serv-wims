@@ -31,6 +31,7 @@ import { dirname, resolve } from "node:path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pageSource = () => readFileSync(resolve(__dirname, "../page.tsx"), "utf8");
+const checklistSource = () => readFileSync(resolve(__dirname, "../_components/PickListInteractiveChecklist.tsx"), "utf8");
 
 describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/dispatch/page.tsx)", () => {
   // R7.5, R7.8 — page must exist as a module and export a default component
@@ -80,5 +81,12 @@ describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/
     const source = pageSource();
     expect(source).toContain('aria-label="Back to Outgoing"');
     expect(source).not.toContain("PageBreadcrumb");
+  });
+
+  it("keeps dispatch checklist copy and controls at the floor minimum", () => {
+    const source = `${pageSource()}\n${checklistSource()}`;
+    expect(source).not.toMatch(/text-(?:xs|sm|body-xs|body-sm|mono-xs)/);
+    expect(source).not.toMatch(/\b(?:h|min-h)-(?:9|10|11|12)\b/);
+    expect(source).toContain("min-h-14");
   });
 });

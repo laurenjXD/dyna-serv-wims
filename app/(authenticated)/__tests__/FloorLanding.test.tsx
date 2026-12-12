@@ -79,6 +79,13 @@ describe("FloorLanding (specs/05-ui-shell-and-navigation/tasks.md §7 — Quick 
     expect(screen.getByTestId("landing-work-queue-cta").className).toContain("min-h-16");
   });
 
+  it("keeps all landing copy at the floor 16px minimum", () => {
+    const { container } = render(<FloorLanding {...baseProps} />);
+    const classNames = Array.from(container.querySelectorAll("[class]"), (node) => node.className);
+    expect(classNames.some((value) => /(?:^|\s)text-(?:xs|sm|body-xs|body-sm)(?:\s|$)/.test(String(value)))).toBe(false);
+    expect(classNames.some((value) => String(value).includes("text-[11px]"))).toBe(false);
+  });
+
   // R11.3 — Quick Actions is one of the five required elements of the floor
   // summary presentation; it does not exist on the current page.tsx.
   it("AC R11.3: renders a landing-quick-actions section", () => {

@@ -15,8 +15,6 @@ import {
   AlertTriangle,
   ChevronRight,
   ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
 } from "@/components/ui/icons";
 
 export type SmartWorkItem = {
@@ -69,7 +67,7 @@ export function FloorLanding({
   return (
     <div data-surface="floor" className="mx-auto max-w-2xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
       {dataUnavailable && (
-        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 font-body text-sm text-amber-900">
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 font-body text-body-md text-amber-900">
           Some live work counts are unavailable. Values are withheld until the warehouse data source responds.
         </div>
       )}
@@ -81,18 +79,18 @@ export function FloorLanding({
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
             </span>
-            <span className="font-label text-xs font-bold uppercase tracking-wider text-brand-navy">
+            <span className="font-label text-label-xs font-bold uppercase tracking-wider text-brand-navy">
               Floor Terminal
             </span>
           </div>
           <h1 className="mt-1 font-heading text-xl sm:text-2xl font-bold tracking-tight text-on-surface">
             Good {greeting}, {firstName}
           </h1>
-          <p className="font-body text-xs sm:text-sm text-text-grey">{dateString}</p>
+          <p className="font-body text-body-md text-text-grey">{dateString}</p>
         </div>
 
         {/* Sync Status Badge */}
-        <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-label text-xs font-bold text-slate-700">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-label text-label-xs font-bold text-slate-700">
           {isOnline ? (
             <>
               <Wifi size={14} className="text-status-available shrink-0" />
@@ -129,8 +127,8 @@ export function FloorLanding({
               </span>
             </div>
             <div className="mt-3">
-              <p className="font-body text-sm sm:text-base font-bold text-on-surface">Inbound WRRs</p>
-              <p className="font-body text-xs text-text-grey">Awaiting intake</p>
+              <p className="font-body text-body-md font-bold text-on-surface">Inbound WRRs</p>
+              <p className="font-body text-body-md text-text-grey">Awaiting intake</p>
             </div>
           </Link>
 
@@ -149,8 +147,8 @@ export function FloorLanding({
               </span>
             </div>
             <div className="mt-3">
-              <p className="font-body text-sm sm:text-base font-bold text-on-surface">Active Picks</p>
-              <p className="font-body text-xs text-text-grey">Pick runs ready</p>
+              <p className="font-body text-body-md font-bold text-on-surface">Active Picks</p>
+              <p className="font-body text-body-md text-text-grey">Pick runs ready</p>
             </div>
           </Link>
 
@@ -169,8 +167,8 @@ export function FloorLanding({
               </span>
             </div>
             <div className="mt-3">
-              <p className="font-body text-sm sm:text-base font-bold text-on-surface">Transfers</p>
-              <p className="font-body text-xs text-text-grey">Bin moves</p>
+              <p className="font-body text-body-md font-bold text-on-surface">Transfers</p>
+              <p className="font-body text-body-md text-text-grey">Bin moves</p>
             </div>
           </Link>
 
@@ -189,8 +187,8 @@ export function FloorLanding({
               </span>
             </div>
             <div className="mt-3">
-              <p className="font-body text-sm sm:text-base font-bold text-on-surface">Inspections</p>
-              <p className="font-body text-xs text-text-grey">QC cases</p>
+              <p className="font-body text-body-md font-bold text-on-surface">Inspections</p>
+              <p className="font-body text-body-md text-text-grey">QC cases</p>
             </div>
           </Link>
         </div>
@@ -212,10 +210,10 @@ export function FloorLanding({
                 <Icon size={18} />
               </span>
               <div className="min-w-0">
-                <span className="block font-body text-xs sm:text-sm font-bold text-on-surface truncate">
+                <span className="block font-body text-body-md font-bold text-on-surface truncate">
                   {label}
                 </span>
-                <span className="block font-body text-[11px] text-text-grey truncate">
+                <span className="block font-body text-body-md text-text-grey truncate">
                   {desc}
                 </span>
               </div>
@@ -230,14 +228,14 @@ export function FloorLanding({
           <h2 className="font-heading text-eyebrow uppercase text-text-grey">
             Priority Work Queue
           </h2>
-          <span className="font-label text-xs font-semibold text-text-grey">Oldest First</span>
+          <span className="font-label text-label-xs font-semibold text-text-grey">Oldest First</span>
         </div>
 
         <div className="space-y-2.5">
           {authoritativeWorkQueue.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-outline-variant/50 bg-surface-white p-5 text-center">
-              <p className="font-body text-sm font-semibold text-on-surface">No priority work is currently queued.</p>
-              <p className="mt-1 font-body text-xs text-text-grey">New receiving, picking, transfer, and inspection work will appear here when assigned.</p>
+              <p className="font-body text-body-md font-semibold text-on-surface">No priority work is currently queued.</p>
+              <p className="mt-1 font-body text-body-md text-text-grey">New receiving, picking, transfer, and inspection work will appear here when assigned.</p>
             </div>
           ) : authoritativeWorkQueue.map((item) => (
             <Link
@@ -248,35 +246,35 @@ export function FloorLanding({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   {item.priority === "urgent" && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 font-label text-[11px] font-bold uppercase text-rose-700 border border-rose-200">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 font-label text-label-xs font-bold uppercase text-rose-700 border border-rose-200">
                       <AlertTriangle size={11} /> URGENT
                     </span>
                   )}
                   {item.priority === "high" && (
-                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 font-label text-[11px] font-bold uppercase text-amber-700 border border-amber-200">
+                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 font-label text-label-xs font-bold uppercase text-amber-700 border border-amber-200">
                       HIGH
                     </span>
                   )}
                   {item.priority === "normal" && (
-                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 font-label text-[11px] font-bold uppercase text-brand-royal-blue border border-blue-200">
+                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 font-label text-label-xs font-bold uppercase text-brand-royal-blue border border-blue-200">
                       NORMAL
                     </span>
                   )}
-                  <span className="flex items-center gap-1 font-mono text-xs text-text-grey">
+                  <span className="flex items-center gap-1 font-mono text-body-md text-text-grey">
                     <Clock size={12} /> {item.slaLabel}
                   </span>
                   {item.countBadge && (
-                    <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
+                    <span className="font-mono text-body-md font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
                       {item.countBadge}
                     </span>
                   )}
                 </div>
-                <p className="mt-1.5 font-body text-sm sm:text-base font-bold text-on-surface group-hover:text-brand-navy transition-colors">
+                <p className="mt-1.5 font-body text-body-md font-bold text-on-surface group-hover:text-brand-navy transition-colors">
                   {item.title}
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1 rounded-xl bg-brand-navy px-3 py-2 font-label text-xs sm:text-sm font-bold text-surface-white shadow-xs transition-transform group-hover:scale-105">
+              <div className="flex shrink-0 items-center gap-1 rounded-xl bg-brand-navy px-3 py-2 font-label text-body-md font-bold text-surface-white shadow-xs transition-transform group-hover:scale-105">
                 <span>{item.actionLabel}</span>
                 <ChevronRight size={14} />
               </div>

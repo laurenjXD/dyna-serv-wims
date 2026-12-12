@@ -285,7 +285,7 @@ export default async function DispatchConfirmationPage({
               <span className="font-mono text-body-md font-bold text-on-surface">
                 {items.filter((item) => (selectionCountByLine.get(item.id) ?? 0) >= item.numberOfBoxes).length} / {totalLines} lines verified
               </span>
-              <span className="block font-body text-body-xs text-text-grey">
+              <span className="block font-body text-body-md text-text-grey">
                 ({selectedBoxCount} / {totalRequiredBoxes} committed boxes confirmed)
               </span>
             </div>
@@ -306,7 +306,7 @@ export default async function DispatchConfirmationPage({
             <CheckCircle2 size={22} className="shrink-0 text-status-available" aria-hidden="true" />
             <div>
               <p className="font-heading text-body-md font-bold text-on-surface">Pick List Updated</p>
-              <p className="mt-0.5 font-body text-body-sm text-text-grey">
+              <p className="mt-0.5 font-body text-body-md text-text-grey">
                 Line quantities, SPQ, and package counts updated. Review the list before dispatch.
               </p>
             </div>
@@ -508,12 +508,12 @@ export default async function DispatchConfirmationPage({
         <p>A lot is past expiry under a blocking policy, held, or unavailable. Review the affected material before continuing. Expiry-blocked reservations can be released below.</p>
         <form action={handleExpiryRecovery} className="mt-3 space-y-3">
           <p>Release cancels this entire pick list and frees its reservations. Physical on-hand quantities remain unchanged. Create and review a replacement draft using the original demand.</p>
-          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="physicallyReturned" value="yes" required />I have accounted for and returned any physically picked cartons.</label>
+          <label className="flex min-h-14 items-center gap-2 font-body text-body-md"><input type="checkbox" name="physicallyReturned" value="yes" required className="h-5 w-5" />I have accounted for and returned any physically picked cartons.</label>
           <label className="block">Reason<textarea name="recoveryReason" required maxLength={1000} className="mt-1 block w-full rounded-lg border p-3" /></label>
           <OnlineOnlySubmitButton type="submit" className="min-h-16 w-full rounded-xl bg-primary p-3 font-semibold text-white">Release reservations and review replacement stock</OnlineOnlySubmitButton>
         </form>
       </section>}
-      {cancelled && <section role="status" className="mx-auto my-4 w-full max-w-5xl rounded-xl border p-4"><h2 className="font-semibold">Reservations released</h2><p>This pick list is cancelled. Review the original quantities below and create a replacement from eligible stock.</p><Link href={`/inventory?tab=pick-lists&replacementFor=${pickListId}`} className="inline-flex min-h-11 items-center underline">Review replacement stock</Link></section>}
+      {cancelled && <section role="status" className="mx-auto my-4 w-full max-w-5xl rounded-xl border p-4 font-body text-body-md"><h2 className="font-semibold">Reservations released</h2><p>This pick list is cancelled. Review the original quantities below and create a replacement from eligible stock.</p><Link href={`/inventory?tab=pick-lists&replacementFor=${pickListId}`} className="inline-flex min-h-14 items-center underline">Review replacement stock</Link></section>}
       {!alreadyDispatched && !cancelled && (
         <div className="sticky bottom-0 border-t border-outline-variant/30 bg-surface-white px-4 pb-6 pt-4 shadow-elevation-2">
           <div className="mx-auto w-full max-w-5xl">
