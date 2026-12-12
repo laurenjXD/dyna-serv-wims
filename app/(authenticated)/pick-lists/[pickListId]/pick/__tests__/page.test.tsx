@@ -58,4 +58,10 @@ describe("Pick-list approval route (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).toContain("text-body-md text-on-surface");
     expect(source).toContain("min-h-14");
   });
+
+  it("uses a direct floor back action instead of an office breadcrumb trail", () => {
+    const source = pageSource();
+    expect(source).toContain("Back to Pick Lists");
+    expect(source).not.toContain("PageBreadcrumb");
+  });
 });

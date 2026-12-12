@@ -147,6 +147,12 @@ describe(
       },
     );
 
+    it("uses a direct floor back action instead of an office breadcrumb trail", () => {
+      const source = pageSource();
+      expect(source).toContain('aria-label="Back to WRR"');
+      expect(source).not.toContain("PageBreadcrumb");
+    });
+
     // ── Test 5 (source-content) ──────────────────────────────────────────────
     // ui-ux-design-plan.md §3 — barcode scanner input must have autoFocus so
     // it captures keyboard-emulated scanner events immediately on mount without

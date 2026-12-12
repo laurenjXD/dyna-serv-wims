@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { FileText, ShieldCheck, Truck } from "@/components/ui/icons";
-import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { ArrowLeft, FileText, ShieldCheck, Truck } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/Page";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -49,8 +48,6 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
 
   return (
     <PageContainer surface="floor" className="pb-10">
-      <PageBreadcrumb backHref="/pick-lists" backLabel="Pick Lists" currentLabel="Review & Approve" />
-
       <header className="mt-2 flex flex-wrap items-start justify-between gap-4 border-b border-outline-variant/30 pb-5">
         <div>
           <p className="font-label text-label font-bold uppercase tracking-[0.12em] text-text-secondary">To Pick Queue</p>
@@ -58,6 +55,10 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           <p className="mt-1 font-mono text-mono-md text-text-grey">{pickList.pickListNumber}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/pick-lists" aria-label="Back to Pick Lists" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+            <ArrowLeft size={18} aria-hidden="true" />
+            Back to Pick Lists
+          </Link>
           <Link href={`/pick-lists/${pickListId}/print`} target="_blank" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             <FileText size={16} aria-hidden="true" />
             Review PDF

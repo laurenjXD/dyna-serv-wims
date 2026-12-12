@@ -43,12 +43,12 @@ import { ReceiveDiscrepancyClient } from "./_components/ReceiveDiscrepancyClient
 import { OnlineOnlySubmitButton } from "@/components/floor/OnlineOnlySubmitButton";
 import {
   ArrowDown,
+  ArrowLeft,
   Check,
   CheckCircle2,
   AlertCircle,
   CircleDot,
 } from "@/components/ui/icons";
-import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 // ─── Error reason → plain language ──────────────────────────────────────────
 
@@ -408,12 +408,14 @@ export default async function ReceiveFloorPage({
       {/* Top bar — compact, floor-appropriate */}
       <div className="border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-xs">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
-          <PageBreadcrumb
-            backHref={`/receiving/${wrrId}`}
-            backLabel="WRR"
-            currentLabel="Receive Items"
-            className="mb-0"
-          />
+          <Link
+            href={`/receiving/${wrrId}`}
+            aria-label="Back to WRR"
+            className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <span>Back to WRR</span>
+          </Link>
           {/* WRR reference — Roboto Mono per §9 */}
           <span className="font-mono text-mono-lg text-text-grey">
             {wrr.wrrNumber}

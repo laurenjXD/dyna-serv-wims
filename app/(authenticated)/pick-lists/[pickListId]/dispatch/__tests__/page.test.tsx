@@ -75,4 +75,10 @@ describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).not.toContain("Line Items Locked After Reservation");
     expect(source).not.toContain("Approve Pick List Before Scanning");
   });
+
+  it("uses a direct floor back action instead of an office breadcrumb trail", () => {
+    const source = pageSource();
+    expect(source).toContain('aria-label="Back to Outgoing"');
+    expect(source).not.toContain("PageBreadcrumb");
+  });
 });

@@ -286,3 +286,19 @@ surface. Global radius/pill and full-width-primary changes remain separate
 decisions.
 
 The targeted FloorLanding and pick-page suites pass 11 tests.
+
+## 14. Office-only breadcrumb cleanup on floor routes — 2026-12-12
+
+The three routes that are explicitly floor surfaces no longer render the
+office `PageBreadcrumb` component. They now provide direct, 56px back actions
+with floor-sized copy and an explicit accessible label:
+
+- receiving reconciliation returns to the WRR;
+- pick approval returns to Pick Lists; and
+- dispatch returns to Outgoing, including its permission-denied state.
+
+The WRR detail route keeps its breadcrumb because its page contract is still
+Office and its header has no equivalent floor back action. That route/shell
+surface mismatch remains a separate audit item and was not silently changed.
+
+Focused receiving, pick approval, and dispatch suites pass 28 tests.

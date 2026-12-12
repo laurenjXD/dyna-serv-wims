@@ -73,7 +73,6 @@ import { OfflineDispatchScanForm } from "./_components/OfflineDispatchScanForm";
 import { OnlineOnlySubmitButton } from "@/components/floor/OnlineOnlySubmitButton";
 import { DispatchDiscrepancyClient } from "./_components/DispatchDiscrepancyClient";
 import { PickListInteractiveChecklist } from "./_components/PickListInteractiveChecklist";
-import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -108,12 +107,14 @@ export default async function DispatchConfirmationPage({
         <p className="mt-2 font-body text-body-md text-text-grey">
           You do not have permission to dispatch pick lists.
         </p>
-        <PageBreadcrumb
-          backHref="/outgoing"
-          backLabel="Outgoing"
-          currentLabel="Dispatch"
-          className="mt-6 mb-0"
-        />
+        <Link
+          href="/outgoing"
+          aria-label="Back to Outgoing"
+          className="mt-6 inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+          <span>Back to Outgoing</span>
+        </Link>
       </div>
     );
   }
@@ -258,12 +259,14 @@ export default async function DispatchConfirmationPage({
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <div className="sticky top-0 z-10 border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-xs">
         <div className="mx-auto w-full max-w-5xl">
-          <PageBreadcrumb
-            backHref="/outgoing"
-            backLabel="Outgoing"
-            currentLabel="Dispatch"
-            className="mb-2"
-          />
+          <Link
+            href="/outgoing"
+            aria-label="Back to Outgoing"
+            className="mb-2 inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <span>Back to Outgoing</span>
+          </Link>
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               {/* Compact heading scale consistent with other floor flows. */}

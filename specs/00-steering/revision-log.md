@@ -38,6 +38,14 @@ office receiving queue's `QuickJumpScanner` remains on its office 44px tier;
 global radius/pill and full-width-primary changes remain separate decisions.
 The targeted FloorLanding and pick-page suites pass 11 tests.
 
+The office-only breadcrumb rule was then applied to the three explicit floor
+routes: receiving reconciliation, pick approval, and dispatch. Each now uses a
+direct 56px back action with floor-sized copy; dispatch also uses the same
+recovery action in its permission-denied state. The WRR detail route retains
+its breadcrumb because its page contract is Office and its header has no safe
+replacement yet. Focused receiving, pick approval, and dispatch suites pass 28
+tests.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to
