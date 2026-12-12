@@ -1,12 +1,24 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## BoardUI slice 11 floor-state pass (2026-12-12)
+
+The decision-free floor-state portion of BoardUI slice 11 was implemented on
+`v1` after the approved settings-audit package. `OnlineOnlySubmitButton` now
+shows inline offline guidance, all four declared floor routes have shared
+skeleton/error/not-found boundaries, and the pick-list approval route handles
+an empty committed-line result explicitly and blocks approval until a line is
+available. The floor `EmptyState` contrast was aligned with the light warehouse
+surface. Focused verification passed 11 tests across 3 files; floor sizing,
+`text-label-xs`, unavailable/data-table coverage, and other decisions listed in
+the remaining-work audit remain open.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to
 Lauren (Product Owner) and Andj (Technical Lead) and signed off by both on
 2026-12-12 in their words, "we both approve". Every sign-off line in all three
 documents is now filled. No `tasks.md` Status has changed and **nothing in the
-package is implemented** — approval authorizes implementation and nothing more;
+package had been implemented at the time of sign-off** — approval authorizes implementation and nothing more;
 each amendment's own testing contract, plus `db-migration-verifier` and
 `rbac-rls-reviewer` where named, remain mandatory before any part is complete.
 
@@ -86,9 +98,9 @@ package; the Product Owner decides whether they ride along.
 - **`01` §1.2 on hot/cold archiving** — it describes the archive-and-verify job in
   the present tense, although no such job exists anywhere in the codebase.
 
-**Nothing in this package is implemented.** The sign-offs that were blocking it
-are now recorded, so implementation may begin; until it does, every §5.4 item of
-`settings-page-audit-2026-12-11.md` remains open in the code.
+The sign-offs that were blocking implementation are recorded. The approved
+settings package was subsequently implemented; see the dated implementation
+entry below. The remaining verification gates in that entry still apply.
 
 ## `02` amendment drafted: a settings capability; `users.read` must stop authorizing configuration writes (2026-12-12)
 

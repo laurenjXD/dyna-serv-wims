@@ -44,4 +44,11 @@ describe("Pick-list approval route (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).toContain("Approve &amp; Move to Dispatch");
     expect(source).not.toContain("Scan QR for dispatch");
   });
+
+  it("gives an explicit state when the committed list has no lines", () => {
+    const source = pageSource();
+    expect(source).toContain('items.length === 0');
+    expect(source).toContain('No committed pick lines are available.');
+    expect(source).not.toContain('<tbody className="divide-y divide-outline-variant/20">\n              {items.map');
+  });
 });

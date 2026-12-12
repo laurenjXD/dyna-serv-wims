@@ -100,31 +100,51 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto rounded-xl border border-outline-variant/30 bg-surface-white">
-          <table className="w-full min-w-[930px] border-collapse text-left">
-            <thead className="bg-surface-light-grey">
-              <tr className="border-b border-outline-variant/30">
-                {["Item code", "Description", "Lot", "Mfg. date", "Expiry date", "Location", "Boxes", "Units"].map((label) => (
-                  <th key={label} className="px-4 py-3 font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/20">
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-4 py-3 font-mono text-mono-sm font-bold text-on-surface">{item.itemCode}</td>
-                  <td className="max-w-[18rem] truncate px-4 py-3 font-body text-body-sm text-on-surface">{item.itemDescription ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.lotNumber}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.manufactureDate ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.expiryDate ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm font-bold text-brand-navy">{item.locationLabel}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.numberOfBoxes}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.qty}</td>
+        {items.length === 0 ? (
+          <div
+            role="status"
+            className="mt-5 rounded-2xl border border-dashed border-outline-variant/50 bg-surface-white p-6 text-center"
+          >
+            <h3 className="font-heading text-headline-md font-bold text-on-surface">
+              No committed pick lines are available.
+            </h3>
+            <p className="mx-auto mt-2 max-w-xl font-body text-body-md text-text-secondary">
+              This pick list cannot be approved until committed lines are available. Create a replacement draft to continue.
+            </p>
+            <Link
+              href="/inventory?tab=pick-lists"
+              className="mt-5 inline-flex min-h-16 items-center justify-center rounded-full bg-primary px-6 font-label text-body-md font-bold text-surface-white active:bg-primary-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+              Create replacement draft
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-5 overflow-x-auto rounded-xl border border-outline-variant/30 bg-surface-white">
+            <table className="w-full min-w-[930px] border-collapse text-left">
+              <thead className="bg-surface-light-grey">
+                <tr className="border-b border-outline-variant/30">
+                  {["Item code", "Description", "Lot", "Mfg. date", "Expiry date", "Location", "Boxes", "Units"].map((label) => (
+                    <th key={label} className="px-4 py-3 font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">{label}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/20">
+                {items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="px-4 py-3 font-mono text-mono-sm font-bold text-on-surface">{item.itemCode}</td>
+                    <td className="max-w-[18rem] truncate px-4 py-3 font-body text-body-sm text-on-surface">{item.itemDescription ?? "—"}</td>
+                    <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.lotNumber}</td>
+                    <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.manufactureDate ?? "—"}</td>
+                    <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.expiryDate ?? "—"}</td>
+                    <td className="px-4 py-3 font-mono text-mono-sm font-bold text-brand-navy">{item.locationLabel}</td>
+                    <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.numberOfBoxes}</td>
+                    <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.qty}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-status-pending/30 pt-4">
           <form action={deletePickList}>
@@ -133,7 +153,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           </form>
           <form action={approvePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-            <button type="submit" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy active:scale-[0.98]">
+            <button type="submit" disabled={items.length === 0} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50">
               <Truck className="h-5 w-5" aria-hidden="true" />
               Approve &amp; Move to Dispatch
             </button>

@@ -39,14 +39,14 @@ export function EmptyState({
     <div
       className={`flex flex-col items-center justify-center text-center p-8 sm:p-12 rounded-2xl ${
         isFloor
-          ? "bg-white/5 border border-dashed border-white/20 text-white"
+          ? "bg-surface border border-dashed border-border text-on-surface"
           : "bg-surface border border-dashed border-border text-text-primary"
       } ${className}`}
     >
       <div
         className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-4 ${
           isFloor
-            ? "bg-white/10 text-white border border-white/20"
+            ? "bg-primary/10 text-primary border border-primary/20"
             : "bg-primary/10 text-primary border border-primary/20"
         }`}
       >
@@ -55,7 +55,7 @@ export function EmptyState({
 
       <h3
         className={`font-heading text-lg font-bold tracking-tight mb-1.5 ${
-          isFloor ? "text-white" : "text-text-primary"
+          isFloor ? "text-on-surface" : "text-text-primary"
         }`}
       >
         {title}
@@ -64,7 +64,7 @@ export function EmptyState({
       {description && (
         <p
           className={`font-body text-sm max-w-md mb-6 leading-relaxed ${
-            isFloor ? "text-white/70" : "text-text-secondary"
+            isFloor ? "text-text-secondary" : "text-text-secondary"
           }`}
         >
           {description}
@@ -101,7 +101,7 @@ export function EmptyState({
               <a
                 href={secondaryAction.href}
                 className={`font-label text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-lg hover:underline ${
-                  isFloor ? "text-white/80" : "text-text-secondary hover:text-text-primary"
+                  isFloor ? "text-text-secondary hover:text-text-primary" : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 {secondaryAction.label}
@@ -111,7 +111,7 @@ export function EmptyState({
                 type="button"
                 onClick={secondaryAction.onClick}
                 className={`font-label text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-lg hover:underline ${
-                  isFloor ? "text-white/80" : "text-text-secondary hover:text-text-primary"
+                  isFloor ? "text-text-secondary hover:text-text-primary" : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 {secondaryAction.label}

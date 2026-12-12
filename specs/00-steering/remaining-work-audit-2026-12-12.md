@@ -204,3 +204,24 @@ typecheck after installing the missing BoardUI dependencies, production build,
 and rendered-browser verification. The remaining BoardUI slices, FEFO
 semantics decision, audit-write failure policy, and other items in §3–§6 were
 not silently treated as part of this approved settings package.
+
+## 9. BoardUI slice 11 floor-state pass — 2026-12-12
+
+The next approved, decision-free portion of slice 11 was implemented after the
+settings package was preserved in commit `1721814e`.
+
+- `OnlineOnlySubmitButton` now renders the offline explanation inline and links
+  it to the disabled control with `aria-describedby`; the handheld no longer
+  depends on a hover/title tooltip to explain an unavailable action.
+- The four declared floor routes (`receiving/[wrrId]`, its `receive` child,
+  `pick-lists/[pickListId]/pick`, and `dispatch`) now have route-local loading,
+  error, and not-found boundaries. Loading uses skeletons, and error/not-found
+  states provide a recovery action and dashboard escape.
+- The pick-list approval route now renders an explicit empty state when no
+  committed lines are returned and disables approval until lines exist.
+- The shared `EmptyState` floor variant now uses the same light warehouse
+  surface tokens as the floor routes, keeping its copy readable.
+
+Focused slice tests pass: 3 files, 11 tests. The remaining slice-11 work
+(unavailable/data-table audit, the floor sizing fixes, and the `text-label-xs`
+decision) remains separate and was not inferred from this pass.
