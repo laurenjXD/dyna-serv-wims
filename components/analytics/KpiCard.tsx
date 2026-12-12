@@ -32,13 +32,13 @@ export function KpiCard({ label, value, trend, icon, statusColor, linkTo }: KpiC
   const content = (
     <div
       aria-label={ariaLabel}
-      className="group rounded-xl bg-surface-white p-6 shadow-elevation-1 transition-transform duration-150 hover:scale-[1.02] focus-within:ring-2 focus-within:ring-brand-navy"
+      className="group min-w-0 rounded-xl bg-surface-white p-6 shadow-elevation-1 transition-transform duration-150 hover:scale-[1.02] focus-within:ring-2 focus-within:ring-brand-navy"
     >
       <div className="mb-4 flex items-center text-brand-navy" aria-hidden="true">{icon}</div>
-      <div className={`font-heading text-data-display font-semibold ${statusColor ? valueClass[statusColor] : "text-on-surface"}`}>
+      <div className={`wrap-break-word font-heading text-data-display font-semibold ${statusColor ? valueClass[statusColor] : "text-on-surface"}`}>
         {value}
       </div>
-      <div className="mt-2 font-label text-label font-semibold uppercase tracking-wider text-text-grey">{label}</div>
+      <div className="mt-2 wrap-break-word font-label text-label font-semibold uppercase tracking-wider text-text-grey">{label}</div>
       <div className={`mt-4 flex items-center gap-2 font-label text-body-sm font-semibold ${trendClass(trend.direction)}`}>
         <span aria-hidden="true" className="text-body-lg">{trendSymbol(trend.direction)}</span>
         <span>{trend.pct}% {trend.direction === "flat" ? "no change" : trend.direction === "up" ? "increase" : "decrease"}</span>

@@ -26,7 +26,7 @@ export type KpiTileProps = {
 export function KpiTile({ label, value, trend, icon, accent, linkTo }: KpiTileProps) {
   const ariaLabel = trend ? `${label}: ${value}, ${trendLabel(trend)}` : `${label}: ${value}`;
   const tileClass =
-    "flex items-center gap-3.5 rounded-xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all duration-150 hover:scale-[1.02] hover:shadow-md";
+    "flex min-w-0 items-center gap-3.5 rounded-xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all duration-150 hover:scale-[1.02] hover:shadow-md";
 
   const inner = (
     <Fragment>
@@ -38,7 +38,7 @@ export function KpiTile({ label, value, trend, icon, accent, linkTo }: KpiTilePr
       </div>
       <div className="min-w-0 flex-1">
         <div className="font-heading text-2xl font-bold text-on-surface leading-none">{value}</div>
-        <div className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-text-grey leading-tight">
+        <div className="mt-1 wrap-break-word text-[11px] font-semibold uppercase tracking-wider text-text-grey leading-tight">
           {label}
         </div>
         {trend && (

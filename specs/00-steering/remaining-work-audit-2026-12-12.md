@@ -432,3 +432,14 @@ content regions.
 Focused dashboard/card tests pass 29 tests; scoped ESLint, TypeScript, and the
 production build pass. The existing `print:hidden` CSS optimizer warning
 remains.
+
+## 25. Reports and analytics card resilience — 2026-12-12
+
+The Reports KPI surface and reusable analytics KPI cards now follow the same
+responsive contract: dense four-column KPI layouts wait until `2xl`, narrower
+layouts stack or use two columns, and card labels/values are allowed to wrap
+inside `min-w-0` containers. The Reports header title and action toolbar also
+wrap at constrained widths.
+
+Focused dashboard, reports, and shared-card suites pass 36 tests; scoped ESLint
+is clean.

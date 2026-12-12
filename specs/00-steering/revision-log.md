@@ -32,6 +32,13 @@ values now have `min-w-0`/wrap protections. The shared `Card` primitive applies
 the same protections to its header/content regions. Focused dashboard/card
 tests pass 29 tests; scoped ESLint, TypeScript, and the production build pass.
 
+The same responsive contract was then applied to the Reports KPI surface and
+reusable analytics KPI cards: four-column KPI layouts wait until `2xl`,
+narrower layouts stack or use two columns, card labels/values wrap inside
+`min-w-0` containers, and the Reports header title/actions wrap at constrained
+widths. Focused dashboard, reports, and shared-card suites pass 36 tests;
+scoped ESLint is clean.
+
 ## BoardUI slice 11 floor-state pass (2026-12-12)
 
 The decision-free floor-state portion of BoardUI slice 11 was implemented on

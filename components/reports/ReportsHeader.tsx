@@ -88,9 +88,9 @@ export function ReportsHeader({
       {/* ─────────────────────────────────────────────────────────────────── */}
       {/* 🖥️ DESKTOP TITLE & CONTROLS (>= 1024px)                             */}
       {/* ─────────────────────────────────────────────────────────────────── */}
-      <div className="hidden lg:flex flex-row items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-title-lg sm:text-headline-md font-extrabold text-brand-navy tracking-tight">
+      <div className="hidden min-w-0 flex-col gap-4 2xl:flex 2xl:flex-row 2xl:items-start 2xl:justify-between">
+        <div className="min-w-0">
+          <h1 className="wrap-break-word font-heading text-title-lg font-extrabold tracking-tight text-brand-navy sm:text-headline-md">
             Warehouse Reports &amp; Financial Settlement
           </h1>
           <p className="mt-0.5 font-body text-body-xs sm:text-body-sm text-text-grey">
@@ -99,7 +99,7 @@ export function ReportsHeader({
         </div>
 
         {/* Action Buttons Toolbar */}
-        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 2xl:justify-end">
           <div className="relative">
             <button
               type="button"
