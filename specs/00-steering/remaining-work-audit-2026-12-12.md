@@ -240,3 +240,19 @@ desktop table and mobile stacked-card renderings:
 
 The focused `DataTable` suite passes 8 tests. Floor sizing and typography
 decisions remain intentionally separate.
+
+## 11. Sentry advisory and build verification — 2026-12-12
+
+The recorded non-major `@sentry/nextjs` advisory item was applied at the
+user's direction: `package.json` now pins `10.78.0`, with both lockfiles
+regenerated and a frozen pnpm install completed. The route-level client error
+boundary directive found during that verification was also corrected.
+
+Current verification after dependency installation:
+
+- TypeScript: clean.
+- Non-integration Vitest: 273 files, 3,593 tests passed.
+- ESLint: 0 errors, 145 existing warnings.
+- Production build: passed. Existing warnings remain for Supabase's Edge
+  Runtime `process.version` usage and the CSS optimizer's `print:hidden`
+  pseudo-class interpretation.

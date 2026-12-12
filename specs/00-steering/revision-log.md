@@ -18,6 +18,13 @@ authoritative reads now have an alert role and cannot be presented as an empty
 dataset. Its focused suite passes 8 tests; floor sizing and typography remain
 open decisions.
 
+The recorded non-major `@sentry/nextjs` advisory was then addressed by pinning
+`10.78.0` and regenerating the npm and pnpm lockfiles. A frozen pnpm install,
+clean typecheck, 273-file/3,593-test non-integration suite, zero-error lint,
+and production build passed. The build also exposed and the pass corrected the
+missing local `"use client"` directives on the four route-level error
+boundaries; existing build/runtime warnings remain documented in the audit.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to
