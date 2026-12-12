@@ -411,6 +411,7 @@ export async function commitOpeningStockMigration(
           itemId: row.itemId,
           lotNumber: row.lotNumber,
           flowType: row.flowType || "trading",
+          spqSnapshot: row.spqResolved,
           status: "available",
           manufactureDate: row.manufactureDate || null,
           expiryDate: row.expiryDate || null,

@@ -1426,6 +1426,7 @@ export async function commitWrrLine(
             wrrItemId: line.id,
             itemId: line.itemId!,
             flowType: doc.flowType as "vmi" | "trading" | "supplies",
+            spqSnapshot: spq,
             ownerPartyId: doc.flowType === "vmi" ? doc.vendorPartyId : null,
             pezaNumber: doc.pezaNumber,
             commercialInvoiceNo: doc.commercialInvoiceNo,

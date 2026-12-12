@@ -588,19 +588,22 @@ export async function commitUbotMigration(batchId: string): Promise<{ ok: true; 
     }
 
     const itemIds = new Map<string, string>();
+    const itemSpqById = new Map<string, number>();
     for (const item of draftItems) {
       if (item.code.length > 100) throw new Error(`Item code ${item.code.slice(0, 40)}… exceeds the 100-character canonical limit.`);
       // The UBoT CODES sheet is the authoritative VMI supplier-facing item
       // code source. Keep the canonical code as well, but populate the VMI
       // cross-reference so opening stock can be picked immediately.
-      const existing = await db.select({ id: items.id, supplierItemCode: items.supplierItemCode }).from(items).where(eq(items.code, item.code)).limit(1);
+      const existing = await db.select({ id: items.id, supplierItemCode: items.supplierItemCode, spq: items.spq }).from(items).where(eq(items.code, item.code)).limit(1);
       const itemId = existing[0]?.id ?? randomUUID();
+      const spqSnapshot = Math.max(1, Math.round(Number(existing[0]?.spq ?? item.spq ?? 1)));
       if (!existing[0]) {
         await db.insert(items).values({ id: itemId, code: item.code, supplierItemCode: item.code, name: item.name, barcode: item.code, itemType: "standard", uom: "piece", currency: "USD", spq: Math.max(1, Math.round(item.spq ?? 1)), spqMeter: item.spqMeter?.toFixed(2), lengthCm: item.lengthCm?.toFixed(2), widthCm: item.widthCm?.toFixed(2), heightCm: item.heightCm?.toFixed(2), volumeCm3: item.volumeCm3?.toFixed(2), volumeCbm: migrationVolumeCbm(item.volumeCbm), boxesPerPallet: item.boxesPerPallet ? Math.round(item.boxesPerPallet) : null, isActive: true });
       } else if (!existing[0].supplierItemCode?.trim()) {
         await db.update(items).set({ supplierItemCode: item.code, updatedAt: new Date() }).where(eq(items.id, itemId));
       }
       itemIds.set(item.code, itemId);
+      itemSpqById.set(itemId, spqSnapshot);
     }
 
     const locationIds = new Map<string, string>();
@@ -619,7 +622,7 @@ export async function commitUbotMigration(batchId: string): Promise<{ ok: true; 
       if (!itemId || !locationId || !ownerPartyId) throw new Error(`Migration mapping disappeared for ${balance.itemCode}/${balance.lotNumber}.`);
       const lotId = randomUUID();
       const cartonCount = Number.isInteger(balance.boxes) && (balance.boxes ?? 0) > 0 ? balance.boxes! : null;
-      await db.insert(lots).values({ id: lotId, lotNumber: balance.lotNumber, itemId, flowType: "vmi", ownerPartyId, migrationBatchId: batchId, status: "available", cartonTraceStatus: cartonCount ? "active" : "pending" });
+      await db.insert(lots).values({ id: lotId, lotNumber: balance.lotNumber, itemId, flowType: "vmi", ownerPartyId, migrationBatchId: batchId, status: "available", cartonTraceStatus: cartonCount ? "active" : "pending", spqSnapshot: itemSpqById.get(itemId) ?? 1 });
       await db.insert(lotLocationBalances).values({ lotId, locationId, qtyReceived: balance.quantity, qtyRemaining: balance.quantity, qtyCommitted: 0, version: 1 });
       await db.insert(inventoryTransactions).values({ transactionNumber: `MIG-${batchId.slice(0, 8)}-${String(index + 1).padStart(5, "0")}`, lotId, itemId, movementType: "inventory_reconciliation", toLocationId: locationId, qty: balance.quantity, flowType: "vmi", performedByUserId: session.userId });
       if (cartonCount) {

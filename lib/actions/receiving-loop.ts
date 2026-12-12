@@ -1004,6 +1004,7 @@ export async function confirmReceivingLinePlacement(
       const status = g.destination === "inspection" ? "quarantined" : "available";
       const [lot] = await db.insert(lots).values({
         lotNumber: g.lotNumber, wrrItemId: ctx.line.id, itemId: ctx.line.itemId!, flowType: ctx.doc.flowType,
+        spqSnapshot: spq,
         ownerPartyId: ctx.doc.flowType === "vmi" ? ctx.doc.vendorPartyId : null,
         pezaNumber: ctx.doc.pezaNumber, commercialInvoiceNo: ctx.doc.commercialInvoiceNo, ipNumber: ctx.doc.ipNumber,
         manufactureDate: ctx.line.manufactureDate, expiryDate: ctx.line.expiryDate, status,
