@@ -25,6 +25,11 @@ type SplitLocationRow = {
 
 type LotGroupDraft = { lotNumber: string; cartonCount: string };
 
+// An empty slot means "not assigned yet". This sentinel is only used inside
+// the client component; the form still submits an empty location id for an
+// explicitly Missing carton, while lotGroups carries the Missing destination.
+const MISSING_LOCATION_ID = "__missing__";
+
 function maxBoxesFor(candidate: PutawayCandidate | undefined, unitCbm: number, quantity: number): number {
   if (!candidate) return 0;
   const safeUnitCbm = Number(unitCbm) || 0;
@@ -138,9 +143,14 @@ export function PutawayLocationSelector({
   const canAddLotGroup = lotGroups.some((group) => Math.max(0, Math.floor(Number(group.cartonCount) || 0)) > 1) || lotGroupsRemaining > 0;
   const lotGroupDestinations = lotGroups.map((_, groupIndex) => {
     const groupSlots = lotGroupSlots.filter((slot) => slot.groupIndex === groupIndex);
-    const types = new Set(groupSlots.filter((slot) => slot.locationId).map((slot) => allLocationOptions.find((option) => option.id === slot.locationId)?.locationType));
-    if (types.size === 0) return "missing" as const;
-    if (types.size === 1 && groupSlots.every((slot) => slot.locationId)) return [...types][0] as "storage" | "inspection";
+    const types = new Set(groupSlots.flatMap((slot) => {
+      if (!slot.locationId) return [];
+      if (slot.locationId === MISSING_LOCATION_ID) return ["missing" as const];
+      const locationType = allLocationOptions.find((option) => option.id === slot.locationId)?.locationType;
+      return locationType ? [locationType as "storage" | "inspection"] : [];
+    }));
+    if (types.size === 0) return null;
+    if (types.size === 1 && groupSlots.every((slot) => slot.locationId)) return [...types][0] as "storage" | "inspection" | "missing";
     return null;
   });
   const lotGroupsPlacementReady = lotGroupsReady && lotGroupDestinations.every(Boolean);
@@ -148,7 +158,7 @@ export function PutawayLocationSelector({
   const allocations = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const locationId of locationsBySlot) {
-      if (locationId) {
+      if (locationId && locationId !== MISSING_LOCATION_ID) {
         counts[locationId] = (counts[locationId] ?? 0) + 1;
       }
     }
@@ -159,8 +169,9 @@ export function PutawayLocationSelector({
   }, [locationsBySlot]);
 
   const assignedBoxesCount = allocations.reduce((sum, a) => sum + a.qty, 0);
-  const missingBoxesCount = Math.max(0, safeQuantity - assignedBoxesCount);
-  const readyToCommit = attested && lotGroupsPlacementReady && (assignedBoxesCount > 0 || missingBoxesCount === safeQuantity);
+  const missingBoxesCount = locationsBySlot.filter((locationId) => locationId === MISSING_LOCATION_ID).length;
+  const unassignedBoxesCount = Math.max(0, safeQuantity - assignedBoxesCount - missingBoxesCount);
+  const readyToCommit = attested && lotGroupsPlacementReady && unassignedBoxesCount === 0;
 
   const selectedIds = allocations.map((allocation) => allocation.locationId);
   const singleLocationId =
@@ -217,7 +228,7 @@ export function PutawayLocationSelector({
   const assignedCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const locId of locationsBySlot) {
-      if (locId) {
+      if (locId && locId !== MISSING_LOCATION_ID) {
         map.set(locId, (map.get(locId) ?? 0) + 1);
       }
     }
@@ -242,12 +253,12 @@ export function PutawayLocationSelector({
   return (
     <div className="flex flex-col gap-4">
       <input type="hidden" name="allocations" value={JSON.stringify(allocations)} />
-      <input type="hidden" name="unitLocationIds" value={JSON.stringify(locationsBySlot)} />
+      <input type="hidden" name="unitLocationIds" value={JSON.stringify(locationsBySlot.map((locationId) => locationId === MISSING_LOCATION_ID ? "" : locationId))} />
       <input type="hidden" name="lotGroups" value={JSON.stringify(lotGroups.map((group, index) => ({
         lotNumber: group.lotNumber.trim(),
         cartonCount: Math.max(0, Math.floor(Number(group.cartonCount) || 0)),
         quantity: Math.max(0, Math.floor(Number(group.cartonCount) || 0)) * safeSpq,
-        destination: lotGroupDestinations[index] ?? "missing",
+        destination: lotGroupDestinations[index] ?? "unassigned",
       })))} />
       {expiryLines.length > 0 && <section role="group" aria-label="Past expiry receiving review" className="rounded-xl border border-status-held/40 bg-status-held/5 p-4">
         <h2 className="font-label text-body-md font-bold text-on-surface">Past expiry — acknowledgement required</h2>
@@ -299,7 +310,7 @@ export function PutawayLocationSelector({
             {lotGroupsTotal} / {safeQuantity} cartons grouped{lotGroupsRemaining > 0 ? ` · ${lotGroupsRemaining} remaining` : ""}.
             {!lotGroups.every((group) => group.lotNumber.trim() !== "") && " Enter the lot number for each group to continue."}
           </p>
-          {lotGroupsReady && lotGroupDestinations.some((destination) => destination === null) && <p role="alert" className="mt-3 font-body text-body-md text-status-held">Keep each lot group in one destination. Split a lot group if its cartons go to both Storage and Inspection.</p>}
+          {lotGroupsReady && lotGroupDestinations.some((destination) => destination === null) && <p role="alert" className="mt-3 font-body text-body-md text-status-held">Assign every carton in each lot group to Storage, Inspection, or Missing. Split a lot group when its cartons have different destinations.</p>}
         </div>
 
         <div className="mt-3 rounded-xl border border-primary/20 bg-[#F7F9FF] p-4">
@@ -325,7 +336,7 @@ export function PutawayLocationSelector({
             />
           </div>
           <p className="mt-2.5 font-body text-body-md text-text-grey">
-            Use Step 3 to assign individual cartons to Storage, Inspection, or Missing.
+            Use Step 3 to assign individual cartons to Storage, Inspection, or Missing. Boxes stay incomplete until you choose one.
           </p>
         </div>
       </section>
@@ -351,7 +362,7 @@ export function PutawayLocationSelector({
                 <LocationCombobox
                   id={`box-location-${index + 1}`}
                   options={[
-                    { id: "", label: "— Missing / Shortage —" },
+                    { id: MISSING_LOCATION_ID, label: "— Missing / Shortage —" },
                     ...allLocationOptions.map((opt) => {
                       const totalAssignedHere = assignedCounts.get(opt.id) ?? 0;
                       const assignedHereSlot = locationId === opt.id ? 1 : 0;
@@ -383,7 +394,7 @@ export function PutawayLocationSelector({
         ) : (
           <div className="mt-3 space-y-3">
             <p className="rounded-lg bg-surface-light-grey p-3 font-body text-body-md text-text-grey">
-              Assign the {safeQuantity} declared boxes by location. Leave boxes unassigned only when recording a shortage.
+              Assign the {safeQuantity} declared boxes by location. Select Missing / Shortage explicitly for boxes that did not arrive.
             </p>
             {splitRows.map((row, index) => {
               const rowQty = Math.max(0, Math.floor(Number(row.qty) || 0));
@@ -403,19 +414,22 @@ export function PutawayLocationSelector({
                     </label>
                     <LocationCombobox
                       id={`split-location-${index}`}
-                      options={allLocationOptions.map((opt) => ({
-                        id: opt.id,
-                        label: opt.label,
-                        disabled: opt.raw
-                          ? assignedElsewhere >= maxBoxesFor(opt.raw, safeUnitCbm, safeQuantity)
-                          : false,
-                        capacity: opt.capacity
-                          ? {
-                              occupied: (opt.capacity.occupied || 0) + rowQty * safeUnitCbm,
-                              maximum: opt.capacity.maximum || 0,
-                            }
-                          : undefined,
-                      }))}
+                      options={[
+                        { id: MISSING_LOCATION_ID, label: "— Missing / Shortage —" },
+                        ...allLocationOptions.map((opt) => ({
+                          id: opt.id,
+                          label: opt.label,
+                          disabled: opt.raw
+                            ? assignedElsewhere >= maxBoxesFor(opt.raw, safeUnitCbm, safeQuantity)
+                            : false,
+                          capacity: opt.capacity
+                            ? {
+                                occupied: (opt.capacity.occupied || 0) + rowQty * safeUnitCbm,
+                                maximum: opt.capacity.maximum || 0,
+                              }
+                            : undefined,
+                        })),
+                      ]}
                       value={row.locationId}
                       onChange={(nextValue) => {
                         const rows = splitRows.map((candidate, candidateIndex) =>
@@ -466,7 +480,7 @@ export function PutawayLocationSelector({
               + Add another location
             </button>
             <p className="font-body text-body-md text-text-grey">
-              {assignedBoxesCount} of {safeQuantity} boxes assigned. {missingBoxesCount > 0 ? `${missingBoxesCount} will be recorded as Missing.` : "All boxes have a destination."}
+              {assignedBoxesCount} of {safeQuantity} boxes assigned. {missingBoxesCount > 0 ? `${missingBoxesCount} explicitly marked Missing.` : unassignedBoxesCount > 0 ? `${unassignedBoxesCount} still need a destination.` : "All boxes have a destination."}
             </p>
           </div>
         )}
@@ -494,10 +508,12 @@ export function PutawayLocationSelector({
           </div>
         )}
 
-        {assignedBoxesCount === 0 && missingBoxesCount !== safeQuantity ? (
+        {unassignedBoxesCount > 0 ? (
           <div className="mt-3 rounded-xl border border-dashed border-outline-variant/60 bg-surface-white p-4 text-center">
             <p className="font-body text-body-md text-text-grey">
-              No location selected yet. Choose a primary storage or inspection bay in Step 1, or allocate individual boxes in Step 2.
+              {assignedBoxesCount === 0 && missingBoxesCount === 0
+                ? "No destination selected yet. Choose Storage or Inspection, or select Missing / Shortage for boxes that did not arrive."
+                : `${unassignedBoxesCount} box${unassignedBoxesCount === 1 ? " still needs" : "es still need"} a destination. Choose Storage, Inspection, or Missing / Shortage.`}
             </p>
           </div>
         ) : assignedBoxesCount === 0 ? (
@@ -560,13 +576,13 @@ export function PutawayLocationSelector({
         )}
       </section>
 
-      <label className={`flex items-start gap-3 rounded-2xl border-2 p-4 font-body text-body-md text-on-surface cursor-pointer transition-colors ${assignedBoxesCount > 0 || missingBoxesCount === safeQuantity ? (attested ? "border-status-available/40 bg-[#F0FDF8]" : "border-amber-400 bg-amber-50/50") : "border-outline-variant/40 bg-surface-light-grey/40 opacity-70"}`}>
+      <label className={`flex items-start gap-3 rounded-2xl border-2 p-4 font-body text-body-md text-on-surface cursor-pointer transition-colors ${unassignedBoxesCount === 0 ? (attested ? "border-status-available/40 bg-[#F0FDF8]" : "border-amber-400 bg-amber-50/50") : "border-outline-variant/40 bg-surface-light-grey/40 opacity-70"}`}>
         <input
           type="checkbox"
           name="presenceAttested"
           value="true"
-          disabled={assignedBoxesCount === 0 && missingBoxesCount !== safeQuantity}
-          checked={attested && (assignedBoxesCount > 0 || missingBoxesCount === safeQuantity)}
+          disabled={unassignedBoxesCount > 0}
+          checked={attested && unassignedBoxesCount === 0}
           onChange={(event) => setAttested(event.target.checked)}
           className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer disabled:cursor-not-allowed accent-primary"
         />
@@ -575,7 +591,7 @@ export function PutawayLocationSelector({
             Step 4 · Confirm
           </span>
           <span className="mt-1 block">
-            {assignedBoxesCount > 0 || missingBoxesCount === safeQuantity ? (
+          {unassignedBoxesCount === 0 ? (
               <>
                 I confirm that the carton destinations above are accurate.
                 {missingBoxesCount > 0 && ` ${missingBoxesCount} declared box${missingBoxesCount === 1 ? " is" : "es are"} not present; OS&D will record the shortage.`}
@@ -591,8 +607,8 @@ export function PutawayLocationSelector({
 
       {!readyToCommit && (
         <p role="alert" className="rounded-xl border border-status-pending/40 bg-[#FFF9EB] px-4 py-3 font-body text-body-md text-amber-900">
-          {assignedBoxesCount === 0 && missingBoxesCount !== safeQuantity
-            ? "Assign each carton to Storage or Inspection, or mark it Missing."
+          {unassignedBoxesCount > 0
+            ? "Assign each carton to Storage or Inspection, or explicitly mark it Missing."
             : missingBoxesCount > 0
               ? `${missingBoxesCount} declared carton${missingBoxesCount === 1 ? " is" : "s are"} marked Missing. Only the ${assignedBoxesCount} assigned carton${assignedBoxesCount === 1 ? " will" : "s will"} be posted.`
               : "Confirm the carton destinations before saving placement."}

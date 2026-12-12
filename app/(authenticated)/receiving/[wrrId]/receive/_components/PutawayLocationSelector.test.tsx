@@ -52,8 +52,8 @@ describe("PutawayLocationSelector whole-line receiving", () => {
 
     const lotGroups = container.querySelector<HTMLInputElement>('input[name="lotGroups"]');
     expect(JSON.parse(lotGroups?.value ?? "null")).toEqual([
-      { lotNumber: "LOT-A", cartonCount: 2, quantity: 20, destination: "missing" },
-      { lotNumber: "LOT-B", cartonCount: 1, quantity: 10, destination: "missing" },
+      { lotNumber: "LOT-A", cartonCount: 2, quantity: 20, destination: "unassigned" },
+      { lotNumber: "LOT-B", cartonCount: 1, quantity: 10, destination: "unassigned" },
     ]);
 
     fireEvent.focus(screen.getByLabelText("Put all 3 declared boxes in"));
@@ -62,6 +62,32 @@ describe("PutawayLocationSelector whole-line receiving", () => {
       { lotNumber: "LOT-A", cartonCount: 2, quantity: 20, destination: "storage" },
       { lotNumber: "LOT-B", cartonCount: 1, quantity: 10, destination: "storage" },
     ]);
+  });
+
+  it("does not classify untouched boxes as Missing", () => {
+    const { container } = render(
+      <PutawayLocationSelector
+        candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
+        contents={{}}
+        quantity={2}
+        scannedQuantity={1}
+        unitCbm={1}
+      />,
+    );
+
+    const lotGroups = container.querySelector<HTMLInputElement>('input[name="lotGroups"]');
+    expect(JSON.parse(lotGroups?.value ?? "null")[0].destination).toBe("unassigned");
+    expect(screen.queryByText(/All declared boxes are marked Missing/)).not.toBeInTheDocument();
+    expect(screen.getByText(/No destination selected yet/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Lot number 1"), { target: { value: "LOT-A" } });
+    fireEvent.focus(container.querySelector<HTMLInputElement>("#box-location-1")!);
+    fireEvent.click(screen.getAllByRole("button", { name: "— Missing / Shortage —" })[0]);
+    fireEvent.focus(container.querySelector<HTMLInputElement>("#box-location-2")!);
+    fireEvent.click(screen.getAllByRole("button", { name: "— Missing / Shortage —" })[0]);
+
+    expect(JSON.parse(lotGroups?.value ?? "null")[0].destination).toBe("missing");
+    expect(screen.getByText(/All declared boxes are marked Missing/)).toBeInTheDocument();
   });
 
   it("assigns the entire declared store line after one confirmation scan", () => {
