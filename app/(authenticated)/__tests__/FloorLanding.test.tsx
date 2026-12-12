@@ -74,6 +74,11 @@ describe("FloorLanding (specs/05-ui-shell-and-navigation/tasks.md §7 — Quick 
     expect(container.firstElementChild).toHaveAttribute("data-surface", "floor");
   });
 
+  it("keeps the landing primary action at the 64px floor minimum", () => {
+    render(<FloorLanding {...baseProps} />);
+    expect(screen.getByTestId("landing-work-queue-cta").className).toContain("min-h-16");
+  });
+
   // R11.3 — Quick Actions is one of the five required elements of the floor
   // summary presentation; it does not exist on the current page.tsx.
   it("AC R11.3: renders a landing-quick-actions section", () => {

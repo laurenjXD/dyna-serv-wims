@@ -268,3 +268,21 @@ so the override is applied by the shared stylesheet.
 Focused token and floor tests pass: 3 files, 43 tests. The remaining floor
 body-text and touch-target findings are separate from this token declaration
 and remain open pending the sizing-pass decision.
+
+## 13. Targeted floor sizing pass — 2026-12-12
+
+The explicit floor sizing findings that belong to the already-marked floor
+surfaces were corrected:
+
+- The dashboard landing `View All Open Work` CTA is now a 64px primary action
+  at every breakpoint, with the floor body text step.
+- Pick approval's review/replacement/delete controls are at least 56px, its
+  approval CTA is at least 64px, and its status/table copy uses the 16px floor
+  body step.
+
+`QuickJumpScanner` was not changed in this pass because its current consumer is
+the shared/office `/receiving` queue; its 44px office controls are not a floor
+surface. Global radius/pill and full-width-primary changes remain separate
+decisions.
+
+The targeted FloorLanding and pick-page suites pass 11 tests.

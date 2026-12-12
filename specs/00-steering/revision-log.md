@@ -31,6 +31,13 @@ dashboard landing, receiving loop, pick approval, and dispatch roots now mark
 their floor surface. Focused token/floor tests pass 43 tests; broader floor
 body-text and touch-target corrections remain separate.
 
+The targeted floor sizing pass then raised the dashboard landing primary CTA to
+64px and brought pick approval's secondary controls to 56px, its approval CTA
+to 64px, and its status/table copy to the 16px floor body step. The shared
+office receiving queue's `QuickJumpScanner` remains on its office 44px tier;
+global radius/pill and full-width-primary changes remain separate decisions.
+The targeted FloorLanding and pick-page suites pass 11 tests.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to

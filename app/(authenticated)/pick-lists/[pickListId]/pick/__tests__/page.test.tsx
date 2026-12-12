@@ -51,4 +51,11 @@ describe("Pick-list approval route (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).toContain('No committed pick lines are available.');
     expect(source).not.toContain('<tbody className="divide-y divide-outline-variant/20">\n              {items.map');
   });
+
+  it("keeps floor approval controls and table copy at the floor minimums", () => {
+    const source = pageSource();
+    expect(source).toContain("min-h-16");
+    expect(source).toContain("text-body-md text-on-surface");
+    expect(source).toContain("min-h-14");
+  });
 });

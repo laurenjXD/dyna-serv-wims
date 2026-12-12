@@ -290,7 +290,7 @@ export function FloorLanding({
         <Link
           href="/receiving"
           data-testid="landing-work-queue-cta"
-          className="flex h-14 sm:h-16 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-heading text-sm sm:text-base font-bold uppercase tracking-wider text-surface-white shadow-md transition-all hover:bg-primary-hover active:scale-[0.98] focus:outline-hidden focus:ring-4 focus:ring-primary/20"
+          className="flex h-16 min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-heading text-body-md font-bold uppercase tracking-wider text-surface-white shadow-md transition-all hover:bg-primary-hover active:scale-[0.98] focus:outline-hidden focus:ring-4 focus:ring-primary/20"
         >
           <span>View All Open Work</span>
           <ArrowRight size={18} />
