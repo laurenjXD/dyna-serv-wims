@@ -545,6 +545,8 @@ export async function createWrr(
         actorUserId: userId,
         actorRole: perm.context.activeRoleKeys[0] ?? "unknown",
         action: "wrr_imported_from_cipl",
+        auditModule: "floor_stock",
+        auditSeverity: "info",
         entityType: "wrr_documents",
         entityId: createdWrrId,
         afterData: {

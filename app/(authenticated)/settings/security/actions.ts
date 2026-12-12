@@ -6,7 +6,7 @@
 import { cache } from "react";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { eq, desc, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { auditLog, systemSettings, userProfiles } from "@/lib/db/schema";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -40,7 +40,7 @@ export interface SystemAuditEvent {
   action: string;
   targetEntity: string;
   targetId: string | null;
-  module: "Floor & Stock" | "Financial & Billing" | "RBAC & Admin" | "Security & BYOD";
+  module: "Floor & Stock" | "Financial & Billing" | "RBAC & Admin" | "Security & BYOD" | "System Configuration" | "Unclassified";
   severity: "info" | "warning" | "critical";
   deviceContext: string;
   changesDelta: Record<string, { before: unknown; after: unknown }> | null;
@@ -73,9 +73,9 @@ const loadSecuritySettings = cache(async (): Promise<SecuritySettingsData> => {
 
 export async function getSecuritySettings(): Promise<{ ok: true; data: SecuritySettingsData } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "users.read");
+  const permission = await requirePermission(resolver, "settings.read");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access denied to security settings." };
+    return { ok: false, error: "You need settings.read access to view security settings." };
   }
 
   return { ok: true, data: await loadSecuritySettings() };
@@ -83,9 +83,9 @@ export async function getSecuritySettings(): Promise<{ ok: true; data: SecurityS
 
 export async function saveSecuritySettings(settings: SecuritySettingsData): Promise<{ ok: true } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "users.read");
+  const permission = await requirePermission(resolver, "settings.security_manage");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access denied." };
+    return { ok: false, error: "You need settings.security_manage access to change security settings." };
   }
 
   const parsed = securitySettingsSchema.safeParse(settings);
@@ -108,6 +108,8 @@ export async function saveSecuritySettings(settings: SecuritySettingsData): Prom
       actorUserId: permission.context.userId,
       actorRole: permission.context.activeRoleKeys[0] ?? "administrator",
       action: "security_policy_updated",
+      auditModule: "system_config",
+      auditSeverity: "warning",
       entityType: "system_security",
       entityId: permission.context.userId,
       diffData: {
@@ -202,7 +204,7 @@ export async function verifyFloorNetworkAccess(): Promise<{ allowed: boolean; re
 
 export async function listActiveSessions(): Promise<{ ok: true; data: ActiveSessionItem[] } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "users.read");
+  const permission = await requirePermission(resolver, "settings.read");
   if (permission.kind !== "authorized") {
     return { ok: false, error: "Access denied." };
   }
@@ -293,7 +295,7 @@ export async function terminateSession(
   sessionId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "users.read");
+  const permission = await requirePermission(resolver, "settings.security_manage");
   if (permission.kind !== "authorized") {
     return { ok: false, error: "Access denied." };
   }
@@ -312,6 +314,8 @@ export async function terminateSession(
         actorUserId: permission.context.userId,
         actorRole: permission.context.activeRoleKeys[0] ?? "administrator",
         action: "session_revoked",
+        auditModule: "security_byod",
+        auditSeverity: "warning",
         entityType: "system_sessions",
         entityId: permission.context.userId,
         diffData: { terminatedSessionId: sessionId, event: "single_session_terminated" },
@@ -329,7 +333,7 @@ export async function terminateSession(
 
 export async function terminateAllMobileSessions(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "users.read");
+  const permission = await requirePermission(resolver, "settings.security_manage");
   if (permission.kind !== "authorized") {
     return { ok: false, error: "Access denied." };
   }
@@ -357,6 +361,8 @@ export async function terminateAllMobileSessions(): Promise<{ ok: true; count: n
       actorUserId: permission.context.userId,
       actorRole: permission.context.activeRoleKeys[0] ?? "administrator",
       action: "emergency_killswitch_executed",
+      auditModule: "security_byod",
+      auditSeverity: "critical",
       entityType: "system_sessions",
       entityId: permission.context.userId,
       diffData: {
@@ -379,6 +385,17 @@ export async function terminateAllMobileSessions(): Promise<{ ok: true; count: n
 /** Hard ceiling on one audit read, so an export cannot pull the whole ledger into memory. */
 const AUDIT_EXPORT_MAX = 5000;
 const AUDIT_PAGE_DEFAULT = 100;
+const AUDIT_MODULE_LABELS = {
+  floor_stock: "Floor & Stock",
+  financial_billing: "Financial & Billing",
+  rbac_admin: "RBAC & Admin",
+  security_byod: "Security & BYOD",
+  system_config: "System Configuration",
+  unclassified: "Unclassified",
+} as const;
+
+type AuditModuleKey = keyof typeof AUDIT_MODULE_LABELS;
+type AuditSeverityKey = "info" | "warning" | "critical";
 
 /**
  * Reads the system audit ledger.
@@ -390,15 +407,38 @@ const AUDIT_PAGE_DEFAULT = 100;
  * asks for AUDIT_EXPORT_MAX.
  */
 export async function getSystemAuditEvents(
-  options: { limit?: number } = {},
+  options: { limit?: number; search?: string; module?: AuditModuleKey | "all"; severity?: AuditSeverityKey | "all" } = {},
 ): Promise<{ ok: true; data: SystemAuditEvent[]; total: number; truncated: boolean } | { ok: false; error: string }> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "users.read");
+  const permission = await requirePermission(resolver, "settings.read");
   if (permission.kind !== "authorized") {
     return { ok: false, error: "Access denied." };
   }
 
   const limit = Math.min(Math.max(1, Math.floor(options.limit ?? AUDIT_PAGE_DEFAULT)), AUDIT_EXPORT_MAX);
+  const search = options.search?.trim() ?? "";
+  if (search.length > 0 && search.length < 3) {
+    return { ok: false, error: "Enter at least 3 characters to search the audit ledger." };
+  }
+
+  const conditions = [];
+  if (options.module && options.module !== "all") {
+    conditions.push(eq(auditLog.auditModule, options.module));
+  }
+  if (options.severity && options.severity !== "all") {
+    conditions.push(eq(auditLog.auditSeverity, options.severity));
+  }
+  if (search.length >= 3) {
+    const contains = `%${search}%`;
+    conditions.push(or(
+      ilike(auditLog.action, contains),
+      ilike(auditLog.entityType, contains),
+      ilike(userProfiles.displayName, contains),
+      ilike(auditLog.correlationId, `${search}%`),
+      sql`${auditLog.entityId}::text ILIKE ${`${search}%`}`,
+    ));
+  }
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
 
   let dbEventsList: SystemAuditEvent[] = [];
   try {
@@ -414,12 +454,15 @@ export async function getSystemAuditEvents(
         beforeData: auditLog.beforeData,
         afterData: auditLog.afterData,
         diffData: auditLog.diffData,
+        auditModule: auditLog.auditModule,
+        auditSeverity: auditLog.auditSeverity,
         correlationId: auditLog.correlationId,
         createdAt: auditLog.createdAt,
         actorName: userProfiles.displayName,
       })
       .from(auditLog)
       .leftJoin(userProfiles, eq(auditLog.actorUserId, userProfiles.id))
+      .where(where)
       .orderBy(desc(auditLog.createdAt))
         .limit(limit),
       [],
@@ -439,16 +482,6 @@ export async function getSystemAuditEvents(
           };
         }
 
-        const entity = e.entityType.toLowerCase();
-        const auditModule: SystemAuditEvent["module"] =
-          entity.includes("wrr") || entity.includes("lot") || entity.includes("item") || entity.includes("pick")
-            ? "Floor & Stock"
-            : entity.includes("billing") || entity.includes("margin") || entity.includes("soa") || entity.includes("tariff")
-            ? "Financial & Billing"
-            : entity.includes("role") || entity.includes("user") || entity.includes("permission")
-            ? "RBAC & Admin"
-            : "Security & BYOD";
-
         return {
           id: e.id,
           timestamp: e.createdAt.toISOString(),
@@ -456,12 +489,8 @@ export async function getSystemAuditEvents(
           action: e.action,
           targetEntity: `${e.entityType.toUpperCase()}-${e.entityId ? e.entityId.substring(0, 8) : "REF"}`,
           targetId: e.entityId,
-          module: auditModule,
-          severity: (e.action.toLowerCase().includes("error") || e.action.toLowerCase().includes("block") || e.action.toLowerCase().includes("revoke")
-            ? "critical"
-            : e.action.toLowerCase().includes("override") || e.action.toLowerCase().includes("suspend")
-            ? "warning"
-            : "info") as SystemAuditEvent["severity"],
+          module: AUDIT_MODULE_LABELS[e.auditModule as AuditModuleKey] ?? "Unclassified",
+          severity: e.auditSeverity as SystemAuditEvent["severity"],
           deviceContext: `System (${e.correlationId.substring(0, 8)})`,
           changesDelta,
           rawDetails: JSON.stringify({
@@ -482,7 +511,7 @@ export async function getSystemAuditEvents(
   let total = dbEventsList.length;
   try {
     const [counted] = await withSettingsTimeout(
-      db.select({ value: sql<number>`count(*)::int` }).from(auditLog),
+      db.select({ value: sql<number>`count(*)::int` }).from(auditLog).leftJoin(userProfiles, eq(auditLog.actorUserId, userProfiles.id)).where(where),
       [] as Array<{ value: number }>,
     );
     if (counted) total = counted.value;

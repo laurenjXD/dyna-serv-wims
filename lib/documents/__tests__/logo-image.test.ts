@@ -92,7 +92,7 @@ describe("loadDocumentLogo", () => {
     expect(sameBytes(result!.bytes, await bundledDefaultBytes())).toBe(true);
   });
 
-  it("falls back for a branding-assets path, which is not resolvable yet", async () => {
+  it("falls back for a branding-assets path when the public asset cannot be fetched", async () => {
     const result = await loadDocumentLogo("branding/general/some-uuid/logo.png");
     expect(result).not.toBeNull();
     expect(sameBytes(result!.bytes, await bundledDefaultBytes())).toBe(true);

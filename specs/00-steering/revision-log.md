@@ -2568,6 +2568,30 @@ The Product Owner approved the amendment `receiving-lot-groups-and-location-cust
 - Recorded in `08-outgoing-withdrawal-and-two-stage-commitment` requirements, design, and tasks.
 - Second sign-off: not separately recorded for these decisions.
 
+## 2026-12-12 — Approved settings-audit package implemented
+
+The approved Lauren/Andj package in `settings-page-audit-2026-12-11.md` §5.6 is
+implemented on `v1`:
+
+- `0095` seeds the settings capability split and replaces the shared
+  `system_settings` write policy with key-scoped RLS policies.
+- `0096` stores audit module/severity at write time, seeds the action catalog,
+  backfills existing rows with a checked row count, adds the trigger and search
+  indexes, and moves Security ledger filtering to the server.
+- `0097` creates the public-read/authenticated-write `branding-assets` bucket;
+  General Settings uploads sanitized PNG/JPEG object paths and document
+  generation resolves storage logos as well as legacy data URLs and public
+  assets.
+- Settings action/route gates now use `settings.read`, `settings.manage`, and
+  `settings.security_manage`, with read-only UI for callers lacking write
+  capabilities. The TypeScript audit action map is parity-tested against the
+  SQL seed.
+
+Focused Vitest and changed-file ESLint checks pass. Real-Postgres/RLS,
+live-Storage, full dependency-backed build, and browser verification remain
+open and are not claimed by this entry. The swallowed audit-write failure
+policy remains intentionally unresolved per the settings audit.
+
 ## 2026-12-10 — Schema: item scan mode and customer proof requirement (Product Owner, in conversation)
 
 - Added to `01-core-data-model` requirements, design, and tasks: `items.scan_mode` (default `pallet`) and `parties.proof_requirement` (default `count`), planned as migration `0083`.

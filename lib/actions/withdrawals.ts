@@ -1823,6 +1823,8 @@ export async function reportLocationShortage(
         actorUserId: perm.context.userId,
         actorRole: perm.context.activeRoleKeys[0] ?? "unknown",
         action: "pick_list_shortage_reported",
+        auditModule: "floor_stock",
+        auditSeverity: "warning",
         entityType: "pick_list_item",
         entityId: opts.pickListItemId,
         beforeData: { qty: previousQty, qtyCommitted: committedQty },

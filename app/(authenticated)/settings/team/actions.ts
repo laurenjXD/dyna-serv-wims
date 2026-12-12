@@ -601,6 +601,7 @@ export async function inviteUser(input: InviteUserInput): Promise<ActionResult<{
       await tx.insert(auditLog).values({
         actorUserId: permission.context.userId, actorRole: "administrator",
         action: "user_invited", entityType: "user_profiles", entityId: newUserId,
+        auditModule: "rbac_admin", auditSeverity: "info",
         diffData: { email: parsed.data.email, displayName: parsed.data.displayName, role: parsed.data.role },
         correlationId: crypto.randomUUID(),
       });
@@ -714,6 +715,8 @@ export async function resendInvite(userId: string): Promise<ActionResult> {
     actorUserId: permission.context.userId,
     actorRole: permission.context.activeRoleKeys[0] ?? "administrator",
     action: isCredentialReset ? "admin_password_reset_initiated" : "invite_resent",
+    auditModule: isCredentialReset ? "security_byod" : "rbac_admin",
+    auditSeverity: isCredentialReset ? "warning" : "info",
     entityType: "user_profiles",
     entityId: userId,
     diffData: {

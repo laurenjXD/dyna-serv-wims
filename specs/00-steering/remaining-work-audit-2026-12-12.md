@@ -173,3 +173,34 @@ Typecheck clean.
    recommend-and-confirm calls, like the settings-audit package's four.
 4. Get Supabase credentials into a browser-check environment. Every slice's "done"
    claim rests on tests and static audit only; nothing has been seen rendered.
+
+## 8. Approved settings-audit implementation pass — 2026-12-12
+
+The Lauren/Andj approval recorded in `settings-page-audit-2026-12-11.md` §5.6
+was implemented in the checked-out `v1` branch.
+
+- `0095_settings_capabilities_and_policies.sql` seeds `settings.read`,
+  `settings.manage`, and `settings.security_manage`, preserves existing
+  `users.read` settings access for current roles, and replaces the shared
+  `system_settings` write policy with key-scoped policies.
+- `0096_audit_log_classification.sql` adds write-time module/severity enums,
+  the action catalog, classification trigger, loud row-count-checked backfill,
+  and the module/severity/trigram indexes. The Security ledger reads stored
+  classification and applies module, severity, and search filters server-side.
+- `0097_branding_assets_storage.sql` creates the public-read,
+  `settings.manage`-write-only `branding-assets` bucket. General Settings now
+  uploads PNG/JPEG logos to that bucket, stores the object path, removes the
+  replaced object after a successful settings save, and keeps legacy data-URL
+  logos working in document generation.
+- Settings route reads use `settings.read`; general writes and security writes
+  use their separate manage capabilities, and read-only callers see disabled
+  settings controls rather than an editable save path.
+- Typed audit classification coverage and the document-logo regression tests
+  pass in focused Vitest runs; changed files pass ESLint with no errors.
+
+Still open before this package can be called verified: real-Postgres migration
+and RLS review, a live Supabase Storage upload/read/delete check, full
+typecheck after installing the missing BoardUI dependencies, production build,
+and rendered-browser verification. The remaining BoardUI slices, FEFO
+semantics decision, audit-write failure policy, and other items in §3–§6 were
+not silently treated as part of this approved settings package.

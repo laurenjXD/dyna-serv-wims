@@ -39,7 +39,8 @@ import {
 import type { GeneralSettingsData } from "@/lib/user-settings/defaults";
 import { DEFAULT_GENERAL_SETTINGS } from "@/lib/user-settings/defaults";
 import { generalSettingsSchema } from "@/lib/user-settings/settings-schemas";
-import { saveGeneralSettings } from "@/app/(authenticated)/settings/general/actions";
+import { saveGeneralSettings, uploadFacilityLogo } from "@/app/(authenticated)/settings/general/actions";
+import { BRANDING_BUCKET, BRANDING_PATH_PREFIX } from "@/lib/user-settings/logo";
 import { formatSample, type DateFormat, type TimeClockFormat } from "@/lib/user-settings/format";
 import { PhoneInputField } from "@/components/global/PhoneInputField";
 import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
@@ -97,10 +98,7 @@ const SYMBOLOGIES = [
   { id: "gs1128", label: "GS1-128", hint: "CIPL and outer box labels" },
 ] as const;
 
-/** Data-URL logos live inside the settings row; keep them small. */
-const MAX_LOGO_BYTES = 512 * 1024;
-
-export function GeneralSettingsForm({ initialSettings }: { initialSettings: GeneralSettingsData }) {
+export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initialSettings: GeneralSettingsData; canEdit?: boolean }) {
   const form = useSettingsForm<GeneralSettingsData>({
     initial: initialSettings,
     defaults: DEFAULT_GENERAL_SETTINGS,
@@ -111,6 +109,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
 
   const { draft, update, errorFor } = form;
   const [logoError, setLogoError] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
   const [hapticTested, setHapticTested] = useState(false);
   const [audioTested, setAudioTested] = useState(false);
 
@@ -121,23 +120,28 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
     timeClockFormat: draft.facility.timeClockFormat,
   });
 
-  function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
+  async function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     setLogoError(null);
-    if (file.size > MAX_LOGO_BYTES) {
-      setLogoError("That image is over 512 KB. Upload a smaller file, or point to an image URL instead.");
-      return;
+    setLogoUploading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    const result = await uploadFacilityLogo(formData);
+    setLogoUploading(false);
+    if (result.ok) {
+      update("printTemplate", { logoUrl: result.path });
+    } else {
+      setLogoError(result.error);
     }
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      const result = uploadEvent.target?.result as string;
-      if (result) update("printTemplate", { logoUrl: result });
-    };
-    reader.onerror = () =>
-      setLogoError("That image could not be read. Try a different file, or point to an image URL instead.");
-    reader.readAsDataURL(file);
+    event.target.value = "";
   }
+
+  const logoPreviewUrl = draft.printTemplate.logoUrl?.startsWith(BRANDING_PATH_PREFIX)
+    ? process.env.NEXT_PUBLIC_SUPABASE_URL
+      ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${BRANDING_BUCKET}/${draft.printTemplate.logoUrl}`
+      : null
+    : draft.printTemplate.logoUrl;
 
   function testAudioAlertTone() {
     try {
@@ -178,6 +182,14 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
       }}
       className="min-w-0 max-w-4xl space-y-8"
     >
+      {!canEdit ? (
+        <Alert
+          variant="info"
+          title="General settings are read-only"
+          description="You can view the current configuration, but settings.manage access is required to change it."
+        />
+      ) : null}
+      <fieldset disabled={!canEdit} className="contents">
       <SettingsPageHeader
         title="General"
         description="Your warehouse's identity, how dates and times are shown, the handheld scanner engine, floor alerts, and the template behind every printed document."
@@ -506,10 +518,10 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
           ) : null}
           <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-background p-4">
             <div className="flex h-12 w-28 shrink-0 items-center justify-center rounded-md border border-border bg-surface p-1">
-              {draft.printTemplate.logoUrl ? (
+              {logoPreviewUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={draft.printTemplate.logoUrl}
+                  src={logoPreviewUrl}
                   alt="Current document logo"
                   className="h-full w-auto max-h-10 max-w-full object-contain"
                 />
@@ -522,11 +534,12 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
             <div className="flex flex-1 flex-wrap items-center gap-2">
               <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 font-label text-body-sm font-semibold text-white hover:bg-primary-hover">
                 <Upload size={13} aria-hidden="true" />
-                <span>Upload image</span>
+                <span>{logoUploading ? "Uploading…" : "Upload image"}</span>
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                  onChange={handleLogoUpload}
+                  accept="image/png,image/jpeg"
+                  onChange={(event) => void handleLogoUpload(event)}
+                  disabled={logoUploading}
                   className="hidden"
                 />
               </label>
@@ -552,7 +565,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
           </div>
           <Input
             label="Or use an image path"
-            helperText="Uploaded images are stored with the settings, so keep them under 512 KB. A path such as /logo-hd.png stays small."
+            helperText="Uploaded PNG and JPEG images are stored in the branding bucket, up to 1 MB. A path such as /logo-hd.png stays bundled."
             value={draft.printTemplate.logoUrl ?? ""}
             onChange={(e) => update("printTemplate", { logoUrl: e.target.value })}
             error={errorFor("printTemplate.logoUrl")}
@@ -661,7 +674,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
                 status="VERIFIED"
                 warehouseName={draft.facility.facilityName}
                 companyName={draft.printTemplate.companyName}
-                logoUrl={draft.printTemplate.logoUrl}
+                logoUrl={logoPreviewUrl ?? undefined}
                 subtitle={draft.printTemplate.subtitle}
                 facilityAddress={draft.printTemplate.facilityAddress}
                 contactInfo={draft.printTemplate.contactInfo}
@@ -735,7 +748,7 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
         </SettingsGroup>
       </SettingsSection>
 
-      <SettingsSaveBar
+      {canEdit ? <SettingsSaveBar
         status={form.status}
         isDirty={form.isDirty}
         isDefault={form.isDefault}
@@ -743,7 +756,8 @@ export function GeneralSettingsForm({ initialSettings }: { initialSettings: Gene
         onDiscard={form.discard}
         onResetDefaults={form.resetToDefaults}
         saveLabel="Save general settings"
-      />
+      /> : null}
+      </fieldset>
     </form>
   );
 }

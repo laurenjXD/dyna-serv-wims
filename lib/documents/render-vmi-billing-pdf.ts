@@ -1,9 +1,8 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { PDFDocument, StandardFonts, type PDFImage, type PDFFont, type PDFPage } from "pdf-lib";
 import type { VmiDocumentType } from "./vmi-artifacts";
 import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME, PDF_TYPE_SCALE } from "./pdf-theme";
 import { DEFAULT_DOCUMENT_TEMPLATE, type DocumentTemplate } from "./document-template";
+import { loadDocumentLogo } from "./logo-image";
 
 export type VmiPdfPeriod = {
   periodNumber: string;
@@ -49,9 +48,9 @@ function fitText(content: string, font: PDFFont, size: number, maxWidth: number)
 }
 
 async function embedDynaServLogo(pdf: PDFDocument, template: DocumentTemplate): Promise<PDFImage> {
-  const logoPath = template.logoUrl?.startsWith("/") ? template.logoUrl.slice(1) : "logo-hd.png";
-  const logoPng = await readFile(path.join(process.cwd(), "public", logoPath));
-  return pdf.embedPng(logoPng);
+  const logo = await loadDocumentLogo(template.logoUrl);
+  if (!logo) throw new Error("The bundled document logo is unavailable.");
+  return logo.format === "png" ? pdf.embedPng(logo.bytes) : pdf.embedJpg(logo.bytes);
 }
 
 function header(page: PDFPage, title: string, period: VmiPdfPeriod, regular: PDFFont, bold: PDFFont, logo: PDFImage, template: DocumentTemplate): number {

@@ -378,6 +378,8 @@ export async function updateProfileDetails(input: {
       actorUserId: data.user.id,
       actorRole: "user",
       action: "profile_updated",
+      auditModule: "rbac_admin",
+      auditSeverity: "info",
       entityType: "user_profiles",
       entityId: data.user.id,
       diffData: {
@@ -438,6 +440,8 @@ export async function changePassword(input: {
         actorUserId: user.id,
         actorRole: "user",
         action: "auth_password_changed",
+        auditModule: "security_byod",
+        auditSeverity: "info",
         entityType: "user_credentials",
         entityId: user.id,
         diffData: { event: "password_updated", timestamp: new Date().toISOString() },

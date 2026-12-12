@@ -170,6 +170,8 @@ export async function completeInvitationAcceptance(input: {
       actor_user_id: data.user.id,
       actor_role: "warehouse_staff",
       action: "user_onboarded_and_activated",
+      audit_module: "rbac_admin",
+      audit_severity: "info",
       entity_type: "user_profiles",
       entity_id: data.user.id,
       diff_data: {

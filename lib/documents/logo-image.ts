@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { classifyLogoRef, publicAssetFilename } from "@/lib/user-settings/logo";
+import { BRANDING_BUCKET, classifyLogoRef, publicAssetFilename } from "@/lib/user-settings/logo";
 
 // Loads the facility logo as embeddable bytes for the PDF routes.
 //
@@ -18,9 +18,8 @@ import { classifyLogoRef, publicAssetFilename } from "@/lib/user-settings/logo";
 //
 // Found while drafting specs/04-services-and-infrastructure/design.md §10.5
 // (see specs/00-steering/settings-page-audit-2026-12-11.md §5.5). This module
-// fixes the defect for the shapes that are stored today. It deliberately does
-// NOT resolve `branding-assets` storage objects: that bucket does not exist
-// yet and its access mode is an open Product Owner decision in §10.5.2.
+// resolves legacy data URLs, bundled public assets, and the public
+// `branding-assets` storage path created by the approved 04 amendment.
 //
 // It also deliberately does not fetch absolute http(s) URLs. Doing so would
 // give a settings value the power to make the server issue outbound requests
@@ -104,6 +103,22 @@ async function loadBundledDefault(): Promise<LoadedLogoImage | null> {
   return bytes ? { bytes, format: "png" } : null;
 }
 
+async function loadStorageAsset(objectPath: string): Promise<LoadedLogoImage | null> {
+  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+  if (!baseUrl) return null;
+
+  const encodedPath = objectPath.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+  try {
+    const response = await fetch(`${baseUrl}/storage/v1/object/public/${BRANDING_BUCKET}/${encodedPath}`);
+    if (!response.ok) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const format = formatFromMimeType(response.headers.get("content-type") ?? "") ?? formatFromExtension(objectPath);
+    return format && bytes.length > 0 ? { bytes, format } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Resolves `printTemplate.logoUrl` to bytes a PDF can embed.
  *
@@ -127,8 +142,8 @@ export async function loadDocumentLogo(logoUrl: string | null | undefined): Prom
       const bytes = await readPublicAsset(filename);
       return bytes ? { bytes, format } : await loadBundledDefault();
     }
-    // Not resolved here, by design — see the file header.
     case "storage":
+      return (await loadStorageAsset(ref.path)) ?? (await loadBundledDefault());
     case "externalUrl":
     case "none":
       return loadBundledDefault();

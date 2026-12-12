@@ -349,3 +349,27 @@ and it is not verification. All three §5.4 items remain open in the running sys
 migrations, the read path, the upload action and their tests exist and each amendment's testing
 contract — including a real-Postgres `db-migration-verifier` pass, and `rbac-rls-reviewer` on the
 RBAC and storage policies — has actually run.
+
+### 5.7 Implementation pass — 2026-12-12
+
+The approved package is now implemented on `v1`:
+
+- Migrations `0095_settings_capabilities_and_policies.sql`,
+  `0096_audit_log_classification.sql`, and
+  `0097_branding_assets_storage.sql` implement the approved capability split,
+  audit classification/catalog/backfill/indexes, and public-read branding
+  bucket contract.
+- Settings actions and the `/settings` route guard use `settings.read`,
+  `settings.manage`, and `settings.security_manage` at the boundaries named in
+  the amendments. Read-only callers no longer receive an editable save path.
+- Audit producers include the stored classification, the Security ledger uses
+  stored classification and server-side filters, and the TypeScript action map
+  is parity-tested against the migration seed.
+- Facility-logo upload writes a sanitized storage object path, deletes the
+  replaced object after a successful settings save, and document generation
+  resolves storage objects, legacy data URLs, and bundled public assets.
+
+Focused unit tests and changed-file lint pass. Real-Postgres migration/RLS and
+Storage verification, full build/typecheck after dependency installation, and
+browser/UAT verification remain open; this section makes no claim that those
+gates have passed.

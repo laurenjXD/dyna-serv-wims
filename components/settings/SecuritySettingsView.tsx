@@ -12,7 +12,7 @@
 
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Wifi,
   KeyRound,
@@ -85,18 +85,27 @@ const DESKTOP_IDLE_OPTIONS = [
   { value: 240, label: "240 minutes" },
 ];
 
-const AUDIT_MODULES = ["Floor & Stock", "Financial & Billing", "RBAC & Admin", "Security & BYOD"];
+const AUDIT_MODULES = [
+  { value: "floor_stock", label: "Floor & Stock" },
+  { value: "financial_billing", label: "Financial & Billing" },
+  { value: "rbac_admin", label: "RBAC & Admin" },
+  { value: "security_byod", label: "Security & BYOD" },
+  { value: "system_config", label: "System Configuration" },
+  { value: "unclassified", label: "Unclassified" },
+] as const;
 
 export function SecuritySettingsView({
   initialSettings,
   initialSessions,
   initialEvents,
   initialEventTotal = 0,
+  canManageSecurity = true,
 }: {
   initialSettings: SecuritySettingsData;
   initialSessions: ActiveSessionItem[];
   initialEvents: SystemAuditEvent[];
   initialEventTotal?: number;
+  canManageSecurity?: boolean;
 }) {
   const form = useSettingsForm<SecuritySettingsData>({
     initial: initialSettings,
@@ -106,7 +115,7 @@ export function SecuritySettingsView({
     successMessage: "Security policy saved. It applies to the next protected request from every device.",
   });
   const { draft, update, errorFor } = form;
-  const { formatDateTime } = useFormatSettings();
+  const { formatDateKey, formatDateTime } = useFormatSettings();
 
   const [sessions, setSessions] = useState(initialSessions);
   const [events, setEvents] = useState(initialEvents);
@@ -122,6 +131,7 @@ export function SecuritySettingsView({
   const [auditSearch, setAuditSearch] = useState("");
   const [moduleFilter, setModuleFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
+  const [auditError, setAuditError] = useState<string | null>(null);
 
   const refreshSessions = useCallback(async () => {
     setBusy("refresh");
@@ -184,34 +194,38 @@ export function SecuritySettingsView({
     }
   }
 
-  const filteredEvents = events.filter((event) => {
-    if (moduleFilter !== "all" && event.module !== moduleFilter) return false;
-    if (severityFilter !== "all" && event.severity !== severityFilter) return false;
-    if (!auditSearch) return true;
-    const query = auditSearch.toLowerCase();
-    return (
-      event.action.toLowerCase().includes(query) ||
-      event.actor.toLowerCase().includes(query) ||
-      event.targetEntity.toLowerCase().includes(query) ||
-      event.deviceContext.toLowerCase().includes(query)
-    );
-  });
-
-  async function loadAllEvents() {
+  const loadAuditEvents = useCallback(async (limit = 100) => {
     setBusy("audit");
-    const result = await getSystemAuditEvents({ limit: 5000 });
+    const result = await getSystemAuditEvents({
+      limit,
+      search: auditSearch,
+      module: moduleFilter as "all" | (typeof AUDIT_MODULES)[number]["value"],
+      severity: severityFilter as "all" | "info" | "warning" | "critical",
+    });
     setBusy(null);
     if (result.ok) {
       setEvents(result.data);
       setEventTotal(result.total);
+      setAuditError(null);
+    } else {
+      setAuditError(result.error);
     }
+  }, [auditSearch, moduleFilter, severityFilter]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadAuditEvents(), 250);
+    return () => window.clearTimeout(timer);
+  }, [loadAuditEvents]);
+
+  async function loadAllEvents() {
+    await loadAuditEvents(5000);
   }
 
   function exportAuditCsv() {
-    if (filteredEvents.length === 0) return;
+    if (events.length === 0) return;
     const headers = ["Timestamp", "Actor", "Action", "Target", "Module", "Severity", "Device context", "Details"];
     const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
-    const rows = filteredEvents.map((event) =>
+    const rows = events.map((event) =>
       [
         event.timestamp,
         event.actor,
@@ -234,7 +248,7 @@ export function SecuritySettingsView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `system_audit_log_${new Date().toISOString().split("T")[0]}.csv`;
+    link.download = `system_audit_log_${formatDateKey(new Date())}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -255,6 +269,14 @@ export function SecuritySettingsView({
         }}
         className="space-y-8"
       >
+        {!canManageSecurity ? (
+          <Alert
+            variant="info"
+            title="Security settings are read-only"
+            description="You can view security policy and audit history, but settings.security_manage access is required to change policy or disconnect sessions."
+          />
+        ) : null}
+        <fieldset disabled={!canManageSecurity} className="contents">
         {/* ── Network gating ───────────────────────────────────── */}
         <SettingsSection
           title="Network-gated floor access"
@@ -526,7 +548,7 @@ export function SecuritySettingsView({
           </SettingsGroup>
         </SettingsSection>
 
-        <SettingsSaveBar
+        {canManageSecurity ? <SettingsSaveBar
           status={form.status}
           isDirty={form.isDirty}
           isDefault={form.isDefault}
@@ -534,7 +556,8 @@ export function SecuritySettingsView({
           onDiscard={form.discard}
           onResetDefaults={form.resetToDefaults}
           saveLabel="Save security policy"
-        />
+        /> : null}
+        </fieldset>
       </form>
 
       {/* ── Audit ledger ───────────────────────────────────────── */}
@@ -550,9 +573,9 @@ export function SecuritySettingsView({
                 Load all {eventTotal.toLocaleString()}
               </Button>
             ) : null}
-            <Button type="button" variant="secondary" onClick={exportAuditCsv} disabled={filteredEvents.length === 0}>
+            <Button type="button" variant="secondary" onClick={exportAuditCsv} disabled={events.length === 0}>
               <Download className="h-4 w-4" aria-hidden="true" />
-              Export {filteredEvents.length.toLocaleString()} rows (CSV)
+              Export {events.length.toLocaleString()} rows (CSV)
             </Button>
           </>
         }
@@ -573,7 +596,7 @@ export function SecuritySettingsView({
             onChange={(e) => setModuleFilter(e.target.value)}
             options={[
               { value: "all", label: "All modules" },
-              ...AUDIT_MODULES.map((module) => ({ value: module, label: module })),
+                ...AUDIT_MODULES.map((module) => ({ value: module.value, label: module.label })),
             ]}
           />
           <Select
@@ -589,8 +612,12 @@ export function SecuritySettingsView({
           />
         </div>
 
+        {auditError ? (
+          <Alert variant="error" title="Audit search needs attention" description={auditError} />
+        ) : null}
+
         <Text size="sm" variant="secondary">
-          Showing {filteredEvents.length.toLocaleString()} of {eventTotal.toLocaleString()} recorded events.
+          Showing {events.length.toLocaleString()} of {eventTotal.toLocaleString()} recorded events.
         </Text>
 
         <div className="min-w-0 overflow-x-auto rounded-lg border border-border">
@@ -605,7 +632,7 @@ export function SecuritySettingsView({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filteredEvents.length === 0 ? (
+              {events.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-3 py-10 text-center">
                     <Text size="sm" variant="secondary">
@@ -614,7 +641,7 @@ export function SecuritySettingsView({
                   </td>
                 </tr>
               ) : (
-                filteredEvents.map((event) => (
+                events.map((event) => (
                   <tr key={event.id} className="hover:bg-background">
                     <td className="px-3 py-3 align-top">
                       <Text size="sm" variant="secondary" className="font-mono">

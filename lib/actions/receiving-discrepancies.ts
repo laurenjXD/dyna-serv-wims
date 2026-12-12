@@ -35,6 +35,8 @@ export async function resolveReceivingDiscrepancy(
     actorUserId: permission.context.userId,
     actorRole: permission.context.activeRoleKeys[0] ?? "supervisor",
     action: "receiving_discrepancy_resolved",
+    auditModule: "floor_stock",
+    auditSeverity: "info",
     entityType: "receiving_discrepancies",
     entityId: updated.id,
     diffData: { resolution, notes: notes.trim() || null },

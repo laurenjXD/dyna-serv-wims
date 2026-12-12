@@ -30,7 +30,7 @@ export const BRANDING_BUCKET = "branding-assets";
 export const BRANDING_PATH_PREFIX = "branding/general/";
 
 export type LogoRef =
-  /** A `branding-assets` object path. Needs a signed URL before a browser can load it. */
+  /** A `branding-assets` object path. Public-read URL resolution happens at the consumer. */
   | { kind: "storage"; path: string }
   /** A legacy base64 payload held in the settings row. Renders as-is. */
   | { kind: "dataUrl"; value: string }
