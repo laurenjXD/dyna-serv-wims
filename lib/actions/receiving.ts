@@ -1364,6 +1364,23 @@ export async function commitWrrLine(
         return { ok: false, errors: ["expiry_acknowledgement_required"] } satisfies CommitWrrLineResult;
       }
 
+      // Lot groups are inserted before the commit claim because their RLS
+      // policy intentionally permits staging only while committed_at is NULL.
+      // The line lock above serializes competing commits, and the whole
+      // transaction rolls back if the claim or any downstream inventory write
+      // fails, so the groups cannot outlive a successful line commit.
+      const groupsToPersist = suppliedLotGroups.filter((group) => group.cartonCount > 0 && group.quantity > 0);
+      if (groupsToPersist.length > 0) await tx.insert(receivingLotGroups).values(
+        groupsToPersist.map((group) => ({
+          wrrItemId: line.id,
+          lotNumber: group.lotNumber.trim(),
+          cartonCount: group.cartonCount,
+          quantity: group.quantity,
+          destination: group.destination,
+          createdBy: userId,
+        })),
+      ).returning({ id: receivingLotGroups.id });
+
       // Conditional claim: only the caller who flips committed_at from NULL to
       // now() may post this line's inventory rows below.
       const claimed = await tx
@@ -1376,6 +1393,12 @@ export async function commitWrrLine(
         })
         .where(and(eq(wrrItems.id, wrrItemId), isNull(wrrItems.committedAt)))
         .returning({ id: wrrItems.id });
+
+      if (claimed.length === 0 && groupsToPersist.length > 0) {
+        // The line lock makes this path unreachable for normal retries, but
+        // fail closed so staged groups can never commit without their line.
+        throw new Error("receiving_line_claim_lost");
+      }
 
       if (claimed.length === 1) {
         if (expiryLines.length > 0 && params.expiryAcknowledgement) {
@@ -1406,17 +1429,6 @@ export async function commitWrrLine(
           : [{ locationId: targetLocationIds[0], qty: cartonCount }];
         const storageAllocations = committedAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "storage");
 
-        const groupsToPersist = suppliedLotGroups.filter((group) => group.cartonCount > 0 && group.quantity > 0);
-        if (groupsToPersist.length > 0) await tx.insert(receivingLotGroups).values(
-          groupsToPersist.map((group) => ({
-            wrrItemId: line.id,
-            lotNumber: group.lotNumber.trim(),
-            cartonCount: group.cartonCount,
-            quantity: group.quantity,
-            destination: group.destination,
-            createdBy: userId,
-          })),
-        ).returning({ id: receivingLotGroups.id });
         const lotIdByGroup = new Map<number, string>();
         for (let groupIndex = 0; groupIndex < suppliedLotGroups.length; groupIndex++) {
           const group = suppliedLotGroups[groupIndex];
