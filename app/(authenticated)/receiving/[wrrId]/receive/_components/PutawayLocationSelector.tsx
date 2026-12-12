@@ -260,7 +260,6 @@ export function PutawayLocationSelector({
             {lotGroupsTotal} / {safeQuantity} cartons grouped{lotGroupsRemaining > 0 ? ` · ${lotGroupsRemaining} remaining` : ""}.
             {!lotGroups.every((group) => group.lotNumber.trim() !== "") && " Enter the lot number for each group to continue."}
           </p>
-          {lotGroupsReady && lotGroupDestinations.some((destination) => destination === null) && <p role="alert" className="mt-3 font-body text-body-md text-status-held">Choose one destination for each lot group. The carton count in the group will be placed together.</p>}
         </div>
 
         <div className="mt-3 rounded-xl border border-primary/20 bg-[#F7F9FF] p-4">
@@ -326,11 +325,11 @@ export function PutawayLocationSelector({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-primary/10 bg-[#EEF3FF] p-4 sm:p-5" aria-live="polite">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-xl border border-primary/10 bg-[#EEF3FF] p-3 sm:p-4" aria-live="polite">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="font-label text-label font-bold uppercase tracking-widest text-primary">Step 3 · Review</p>
-            <p className="mt-1 font-heading text-title-md font-bold text-on-surface">Placement summary</p>
+            <p className="mt-1 font-heading text-title-sm font-bold text-on-surface">Placement summary</p>
           </div>
           <span className="font-mono text-mono-sm font-bold text-brand-navy">
             {assignedBoxesCount}/{safeQuantity} Boxes Assigned{safeSpq > 1 ? ` (${(assignedBoxesCount * safeSpq).toLocaleString()}/${(safeQuantity * safeSpq).toLocaleString()} ${safeUom})` : ""}
@@ -338,7 +337,7 @@ export function PutawayLocationSelector({
         </div>
 
         {missingBoxesCount > 0 && (
-          <div className="mt-3 rounded-xl border border-status-pending/40 bg-[#FFF9EB] p-3">
+          <div className="mt-2 rounded-lg border border-status-pending/40 bg-[#FFF9EB] p-2.5">
             <p className="font-label text-body-md font-bold text-amber-900">
               OS&amp;D shortage: {missingBoxesCount} declared box{missingBoxesCount === 1 ? "" : "es"} marked Missing{safeSpq > 1 ? ` (${(missingBoxesCount * safeSpq).toLocaleString()} ${safeUom})` : ""}
             </p>
@@ -349,7 +348,7 @@ export function PutawayLocationSelector({
         )}
 
         {unassignedBoxesCount > 0 ? (
-          <div className="mt-3 rounded-xl border border-dashed border-outline-variant/60 bg-surface-white p-4 text-center">
+          <div className="mt-2 rounded-lg border border-dashed border-outline-variant/60 bg-surface-white p-3 text-center">
             <p className="font-body text-body-md text-text-grey">
               {assignedBoxesCount === 0 && missingBoxesCount === 0
                 ? "No destination selected yet. Choose Storage or Inspection, or select Missing / Shortage for boxes that did not arrive."
@@ -357,13 +356,13 @@ export function PutawayLocationSelector({
             </p>
           </div>
         ) : assignedBoxesCount === 0 ? (
-          <div className="mt-3 rounded-xl border border-status-pending/40 bg-[#FFF9EB] p-4 text-center">
+          <div className="mt-2 rounded-lg border border-status-pending/40 bg-[#FFF9EB] p-3 text-center">
             <p className="font-body text-body-md text-amber-900">
               All declared boxes are marked Missing. Confirm to record the OS&amp;D shortage.
             </p>
           </div>
         ) : (
-          <div className="mt-3 space-y-2">
+          <div className="mt-2 space-y-2">
             {allocations.map((allocation) => {
               const opt = allLocationOptions.find((o) => o.id === allocation.locationId);
               if (!opt) return null;
@@ -374,7 +373,7 @@ export function PutawayLocationSelector({
               const isInspection = opt.locationType === "inspection";
 
               return (
-                <details key={allocation.locationId} className="rounded-xl border border-outline-variant/20 bg-surface-white px-4 py-3">
+                <details key={allocation.locationId} className="rounded-lg border border-outline-variant/20 bg-surface-white px-3 py-2">
                   <summary className="cursor-pointer font-body text-body-md text-on-surface">
                     <span className="font-label font-bold">{opt.label}</span>
                     {" · "}{allocation.qty} box{allocation.qty === 1 ? "" : "es"}{safeSpq > 1 ? ` (${(allocation.qty * safeSpq).toLocaleString()} ${safeUom})` : ""}
@@ -384,7 +383,7 @@ export function PutawayLocationSelector({
                       </span>
                     )}
                   </summary>
-                  <div className="mt-2 border-t border-outline-variant/30 pt-2">
+                  <div className="mt-1 border-t border-outline-variant/30 pt-1">
                     {location ? (
                       <>
                         <p className="font-body text-body-md text-text-grey">
@@ -416,7 +415,7 @@ export function PutawayLocationSelector({
         )}
       </section>
 
-      <label className={`flex items-start gap-3 rounded-2xl border-2 p-4 font-body text-body-md text-on-surface cursor-pointer transition-colors ${unassignedBoxesCount === 0 ? (attested ? "border-status-available/40 bg-[#F0FDF8]" : "border-amber-400 bg-amber-50/50") : "border-outline-variant/40 bg-surface-light-grey/40 opacity-70"}`}>
+      <label className={`flex items-start gap-2 rounded-xl border-2 p-3 font-body text-body-md text-on-surface cursor-pointer transition-colors ${unassignedBoxesCount === 0 ? (attested ? "border-status-available/40 bg-[#F0FDF8]" : "border-amber-400 bg-amber-50/50") : "border-outline-variant/40 bg-surface-light-grey/40 opacity-70"}`}>
         <input
           type="checkbox"
           name="presenceAttested"
@@ -424,7 +423,7 @@ export function PutawayLocationSelector({
           disabled={unassignedBoxesCount > 0}
           checked={attested && unassignedBoxesCount === 0}
           onChange={(event) => setAttested(event.target.checked)}
-          className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer disabled:cursor-not-allowed accent-primary"
+          className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer disabled:cursor-not-allowed accent-primary"
         />
         <span>
           <span className="block font-label text-label font-bold uppercase tracking-widest text-status-available">
@@ -446,7 +445,7 @@ export function PutawayLocationSelector({
       </label>
 
       {!readyToCommit && (
-        <p role="alert" className="rounded-xl border border-status-pending/40 bg-[#FFF9EB] px-4 py-3 font-body text-body-md text-amber-900">
+        <p role="alert" className="rounded-lg border border-status-pending/40 bg-[#FFF9EB] px-3 py-2 font-body text-body-md text-amber-900">
           {unassignedBoxesCount > 0
             ? "Assign each carton to Storage or Inspection, or explicitly mark it Missing."
             : missingBoxesCount > 0

@@ -737,10 +737,10 @@ export default async function ReceiveFloorPage({
                   } : undefined}
                 />
 
-                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 border-t border-outline-variant/30 bg-surface-white p-4 sm:static sm:mx-0 sm:mb-0 sm:p-0 sm:border-0 sm:bg-transparent">
+                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 border-t border-outline-variant/30 bg-surface-white p-3 sm:static sm:mx-0 sm:mb-0 sm:p-0 sm:border-0 sm:bg-transparent">
                   <OnlineOnlySubmitButton
                     type="submit"
-                    className="flex h-16 w-full items-center justify-center rounded-xl bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"
+                    className="flex h-14 w-full items-center justify-center rounded-xl bg-primary font-heading font-bold text-title-md text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"
                   >
                     Confirm carton placement
                   </OnlineOnlySubmitButton>
