@@ -1,5 +1,14 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## Track A inventory-plan reconciliation (2026-12-12)
+
+The older Milestone 2/Track A planning notes were stale: the Pick Lists index
+route and Stock View item → lot → location grouping plus protected Excel export
+were already present on `v1`. Focused Pick Lists route, inventory-page, and
+Stock View export suites pass 7 tests. The planning notes now record those
+items as complete; Receiving visual polish/floor validation and broader QA
+remain separate work.
+
 ## BoardUI slice 11 floor-state pass (2026-12-12)
 
 The decision-free floor-state portion of BoardUI slice 11 was implemented on

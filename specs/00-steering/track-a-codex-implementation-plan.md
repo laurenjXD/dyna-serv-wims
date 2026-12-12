@@ -92,7 +92,14 @@ code.
 
 ## Step 1 — Pick Lists index route (do this first — smallest, unblocks confidence)
 
-Target: `app/(authenticated)/pick-lists/page.tsx` does not exist yet.
+Status update (2026-12-12): `app/(authenticated)/pick-lists/page.tsx` and its
+responsive queue component are already present on `v1`. Focused route tests
+pass, including the `pick_list.read` capability gate and mobile/desktop queue
+layout checks. The implementation steps below are retained as the original
+execution record; do not duplicate this route.
+
+Target in the original plan: `app/(authenticated)/pick-lists/page.tsx` did not
+exist yet.
 `listPickLists` (query) and the FIFO/FEFO allocation engine
 (`lib/withdrawal/allocation.ts`) already exist and work — **do not rebuild
 either of these**, only wire an index UI to them.
@@ -161,8 +168,14 @@ Locked files: `app/(authenticated)/receiving/**`, `lib/receiving/*`.
 
 ## Step 3 — Stock View expandable rows + Excel export
 
-Target: `app/(authenticated)/inventory/**` (Master Inventory's Stock View
-tab).
+Status update (2026-12-12): Stock View already groups item → lot → location
+details in `StockViewFilterableRegister` and exposes the protected Excel
+export route. Focused export, inventory-page, and Pick Lists route tests pass
+on `v1`. The implementation steps below are retained as the original
+execution record; do not duplicate this work.
+
+Target in the original plan: `app/(authenticated)/inventory/**` (Master
+Inventory's Stock View tab).
 
 1. **RED** — failing test for: expandable item→lot→location drill-down
    rendering, and an Excel export action producing a downloadable file

@@ -383,3 +383,16 @@ button's dimensions and loading copy, disables interaction, exposes
 retirement decision; this pass removes its Button dependency only.
 
 Focused Button tests pass 5 tests.
+
+## 22. Track A inventory-plan reconciliation — 2026-12-12
+
+The older Track A plan and Milestone 2 punch list still described the Pick
+Lists index and Stock View expansion/export as missing. They are present on
+`v1`: the Pick Lists route is capability-gated and renders responsive queue
+layouts; Stock View groups item → lot → location details; and the protected
+Excel export route emits the documented columns.
+
+Focused Pick Lists route, inventory-page, and Stock View export suites pass 7
+tests. The stale planning statements were corrected in the Track A plan,
+`ui-implementation-plan.md`, and `multi-agent-work-division.md`. Receiving
+visual polish/floor validation and broader QA remain separate work.
