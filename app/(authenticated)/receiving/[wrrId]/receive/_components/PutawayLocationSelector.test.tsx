@@ -81,9 +81,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     expect(screen.getByText(/No destination selected yet/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Lot number 1"), { target: { value: "LOT-A" } });
-    fireEvent.focus(container.querySelector<HTMLInputElement>("#box-location-1")!);
-    fireEvent.click(screen.getAllByRole("button", { name: "— Missing / Shortage —" })[0]);
-    fireEvent.focus(container.querySelector<HTMLInputElement>("#box-location-2")!);
+    fireEvent.focus(container.querySelector<HTMLInputElement>("#lot-group-location-0")!);
     fireEvent.click(screen.getAllByRole("button", { name: "— Missing / Shortage —" })[0]);
 
     expect(JSON.parse(lotGroups?.value ?? "null")[0].destination).toBe("missing");
@@ -181,7 +179,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     expect(screen.queryByText("Put the 1 scanned box in")).not.toBeInTheDocument();
   });
 
-  it("supports quantity-based location splits for lines larger than 50 boxes", () => {
+  it("supports location splits by lot group for lines larger than 50 boxes", () => {
     const { container } = render(
       <PutawayLocationSelector
         candidates={[
@@ -209,21 +207,21 @@ describe("PutawayLocationSelector whole-line receiving", () => {
       />,
     );
 
-    fireEvent.click(screen.getByText(/Assign Storage \/ Inspection \/ Missing by quantity/));
-    fireEvent.focus(screen.getByLabelText("Location 1"));
-    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
-    fireEvent.change(screen.getByLabelText("Boxes"), { target: { value: "40" } });
+    fireEvent.change(screen.getByLabelText("Lot number 1"), { target: { value: "LOT-A" } });
+    fireEvent.change(screen.getByLabelText("Cartons"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Add another lot group" }));
+    fireEvent.change(screen.getByLabelText("Lot number 2"), { target: { value: "LOT-B" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "+ Add another location" }));
-    fireEvent.focus(screen.getByLabelText("Location 2"));
+    fireEvent.focus(container.querySelector<HTMLInputElement>("#lot-group-location-0")!);
+    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
+    fireEvent.focus(container.querySelector<HTMLInputElement>("#lot-group-location-1")!);
     fireEvent.click(screen.getByRole("button", { name: /B2-06 \(Storage\)/ }));
-    fireEvent.change(screen.getAllByLabelText("Boxes")[1], { target: { value: "30" } });
 
     const allocations = container.querySelector<HTMLInputElement>('input[name="allocations"]');
     expect(JSON.parse(allocations?.value ?? "null")).toEqual([
       { locationId: "loc-1", qty: 40 },
       { locationId: "loc-2", qty: 30 },
     ]);
-    expect(screen.getByText(/70 of 70 boxes assigned/)).toBeInTheDocument();
+    expect(screen.getByText(/70 assigned · 0 Missing · 0 awaiting/)).toBeInTheDocument();
   });
 });
