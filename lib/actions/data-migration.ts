@@ -10,7 +10,7 @@ import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { createClient } from "@/lib/supabase/server";
 import { db as defaultDb } from "@/lib/db/client";
-import { parties, partyRoles } from "@/lib/db/schema/parties";
+import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { items } from "@/lib/db/schema/items";
 import { locations } from "@/lib/db/schema/locations";
 import { lots } from "@/lib/db/schema/lots";
@@ -491,6 +491,29 @@ export async function commitUbotMigration(batchId: string): Promise<{ ok: true; 
 
       const existingRole = await db.select({ id: partyRoles.id }).from(partyRoles).where(and(eq(partyRoles.partyId, partyId), eq(partyRoles.role, role))).limit(1);
       if (!existingRole[0]) await db.insert(partyRoles).values({ partyId, role });
+
+      // A UBoT migration party is the VMI-owned source organization for the
+      // imported stock. The business role alone is not enough for receiving:
+      // the WRR selector and create command require the explicit inbound
+      // relationship as well. Keep this idempotent for staged batches that
+      // are retried after a partial/older commit.
+      if (role === "customer") {
+        const existingRelationship = await db
+          .select({ id: partyFlowRelationships.id })
+          .from(partyFlowRelationships)
+          .where(and(
+            eq(partyFlowRelationships.partyId, partyId),
+            eq(partyFlowRelationships.relationship, "vmi_customer"),
+          ))
+          .limit(1);
+        if (!existingRelationship[0]) {
+          await db.insert(partyFlowRelationships).values({
+            partyId,
+            relationship: "vmi_customer",
+            isActive: true,
+          });
+        }
+      }
     }
 
     const rateGroups = new Map<string, UbotMigrationDraft["rates"]>();
