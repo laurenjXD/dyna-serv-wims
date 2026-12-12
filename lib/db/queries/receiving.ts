@@ -21,6 +21,7 @@ import { items as itemsTable } from "@/lib/db/schema/items";
 // otherwise collide with the schema table.
 import { parties as partiesTable } from "@/lib/db/schema/parties";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
 import { exactCartonCount } from "@/lib/inventory/quantities";
 
 // Minimal structural type that both the real Drizzle db instance and test
@@ -300,7 +301,17 @@ export async function getWrrDocument(
       // Item fields — aliased with "item" prefix to avoid collision
       itemRowId: wrrItems.id,
       itemWrrId: wrrItems.wrrId,
-      itemLotNumber: wrrItems.lotNumber,
+      // Lot numbers are assigned during receiving now. Keep the legacy WRR
+      // field as a fallback, but surface the persisted lot-group numbers once
+      // the line has been committed.
+      itemLotNumber: sql<string | null>`coalesce(
+        (
+          select string_agg(distinct rlg.lot_number, ', ' order by rlg.lot_number)
+          from ${receivingLotGroups} rlg
+          where rlg.wrr_item_id = ${wrrItems.id}
+        ),
+        ${wrrItems.lotNumber}
+      )`,
       itemExpectedQty: wrrItems.expectedQty,
       itemScannedQty: wrrItems.scannedQty,
       itemDisposition: wrrItems.disposition,
@@ -411,7 +422,15 @@ export async function getWrrPutawayAllocations(
         wrrItemId: wrrItemPutawayAllocations.wrrItemId,
         itemCode: itemsTable.code,
         itemName: itemsTable.name,
-        lotNumber: wrrItems.lotNumber,
+        lotNumber: sql<string>`coalesce(
+          (
+            select string_agg(distinct rlg.lot_number, ', ' order by rlg.lot_number)
+            from ${receivingLotGroups} rlg
+            where rlg.wrr_item_id = ${wrrItems.id}
+          ),
+          ${wrrItems.lotNumber},
+          ''
+        )`,
         locationId: wrrItemPutawayAllocations.locationId,
         locationLabel: locations.label,
         locationType: locations.locationType,
