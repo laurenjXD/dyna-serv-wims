@@ -367,7 +367,7 @@ function NavLink({
           ${isActive ? "bg-primary/8 text-primary" : "text-text-secondary"}`}
       >
         <Icon size={19} className="shrink-0 transition-transform duration-200 ease-out group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
-        <span className="w-full truncate text-center font-label text-[11px] font-semibold leading-none tracking-[-0.01em]">
+        <span className="w-full truncate text-center font-label text-label-xs font-semibold leading-tight">
           {tabLabel}
         </span>
       </Link>
@@ -714,7 +714,7 @@ export function ShellNavigation({
               className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 font-label tracking-normal text-text-secondary transition-[transform,color,background-color] duration-200 ease-out hover:bg-primary/5 hover:text-primary active:scale-[0.94] active:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
             >
               <Menu size={19} className="shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
-              <span className="w-full truncate text-center font-label text-[11px] font-semibold leading-none tracking-[-0.01em]">More</span>
+              <span className="w-full truncate text-center font-label text-label-xs font-semibold leading-tight">More</span>
             </button>
           )}
         </nav>

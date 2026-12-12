@@ -545,12 +545,12 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
   });
 
   // ---------------------------------------------------------------------
-  // The persistent floor tab bar uses compact labels so all destinations fit
-  // on a narrow mobile viewport. The expanded More overlay retains the
-  // floor-readable 16px treatment covered by the tests below.
+  // The persistent floor tab bar keeps the same floor-readable text minimum
+  // as the expanded More overlay. Compact wording is handled by the mobile
+  // label overrides, not by shrinking the type below the floor minimum.
   // ---------------------------------------------------------------------
 
-  it("renders compact floor bottom-tab-bar labels without the oversized mono token", () => {
+  it("renders floor bottom-tab-bar labels at the 16px floor minimum", () => {
     render(
       <ShellNavigation
         tier="floor"
@@ -561,8 +561,9 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
     const receivingLink = screen.getByTestId("nav-entry-receiving");
     const label = within(receivingLink).getByText("Receiving");
     expect(label.className).not.toContain("text-mono-sm");
-    expect(label.className).toContain("text-[11px]");
-    expect(label.className).toContain("leading-none");
+    expect(label.className).toContain("text-label-xs");
+    expect(label.className).not.toContain("text-[11px]");
+    expect(label.className).toContain("leading-tight");
   });
 
   // ---------------------------------------------------------------------
