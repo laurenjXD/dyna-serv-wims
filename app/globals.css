@@ -94,6 +94,9 @@
   --text-label: 14px;
   --text-label--line-height: 20px;
   --text-label--letter-spacing: normal;
+  --text-label-xs: 14px;
+  --text-label-xs--line-height: 20px;
+  --text-label-xs--letter-spacing: normal;
   --text-mono-sm: 14px;
   --text-mono-sm--line-height: 20px;
   --text-mono-sm--letter-spacing: normal;
@@ -419,6 +422,11 @@
 [data-surface="floor"].rounded-3xl,
 [data-surface="floor"] .rounded-3xl {
   border-radius: 16px !important;
+}
+[data-surface="floor"] .text-label-xs,
+[data-page-surface="floor"] .text-label-xs {
+  font-size: 16px !important;
+  line-height: 24px !important;
 }
 .rounded-t-3xl {
   border-top-left-radius: 12px !important;

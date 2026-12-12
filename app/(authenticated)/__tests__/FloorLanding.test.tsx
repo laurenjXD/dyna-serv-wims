@@ -69,6 +69,11 @@ const baseProps = {
 };
 
 describe("FloorLanding (specs/05-ui-shell-and-navigation/tasks.md §7 — Quick Actions list)", () => {
+  it("marks the landing surface as floor for shared state and typography rules", () => {
+    const { container } = render(<FloorLanding {...baseProps} />);
+    expect(container.firstElementChild).toHaveAttribute("data-surface", "floor");
+  });
+
   // R11.3 — Quick Actions is one of the five required elements of the floor
   // summary presentation; it does not exist on the current page.tsx.
   it("AC R11.3: renders a landing-quick-actions section", () => {

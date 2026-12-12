@@ -48,7 +48,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
   const totalUnits = items.reduce((sum, item) => sum + item.qty, 0);
 
   return (
-    <PageContainer className="pb-10">
+    <PageContainer surface="floor" className="pb-10">
       <PageBreadcrumb backHref="/pick-lists" backLabel="Pick Lists" currentLabel="Review & Approve" />
 
       <header className="mt-2 flex flex-wrap items-start justify-between gap-4 border-b border-outline-variant/30 pb-5">

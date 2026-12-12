@@ -58,6 +58,7 @@ const PROBE_CANDIDATES = [
   "font-label",
   "font-mono",
   "text-body-md",
+  "text-label-xs",
   "text-headline-xl",
   "p-floor-padding",
   "p-office-margin",
@@ -163,6 +164,10 @@ describe("Tailwind v4 CSS-first design tokens (app/globals.css)", () => {
 
     it("text-headline-xl is 44px", () => {
       expect(resolved("text-headline-xl", "font-size")).toBe("44px");
+    });
+
+    it("text-label-xs is the 14px office label step", () => {
+      expect(resolved("text-label-xs", "font-size")).toBe("14px");
     });
   });
 

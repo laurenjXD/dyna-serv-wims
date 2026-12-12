@@ -256,3 +256,15 @@ Current verification after dependency installation:
 - Production build: passed. Existing warnings remain for Supabase's Edge
   Runtime `process.version` usage and the CSS optimizer's `print:hidden`
   pseudo-class interpretation.
+
+## 12. Floor label token resolution — 2026-12-12
+
+The previously undeclared `text-label-xs` token is now defined at 14px with a
+20px line height for office use. Floor roots use the documented legibility
+override of 16px with a 24px line height. The dashboard landing surface,
+receiving loop, pick approval, and dispatch roots now mark their floor surface
+so the override is applied by the shared stylesheet.
+
+Focused token and floor tests pass: 3 files, 43 tests. The remaining floor
+body-text and touch-target findings are separate from this token declaration
+and remain open pending the sizing-pass decision.

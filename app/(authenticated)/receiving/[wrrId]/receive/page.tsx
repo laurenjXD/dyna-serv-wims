@@ -371,7 +371,7 @@ export default async function ReceiveFloorPage({
   // ─── Receipt complete: all lines committed, WRR already confirmed server-side ───
   if (isComplete) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#F3F6FC]">
+      <div data-surface="floor" className="flex min-h-screen flex-col bg-[#F3F6FC]">
         <div className="flex flex-1 flex-col items-center justify-center px-4 py-4 text-center">
           <div className="w-full max-w-md rounded-xl bg-surface-white p-6 shadow-elevation-2">
             <span
@@ -404,7 +404,7 @@ export default async function ReceiveFloorPage({
     // Floor screen uses the active light surface by default. Dark mode is
     // controlled globally from the Profile preference, never hard-coded here.
     // ui-ux-design-plan.md §4: floor screens use 16px page padding.
-    <div className="flex min-h-screen flex-col bg-[#F3F6FC]">
+    <div data-surface="floor" className="flex min-h-screen flex-col bg-[#F3F6FC]">
       {/* Top bar — compact, floor-appropriate */}
       <div className="border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-xs">
         <div className="mx-auto flex max-w-5xl items-center justify-between">

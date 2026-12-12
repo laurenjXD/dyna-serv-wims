@@ -101,7 +101,7 @@ export default async function DispatchConfirmationPage({
   const permResult = await requirePermission(resolver, "dispatch.execute");
   if (permResult.kind !== "authorized") {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-surface-white px-4">
+      <div data-surface="floor" className="flex min-h-screen flex-col items-center justify-center bg-surface-white px-4">
         <p className="font-heading text-headline-md text-on-surface">
           Access denied
         </p>
@@ -253,7 +253,7 @@ export default async function DispatchConfirmationPage({
   return (
     // Floor screen: solid bg-surface-white, no glassmorphism, 16px padding.
     // ui-ux-design-plan.md §4: floor screens use 16px page padding.
-    <div className="flex min-h-screen flex-col bg-surface-white">
+    <div data-surface="floor" className="flex min-h-screen flex-col bg-surface-white">
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <div className="sticky top-0 z-10 border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-xs">

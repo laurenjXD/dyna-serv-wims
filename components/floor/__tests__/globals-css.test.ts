@@ -18,6 +18,15 @@ function ruleFor(selector: string): string | undefined {
 }
 
 describe("app/globals.css floor radius override", () => {
+  it("raises label-xs to the 16px floor legibility minimum", () => {
+    expect(ruleFor('[data-surface="floor"] .text-label-xs')).toMatch(
+      /font-size:\s*16px\s*!important/,
+    );
+    expect(ruleFor('[data-page-surface="floor"] .text-label-xs')).toMatch(
+      /font-size:\s*16px\s*!important/,
+    );
+  });
+
   it('[data-surface="floor"] .rounded-2xl is 16px', () => {
     expect(ruleFor('[data-surface="floor"] .rounded-2xl')).toMatch(/border-radius:\s*16px\s*!important/);
   });

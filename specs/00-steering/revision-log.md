@@ -25,6 +25,12 @@ and production build passed. The build also exposed and the pass corrected the
 missing local `"use client"` directives on the four route-level error
 boundaries; existing build/runtime warnings remain documented in the audit.
 
+The previously undeclared `text-label-xs` token was resolved using the audit's
+recommended split: 14px/20px for office and 16px/24px for floor surfaces. The
+dashboard landing, receiving loop, pick approval, and dispatch roots now mark
+their floor surface. Focused token/floor tests pass 43 tests; broader floor
+body-text and touch-target corrections remain separate.
+
 ## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
 
 **Approved 2026-12-12.** Three specification amendments, submitted together to
