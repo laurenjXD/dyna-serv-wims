@@ -13,6 +13,11 @@ const lines = [
 function submit(barcode: string) { fireEvent.change(screen.getByRole("textbox"), { target: { value: barcode } }); fireEvent.submit(screen.getByRole("textbox").closest("form")!); }
 describe("offline dispatch line resolution", () => {
   beforeEach(() => { vi.clearAllMocks(); state.currentUserId = "A"; queue.mockResolvedValue(undefined); pending.mockResolvedValue([]); });
+  it("labels the scan input and provides a full-width floor action", () => {
+    render(<OfflineDispatchScanForm action={vi.fn()} pickListId="pick" lines={lines} />);
+    expect(screen.getByRole("textbox", { name: "Carton, item, or lot QR" })).toHaveClass("min-h-14");
+    expect(screen.getByRole("button", { name: "Save Scan" })).toHaveClass("min-h-16", "w-full");
+  });
   it("queues the actual matching line even when another line was first on the screen", async () => {
     render(<OfflineDispatchScanForm action={vi.fn()} pickListId="pick" lines={lines} />); await act(async () => {});
     submit("LOT-B");

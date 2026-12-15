@@ -1,8 +1,9 @@
 "use client";
 
-import { X, ShieldCheck, Check, Lock } from "@/components/ui/icons";
+import { Check, Lock } from "@/components/ui/icons";
 import type { PermissionCapability } from "@/app/(authenticated)/profile/actions";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 
 interface EffectivePermissionsModalProps {
   isOpen: boolean;
@@ -29,34 +30,10 @@ export function EffectivePermissionsModal({
   const modules = Object.keys(grouped);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/50 animate-in fade-in duration-150">
-      <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-surface shadow-2xl border border-border">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-border bg-background px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-white">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="font-heading text-body-md font-bold text-text-primary">
-                My Effective Platform Permissions
-              </h3>
-              <p className="font-body text-body-sm text-text-secondary">
-                Authorized capabilities calculated additively from your assigned roles.
-              </p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="Close effective permissions"
-            onClick={onClose}
-          >
-            <X className="h-5 w-5" />
-          </Button>
-        </div>
-
+    <Modal isOpen={isOpen} onClose={onClose} surface="floor" size="lg"
+      className="[&_.text-body-sm]:text-body-md"
+      title="My Effective Platform Permissions"
+      description="Permissions from all your assigned roles.">
         {/* Body */}
         <div className="max-h-[65vh] overflow-y-auto p-6 space-y-6">
           {/* Active Roles Summary */}
@@ -86,9 +63,9 @@ export function EffectivePermissionsModal({
             {modules.length === 0 ? (
               <div className="rounded-xl border border-border p-6 text-center">
                 <Lock className="mx-auto mb-2 h-6 w-6 text-text-secondary" />
-                <p className="font-heading text-body-sm font-bold text-text-primary">Standard Floor View Access</p>
+                <p className="font-heading text-body-sm font-bold text-text-primary">No explicit permissions listed</p>
                 <p className="mt-0.5 text-body-sm text-text-secondary">
-                  You have essential floor scanning, receiving intake, and picking permissions.
+                  If you need access to warehouse work, ask your administrator to review your roles.
                 </p>
               </div>
             ) : (
@@ -132,20 +109,19 @@ export function EffectivePermissionsModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-border bg-background px-6 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-6 py-3">
           <span className="text-body-sm text-text-secondary font-body">
             Permissions are managed by your System Administrator.
           </span>
           <Button
             type="button"
             variant="primary"
-            size="sm"
+            size="floor"
             onClick={onClose}
           >
             Close
           </Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

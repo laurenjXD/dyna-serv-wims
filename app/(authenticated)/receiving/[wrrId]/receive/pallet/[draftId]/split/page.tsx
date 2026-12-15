@@ -30,11 +30,11 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
     if(result.ok) redirect(`/receiving/${wrrId}/receive?result=pallet_split&first=${encodeURIComponent(result.palletIds[0])}&second=${encodeURIComponent(result.palletIds[1])}`);
     redirect(`/receiving/${wrrId}/receive?result=split_error&reason=${encodeURIComponent(result.code)}`);
   }
-  return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
-    <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/label`} className="inline-flex min-h-12 items-center text-base font-semibold text-sky-900">← Pallet label</Link>
-    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet split · new labels</p>
+  return <main data-surface="floor" className="mx-auto min-h-screen max-w-xl bg-background px-4 pt-5 pb-28 text-on-surface">
+    <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/label`} className="inline-flex min-h-14 items-center text-body-md font-semibold text-primary">← Pallet label</Link>
+    <p className="mt-3 text-body-md font-semibold uppercase tracking-wide text-on-surface">Pallet split · new labels</p>
     <h1 className="mt-1 text-2xl font-bold">Split {draft.palletId}</h1>
-    <p className="mt-2 text-base text-slate-700">Use this when its contents need different destinations or more than one physical Pallet ID. The current label will be cancelled, and the carton counts must balance across both child pallets.</p>
+    <p className="mt-2 text-body-md text-on-surface">Use this when its contents need different destinations or more than one physical Pallet ID. The current label will be cancelled, and the carton counts must balance across both child pallets.</p>
     <div className="mt-5"><SplitDraftForm rows={rows} requestId={requestId} save={save}/></div>
   </main>;
 }

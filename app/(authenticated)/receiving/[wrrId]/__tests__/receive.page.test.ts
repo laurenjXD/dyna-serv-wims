@@ -213,10 +213,11 @@ describe(
     // WRR's flow_type is rejected through the same exception path as any
     // other wrong-item scan, with plain-language feedback.
     it(
-      "AC §6.1: getScanErrorMessage covers flow_type_mismatch with a plain-language, supervisor-pointing message",
+      "AC §6.1: shared scan feedback covers flow_type_mismatch",
       () => {
-        const source = pageSource();
-        expect(source).toContain("flow_type_mismatch");
+        const source = readFileSync(resolve(process.cwd(), "components/floor/ScanDiscrepancyModal.tsx"), "utf8");
+        expect(source).toContain('case "flow_type_mismatch"');
+        expect(pageSource()).toContain("ReceiveDiscrepancyClient");
       },
     );
 

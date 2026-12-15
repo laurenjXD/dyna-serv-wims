@@ -94,4 +94,19 @@ describe("lib/shell/scan-loop — isScanLoopRoute (R4.3, tasks.md §4)", () => {
     const { isScanLoopRoute } = await import("../scan-loop");
     expect(isScanLoopRoute("/receiving/wrr-123/receive/extra")).toBe(false);
   });
+
+  it.each([
+    "/receiving/wrr-123/receive/pallet/new",
+    "/receiving/wrr-123/receive/pallet/draft-1/label",
+    "/receiving/wrr-123/receive/pallet/draft-1/split",
+    "/receiving/wrr-123/receive/pallet/draft-1/place?location=A1",
+  ])("hides global navigation during pallet work at %s", async (path) => {
+    const { isScanLoopRoute } = await import("../scan-loop");
+    expect(isScanLoopRoute(path)).toBe(true);
+  });
+
+  it("does not hide navigation for unrelated receiving subroutes", async () => {
+    const { isScanLoopRoute } = await import("../scan-loop");
+    expect(isScanLoopRoute("/receiving/wrr-123/receive/pallet/draft-1/unknown")).toBe(false);
+  });
 });

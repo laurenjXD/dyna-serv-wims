@@ -180,7 +180,7 @@ export function PutawayLocationSelector({
     setLotGroups((current) => current.filter((_, index) => index !== groupIndex));
   }
 
-  const expandedUnitLocationIds = lotGroups.flatMap((group, groupIndex) => {
+  const expandedUnitLocationIds = lotGroups.flatMap((group) => {
     const count = Math.max(0, Math.floor(Number(group.cartonCount) || 0));
     const locationId = group.locationId;
     return Array.from({ length: count }, () => locationId === MISSING_LOCATION_ID ? "" : locationId);
@@ -272,6 +272,7 @@ export function PutawayLocationSelector({
             <p className="mb-2 font-label text-label font-bold text-on-surface">Apply one destination to all groups</p>
             <LocationCombobox
               id="all-boxes-location"
+              ariaLabel="Apply one destination to all groups"
               options={[{ id: MISSING_LOCATION_ID, label: "— Missing / Shortage —" }, ...allLocationOptions].map((opt) => ({
                 id: opt.id,
                 label: opt.label,
@@ -298,6 +299,7 @@ export function PutawayLocationSelector({
                   </div>
                   <LocationCombobox
                     id={`lot-group-location-${groupIndex}`}
+                    ariaLabel={`Destination for lot group ${groupIndex + 1}`}
                     options={[
                       { id: MISSING_LOCATION_ID, label: "— Missing / Shortage —" },
                       ...allLocationOptions.map((opt) => ({

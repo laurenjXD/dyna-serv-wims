@@ -294,7 +294,7 @@ export default async function DispatchConfirmationPage({
       </div>
 
       {/* ── Main content (scrollable) ─────────────────────────────────────── */}
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col overflow-y-auto px-4 py-5 pb-8">
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-5 pb-8">
 
         {/* Updated Banner */}
         {result === "updated" && (
@@ -497,7 +497,7 @@ export default async function DispatchConfirmationPage({
               aria-hidden="true"
               className="mt-0.5 shrink-0 text-status-held"
             />
-            <p className="font-body text-body-md text-status-held">
+            <p className="font-body text-body-md text-on-surface">
               Scan one matching QR for each committed location line. Each scan confirms that line&apos;s full box quantity. Dispatch is final and deducts all listed quantities.
             </p>
           </div>
@@ -511,13 +511,13 @@ export default async function DispatchConfirmationPage({
         <form action={handleExpiryRecovery} className="mt-3 space-y-3">
           <p>Release cancels this entire pick list and frees its reservations. Physical on-hand quantities remain unchanged. Create and review a replacement draft using the original demand.</p>
           <label className="flex min-h-14 items-center gap-2 font-body text-body-md"><input type="checkbox" name="physicallyReturned" value="yes" required className="h-5 w-5" />I have accounted for and returned any physically picked cartons.</label>
-          <label className="block">Reason<textarea name="recoveryReason" required maxLength={1000} className="mt-1 block w-full rounded-lg border p-3" /></label>
+          <label className="block font-body text-body-md">Reason<textarea name="recoveryReason" required maxLength={1000} className="mt-1 block min-h-14 w-full rounded-lg border border-outline-variant bg-surface-white p-3 text-body-md focus-visible:outline-2 focus-visible:outline-primary" /></label>
           <OnlineOnlySubmitButton type="submit" className="min-h-16 w-full rounded-xl bg-primary p-3 font-semibold text-white">Release reservations and review replacement stock</OnlineOnlySubmitButton>
         </form>
       </section>}
       {cancelled && <section role="status" className="mx-auto my-4 w-full max-w-5xl rounded-xl border p-4 font-body text-body-md"><h2 className="font-semibold">Reservations released</h2><p>This pick list is cancelled. Review the original quantities below and create a replacement from eligible stock.</p><Link href={`/inventory?tab=pick-lists&replacementFor=${pickListId}`} className="inline-flex min-h-14 items-center underline">Review replacement stock</Link></section>}
       {!alreadyDispatched && !cancelled && (
-        <div className="sticky bottom-0 border-t border-outline-variant/30 bg-surface-white px-4 pb-6 pt-4 shadow-elevation-2">
+        <div className="sticky bottom-0 border-t border-outline-variant/30 bg-surface-white px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-elevation-2">
           <div className="mx-auto w-full max-w-5xl">
             {totalLines > 0 ? (
               <form action={handleDispatch}>
@@ -550,11 +550,11 @@ export default async function DispatchConfirmationPage({
 
       {/* Post-dispatch navigation back to queue */}
       {alreadyDispatched && (
-        <div className="sticky bottom-0 border-t border-outline-variant/30 bg-surface-white px-4 pb-6 pt-4 shadow-elevation-2">
+        <div className="sticky bottom-0 border-t border-outline-variant/30 bg-surface-white px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-elevation-2">
           <div className="mx-auto w-full max-w-5xl">
             <Link
               href="/outgoing"
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy font-label text-body-md font-bold text-surface-white transition-colors hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
+              className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]"
             >
               <ArrowLeft size={20} aria-hidden="true" />
               Return to Outgoing

@@ -101,17 +101,19 @@ export function OfflineDispatchScanForm({
           {nextLine ? `Offline next: ${nextLine.itemCode} - Lot ${nextLine.lotNumber} - ${nextLine.locationLabel}. One item or lot QR confirms this location line.` : "All shown lines are saved locally or already verified. Reconnect and sync before final dispatch."}
         </p>
       )}
-      <form ref={formRef} action={action} onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3 sm:flex-row">
+      <form ref={formRef} action={action} onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
+        <label htmlFor="dispatch-scan-code" className="font-body text-body-md font-semibold text-on-surface">Carton, item, or lot QR</label>
         <input
           ref={inputRef}
+          id="dispatch-scan-code"
           name="barcode"
           required
           autoFocus
           autoComplete="off"
           placeholder="Scan carton, item, or lot QR..."
-          className="h-14 min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-white px-4 font-mono text-body-md text-on-surface outline-hidden focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+          className="min-h-14 w-full min-w-0 rounded-xl border border-outline-variant bg-surface-white px-4 font-mono text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         />
-        <button type="submit" className="inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-brand-navy px-6 font-label text-body-md font-bold text-surface-white transition-colors hover:bg-brand-navy/90 active:scale-[0.99]">
+        <button type="submit" className="inline-flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]">
           <ScanLine size={18} aria-hidden="true" />
           <span>{connectivity === "offline" ? "Save Scan" : "Verify Line"}</span>
         </button>

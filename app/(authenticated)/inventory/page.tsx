@@ -42,6 +42,7 @@ import { PageContainer, PageHeader } from "@/components/ui/Page";
 import { StockCountTab } from "./_components/StockCountTab";
 import { AutoDismissNotice } from "./_components/AutoDismissNotice";
 import { getCycleCountSession, listCountLocations, listCycleCountSessions } from "@/lib/db/queries/cycle-count";
+import floorParity from "@/components/ui/FloorPageParity.module.css";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "stock-view", label: "Stock View" },
@@ -129,17 +130,16 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   }
 
   return (
-    <PageContainer>
+    <PageContainer className={floorParity.floorPage}>
       <PageHeader
         title="Master Inventory"
         description="Search stock, generate pick lists, and review inspection work."
       />
-      <div
-        role="tablist"
+      <nav
         aria-label="Inventory sections"
         className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30"
       >
-        <div className="flex gap-6 overflow-x-auto">
+        <div data-floor-tabs className="flex gap-6 overflow-x-auto">
           {TABS.map((tab) => {
             const isActive = tab.key === activeTab;
             const href =
@@ -154,8 +154,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
               <Link
                 key={tab.key}
                 href={href}
-                role="tab"
-                aria-selected={isActive}
+                aria-current={isActive ? "page" : undefined}
                 className={`flex h-12 shrink-0 items-center border-b-2 px-1 font-label text-label font-semibold tracking-[0.03em] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${isActive
                     ? "border-on-surface text-on-surface"
                     : "border-transparent text-text-grey hover:text-on-surface"
@@ -177,7 +176,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
             </Link>
           </div>
         )}
-      </div>
+      </nav>
 
       {pickListError && (
         <WorkflowState

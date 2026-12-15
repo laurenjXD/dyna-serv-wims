@@ -41,12 +41,12 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pb-24 pt-5 text-slate-950">
-      <Link href={`/receiving/${wrrId}/receive`} className="inline-flex min-h-11 items-center text-base font-semibold text-sky-900">← WRR overview</Link>
-      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet contents · Step 1 of 3</p>
+    <main data-surface="floor" className="mx-auto min-h-screen max-w-xl bg-background px-4 pb-24 pt-5 text-on-surface">
+      <Link href={`/receiving/${wrrId}/receive`} className="inline-flex min-h-14 items-center text-body-md font-semibold text-primary">← WRR overview</Link>
+      <p className="mt-3 text-body-md font-semibold uppercase tracking-wide text-on-surface">Pallet contents · Step 1 of 3</p>
       <h1 className="mt-1 text-2xl font-bold">Build one pallet</h1>
-      <p className="mt-2 text-base text-slate-700">Add the item and lot quantities physically on this pallet. Inventory is recorded after placement is confirmed.</p>
-      {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Check the count or return to the WRR overview." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : "The pallet contents could not be saved. Refresh the WRR overview and try again. No inventory was posted."}</p>}
+      <p className="mt-2 text-body-md text-on-surface">Add the item and lot quantities physically on this pallet. Inventory is recorded after placement is confirmed.</p>
+      {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-body-md text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Check the count or return to the WRR overview." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : "The pallet contents could not be saved. Refresh the WRR overview and try again. No inventory was posted."}</p>}
       <div className="mt-5"><PalletContentsForm lines={lines} save={save} requestId={requestId} /></div>
     </main>
   );

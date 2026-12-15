@@ -288,7 +288,8 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   }
 
   const tier = resolveSessionPresentationTier(context?.activeRoleKeys ?? [], context ?? undefined);
-  const showFloorTabBar = tier === "floor" && !isScanLoopRoute(pathname);
+  const scanFlow = isScanLoopRoute(pathname);
+  const showFloorTabBar = tier === "floor" && !scanFlow;
   const pageTitle = getPageTitle(pathname);
   const helpResolution = pathname ? resolveHelpRoute(pathname) : null;
   const visibleGuideIds = context
@@ -327,6 +328,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {!scanFlow && <>
       <header
         className="print:hidden fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 lg:h-[76px] lg:px-0 lg:gap-0"
       >
@@ -349,13 +351,13 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               aria-label="Go back to previous page"
               data-testid="mobile-back-button"
               onClick={() => router.back()}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-text-primary hover:bg-slate-200 active:scale-95 transition-all"
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-text-primary hover:bg-slate-200 active:scale-95 transition-all focus-visible:ring-2 focus-visible:ring-primary"
             >
               <ChevronLeft size={22} />
             </button>
           )}
-          <img src="/logo-hd.png" alt="Dyna-Serv WIMS" className="h-8 w-8 shrink-0 object-contain" />
-          <span className={`min-w-0 flex-1 wrap-break-word font-body font-semibold leading-[1.1] tracking-normal text-text-primary ${tier === "floor" ? "text-[10px]" : "text-sm"}`}>
+          <Image src="/logo-hd.png" alt="Dyna-Serv WIMS" width={32} height={32} unoptimized className="h-8 w-8 shrink-0 object-contain" />
+          <span className={`min-w-0 flex-1 wrap-break-word font-body font-semibold leading-[1.1] tracking-normal text-text-primary ${tier === "floor" ? "text-body-md" : "text-sm"}`}>
             {pathname !== "/" ? pageTitle : "Dyna-Serv WIMS"}
           </span>
           <span
@@ -726,7 +728,8 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <ShellNavigation
+      </>}
+      {!scanFlow && <ShellNavigation
         tier={tier}
         context={{ grants: context?.grants ?? [] }}
         pendingApprovalCount={pendingApprovalCount}
@@ -734,7 +737,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         mobileNavOpen={isOpen}
         onCloseMobileNav={close}
         desktopOpen={isDesktopOpen}
-      />
+      />}
 
       <div
         role="status"
@@ -746,8 +749,8 @@ export function ShellChrome({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         data-surface={tier}
-        className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:pt-[76px] print:min-h-0! print:p-0! print:m-0! ${
-          isDesktopOpen ? "lg:pl-[272px]" : "lg:pl-[72px]"
+        className={`min-w-0 max-w-full min-h-screen transition-[padding-left] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none print:min-h-0! print:p-0! print:m-0! ${scanFlow ? "" : "pt-14 lg:pt-[76px]"} ${
+          scanFlow ? "" : isDesktopOpen ? "lg:pl-[272px]" : "lg:pl-[72px]"
         } ${showFloorTabBar ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : "lg:pb-6"} ${
           tier === "floor" ? "bg-surface" : "bg-background"
         }`}

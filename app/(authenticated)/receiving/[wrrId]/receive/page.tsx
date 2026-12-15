@@ -53,39 +53,6 @@ import {
   CircleDot,
 } from "@/components/ui/icons";
 
-// ─── Error reason → plain language ──────────────────────────────────────────
-
-// Kept as the canonical scan-error vocabulary for the floor feedback contract;
-// ReceiveDiscrepancyClient renders the shared presentation component.
-function getScanErrorMessage(reason: string): string {
-  switch (reason) {
-    case "forbidden":
-      return "You do not have permission to scan items.";
-    case "network_restricted":
-      return "Floor receiving is blocked because this device is outside the configured warehouse network. Connect to approved warehouse Wi-Fi and try again.";
-    case "not_found":
-      return "WRR document not found.";
-    case "invalid_status":
-      return "This WRR is not in receiving status. Return to the WRR and start receiving first.";
-    case "wrr_document_qr":
-      return "This QR identifies the WRR document, not a physical item. Go back to the WRR, print its Unit Labels, then scan one label per carton or item.";
-    case "no_match":
-      return "This label does not belong to this WRR. Return to the WRR that printed it, or print Unit Labels from the current WRR.";
-    case "over_quantity":
-      return "Already fully scanned — this item has already reached its expected quantity.";
-    case "duplicate":
-      return "Duplicate scan — this barcode has already been counted.";
-    case "unknown_item":
-      return "Unknown item — barcode is not registered in the system. Contact a supervisor to enroll this item.";
-    case "flow_type_mismatch":
-      return "This item does not belong to this WRR's inventory model — contact a supervisor.";
-    case "duplicate_unit_scan":
-      return "This exact label has already been scanned — if this carton is genuinely new, check for a duplicate printed label.";
-    default:
-      return `Scan rejected: ${reason}. Contact a supervisor if this persists.`;
-  }
-}
-
 function getCommitErrorMessage(reason: string): string {
   if (reason.includes("presence_attestation_required")) {
     return "Confirm that every received box is physically present before confirming placement.";
@@ -138,7 +105,7 @@ function getCommitErrorMessage(reason: string): string {
     case "commit_failed":
       return "The receipt could not be saved. Nothing was stored. Try again; if it continues, contact a supervisor with the WRR number.";
     default:
-      return `Could not complete this line: ${reason.replace(/\|/g, ", ")}. Contact a supervisor if this persists.`;
+      return "This line could not be completed. Refresh the WRR and review its status before retrying. Ask a supervisor if the problem continues.";
   }
 }
 
@@ -430,7 +397,7 @@ export default async function ReceiveFloorPage({
   // ─── Receipt complete: all lines committed, WRR already confirmed server-side ───
   if (isComplete) {
     return (
-      <div data-surface="floor" className="flex min-h-screen flex-col bg-[#F3F6FC]">
+      <div data-surface="floor" className="flex min-h-screen flex-col bg-background">
         <div className="flex flex-1 flex-col items-center justify-center px-4 py-4 text-center">
           <div className="w-full max-w-md rounded-xl bg-surface-white p-6 shadow-elevation-2">
             <span
@@ -460,10 +427,10 @@ export default async function ReceiveFloorPage({
   }
 
   if(isReceivable&&!hasLegacyReceiving){
-    return <main data-surface="floor" className="mx-auto min-h-screen w-full max-w-2xl bg-[#F3F6FC] px-4 pt-5 pb-28 text-on-surface">
+    return <main data-surface="floor" className="mx-auto min-h-screen w-full max-w-2xl bg-background px-4 pt-5 pb-28 text-on-surface">
       <Link href={`/receiving/${wrrId}`} className="inline-flex min-h-14 items-center rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface">← Back to WRR</Link>
       <div className="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-white p-5">
-        <p className="font-label text-label font-bold uppercase tracking-[0.12em] text-primary">Physical pallet receiving</p>
+        <p className="font-label text-body-md font-bold uppercase tracking-[0.12em] text-primary">Physical pallet receiving</p>
         <h1 className="mt-1 font-heading text-headline-md font-extrabold">{wrr.wrrNumber}</h1>
         <p className="mt-2 font-body text-body-md text-on-surface">Build a pallet from the cartons physically present. Entered counts stay hidden from expected totals until placement and WRR reconciliation.</p>
       </div>
@@ -490,7 +457,7 @@ export default async function ReceiveFloorPage({
     // Floor screen uses the active light surface by default. Dark mode is
     // controlled globally from the Profile preference, never hard-coded here.
     // ui-ux-design-plan.md §4: floor screens use 16px page padding.
-    <div data-surface="floor" className="flex min-h-screen flex-col bg-[#F3F6FC]">
+    <div data-surface="floor" className="flex min-h-screen flex-col bg-background">
       {/* Top bar — compact, floor-appropriate */}
       <div className="border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-xs">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
@@ -521,7 +488,7 @@ export default async function ReceiveFloorPage({
             <ul className="mt-2 space-y-2">
               {stagedPalletDrafts.map((draft) => (
                 <li key={draft.id}>
-                  <Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} className="flex min-h-12 items-center justify-between rounded-lg border border-outline-variant/40 px-3 text-base font-semibold text-primary">
+                  <Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} className="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-lg border border-outline-variant/40 px-3 text-base font-semibold text-primary">
                     <span>{draft.palletId}</span><span>{draft.status === "committed" ? "Placed · reprint label →" : "Staged · open label →"}</span>
                   </Link>
                 </li>
@@ -537,8 +504,8 @@ export default async function ReceiveFloorPage({
         {pendingPalletCount === 0 && stagedPalletDrafts.length > 0 && <form action={handleFinalizeMixed} className="mb-5 rounded-xl border border-outline-variant/50 bg-surface-white p-4">
           <h2 className="font-heading text-body-lg font-bold text-on-surface">Reconcile WRR cartons</h2>
           <p className="mt-2 font-body text-body-md text-on-surface">Compare the cartons posted on all pallets with each WRR line. Any shortage will be recorded as a receiving discrepancy.</p>
-          <label className="mt-3 flex min-h-12 items-start gap-3 font-body text-body-md text-on-surface"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I have reviewed the pallet totals and confirmed this receipt count is final.</span></label>
-          <button type="submit" className="mt-3 min-h-14 w-full rounded-xl bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
+          <label className="mt-3 flex min-h-14 items-center gap-3 font-body text-body-md text-on-surface"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I have reviewed the pallet totals and confirmed this receipt count is final.</span></label>
+          <button type="submit" className="mt-3 min-h-16 w-full rounded-full bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
         </form>}
           </>
         )}
@@ -546,19 +513,19 @@ export default async function ReceiveFloorPage({
         <div className="rounded-2xl border border-outline-variant/40 bg-surface-white p-5 shadow-elevation-2 sm:p-6">
           <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="font-label text-label font-bold uppercase tracking-[0.12em] text-primary">Receiving workflow</p>
+              <p className="font-label text-body-md font-bold uppercase tracking-[0.12em] text-primary">Receiving workflow</p>
               <h1 className="mt-1 font-heading font-extrabold text-headline-md text-on-surface">Scan items</h1>
             </div>
-            <div className="w-full rounded-xl bg-[#EEF3FF] px-4 py-3 text-center sm:w-auto sm:text-right">
+            <div className="w-full rounded-xl bg-primary/10 px-4 py-3 text-center sm:w-auto sm:text-right">
               <p className="font-mono text-data-display font-bold text-brand-navy">{fullyScannedLines}/{totalLines}</p>
-              <p className="font-label text-label font-bold uppercase tracking-wide text-text-grey">Lines complete</p>
+              <p className="font-label text-body-md font-bold uppercase tracking-wide text-text-grey">Lines complete</p>
             </div>
           </div>
           {/* Progress — no text below 16px (body-md) on floor screens per §2 */}
           <div className="mt-5">
-            <div className="mb-2 flex items-center justify-between font-label text-label font-bold uppercase tracking-wide text-text-grey"><span>Receipt progress</span><span>{progressPercent}%</span></div>
-            <div className="h-3 overflow-hidden rounded-full bg-[#E6ECF8]" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Receipt progress">
-              <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${progressPercent}%` }} />
+            <div className="mb-2 flex items-center justify-between font-label text-body-md font-bold uppercase tracking-wide text-text-grey"><span>Receipt progress</span><span>{progressPercent}%</span></div>
+            <div className="h-3 overflow-hidden rounded-full bg-border" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Receipt progress">
+              <div className="h-full rounded-full bg-primary motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${progressPercent}%` }} />
             </div>
           </div>
           <nav aria-label="Receiving stages" className="mt-5 grid grid-cols-3 gap-2">
@@ -571,8 +538,8 @@ export default async function ReceiveFloorPage({
               const isDone = (key === "scan" && (activeStage === "assign" || activeStage === "store")) || (key === "assign" && activeStage === "store");
               return (
                 <div key={key} className={`rounded-xl border px-2 py-3 text-center ${isActive ? "border-primary bg-primary/10 text-primary" : isDone ? "border-status-available/30 bg-status-available/5 text-status-available" : "border-outline-variant/40 text-text-grey"}`}>
-                  <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border font-label text-label font-bold" aria-hidden="true">{isDone ? <Check size={16} strokeWidth={3} /> : number}</span>
-                  <span className="mt-1 block font-label text-label-xs font-bold leading-tight sm:text-label">{label}</span>
+                  <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border font-label text-body-md font-bold" aria-hidden="true">{isDone ? <Check size={16} strokeWidth={3} /> : number}</span>
+                  <span className="mt-1 block font-label text-body-md font-bold leading-tight sm:text-body-md">{label}</span>
                 </div>
               );
             })}
@@ -697,18 +664,18 @@ export default async function ReceiveFloorPage({
                   <div className="min-w-0 flex-1">
                     {/* Lot number & SPQ Badge */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Lot number</span>
+                      <span className="font-label text-body-md font-bold uppercase tracking-wider text-text-grey">Lot number</span>
                       <p className="font-mono text-mono-lg font-bold text-on-surface">
                         {item.lotNumber || "Lot assigned at receiving"}
                       </p>
-                      <span className="rounded-md bg-surface-light-grey px-2 py-0.5 font-label text-label-xs font-bold text-text-grey">
+                      <span className="rounded-md bg-surface-light-grey px-2 py-0.5 font-label text-body-md font-bold text-text-grey">
                         SPQ: {itemSpq} {itemUom}/Box
                       </span>
                     </div>
 
                     {/* Item Code and Name */}
                     <p className="mt-1 font-body text-body-md text-text-grey">
-                      <span className="mr-1 font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Item code / barcode:</span>
+                      <span className="mr-1 font-label text-body-md font-bold uppercase tracking-wider text-text-grey">Item code / barcode:</span>
                       <span className="font-mono font-semibold text-brand-navy">{item.itemCode ?? "—"}</span>
                       {item.itemName ? ` · ${item.itemName}` : ""}
                     </p>
@@ -783,7 +750,7 @@ export default async function ReceiveFloorPage({
           <form action={handleCloseShortage}>
             <button
               type="submit"
-              className="inline-flex min-h-14 items-center justify-center rounded-lg border border-status-held/40 bg-surface-white px-4 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex min-h-14 items-center justify-center rounded-lg border border-status-held/40 bg-surface-white px-4 font-label text-body-md font-bold text-status-held hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               Finalize WRR with Shortage
             </button>
@@ -800,17 +767,17 @@ export default async function ReceiveFloorPage({
                 <input type="hidden" name="wrrItemId" value={primaryReadyLine.id} />
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/30 pb-3">
                   <div>
-                    <p className="font-label text-label-xs font-bold uppercase tracking-wider text-primary">Active Line For Putaway</p>
-                    <p className="mt-1 font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Lot number</p>
+                    <p className="font-label text-body-md font-bold uppercase tracking-wider text-primary">Active Line For Putaway</p>
+                    <p className="mt-1 font-label text-body-md font-bold uppercase tracking-wider text-text-grey">Lot number</p>
                     <p className="font-mono text-headline-sm font-bold text-on-surface">
                       {primaryReadyLine.lotNumber || "Lot assigned at receiving"}
                     </p>
                   </div>
-                  <span className="rounded-md bg-brand-navy/10 px-3 py-1 font-label text-label-sm font-bold text-brand-navy">
+                  <span className="rounded-md bg-brand-navy/10 px-3 py-1 font-label text-body-md font-bold text-brand-navy">
                     SPQ: {primaryLineSpq} {primaryLineUom}/Box
                   </span>
                 </div>
-                <div className="flex items-start gap-3 rounded-xl border border-status-available/30 bg-[#F0FDF8] px-4 py-3">
+                <div className="flex items-start gap-3 rounded-xl border border-status-available/30 bg-status-available/10 px-4 py-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-status-available font-heading font-bold text-surface-white" aria-hidden="true">
                     <Check size={18} strokeWidth={3} />
                   </span>
@@ -846,10 +813,10 @@ export default async function ReceiveFloorPage({
                   } : undefined}
                 />
 
-                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 border-t border-outline-variant/30 bg-surface-white p-3 sm:static sm:mx-0 sm:mb-0 sm:p-0 sm:border-0 sm:bg-transparent">
+                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 border-t border-outline-variant/30 bg-surface-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                   <OnlineOnlySubmitButton
                     type="submit"
-                    className="flex h-14 w-full items-center justify-center rounded-xl bg-primary font-heading font-bold text-title-md text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"
+                    className="flex min-h-16 w-full items-center justify-center rounded-full bg-primary font-heading font-bold text-body-lg text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"
                   >
                     Confirm carton placement
                   </OnlineOnlySubmitButton>
@@ -863,7 +830,7 @@ export default async function ReceiveFloorPage({
       {/* Compatibility contract: isReceivable && !primaryReadyLine && !allLinesScanned
           remains the original scan-stage rule; activeStage now makes the loop explicit. */}
       {isReceivable && activeStage === "scan" && !allLinesScanned && (
-        <div className="sticky bottom-0 border-t border-outline-variant/30 bg-surface-white px-4 pb-6 pt-4 shadow-elevation-2">
+        <div className="sticky bottom-0 z-20 border-t border-outline-variant/30 bg-surface-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 shadow-elevation-2">
           <OfflineReceivingScanForm
             action={handleScan}
             wrrId={wrrId}

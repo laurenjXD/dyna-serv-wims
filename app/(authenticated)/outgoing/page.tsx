@@ -32,6 +32,7 @@ import { ReceiptUploadNotice } from "./_components/ReceiptUploadNotice";
 import { removeDeliveryReceipt, uploadDeliveryReceipt } from "../pick-lists/_actions";
 import { getStorageClient } from "@/lib/supabase/storage";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
+import floorParity from "@/components/ui/FloorPageParity.module.css";
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -56,17 +57,16 @@ export default async function OutgoingPage({
   const activeTab: TabKey = tab === "ledger" ? "ledger" : "dispatch";
 
   return (
-    <PageContainer className="pb-10">
+    <PageContainer className={`pb-10 ${floorParity.floorPage}`}>
       <PageHeader
         title="Outgoing Dispatches"
         description="Release completed picks for dispatch, upload signed delivery receipts (POD), and review outbound inventory."
       />
 
-      <div className="mt-6 flex gap-1 border-b border-outline-variant/30" role="tablist" aria-label="Outgoing sections">
+      <nav data-floor-tabs className="mt-6 flex gap-1 border-b border-outline-variant/30" aria-label="Outgoing sections">
         <Link
           href="/outgoing"
-          role="tab"
-          aria-selected={activeTab === "dispatch"}
+          aria-current={activeTab === "dispatch" ? "page" : undefined}
           className={`border-b-2 px-4 py-3 font-label text-label font-bold transition-colors ${
             activeTab === "dispatch"
               ? "border-brand-navy text-brand-navy"
@@ -77,8 +77,7 @@ export default async function OutgoingPage({
         </Link>
         <Link
           href="/outgoing?tab=ledger"
-          role="tab"
-          aria-selected={activeTab === "ledger"}
+          aria-current={activeTab === "ledger" ? "page" : undefined}
           className={`border-b-2 px-4 py-3 font-label text-label font-bold transition-colors ${
             activeTab === "ledger"
               ? "border-brand-navy text-brand-navy"
@@ -87,7 +86,7 @@ export default async function OutgoingPage({
         >
           Outgoing Ledger
         </Link>
-      </div>
+      </nav>
 
       {activeTab === "dispatch" ? (
         <DispatchTab canExecute={canExecute} />

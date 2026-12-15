@@ -202,12 +202,17 @@
 
 .floor :global([class*="text-body-sm"]),
 .floor :global([class*="text-body-xs"]),
+.floor :global([class*="text-label-xs"]),
 .floor :global([class*="text-xs"]),
 .floor :global([class*="text-[10px]"]),
 .floor :global([class*="text-[11px]"]),
 .floor :global([class*="text-[12px]"]) {
   font-size: var(--text-body-md, 16px);
   line-height: var(--text-body-md--line-height, 24px);
+}
+
+.floor :global(a[class*="inline-flex"]) {
+  min-height: 56px;
 }
 
 .floor :global(button svg) {

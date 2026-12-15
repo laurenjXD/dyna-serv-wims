@@ -15,6 +15,7 @@ import { wrrItems } from "@/lib/db/schema/wrr";
 import { commitReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { type LocationOption } from "../../../_components/LocationCombobox";
 import { RefreshingDestinationPicker } from "./RefreshingDestinationPicker";
+import { PalletSubmitButton } from "../../PalletSubmitButton";
 
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
@@ -121,32 +122,32 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&location=${encodeURIComponent(input.locationLabel)}${result.reviewKey?`&reviewKey=${encodeURIComponent(result.reviewKey)}`:""}`);
   }
 
-  return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
-    <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/label`} className="inline-flex min-h-12 items-center text-base font-semibold text-sky-900">← Pallet label</Link>
-    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet placement · Step 3 of 3</p>
+  return <main data-surface="floor" className="mx-auto min-h-screen max-w-xl bg-background px-4 pt-5 pb-28 text-on-surface">
+    <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/label`} className="inline-flex min-h-14 items-center text-body-md font-semibold text-primary">← Pallet label</Link>
+    <p className="mt-3 text-body-md font-semibold uppercase tracking-wide text-on-surface">Pallet placement · Step 3 of 3</p>
     <h1 className="mt-1 text-2xl font-bold">Scan its destination</h1>
-    <p className="mt-2 text-base text-slate-700">Scan or search for one available Storage or Inspection location for this entire pallet. Inventory and carton identities are saved together after you confirm.</p>
+    <p className="mt-2 text-body-md text-on-surface">Scan or search for one available Storage or Inspection location for this entire pallet. Inventory and carton identities are saved together after you confirm.</p>
     <section className="mt-5 rounded-xl border border-slate-300 bg-white p-4">
       <p className="font-mono text-lg font-bold">{draft.palletId}</p>
-      <ul className="mt-3 divide-y divide-slate-200">{contents.map((row,index)=><li key={`${row.itemCode}-${row.lotNumber}-${index}`} className="py-3 text-base"><span className="font-semibold">{row.itemName}</span><span className="block text-slate-700">Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</span></li>)}</ul>
+      <ul className="mt-3 divide-y divide-slate-200">{contents.map((row,index)=><li key={`${row.itemCode}-${row.lotNumber}-${index}`} className="py-3 text-body-md"><span className="font-semibold">{row.itemName}</span><span className="block text-on-surface">Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</span></li>)}</ul>
     </section>
-    {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
+    {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-body-md text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
     <form action={place} className="mt-5 space-y-4">
-      <label htmlFor="location-label" className="block text-base font-semibold">Storage or Inspection location</label>
-      {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">No eligible Storage location has enough remaining capacity, and no active Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} placeholder="Scan or search location" />}
-      <p id="location-help" className="text-sm text-slate-700">Search and choose a suggestion, or scan a location label with a handheld scanner and press Enter. Remaining CBM refreshes every 15 seconds; availability is checked again when you confirm.</p>
-      <label className="flex min-h-12 items-start gap-3 text-base"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I confirm this labeled pallet and every listed carton are physically present at the scanned location.</span></label>
-      <details className="rounded-lg border border-slate-300 bg-white p-3">
-        <summary className="min-h-10 cursor-pointer text-base font-semibold">Expiry acknowledgement (if requested)</summary>
-        {query.error === "expiry_acknowledgement_required" && <p role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-base text-amber-950">{messages.expiry_acknowledgement_required}</p>}
-        <label className="mt-3 flex gap-3 text-base"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" />I reviewed the expiry warning for this placement.</label>
-        <label htmlFor="expiry-reason" className="mt-3 block text-sm font-semibold">Reason</label>
-        <textarea id="expiry-reason" name="expiryReason" maxLength={1000} className="mt-1 min-h-20 w-full rounded-lg border border-slate-400 p-3 text-base" />
-        <p className="mt-2 text-sm text-slate-700">Only submit this acknowledgement if the system requests it for the scanned destination.</p>
+      <label htmlFor="location-label" className="block text-body-md font-semibold">Storage or Inspection location</label>
+      {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-body-md text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-body-md text-amber-950">No eligible Storage location has enough remaining capacity, and no active Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} placeholder="Scan or search location" />}
+      <p id="location-help" className="text-body-md text-on-surface">Search and choose a suggestion, or scan a location label with a handheld scanner and press Enter. Remaining CBM refreshes every 15 seconds; availability is checked again when you confirm.</p>
+      <label className="flex min-h-14 items-center gap-3 text-body-md"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I confirm this labeled pallet and every listed carton are physically present at the scanned location.</span></label>
+      <details open={query.error === "expiry_acknowledgement_required" || undefined} className="rounded-lg border border-slate-300 bg-white p-3">
+        <summary className="min-h-14 cursor-pointer text-body-md font-semibold">Expiry acknowledgement (if requested)</summary>
+        {query.error === "expiry_acknowledgement_required" && <p role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-body-md text-amber-950">{messages.expiry_acknowledgement_required}</p>}
+        <label className="mt-3 flex min-h-14 items-center gap-3 text-body-md"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" />I reviewed the expiry warning for this placement.</label>
+        <label htmlFor="expiry-reason" className="mt-3 block text-body-md font-semibold">Reason</label>
+        <textarea id="expiry-reason" name="expiryReason" maxLength={1000} className="mt-1 min-h-20 w-full rounded-lg border border-slate-400 p-3 text-body-md" />
+        <p className="mt-2 text-body-md text-on-surface">Only submit this acknowledgement if the system requests it for the scanned destination.</p>
       </details>
       <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
       <input type="hidden" name="idempotencyKey" value={requestId} />
-      <button type="submit" disabled={locationOptionsUnavailable || locationOptions.length === 0} className="fixed inset-x-0 bottom-0 z-10 min-h-16 border-t border-slate-300 px-5 pb-[env(safe-area-inset-bottom)] text-lg font-bold text-white [background:#174A6E] disabled:cursor-not-allowed disabled:opacity-50">Confirm placement and post inventory</button>
+      <PalletSubmitButton disabled={locationOptionsUnavailable || locationOptions.length === 0} label="Confirm placement and post inventory" pendingLabel="Confirming placement" />
     </form>
   </main>;
 }

@@ -129,6 +129,7 @@ export function PickQueueSection({
                       </Link>
                     )}
                     <Link
+                      data-floor-primary
                       href={isDispatch ? `/pick-lists/${row.id}/dispatch` : `/pick-lists/${row.id}/pick`}
                       className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white transition-all hover:bg-brand-navy/90 active:scale-98"
                     >

@@ -60,19 +60,19 @@ describe("FloorActionButton (ui-ux-design-plan.md §3 touch targets, §9 press f
     expect(screen.getByRole("button")).not.toHaveAttribute("aria-busy", "true");
   });
 
-  it("busy shows an aria-hidden spinner and busyLabel", () => {
+  it("busy shows an aria-hidden skeleton and busyLabel", () => {
     render(<FloorActionButton label="Save" busyLabel="Saving" onPress={() => {}} busy />);
     const b = screen.getByRole("button", { name: "Saving" });
-    expect(b.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(b.querySelector('span[aria-hidden="true"]')).not.toBeNull();
     expect(b).toBeDisabled();
     expect(b).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByText("Save")).toBeNull();
   });
 
-  it("busy without busyLabel falls back to label and still shows spinner", () => {
+  it("busy without busyLabel falls back to label and still shows a skeleton", () => {
     render(<FloorActionButton label="Save" onPress={() => {}} busy />);
     const b = screen.getByRole("button", { name: "Save" });
-    expect(b.querySelector("svg")).not.toBeNull();
+    expect(b.querySelector('span[aria-hidden="true"]')).not.toBeNull();
   });
 
   it("not busy shows no spinner", () => {

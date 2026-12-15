@@ -43,11 +43,24 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+it("hides global chrome while a nested pallet scan flow is open", () => {
+  navigationState.path = "/receiving/wrr-123/receive/pallet/draft-1/place";
+  try {
+    render(<ShellChrome><div>Placement</div></ShellChrome>);
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("shell-navigation")).not.toBeInTheDocument();
+    expect(screen.getByText("Placement")).toBeInTheDocument();
+  } finally {
+    navigationState.path = "/";
+  }
+});
+
 // Mock next/navigation — usePathname is only available in a Next.js render
 // context; jsdom never has it. Return a stable path so ShellNavigation's
 // active-route logic is deterministic.
+const navigationState = vi.hoisted(() => ({ path: "/" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => navigationState.path,
   useRouter: () => ({
     back: vi.fn(),
     push: vi.fn(),

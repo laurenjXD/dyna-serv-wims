@@ -2,8 +2,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { ArrowLeft, FileText, ShieldCheck, Truck } from "@/components/ui/icons";
-import { DataTable } from "@/components/tables/DataTable";
-import type { ColumnDef } from "@tanstack/react-table";
 import { PageContainer } from "@/components/ui/Page";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -11,17 +9,6 @@ import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { approvePickList, deletePickList } from "../../_actions";
-
-const itemColumns: ColumnDef<import("@/lib/db/queries/withdrawals").PickListItemRow>[] = [
-  { accessorKey: "itemCode", header: "Item code", cell: ({ getValue }) => <span className="font-mono font-bold">{String(getValue())}</span> },
-  { accessorKey: "itemDescription", header: "Description", cell: ({ getValue }) => <span className="block max-w-[18rem] truncate">{String(getValue() ?? "—")}</span> },
-  { accessorKey: "lotNumber", header: "Lot" },
-  { accessorKey: "manufactureDate", header: "Mfg. date", cell: ({ getValue }) => String(getValue() ?? "—") },
-  { accessorKey: "expiryDate", header: "Expiry date", cell: ({ getValue }) => String(getValue() ?? "—") },
-  { accessorKey: "locationLabel", header: "Location", cell: ({ getValue }) => <span className="font-mono font-bold text-brand-navy">{String(getValue())}</span> },
-  { accessorKey: "numberOfBoxes", header: "Boxes", meta: { align: "right" } },
-  { accessorKey: "qty", header: "Units", meta: { align: "right" } },
-];
 
 type PageProps = {
   params: Promise<{ pickListId: string }>;
@@ -60,21 +47,21 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
   const totalUnits = items.reduce((sum, item) => sum + item.qty, 0);
 
   return (
-    <PageContainer surface="floor" className="pb-10">
+    <PageContainer surface="floor" className="min-w-0 text-on-surface">
       <header className="mt-2 flex flex-wrap items-start justify-between gap-4 border-b border-outline-variant/30 pb-5">
         <div>
-          <p className="font-label text-label font-bold uppercase tracking-[0.12em] text-text-secondary">To Pick Queue</p>
+          <p className="font-label text-body-md font-bold text-on-surface">To Pick Queue</p>
           <h1 className="mt-1 font-heading text-headline-lg font-bold tracking-tight text-heading">Review Pick List</h1>
           <p className="mt-1 font-mono text-mono-md text-text-grey">{pickList.pickListNumber}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
           <Link href="/pick-lists" aria-label="Back to Pick Lists" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             <ArrowLeft size={18} aria-hidden="true" />
             Back to Pick Lists
           </Link>
-          <Link href={`/pick-lists/${pickListId}/print`} target="_blank" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+          <Link href={`/pick-lists/${pickListId}/print`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">
             <FileText size={16} aria-hidden="true" />
-            Review PDF
+            Review PDF <span className="sr-only">(opens in a new tab)</span>
           </Link>
           <Link href="/inventory?tab=pick-lists" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-brand-navy/25 bg-brand-navy/5 px-4 font-label text-body-md font-bold text-brand-navy hover:bg-brand-navy/10 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             Create replacement draft
@@ -83,7 +70,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
       </header>
 
       {result === "edit_blocked" && (
-        <div role="status" className="mt-5 rounded-xl border border-status-available/40 bg-status-available/10 px-4 py-3 font-body text-body-md text-on-surface">
+        <div role="status" className="mt-5 rounded-xl border border-border bg-surface px-4 py-3 font-body text-body-md text-on-surface">
           Committed pick lists are read-only. Create a replacement draft to recalculate the allocation safely.
         </div>
       )}
@@ -93,25 +80,15 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           <ShieldCheck className="mt-0.5 h-7 w-7 shrink-0 text-brand-navy" aria-hidden="true" />
           <div>
             <h2 id="approval-heading" className="font-heading text-headline-md font-bold text-on-surface">Pick List Approval Gate</h2>
-            <p className="mt-2 max-w-3xl font-body text-body-md text-text-grey">
+            <p className="mt-2 max-w-3xl font-body text-body-md text-on-surface">
               Review the committed lines and the physical picking instructions. Approving this list moves it from To Pick to Dispatch; scanning is not available until that transition is complete.
             </p>
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3">
-            <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Recipient</p>
-            <p className="mt-1 truncate font-body text-body-md font-semibold text-on-surface" title={partyName}>{partyName}</p>
-          </div>
-          <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3">
-            <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Committed lines</p>
-            <p className="mt-1 font-mono text-mono-md font-bold text-brand-navy">{items.length}</p>
-          </div>
-          <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3">
-            <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Boxes / units</p>
-            <p className="mt-1 font-mono text-mono-md font-bold text-brand-navy">{totalBoxes} / {totalUnits}</p>
-          </div>
+        <div className="mt-5 space-y-1 rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3 text-body-md text-on-surface">
+          <p className="wrap-break-word font-semibold">Recipient · {partyName}</p>
+          <p>{items.length} committed lines · {totalBoxes} boxes · {totalUnits} units</p>
         </div>
 
         {items.length === 0 ? (
@@ -133,34 +110,38 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
             </Link>
           </div>
         ) : (
-          <div className="mt-5">
-            <DataTable
-              columns={itemColumns}
-              data={items}
-              title="Committed pick list lines"
-              enableGlobalSearch={false}
-              enablePagination={false}
-              stickyColumnIds={["itemCode"]}
-              tableBreakpoint="md"
-              emptyMessage="No committed pick lines are available."
-            />
-          </div>
+          <section aria-label="Committed pick list lines" className="mt-5 space-y-3">
+            <h3 className="font-heading text-headline-sm font-bold text-on-surface">Committed pick lines</h3>
+            {items.map((item, index) => (
+              <article key={item.id} className="min-w-0 rounded-2xl border border-outline-variant bg-surface-white p-4 text-body-md text-on-surface">
+                <h4 className="wrap-break-word font-mono text-body-lg font-bold">{index + 1}. {item.itemCode}</h4>
+                {item.itemDescription && <p className="mt-1 wrap-break-word">{item.itemDescription}</p>}
+                <dl className="mt-3 space-y-2 border-t border-border pt-3">
+                  {[["Location", item.locationLabel], ["Lot", item.lotNumber], ["Boxes", item.numberOfBoxes], ["Units", item.qty], ["Manufactured", item.manufactureDate ?? "Not provided"], ["Expiry", item.expiryDate ?? "Not provided"]].map(([label, value]) => (
+                    <div key={label} className="flex min-w-0 flex-wrap gap-x-2"><dt className="font-semibold">{label}:</dt><dd className="min-w-0 wrap-break-word font-mono">{value}</dd></div>
+                  ))}
+                </dl>
+              </article>
+            ))}
+          </section>
         )}
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-status-pending/30 pt-4">
+        <div className="mt-5 border-t border-status-pending/30 pt-4">
           <form action={deletePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-             <button type="submit" className="inline-flex min-h-14 items-center justify-center rounded-xl border border-status-held/40 bg-surface-white px-4 font-label text-body-md font-bold text-status-held hover:bg-status-held/10 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Delete Pick List</button>
+            <button type="submit" className="inline-flex min-h-14 w-full items-center justify-center rounded-xl border border-error bg-surface-white px-4 font-label text-body-md font-bold text-error focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">Delete Pick List</button>
           </form>
+        </div>
+      </section>
+      {items.length > 0 && <div className="sticky bottom-0 z-10 mt-4 border-t border-border bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <form action={approvePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-            <button type="submit" disabled={items.length === 0} className="inline-flex min-h-16 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]">
               <Truck className="h-5 w-5" aria-hidden="true" />
               Approve &amp; Move to Dispatch
             </button>
           </form>
-        </div>
-      </section>
+        </div>}
     </PageContainer>
   );
 }

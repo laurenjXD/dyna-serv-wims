@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
-import type { ColumnDef, Row } from "@tanstack/react-table";
-import { ChevronDown, Package, Layers, ArrowRight, PackagePlus, Building2, Eye } from "@/components/ui/icons";
+import type { ColumnDef } from "@tanstack/react-table";
+import { ChevronDown, Package, Layers, PackagePlus, Building2, Eye } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { LotQrViewer } from "./LotQrViewer";
 import { OpeningStockImportModal } from "./OpeningStockImportModal";
@@ -518,6 +517,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                 <button
                   type="button"
                   onClick={() => setSelectedItemForView(item)}
+                  aria-label={`View ${item.itemCode}`}
                   className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 text-xs font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 active:scale-[0.98] transition-all shrink-0"
                 >
                   <Eye size={13} /> View
@@ -570,6 +570,8 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                 <button
                   type="button"
                   onClick={() => setExpandedItemId(isLotsExpanded ? null : item.itemId)}
+                  aria-expanded={isLotsExpanded}
+                  aria-label={`${isLotsExpanded ? "Hide" : "Show"} lots for ${item.itemCode}`}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-all shadow-xs ${
                     isLotsExpanded
                       ? "border-brand-navy bg-brand-navy text-surface-white"

@@ -141,6 +141,7 @@ describe("CustomizableDashboard", () => {
     await user.click(screen.getByRole("button", { name: "Settings for Inventory Health & Operations" }));
     await user.click(screen.getByLabelText("Inventory Health & Operations format"));
     await user.click(screen.getByRole("option", { name: "Table" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
 
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "Low stock" })).toBeInTheDocument();
@@ -181,6 +182,7 @@ describe("CustomizableDashboard", () => {
     await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
     await user.click(screen.getByLabelText("Monthly Flow Movement Date range"));
     await user.click(screen.getByRole("option", { name: "Last 90 days" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Dashboard changes saved.");

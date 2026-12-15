@@ -4,8 +4,6 @@
 
 "use client";
 
-import { Loader2 } from "@/components/ui/icons";
-
 export type FloorActionVariant = "primary" | "secondary" | "destructive";
 
 export interface FloorActionButtonProps {
@@ -49,9 +47,7 @@ export function FloorActionButton({
       aria-busy={busy ? true : undefined}
       className={`${base} ${variants[variant]}`}
     >
-      {busy ? (
-        <Loader2 aria-hidden="true" className="h-5 w-5 shrink-0 motion-safe:animate-spin" />
-      ) : null}
+      {busy && <span aria-hidden="true" className="h-4 w-8 shrink-0 rounded bg-current/25 motion-safe:animate-pulse" />}
       <span className="min-w-0 wrap-break-word">{busy ? (busyLabel ?? label) : label}</span>
     </button>
   );

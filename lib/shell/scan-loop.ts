@@ -17,6 +17,10 @@
 
 const SCAN_LOOP_ROUTES = [
   "/receiving/[wrrId]/receive",
+  "/receiving/[wrrId]/receive/pallet/new",
+  "/receiving/[wrrId]/receive/pallet/[draftId]/label",
+  "/receiving/[wrrId]/receive/pallet/[draftId]/split",
+  "/receiving/[wrrId]/receive/pallet/[draftId]/place",
   "/pick-lists/[pickListId]/pick",
   "/pick-lists/[pickListId]/dispatch",
   "/transfers/[transferId]/execute",
