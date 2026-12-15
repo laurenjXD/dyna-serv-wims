@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  // These suites use their own isolated servers and configurations.
+  testIgnore: ["**/mobile-audit/**", "**/handheld-verification/**", "**/authenticated-mobile/**"],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

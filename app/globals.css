@@ -636,6 +636,24 @@ html[data-theme="dark"] {
   color-scheme: dark;
 }
 
+/* Floor headings, body copy and outlined actions need light foregrounds on
+ * dark surfaces. Keep the filled primary button's brand background intact. */
+html[data-theme="dark"] [data-surface="floor"] {
+  --color-heading: #f8fafc;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+}
+
+html[data-theme="dark"] [data-surface="floor"] :is(.text-primary, .text-brand-navy) {
+  color: #a8bcff;
+}
+
+html[data-theme="dark"] [data-surface="floor"] button[data-min-height-px]:disabled {
+  background-color: #334155;
+  color: #cbd5e1;
+  border-color: #475569;
+}
+
 html[data-theme="dark"] body,
 html[data-theme="dark"] main[data-surface] {
   background-color: #0f172a;

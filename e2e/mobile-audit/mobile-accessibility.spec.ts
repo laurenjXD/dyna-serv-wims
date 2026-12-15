@@ -101,6 +101,10 @@ test("dark theme, reduced motion and modal keyboard containment", async ({ brows
   try {
     await page.getByRole("button", { name: "Dark theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.getByRole("button", { name: "Receiving", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Review confirmation" })).toBeDisabled();
+    expect(await contrastOf(page, '[data-testid="floor-primary-action"]')).toBeGreaterThanOrEqual(4.5);
+    await page.getByRole("button", { name: "Exit" }).click();
     await page.getByRole("button", { name: "Load sample" }).click();
     const pulse = page.locator('[class*="motion-safe:animate-pulse"]').first();
     await expect(pulse).toBeAttached();
