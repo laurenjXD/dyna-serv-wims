@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 // WRR line items — dynamic list of expected line inputs.
 //
 // Traceability:
@@ -480,9 +482,9 @@ export function WrrLineItems({
                   UOM <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
                 <div className="relative mt-1">
-                  <select
+                  <SearchableSelect
                     id={`line-${index}-uom`}
-                    name={`line_${index}_uom`}
+                    name={line.itemId || isImported ? undefined : `line_${index}_uom`}
                     required
                     disabled={Boolean(line.itemId) || isImported}
                     value={line.uom}
@@ -498,7 +500,7 @@ export function WrrLineItems({
                     {STANDARD_UOM_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                   {(line.itemId || isImported) && <input type="hidden" name={`line_${index}_uom`} value={line.uom} />}
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-grey" aria-hidden="true" />
                 </div>

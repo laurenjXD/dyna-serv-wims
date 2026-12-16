@@ -12,6 +12,7 @@
 import { useActionState, useState, useEffect } from "react";
 import Link from "next/link";
 import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useFormDraft } from "@/lib/enrollment/use-form-draft";
 import { RefreshCw } from "@/components/ui/icons";
 import type { ItemFormState } from "../_actions";
@@ -311,7 +312,7 @@ export function ItemForm({
               Material Origin Organization{" "}
               <span aria-hidden="true" className="text-brand-red">*</span>
             </label>
-            <select
+            <SearchableSelect
               id="defaultSupplierPartyId"
               name="defaultSupplierPartyId"
               value={selectedPartyId}
@@ -342,7 +343,7 @@ export function ItemForm({
                   {p.code} — {p.name} ({p.relationship === "trading_supplier" ? "Trading Supplier" : p.relationship === "vmi_customer" ? "VMI Customer" : "Needs relationship review"})
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
             {fieldError("defaultSupplierPartyId")}
           </div>
 
@@ -351,7 +352,7 @@ export function ItemForm({
             <label htmlFor="inventoryModel" className="block font-label text-label text-on-surface">
               Inventory Model (Inherited)
             </label>
-            <select
+            <SearchableSelect
               id="inventoryModel"
               value={inventoryModel}
               disabled
@@ -359,7 +360,7 @@ export function ItemForm({
             >
               <option value="">Select an Organization first</option>
               {inventoryModel && <option value={inventoryModel}>{INVENTORY_MODEL_LABELS[inventoryModel]}</option>}
-            </select>
+            </SearchableSelect>
             <input type="hidden" name="inventoryModel" value={inventoryModel} />
             {autoAssignedInfo && (
               <span className="mt-1.5 inline-block text-[11px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
@@ -371,13 +372,13 @@ export function ItemForm({
           {/* Category reference data */}
           <div>
             <label htmlFor="parentCategoryId" className="block font-label text-label text-on-surface font-bold">Category</label>
-            <select id="parentCategoryId" value={parentCategoryId}
+            <SearchableSelect id="parentCategoryId" value={parentCategoryId}
               onChange={(event) => { setParentCategoryId(event.target.value); setSubcategoryId(""); }}
               className="mt-1 block min-h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy">
               <option value="">Select category</option>
               {fgCategories.length > 0 && <optgroup label="Other categories">{fgCategories.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}</optgroup>}
               {rawCategories.length > 0 && <optgroup label="Raw materials">{rawCategories.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}</optgroup>}
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* FG or RAW Classification */}
@@ -387,7 +388,7 @@ export function ItemForm({
                 FG / RAW Classification <span aria-hidden="true" className="text-brand-red">*</span>
               </label>
             </div>
-            <select
+            <SearchableSelect
               id="vmiMovementCategory"
               name="vmiMovementCategory"
               value={movementCategory}
@@ -399,18 +400,18 @@ export function ItemForm({
               <option value="for_process">Work in Process (WIP)</option>
               <option value="reject">Rejects &amp; Scrap</option>
               <option value="re_inspect">Quality Hold / Re-Inspection</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* Subcategory reference data */}
           <div>
             <label htmlFor="subcategoryId" className="block font-label text-label text-on-surface font-bold">Subcategory</label>
-            <select id="subcategoryId" value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}
+            <SearchableSelect id="subcategoryId" value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}
               disabled={!parentCategoryId}
               className="mt-1 block min-h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-60">
               <option value="">{parentCategoryId ? "Keep parent category" : "Select a category first"}</option>
               {subcategoryOptions.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
-            </select>
+            </SearchableSelect>
           </div>
 
           {inventoryModel === "vmi" ? (
@@ -631,7 +632,7 @@ export function ItemForm({
                 {...ariaProps("uom")}
               />
             ) : (
-              <select
+              <SearchableSelect
                 id="uom"
                 name="uom"
                 value={uom}
@@ -651,7 +652,7 @@ export function ItemForm({
                   </option>
                 ))}
                 <option value="__custom__">+ Add Custom Measurement...</option>
-              </select>
+              </SearchableSelect>
             )}
             {fieldError("uom")}
           </div>
@@ -944,7 +945,7 @@ export function ItemForm({
             <label htmlFor="currency" className="block font-label text-label text-on-surface">
               Currency
             </label>
-            <select
+            <SearchableSelect
               id="currency"
               name="currency"
               {...draft.bind("currency", item?.currency ?? "USD")}
@@ -955,7 +956,7 @@ export function ItemForm({
                   {c}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
@@ -1001,10 +1002,10 @@ export function ItemForm({
         <div className="grid gap-4 md:grid-cols-2">
           <div className="md:col-span-2">
             <label htmlFor="expiryPolicy" className="block font-label text-label text-on-surface">After recorded expiry</label>
-            <select id="expiryPolicy" name="expiryPolicy" value={expiryPolicy} onChange={(event) => setExpiryPolicy(event.target.value as typeof expiryPolicy)} className={inputClass("expiryPolicy")} {...ariaProps("expiryPolicy")} aria-describedby="expiry-policy-help">
+            <SearchableSelect id="expiryPolicy" name="expiryPolicy" value={expiryPolicy} onChange={(event) => setExpiryPolicy(event.target.value as typeof expiryPolicy)} className={inputClass("expiryPolicy")} {...ariaProps("expiryPolicy")} aria-describedby="expiry-policy-help">
               <option value="block_release">Block release</option>
               <option value="allow_with_acknowledgement">Allow with acknowledgement</option>
-            </select>
+            </SearchableSelect>
             <p id="expiry-policy-help" className="mt-2 font-body text-body-sm text-text-grey">Applies when a lot has a recorded expiry date, including non-perishable materials. Allow with acknowledgement requires a warning review and reason at receiving, pick-list generation and dispatch. Inspection holds still apply.</p>
             {fieldError("expiryPolicy")}
             {isEdit && expiryPolicy !== (item.expiryPolicy ?? "block_release") && <div className="mt-3">

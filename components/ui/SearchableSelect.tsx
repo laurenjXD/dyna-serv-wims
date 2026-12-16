@@ -1,7 +1,7 @@
 "use client";
 
 import React, { forwardRef, useEffect, useRef, useState } from "react";
-import type { ChangeEvent, ReactNode } from "react";
+import type { ChangeEvent, FocusEvent, InputHTMLAttributes, ReactNode } from "react";
 import {
   Button as AriaButton,
   ComboBox as AriaComboBox,
@@ -22,7 +22,7 @@ export interface SearchableSelectOption {
   group?: string;
 }
 
-export interface SearchableSelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size" | "onChange" | "value" | "defaultValue" | "multiple"> {
+export interface SearchableSelectProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "onChange" | "onBlur" | "value" | "defaultValue"> {
   label?: string;
   helperText?: string;
   error?: string;
@@ -37,6 +37,7 @@ export interface SearchableSelectProps extends Omit<React.SelectHTMLAttributes<H
   wrapperClassName?: string;
   inputClassName?: string;
   onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
+  onBlur?: (event: FocusEvent<HTMLSelectElement>) => void;
   onValueChange?: (value: string) => void;
 }
 
@@ -218,7 +219,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
               }}
               onBlur={(event) => {
                 setQueryState({ forValue: selectedValue, text: null });
-                onBlur?.(event as unknown as React.FocusEvent<HTMLSelectElement>);
+              onBlur?.(event as unknown as FocusEvent<HTMLSelectElement>);
               }}
               className={fieldClass}
             />

@@ -18,6 +18,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { EnrollmentResultToast } from "@/components/ui/EnrollmentResultToast";
 import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { BulkGenerateFormState } from "../_actions";
 import { DataTable } from "@/components/tables/DataTable";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -155,7 +156,7 @@ export function BulkLocationGeneratorForm({
             Zone{" "}
             <span aria-hidden="true" className="text-brand-red">*</span>
           </label>
-          <select
+          <SearchableSelect
             id="zone"
             name="zone"
             required
@@ -163,7 +164,7 @@ export function BulkLocationGeneratorForm({
             className={inputClass("zone")}
           >
             <option value="storage">Storage</option>
-          </select>
+          </SearchableSelect>
           {fieldError("zone")}
         </div>
 
@@ -172,7 +173,7 @@ export function BulkLocationGeneratorForm({
             Location Type{" "}
             <span aria-hidden="true" className="text-brand-red">*</span>
           </label>
-          <select
+          <SearchableSelect
             id="locationType"
             name="locationType"
             defaultValue="storage"
@@ -183,7 +184,7 @@ export function BulkLocationGeneratorForm({
                 {label}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
           {fieldError("locationType")}
         </div>
 

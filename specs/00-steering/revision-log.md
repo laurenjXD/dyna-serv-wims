@@ -3291,3 +3291,19 @@ Hosted deployment is outside this work.
   policy, and real-Postgres verification remain pending on the feature branch.
 - The Product Owner retired the separate Opening Stock importer; UBoT migration
   is the only opening-balance path.
+
+## 2026-12-16 — Search and autosuggest contract
+
+- Product Owner requested contextual autosuggestions for all search fields and
+  searchable/autosuggest behavior for all value-selection dropdowns.
+- Amended approved Spec 05 R10 and design §8.1. Exact scanner inputs remain
+  exact-match and scan-first; action menus and dedicated date/time pickers
+  retain their distinct semantics. Suggestions stay within existing server
+  authorization/RLS scope; recent search history is not persisted.
+- Reviewed Apple's current Search Fields, Searching, Text Fields, and Pickers
+  guidance and recorded the topics in Spec 05. The guidance is translated to
+  accessible web patterns without claiming Apple-platform conformance.
+- Audit and implementation tracking: `docs/search-autosuggest-audit-2026-12-16.md`.
+- Completed the shared search/select controls and call-site sweep. Documents
+  now has one shared search/filter toolbar; the two remaining native selects
+  are the dedicated date picker's month/year controls.
