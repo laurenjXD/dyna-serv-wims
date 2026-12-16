@@ -35,8 +35,6 @@ import { ColumnFilter } from "./ColumnFilter";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
-import { useOptionalUserPreferences } from "@/lib/user-settings/preferences";
-import { PERSONAL_PAGE_SIZES, resolvePersonalTable, type PersonalTableKey } from "@/lib/user-settings/table-preferences";
 
 // ── Built-in Standard TanStack Filter Functions ───────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -112,6 +110,9 @@ export interface DataTableProps<TData> {
   enableGlobalSearch?: boolean;
   searchLabel?: string;
   searchPlaceholder?: string;
+  /** Controlled search value for a page-level shared filter toolbar. */
+  searchValue?: string;
+  onSearchValueChange?: (value: string) => void;
   enablePagination?: boolean;
   initialPageSize?: number;
   /** Total matching server records when the supplied data contains only a loaded page. */
@@ -149,6 +150,8 @@ export function DataTable<TData>({
   enableGlobalSearch = true,
   searchLabel = "Search records",
   searchPlaceholder = "Quick search records…",
+  searchValue,
+  onSearchValueChange,
   enablePagination = true,
   initialPageSize = 10,
   sourceTotalCount,
@@ -170,6 +173,7 @@ export function DataTable<TData>({
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState<string>("");
+  const visibleGlobalFilter = searchValue ?? globalFilter;
   const [grouping, setGrouping] = useState<GroupingState>(initialGrouping);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -214,7 +218,7 @@ export function DataTable<TData>({
     state: {
       sorting,
       columnFilters,
-      globalFilter,
+      globalFilter: visibleGlobalFilter,
       grouping,
       expanded,
       pagination: enablePagination ? pagination : undefined,
@@ -288,7 +292,8 @@ export function DataTable<TData>({
 
   const clearAllFilters = () => {
     setColumnFilters([]);
-    setGlobalFilter("");
+    if (onSearchValueChange) onSearchValueChange("");
+    else setGlobalFilter("");
   };
 
   const filterableHeaders = table

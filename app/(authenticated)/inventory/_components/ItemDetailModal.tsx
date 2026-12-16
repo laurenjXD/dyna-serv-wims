@@ -68,6 +68,11 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
   const [movementDateFilter, setMovementDateFilter] = useState<string>("");
   const [movementTypeFilter, setMovementTypeFilter] = useState<"all" | "inbound" | "outbound" | "transfer">("all");
   const [movementSearch, setMovementSearch] = useState<string>("");
+  const movementSuggestions = movements.slice(0, 100).map((movement) => ({
+    id: movement.id,
+    label: movement.transactionNumber,
+    description: [movement.movementType, movement.lotNumber].filter(Boolean).join(" · "),
+  }));
   const [isDailyTrailGrouped, setIsDailyTrailGrouped] = useState<boolean>(true);
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { FileText, Eye, Download, Share2, Paperclip } from "@/components/ui/icons";
@@ -95,6 +96,7 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
   return (
     <>
       <DataTable
+        enableGlobalSearch={false}
         actions={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
@@ -102,7 +104,6 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
         data={rows}
         title="Supplier CI/PL Documents"
         subtitle="Uploaded commercial invoices and packing lists linked to receiving records."
-        enableGlobalSearch={false}
         initialPageSize={10}
         stickyColumnIds={["invoiceNumber"]}
         emptyMessage="No supplier CI/PL documents are available."

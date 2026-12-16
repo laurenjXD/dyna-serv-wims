@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Download,
@@ -79,6 +80,7 @@ export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProp
   return (
     <>
       <DataTable
+        enableGlobalSearch={false}
         actions={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
@@ -86,7 +88,6 @@ export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProp
         data={rows}
         title="Archived Reports"
         subtitle="Permanent archive of generated audit reports, statements, and operational snapshots."
-        enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["reportName"]}

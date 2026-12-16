@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Download, Share2, Package, FileText, Paperclip } from "@/components/ui/icons";
 import type { PickListArchiveRow } from "@/lib/db/queries/documents";
@@ -72,6 +73,7 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
   return (
     <>
       <DataTable
+        enableGlobalSearch={false}
         actions={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
@@ -79,7 +81,6 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
         data={rows}
         title="Pick Lists and Delivery Receipts"
         subtitle="Outbound work orders and their generated acknowledgement documents."
-        enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["documentNumber"]}

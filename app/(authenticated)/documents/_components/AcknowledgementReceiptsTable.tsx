@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Download, Share2, CheckCircle2, Info, Paperclip } from "@/components/ui/icons";
 import type { AcknowledgementReceiptArchiveRow } from "@/lib/db/queries/documents";
@@ -79,6 +80,7 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
       </div>
 
       <DataTable
+        enableGlobalSearch={false}
         actions={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
@@ -86,7 +88,6 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
         data={rows}
         title="Delivery Receipts and Acknowledgement Receipts"
         subtitle="Signed dispatch documents and proof-of-delivery records."
-        enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["documentNumber"]}

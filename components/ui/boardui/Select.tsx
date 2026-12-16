@@ -32,6 +32,8 @@
  */
 "use client";
 
+import React from "react";
+
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import {
@@ -48,7 +50,7 @@ import type {
   SelectProps as AriaSelectProps,
   SelectValueRenderProps as AriaSelectValueRenderProps,
 } from "react-aria-components";
-import { ChevronDown } from "@/components/ui/icons";
+import { ChevronDown, Search, X } from "@/components/ui/icons";
 import {
   joinClasses,
   MENU_CONTROL_MIN_HEIGHT,

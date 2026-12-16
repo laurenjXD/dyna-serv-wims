@@ -1,8 +1,8 @@
 "use client";
 
-
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState, useMemo } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowUpDown,
@@ -131,33 +131,6 @@ export function FilterablePickListsTable({ rows }: { rows: MockPickListDoc[] }) 
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative flex-1 min-w-[280px]">
-          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-grey" aria-hidden="true" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPageIndex(0);
-            }}
-            placeholder="Search by pick list #, organization, flow…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setPageIndex(0);
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-              aria-label="Clear search"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-
         <div className="flex flex-wrap items-center gap-2.5">
           <FilterSelect
             label="Model"
