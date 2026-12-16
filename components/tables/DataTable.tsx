@@ -252,7 +252,7 @@ export function DataTable<TData>({
     }
   };
 
-  const hasActiveFilters = columnFilters.length > 0 || Boolean(!onSearchValueChange && visibleGlobalFilter);
+  const hasActiveFilters = columnFilters.length > 0 || Boolean(enableGlobalSearch && visibleGlobalFilter);
   const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
     const query = visibleGlobalFilter.trim().toLocaleLowerCase();
     const searchableColumns = table.getVisibleLeafColumns().filter((column) => column.getCanGlobalFilter());
@@ -278,8 +278,8 @@ export function DataTable<TData>({
     return suggestions;
   }, [data, table, visibleGlobalFilter]);
   const handleGlobalSearchChange = (value: string) => {
-    if (onSearchValueChange) onSearchValueChange(value);
-    else setGlobalFilter(value);
+    if (searchValue === undefined) setGlobalFilter(value);
+    onSearchValueChange?.(value);
   };
   const rows = unavailable ? [] : table.getRowModel().rows;
   const emptyReason = unavailable ? "unavailable" : data.length === 0 ? "no-data" : "no-match";
@@ -292,8 +292,8 @@ export function DataTable<TData>({
 
   const clearAllFilters = () => {
     setColumnFilters([]);
-    if (onSearchValueChange) onSearchValueChange("");
-    else setGlobalFilter("");
+    if (searchValue === undefined) setGlobalFilter("");
+    onSearchValueChange?.("");
   };
 
   const filterableHeaders = table
@@ -384,7 +384,7 @@ export function DataTable<TData>({
                 onClick={clearAllFilters}
                 className="inline-flex h-11 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
               >
-                <RotateCcw size={11} /> Reset ({columnFilters.length + (globalFilter ? 1 : 0)})
+                <RotateCcw size={11} /> Reset ({columnFilters.length + (enableGlobalSearch && visibleGlobalFilter ? 1 : 0)})
               </button>
             )}
           </div>

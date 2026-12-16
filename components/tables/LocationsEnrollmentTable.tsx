@@ -7,14 +7,18 @@ import { MapPin, MapPinned, Plus, Layers } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
+import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 
 export function LocationsEnrollmentTable({
   data,
   canManage = false,
+  search = "",
 }: {
   data: LocationMapRow[];
   canManage?: boolean;
+  search?: string;
 }) {
+  const tableSearch = useEnrollmentTableSearch(search);
   const columns = useMemo<ColumnDef<LocationMapRow, unknown>[]>(() => [
     // 1. Location Label (e.g. A-01-01-01)
     {
@@ -179,6 +183,9 @@ export function LocationsEnrollmentTable({
   return (
     <DataTable      columns={columns}
       data={data}
+      searchLabel="Search locations"
+      searchValue={tableSearch.searchValue}
+      onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["label"]}
       title="Warehouse Location Grid"
       subtitle="All locations, including those outside the saved map. Capacity reflects current stock."

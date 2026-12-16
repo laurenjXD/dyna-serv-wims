@@ -9,6 +9,7 @@ import {
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
 import { RefreshCw, AlertCircle, Camera, Check } from "@/components/ui/icons";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useScannerSettings } from "./ScannerSettingsProvider";
 
 // R11 scoped exception: WAN:<uuid> is the only valid Code 128 payload.
@@ -347,18 +348,20 @@ export function MobileQRScanner({
           <label htmlFor="scanner-camera-select" className="font-label text-xs font-semibold text-text-grey flex items-center gap-1">
             <Camera size={13} /> Camera source:
           </label>
-          <select
+          <SearchableSelect
             id="scanner-camera-select"
             value={selectedCameraId ?? ""}
-            onChange={(e) => setSelectedCameraId(e.target.value)}
-            className="rounded-lg border border-outline-variant/60 bg-surface-white px-2 py-1 font-body text-xs text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+            onValueChange={setSelectedCameraId}
+            aria-label="Camera source"
+            placeholder="Search camera sources"
+            inputClassName="min-h-11 max-w-64 rounded-lg border border-outline-variant/60 bg-surface-white pl-9 pr-10 font-body text-xs text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
           >
             {cameras.map((cam, idx) => (
               <option key={cam.id} value={cam.id}>
                 {cam.label || `Camera ${idx + 1}`}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
       )}
 
