@@ -80,7 +80,7 @@ export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProp
   return (
     <>
       <DataTable
-        enableGlobalSearch={false}
+        enableGlobalSearch
         actions={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}

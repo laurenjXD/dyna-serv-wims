@@ -131,8 +131,9 @@ tasks and approvals are tracked in Spec 05 `tasks.md`.
 Audit and migration complete. The final scan found no native value dropdowns
 remaining and all identified production search families use contextual
 suggestions. The two remaining native selects are dedicated date-picker
-month/year controls. The duplicate Documents search was removed; its search and
-filters now live in one shared toolbar across tabs. Exact scan verification,
+month/year controls. The duplicate Documents search was removed; its autosuggest
+search, organization filter, and date range now share the table header across
+tabs. Exact scan verification,
 action menus, and dedicated date/time controls retain their separate semantics.
 Focused Vitest verification passed 31 tests across five suites. The
 `MultiItemPickListDraft` suite could not load because the test environment

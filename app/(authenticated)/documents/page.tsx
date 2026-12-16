@@ -153,7 +153,6 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
       organizations={organizationOptions}
       activeTab={activeTab}
       showOrganizationFilter={organizationFilterVisible}
-      showSearch
     />
   );
 

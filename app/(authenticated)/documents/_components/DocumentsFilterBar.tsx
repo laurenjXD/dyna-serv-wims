@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "@/components/ui/icons";
 import { useCallback, useTransition } from "react";
-import { FilterDateInput, FilterSearchInput, FilterSelect } from "@/components/ui";
+import { FilterDateInput, FilterSelect } from "@/components/ui";
 
 export interface FilterPartyOption {
   id: string;
@@ -32,21 +32,17 @@ interface DocumentsFilterBarProps {
   organizations: FilterPartyOption[];
   activeTab: string;
   showOrganizationFilter: boolean;
-  showSearch?: boolean;
 }
 
 export function DocumentsFilterBar({
   organizations,
   activeTab,
   showOrganizationFilter,
-  showSearch = false,
 }: DocumentsFilterBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [, startTransition] = useTransition();
-  const { searchValue: currentSearch, onSearchValueChange: updateSearch } = useDocumentsArchiveSearch();
-
   const currentParty = searchParams.get("partyId") ?? "";
   const currentFrom = searchParams.get("from") ?? "";
   const currentTo = searchParams.get("to") ?? "";
@@ -77,26 +73,10 @@ export function DocumentsFilterBar({
 
   // When records are present, DataTable owns the quick-search reset action.
   // Keep a reset here for the empty-result toolbar where DataTable is not rendered.
-  const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
+  const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {showSearch && (
-        <div className="min-w-[180px] flex-1">
-          <FilterSearchInput
-            aria-label="Search documents, references, lots, or organizations"
-            placeholder="Search documents, references, lots, or organizations"
-            value={currentSearch}
-            onChange={(event) => updateSearch(event.target.value)}
-            onClear={() => updateSearch("")}
-            suggestions={organizations.slice(0, 20).map((organization) => ({
-              id: organization.id,
-              label: organization.name,
-              description: organization.code,
-            }))}
-          />
-        </div>
-      )}
       {/* Organization dropdown — only where the active document type has
           a meaningful organization relationship and the user is not
           already restricted to one organization by RBAC. */}

@@ -89,7 +89,7 @@ export function StatementsOfAccountTable({
         data={rows}
         title="Statements of Account"
         subtitle="Financial statements for organizations with approved financial access."
-        enableGlobalSearch={false}
+        enableGlobalSearch
         initialPageSize={10}
         initialSorting={[{ id: "periodStartDate", desc: true }]}
         stickyColumnIds={["periodNumber"]}

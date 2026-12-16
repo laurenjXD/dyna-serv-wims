@@ -96,7 +96,7 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
   return (
     <>
       <DataTable
-        enableGlobalSearch={false}
+        enableGlobalSearch
         actions={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}

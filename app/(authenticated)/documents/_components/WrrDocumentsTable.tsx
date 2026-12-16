@@ -93,7 +93,7 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
         onSearchValueChange={onSearchValueChange}
         title="Warehouse Receiving Reports"
         subtitle="Confirmed receiving records and their generated documents."
-        enableGlobalSearch={false}
+        enableGlobalSearch
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["wrrNumber"]}

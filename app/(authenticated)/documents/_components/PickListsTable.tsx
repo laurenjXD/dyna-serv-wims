@@ -73,7 +73,7 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
   return (
     <>
       <DataTable
-        enableGlobalSearch={false}
+        enableGlobalSearch
         actions={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}

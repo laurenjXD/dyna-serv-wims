@@ -80,7 +80,7 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
       </div>
 
       <DataTable
-        enableGlobalSearch={false}
+        enableGlobalSearch
         actions={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
