@@ -1,12 +1,13 @@
 # Transfer & Inspection — Implementation Plan
 
 Status: Approved
+Updated: 2026-12-18 — pallet-only inspection task clarified
 
 ## Superseding amendment — pallet-only handling identity (2026-12-17)
 
 - [x] Product Owner approved pallet-only physical identity; no new carton QR — User, 2026-12-17.
 - [x] Second approval — System standing approval convention, 2026-12-17.
-- [ ] Replace legacy carton-label sampling tasks with quantity-based breakout, pallet lineage, and existing inspection hold/disposition controls.
+- [ ] Implement quantity-based pallet breakout for inspection sampling with parent/child lineage and existing inspection hold/disposition controls; create no carton identity or label.
 - [ ] Verify mixed-lot pallet sampling and quantity conservation without carton identity records.
 Implementation: Complete (2026-08-08)
 Updated: 2026-08-08

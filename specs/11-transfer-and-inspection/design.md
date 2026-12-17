@@ -323,6 +323,6 @@ The linked approved amendment governs this feature's expiry behavior. Its specif
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - Case per lot group, linked to the quarantined lot segment and the WRR line.
-- Sampling is a breakout event (`23` rule). It records the carton and Inspection location while retaining the original pallet reference. A physical label is only an identification exception, not a prerequisite to move the sampled stock.
+- **Superseded by the 2026-12-17 pallet-only amendment:** inspection sampling records aggregate item/lot quantity, source Pallet ID and location, destination Inspection location, actor, time, and reason. If sampled stock is physically separated onto a distinct pallet, issue a child Pallet ID and retain parent lineage. Do not create a carton identity, carton label, or carton scan exception.
 - Outcome transitions update `lot_location_balances` and `lots` status; they do not reopen the receiving line.
 - Open: stored-stock case grain, sampling rule, hold reasons, re-inspection (`amendment-inspection-sampling-and-holds.md` §4).
