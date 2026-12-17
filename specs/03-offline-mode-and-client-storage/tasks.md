@@ -8,7 +8,8 @@ Status: Approved
 - [x] Second approval — System standing approval convention, 2026-12-17.
 - [x] Reject retired receiving and pick scan observations at offline queue admission; preserve previously recorded receipts for audit.
 - [x] Keep receiving Pallet ID placement, picking, and dispatch online-only; offline capture cannot commit inventory.
-Updated: 2026-08-05
+- [ ] Implement and verify server replay for separately approved non-inventory `inspection_observation`; until then, queued evidence sync is explicitly rejected as not configured.
+Updated: 2026-12-18 — pallet-only scan replay reconciliation
 
 ## Implementation gate
 

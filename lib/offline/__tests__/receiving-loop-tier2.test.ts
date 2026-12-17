@@ -37,8 +37,14 @@ describe("receiving line loop is Tier 2 (online only)", () => {
     expect(res).toEqual({ ok: false, code: "offline_not_supported" });
   });
 
-  it("the existing Tier 1 receiving observation is still the only receiving action queueable offline", () => {
+  it("the retired receiving scan policy is rejected at admission", () => {
     expect(isTierTwoOfflineAction("receiving_scan_observation")).toBe(false);
+    expect(admitOfflineOperation({
+      id: "11111111-1111-4111-8111-111111111111",
+      capturedByUserId: "22222222-2222-4222-8222-222222222222",
+      actionType: "receiving_scan_observation",
+      payload: { wrrId: "33333333-3333-4333-8333-333333333333", wrrItemId: "44444444-4444-4444-8444-444444444444", barcode: "legacy" },
+    })).toEqual({ ok: false, code: "offline_scan_workflow_retired" });
   });
 
   it("inherited object keys are not mistaken for Tier 1 policies", () => {

@@ -4,7 +4,7 @@ Status: Approved
 
 ## Approved amendment — pallet-only scan policy (2026-12-17)
 
-Pallet ID scans and all receiving placement, picking, and dispatch operations are online-only. The former receiving and pick scan observation actions are rejected at queue admission and replay. Keep already stored receipts readable as audit evidence; they cannot mutate current stock. All business writes re-resolve authorization and current server state online.
+Pallet ID scans and all receiving placement, picking, and dispatch operations are online-only. The former receiving and pick scan observation actions are rejected at queue admission; any stale envelope sent to `/api/sync` is rejected before replay. Keep already stored receipts readable as audit evidence; they cannot mutate current stock. The separately approved non-inventory `inspection_observation` remains the only queueable evidence action, but its server replay is not yet configured and currently fails closed. All business writes re-resolve authorization and current server state online.
 
 - Product Owner: User, explicit approval in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
@@ -131,7 +131,7 @@ Three object stores handle all offline state (implemented via Dexie):
 |---|---|---|
 | id | string (uuid) | Client-generated. Doubles as the idempotency key sent to the server (§7) — the server's scan-capture tables use it as a unique constraint/upsert key, so replaying the same outbox entry is a safe no-op rather than requiring a separate idempotency-record lookup. |
 | captured_by_user_id | string (uuid) | The authenticated Supabase user ID active on this device at capture time (§6.2). Not authorization evidence — the server independently re-authorizes the current session on every sync (§6.4) — but the durable link that lets both the client and server refuse to sync an entry under a session that didn't capture it (§6.3, §6.4). |
-| action_type | enum | `"receiving_scan_observation"` \| `"pick_list_scan_observation"` \| `"inspection_observation"` — see §5.1 and §5.3. All three are pure observation capture; none creates a lot, decrements a balance, resolves inspection, or triggers document generation. |
+| action_type | enum | `"inspection_observation"` is the only current queueable action. The former `"receiving_scan_observation"` and `"pick_list_scan_observation"` values remain only to identify and reject stale queued envelopes; they are not active operations. |
 | payload | object | Full action data — enough for the server to apply it with no additional context |
 | created_at | number (epoch ms) | Client clock — used for ordering only, never trusted as authoritative time |
 | attempts | number | Sync retry count |
@@ -147,7 +147,7 @@ Three object stores handle all offline state (implemented via Dexie):
 
 **Explicit residual risk, not silently accepted**: gate 2 compares `auth.uid()` (trustworthy — derived from the verified session) against `captured_by_user_id` (a value asserted in the *same* sync request, since the server has no prior record of the entry before this POST — capture happens fully offline with no online round-trip). A genuinely malicious actor with physical access to the shared device's browser storage *and* separately-valid credentials as a different current user could read another user's queued entry directly out of IndexedDB and resubmit it with `captured_by_user_id` rewritten to their own ID, passing gate 2 trivially. Closing this fully would require either an online round-trip at capture time (which defeats the purpose of offline capture) or storing a durable signed credential client-side to bind the entry cryptographically to its capturing session — the latter is explicitly forbidden by requirements.md R2.4 ("Sensitive tokens, passwords, service credentials, or durable authority claims SHALL not be stored in the offline database"). Given the bounded blast radius — this mechanism only ever governs Tier 1 capture-only observations (never approval, pricing, FIFO override, or any privileged action, which requirements.md R6.2/§5.1 already keep fully out of the offline queue regardless of actor) — this residual risk is accepted rather than engineered away, with a **detective**, not preventive, compensating control: every applied and every `quarantined_actor_mismatch` entry is durably logged with both `captured_by_user_id` and the syncing session's `auth.uid()` (§6.4's audit note), so a pattern of one user's sessions repeatedly syncing entries "captured" by other users is visible to supervisor/security review even though no single sync request can be cryptographically proven forged.
 
-Lot creation (WRR confirm), putaway/placement confirmation, inspection resolution, and final dispatch are Tier 2 online-only commands the operator submits directly while connected (§5.1). They are never entered into this outbox — only the scan observations that precede them are.
+Lot creation (WRR confirm), Pallet ID scans, receiving placement, picking, inspection resolution, and final dispatch are online-only. They are never entered into this outbox. Only separately approved non-inventory inspection evidence may be captured offline.
 
 **`offline_cache`** — read-only reference data needed to work offline
 
@@ -174,7 +174,9 @@ Cache is populated proactively when the user loads the Picking or Receiving page
 
 ## 5. Command and policy contract
 
-Offline support is scoped exclusively to pure observation-capture actions that record a physical scan or evidence item without producing any authoritative inventory outcome themselves. Every action that creates a lot, decrements a balance, resolves inspection, assigns putaway, or triggers document generation is Tier 2 online-only, per `07-incoming-receiving/design.md` §10 (lot creation, putaway confirmation, and inspection resolution are explicitly Tier 2/online-only in v1) and `08-outgoing-withdrawal-and-two-stage-commitment/design.md` §10 (only physical scan *observations* may be Tier 1; final dispatch is Tier 2). The offline capability does not extend to `supervisor`, `administrator`, or `party_user` roles (`02-rbac-roles` §3.1) — only `warehouse_staff` floor observation capture queues offline; everything else requires real-time server state and must be done online.
+Offline support is limited to separately approved, non-inventory inspection evidence capture. The older receiving and pick scan observations are superseded by the 2026-12-17 pallet-only amendment and are rejected by the queue. Pallet ID scans, receiving placement, picking, dispatch, lot creation, inspection resolution, and all inventory mutations require current server state online. The offline capability does not extend to `supervisor`, `administrator`, or `party_user` roles (`02-rbac-roles` §3.1).
+
+The remaining receiving/pick payload and replay tables in §§5.2–6.5 document the retired pre-amendment design only. They do not authorize scanner capture, queue admission, replay, or current UI controls. Keep their field names only for identifying and rejecting legacy IndexedDB entries; do not implement the retired operations.
 
 ### 5.1 Safe vs. unsafe actions offline
 
@@ -182,9 +184,12 @@ Offline support is scoped exclusively to pure observation-capture actions that r
 
 | Action | Why it is safe |
 |---|---|
-| Receiving scan observation (`receiving_scan_observation`) | Records that a barcode was scanned against an expected `wrr_item_id` on a WRR already `receiving_in_progress`. It never creates a `lots` row, writes `inventory_transactions`, resolves inspection, or assigns a location — it only records a locally-cached observation that the server re-validates and applies to `wrr_items.scanned_qty` on sync. The confirm-receipt command that actually creates lots stays the single, online-only, authoritative transaction `07` §8 already defines. |
-| Pick-list scan observation (`pick_list_scan_observation`) | Records that a lot/location was scanned against an already-committed `pick_list_item_id`. It never decrements `lot_location_balances.qty_remaining`, releases `qty_committed`, or triggers `acknowledgement_receipt` generation — those happen only in the final dispatch command, which stays online-only per `08` §7/§10. |
 | Inspection observation (`inspection_observation`) | Records photo, note, or measurement evidence against an active `inspection_case_id`. It never resolves the inspection case, changes lot status, affects `lot_location_balances`, or transitions any workflow state. Resolution (accept, quarantine, return) remains Tier 2/online-only per `07` §10, requiring `inspection.resolve` capability and supervisor authority. |
+
+The following legacy operation types are not safe or queueable under the current contract. Queue admission returns `offline_scan_workflow_retired`, and `/api/sync` never invokes their former replay handlers:
+
+- `receiving_scan_observation` — Pallet ID scan and placement require live server validation.
+- `pick_list_scan_observation` — picking is a manual quantity checklist; outbound Pallet ID verification and dispatch are online-only.
 
 **Unsafe offline (Tier 2 — disabled offline):**
 
@@ -197,7 +202,9 @@ Offline support is scoped exclusively to pure observation-capture actions that r
 | Any enrollment action | Configuration changes must be deliberate and online. |
 | Analytics and reporting | Data must be current. Stale cached analytics would be actively misleading. |
 
-### 5.2 Offline Policy Definition
+### 5.2 Offline Policy Definition — amended
+
+Only `inspection_observation` is in the approved non-inventory evidence queue. The old receiving and pick policy rows below are superseded and retained only as legacy envelope references; `admitOfflineOperation` rejects them with `offline_scan_workflow_retired`.
 
 Each owning feature supplies an offline policy conceptually shaped as:
 
@@ -227,7 +234,9 @@ A policy registry must fail closed: unknown operations, missing versions, invali
 
 The policy registry must not contain approval, pricing, FIFO override/allocation, RBAC management, billing close, write-off, or other Tier 2 operations.
 
-### 5.3 Tier 1 observation payload definitions
+### 5.3 Tier 1 observation payload definitions — amended
+
+The receiving and pick payload schemas below describe stale envelope shapes only. They are not current command contracts and must never be produced or applied. The inspection evidence schema remains separately approved; server replay is not yet implemented and currently fails closed.
 
 Each Tier 1 operation type has a concrete, versioned payload that the owning feature supplies to the outbox and that the server validates verbatim on replay. Payloads must not include auth tokens, session credentials, or any field that could substitute for a server authorization check.
 
@@ -323,7 +332,9 @@ Triggered when the connectivity ping succeeds after a period of failure, applica
 
 Entries with `attempts >= 3` and `status = "failed"` are not retried automatically — they surface as sync conflicts requiring Supervisor resolution.
 
-### 6.4 Server-side sync validation (`/api/sync`)
+### 6.4 Server-side sync validation (`/api/sync`) — pallet-only amendment
+
+This pre-amendment replay procedure is retired for receiving and pick scan actions. `/api/sync` rejects those actions before authentication or database replay. Inspection evidence replay remains unconfigured; the endpoint rejects it with `inspection_sync_not_configured` until a validated implementation is available.
 
 The sync endpoint applies the same business rules as the live action endpoints. Offline origin does not bypass any validation. The replay authorization sequence is fixed and cannot be short-circuited:
 
@@ -348,7 +359,7 @@ Each action type's business-state validation:
 
 All sync actions are written to the audit log with `metadata.source = "offline_sync"`, `metadata.client_created_at`, and `metadata.captured_by_user_id` from the outbox entry — preserving the original client timestamp and the original capturing actor alongside the authoritative server timestamp and the (necessarily identical, per the actor-match gate above) syncing session's identity, satisfying requirements.md R8.4's requirement to preserve original actor and client operation identity in the recorded outcome.
 
-### 6.5 Outcome classes
+### 6.5 Outcome classes — legacy scan replay details superseded
 
 | Outcome | Local state | Client behavior |
 |---|---|---|
@@ -430,9 +441,9 @@ export interface OfflineStatus {
 | Page | Online | Offline |
 |---|---|---|
 | Dashboard | ✅ Full | ⚠️ Disabled — shows offline notice |
-| Incoming / Receiving | ✅ Full | ✅ Scan capture only (`receiving_scan_observation` queued) — lot creation, inspection resolution, and putaway confirmation require connectivity and remain disabled |
+| Incoming / Receiving | ✅ Full | ⚠️ Read-only notice — Pallet ID scan, receiving placement, and inventory posting require connectivity |
 | Outgoing / Master Inventory (pick-list generation) | ✅ Full | ⚠️ Disabled — requires live `qty_available` |
-| Outgoing / Pick execution (dispatch) | ✅ Full | ✅ Scan capture only (`pick_list_scan_observation` queued) — final dispatch/decrement requires connectivity and remains a separate online step |
+| Outgoing / Pick execution (dispatch) | ✅ Full | ⚠️ Read-only notice — quantity picking, outbound Pallet ID scan, manifest verification, and dispatch require connectivity |
 | Inventory | ✅ Full | ⚠️ Read-only from cache (no edits) |
 | Quality Inspection | ✅ Full | ✅ Evidence capture only (`inspection_observation` queued — photo, note, measurement) — inspection resolution (`inspect.resolve`) is Tier 2/online-only and remains disabled offline |
 | Data Analytics | ✅ Full | ⚠️ Disabled — shows offline notice |
@@ -460,7 +471,7 @@ Feature endpoints should use the owning domain transaction and idempotency mecha
 
 ## 11. Verification and open decisions
 
-- [x] Approve the exact Tier 1 operation allowlist with each owning feature — `receiving_scan_observation`, `pick_list_scan_observation`, and `inspection_observation` are the only v1 queued commands; authoritative receiving confirmation, putaway, dispatch, inspection resolution, approvals, pricing, billing, FIFO allocation, and RBAC changes remain online-only.
+- [x] Approve the pallet-only Tier 1 boundary — only non-inventory `inspection_observation` evidence is approved for offline capture; receiving and pick scan observation types are retired and rejected, while Pallet ID scans, placement, picking, and dispatch are online-only.
 - [x] Device-sharing threat model resolved **for the honest/buggy-client case**: `captured_by_user_id` on every outbox entry (§4.5) plus the two-gate client/server actor-match check (§6.3 step 2 and 4c, §6.4) prevents an honest client — including one with a missing or buggy gate 1 — from ever syncing a queued entry under a different user's session.
 - [ ] **Accepted residual risk, not fully closed**: a maliciously modified client with physical access to the shared device's browser storage and separately-valid credentials as a different user could forge `captured_by_user_id` to bypass gate 2 (§4.5's "Explicit residual risk" note). Closing this fully would require either an online round-trip at capture time or storing a durable signed credential client-side, and the latter is forbidden by R2.4. Accepted given the bounded blast radius (Tier 1 capture-only, never a privileged action) with a detective audit-trail control in place instead of a preventive one. Revisit only if a concrete incident or a stronger requirement makes this cost worth paying.
 - [x] Approve the local data retention and browser-storage threat model (quota/eviction handling, retention duration per cache/queue class) — resolved 2026-08-06 as 24-hour cache TTL, 7-day cache/pending-entry maximum, 30-day failed/quarantined/attention retention, and 24-hour completed-entry retention.
@@ -474,6 +485,6 @@ Feature endpoints should use the owning domain transaction and idempotency mecha
 
 ## Pre-integration replay/cache repair (2026-11-03)
 
-This implements existing R4.4/R4.7 using the canonical `01` model `offline_internal.scan_replay_receipts`, not a client-local deduplication map. `/api/sync` authenticates and checks current owning-command capabilities on every attempt, including duplicates. One RLS transaction locks the actor/operation key, reads/compares the stored command fingerprint, invokes the existing receiving/pick action on the same borrowed transaction, and stores the successful result before committing. Any failed command/receipt write rolls back the entire transaction. The borrowed action transaction must never independently commit or roll back the outer transaction. Distinct operation identities remain distinct physical observations. Unsupported inspection replay continues to fail closed.
+Historical 2026-11-03 replay design: this transaction model described receiving/pick scan observations, which the 2026-12-17 pallet-only amendment retires. The current `/api/sync` rejects those envelope types before authorization or database replay. Inspection evidence replay remains an implementation gap and fails closed until its own online authorization, evidence-storage, and idempotency contract is implemented and verified.
 
 Service-worker CacheStorage is restricted to explicit public shell assets. Protected HTML, RSC, API, auth, and arbitrary data responses are never cached or replayed. Navigation failures may show only the static offline page; non-document fetches never receive HTML fallback. Activation deletes this app's legacy runtime caches without deleting other apps' caches. Existing on-screen capture remains usable during network loss; full protected-page reloads offline show the safe fallback until the approved user-partitioned cache is implemented.

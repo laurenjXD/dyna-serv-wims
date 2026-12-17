@@ -3,14 +3,29 @@ import { admitOfflineOperation, isTierTwoOfflineAction, nextOfflineStatus } from
 import { putOfflineCache } from "../storage";
 
 describe("offline Tier 1 admission", () => {
-  it("admits only an approved receiving observation", () => {
+  it("rejects retired receiving and pick scan observations", () => {
     const result = admitOfflineOperation({
       id: "op-1",
       capturedByUserId: "user-1",
       actionType: "receiving_scan_observation",
       payload: { wrrItemId: "wrr-item-1", barcode: "unit-1" },
     });
-    expect(result.ok).toBe(true);
+    expect(result).toEqual({ ok: false, code: "offline_scan_workflow_retired" });
+    expect(admitOfflineOperation({
+      id: "op-pick",
+      capturedByUserId: "user-1",
+      actionType: "pick_list_scan_observation",
+      payload: { pickListItemId: "pick-line-1", barcode: "pallet-1" },
+    })).toEqual({ ok: false, code: "offline_scan_workflow_retired" });
+  });
+
+  it("admits inspection evidence capture but not inspection resolution", () => {
+    expect(admitOfflineOperation({
+      id: "op-inspection",
+      capturedByUserId: "user-1",
+      actionType: "inspection_observation",
+      payload: { inspectionCaseId: "case-1", note: "Evidence only" },
+    }).ok).toBe(true);
   });
 
   it("rejects commitment, dispatch, pricing, and unknown actions", () => {
@@ -23,13 +38,19 @@ describe("offline Tier 1 admission", () => {
     })).toEqual({ ok: false, code: "offline_not_supported" });
   });
 
-  it("rejects malformed resources and oversized payloads", () => {
+  it("rejects malformed inspection references and oversized payloads", () => {
     expect(admitOfflineOperation({
       id: "op-3",
       capturedByUserId: "user-1",
-      actionType: "pick_list_scan_observation",
+      actionType: "inspection_observation",
       payload: { barcode: "unit-1" },
     })).toEqual({ ok: false, code: "invalid_resource_reference" });
+    expect(admitOfflineOperation({
+      id: "op-4",
+      capturedByUserId: "user-1",
+      actionType: "inspection_observation",
+      payload: { inspectionCaseId: "case-1", note: "x".repeat(70_000) },
+    })).toEqual({ ok: false, code: "payload_too_large" });
   });
 
   it("keeps connectivity and synchronization status separate", () => {
