@@ -108,7 +108,8 @@ export async function updateQueuedPickListLineItems(formData: FormData) {
     redirect(`/pick-lists/${pickListId}/edit?error=invalid_payload`);
   }
 
-  const result = await updateCommittedPickListLineItems(resolver, pickListId, updates!);
+  const expectedUpdatedAt = String(formData.get("expectedUpdatedAt") ?? "");
+  const result = await updateCommittedPickListLineItems(resolver, pickListId, updates!, expectedUpdatedAt);
   if (!result.ok) {
     redirect(`/pick-lists/${pickListId}/edit?error=${encodeURIComponent(result.errors[0] ?? "unable_to_update_pick_list")}`);
   }
@@ -117,7 +118,7 @@ export async function updateQueuedPickListLineItems(formData: FormData) {
   revalidatePath(`/pick-lists/${pickListId}/pick`);
   revalidatePath("/pick-lists");
   revalidatePath("/inventory");
-  redirect(`/pick-lists/${pickListId}/pick?result=updated`);
+  redirect(`/pick-lists/${pickListId}/edit?result=updated`);
 }
 
 export async function reportPickListShortage(formData: FormData) {

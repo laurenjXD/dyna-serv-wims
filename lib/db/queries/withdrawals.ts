@@ -53,6 +53,7 @@ export type PickListRow = {
   endCustomerPartyName?: string | null;
   flowType: string;
   createdAt: Date;
+  updatedAt?: Date;
   deliveryReceiptPath?: string | null;
   deliveryReceiptStatus?: string;
   deliveryReceiptUploadedAt?: Date | null;
@@ -89,6 +90,8 @@ export type PickListItemRow = {
 export type PalletPickAllocationRow = {
   id: string;
   pickListItemId: string;
+  itemId: string;
+  lotId: string;
   locationId: string;
   palletId: string;
   locationLabel: string;
@@ -96,6 +99,10 @@ export type PalletPickAllocationRow = {
   itemCode: string;
   cartonsReserved: number;
   cartonsPicked: number;
+  cartonsReleased: number;
+  pickCondition: "good" | "missing" | "damaged";
+  recoveryAppliedAt: Date | null;
+  recoveryApprovalRequestId: string | null;
   spq: number;
   status: string;
 };
@@ -110,6 +117,8 @@ export async function getPalletPickPlan(
     db.select({
       id: palletPickAllocations.id,
       pickListItemId: palletPickAllocations.pickListItemId,
+      itemId: palletPickAllocations.itemId,
+      lotId: palletPickAllocations.lotId,
       locationId: palletPickAllocations.sourceLocationId,
       palletId: palletPickAllocations.sourcePalletIdSnapshot,
       locationLabel: palletPickAllocations.locationLabelSnapshot,
@@ -117,6 +126,10 @@ export async function getPalletPickPlan(
       itemCode: palletPickAllocations.itemCodeSnapshot,
       cartonsReserved: palletPickAllocations.cartonsReserved,
       cartonsPicked: palletPickAllocations.cartonsPicked,
+      cartonsReleased: palletPickAllocations.cartonsReleased,
+      pickCondition: palletPickAllocations.pickCondition,
+      recoveryAppliedAt: palletPickAllocations.recoveryAppliedAt,
+      recoveryApprovalRequestId: palletPickAllocations.recoveryApprovalRequestId,
       spq: palletPickAllocations.spqSnapshot,
       status: palletPickAllocations.status,
     }).from(palletPickAllocations)
@@ -174,6 +187,7 @@ export async function listPickLists(
       endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      updatedAt: pickLists.updatedAt,
       deletedAt: pickLists.deletedAt,
     })
     .from(pickLists)
@@ -235,9 +249,10 @@ export async function listRecentPickLists(
       endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      updatedAt: pickLists.updatedAt,
       approvedAt: pickLists.approvedAt,
-      deletedAt: pickLists.deletedAt,
       pausedAt: pickLists.pausedAt,
+      deletedAt: pickLists.deletedAt,
       pauseReason: pickLists.pauseReason,
     })
     .from(pickLists)
@@ -378,7 +393,7 @@ export async function getPickListItems(
     .leftJoin(items, eq(items.id, pickListItems.itemId))
     .leftJoin(lots, eq(lots.id, pickListItems.lotId))
     .leftJoin(wrrItems, eq(lots.wrrItemId, wrrItems.id))
-    .where(eq(pickListItems.pickListId, pickListId))
+    .where(and(eq(pickListItems.pickListId, pickListId), sql`${pickListItems.qty} > 0`))
     .orderBy(asc(pickListItems.createdAt))) as PickListItemRow[];
 
   return rows;

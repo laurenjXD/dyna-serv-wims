@@ -33,6 +33,7 @@ import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { verifyFloorNetworkAccess } from "@/app/(authenticated)/settings/security/actions";
 import { validateWithdrawal } from "@/lib/withdrawal/withdrawal-validator";
+import { hasPickedQuantity, isResolvedPickAllocation } from "@/lib/withdrawal/pallet-pick-conservation";
 import { allocate, checkProvisionalItemCodes } from "@/lib/withdrawal/allocation";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
@@ -44,7 +45,7 @@ import {
   inventoryCommitmentLines,
 } from "@/lib/db/schema/commitments";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
-import { generatedDocuments } from "@/lib/db/schema/documents";
+import { generatedDocuments, documentEvents } from "@/lib/db/schema/documents";
 import { auditLog } from "@/lib/db/schema/audit";
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import { pallets } from "@/lib/db/schema/pallets";
@@ -178,7 +179,7 @@ export type UpdateCommittedPickListLine = {
 };
 
 export type UpdateCommittedPickListResult =
-  | { ok: true }
+  | { ok: true; updatedAt: string }
   | { ok: false; errors: string[] };
 
 export type PalletPickMutationResult = { ok: true; completed: boolean; short: boolean } | { ok: false; errors: string[] };
@@ -215,6 +216,11 @@ export async function recordPalletPick(
         palletCode: pallets.palletId,
         locationLabel: palletPickAllocations.locationLabelSnapshot,
         cartonsReserved: palletPickAllocations.cartonsReserved,
+        quantityReserved: palletPickAllocations.quantityReserved,
+        cartonsPicked: palletPickAllocations.cartonsPicked,
+        quantityPicked: palletPickAllocations.quantityPicked,
+        lotId: palletPickAllocations.lotId,
+        sourceLocationId: palletPickAllocations.sourceLocationId,
         spq: palletPickAllocations.spqSnapshot,
         status: palletPickAllocations.status,
         pickListId: pickListItems.pickListId,
@@ -241,9 +247,48 @@ export async function recordPalletPick(
       if (input.cartonsPicked > Number(allocation.cartonsReserved)) return { ok: false as const, errors: ["picked_quantity_exceeds_allocation"] };
       const completeStop = input.condition === "good" && input.cartonsPicked === Number(allocation.cartonsReserved);
       const short = !completeStop;
+      const cartonsReleased = Number(allocation.cartonsReserved) - input.cartonsPicked;
+      const quantityReleased = cartonsReleased * Number(allocation.spq);
+      if (quantityReleased > 0) {
+        const [balance] = (await db.update(lotLocationBalances).set({
+          qtyCommitted: sql`${lotLocationBalances.qtyCommitted} - ${quantityReleased}`,
+          version: sql`${lotLocationBalances.version} + 1`,
+          updatedAt: new Date(),
+        }).where(and(
+          eq(lotLocationBalances.lotId, allocation.lotId),
+          eq(lotLocationBalances.locationId, allocation.sourceLocationId),
+          sql`${lotLocationBalances.qtyCommitted} >= ${quantityReleased}`,
+        )).returning({ id: lotLocationBalances.id })) as AnyRecord[];
+        if (!balance) throw new Error("source_reservation_release_conflict");
+
+        // Keep the durable commitment ledger aligned with the balance release.
+        // A zero remainder closes this source commitment but retains its
+        // original quantity on the released row as audit evidence.
+        const [commitLine] = (await db.select({ id: inventoryCommitmentLines.id,
+          qtyCommitted: inventoryCommitmentLines.qtyCommitted, balanceId: inventoryCommitmentLines.lotLocationBalanceId })
+          .from(inventoryCommitmentLines)
+          .where(and(eq(inventoryCommitmentLines.pickListItemId, allocation.pickListItemId),
+            eq(inventoryCommitmentLines.status, "active")))
+          .limit(1).for("update")) as AnyRecord[];
+        if (!commitLine || String(commitLine.balanceId) !== String(balance.id)
+          || Number(commitLine.qtyCommitted) < quantityReleased) {
+          throw new Error("source_commitment_release_conflict");
+        }
+        const remainingCommitment = Number(commitLine.qtyCommitted) - quantityReleased;
+        if (remainingCommitment === 0) {
+          await db.update(inventoryCommitmentLines).set({ status: "released", updatedAt: new Date() })
+            .where(eq(inventoryCommitmentLines.id, String(commitLine.id)));
+        } else {
+          await db.update(inventoryCommitmentLines).set({ qtyCommitted: remainingCommitment, updatedAt: new Date() })
+            .where(eq(inventoryCommitmentLines.id, String(commitLine.id)));
+        }
+      }
       await db.update(palletPickAllocations).set({
         cartonsPicked: input.cartonsPicked,
         quantityPicked: input.cartonsPicked * Number(allocation.spq),
+        cartonsReleased,
+        quantityReleased,
+        pickCondition: input.condition,
         status: completeStop ? "picked" : "short",
         pickedByUserId: perm.context.userId,
         pickedAt: new Date(),
@@ -261,17 +306,29 @@ export async function recordPalletPick(
       });
 
       const lines = (await db.select({ id: pickListItems.id, cartons: pickListItems.numberOfBoxes })
-        .from(pickListItems).where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
+        .from(pickListItems).where(and(eq(pickListItems.pickListId, pickListId), sql`${pickListItems.qty} > 0`))) as AnyRecord[];
       const allAllocations = (await db.select({
         pickListItemId: palletPickAllocations.pickListItemId,
+        cartonsReserved: palletPickAllocations.cartonsReserved,
+        quantityReserved: palletPickAllocations.quantityReserved,
         cartonsPicked: palletPickAllocations.cartonsPicked,
+        quantityPicked: palletPickAllocations.quantityPicked,
+        cartonsReleased: palletPickAllocations.cartonsReleased,
+        quantityReleased: palletPickAllocations.quantityReleased,
+        pickCondition: palletPickAllocations.pickCondition,
+        recoveryAppliedAt: palletPickAllocations.recoveryAppliedAt,
         status: palletPickAllocations.status,
       }).from(palletPickAllocations)
         .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
+        .where(and(eq(pickListItems.pickListId, pickListId), sql`${pickListItems.qty} > 0`))) as AnyRecord[];
       const completed = lines.length > 0 && lines.every((line) => {
         const rows = allAllocations.filter((row) => row.pickListItemId === line.id);
-        return rows.length > 0 && rows.every((row) => row.status === "picked")
+        return rows.length > 0 && rows.every((row) => isResolvedPickAllocation({
+          status: String(row.status), cartonsReserved: Number(row.cartonsReserved), quantityReserved: Number(row.quantityReserved),
+          cartonsPicked: Number(row.cartonsPicked), quantityPicked: Number(row.quantityPicked),
+          cartonsReleased: Number(row.cartonsReleased), quantityReleased: Number(row.quantityReleased),
+          pickCondition: row.pickCondition as "good" | "missing" | "damaged", recoveryApplied: Boolean(row.recoveryAppliedAt),
+        }))
           && rows.reduce((sum, row) => sum + Number(row.cartonsPicked), 0) === Number(line.cartons);
       });
       if (completed) {
@@ -1313,12 +1370,19 @@ export async function createOutboundPalletManifest(
         lotNumber: palletPickAllocations.lotNumberSnapshot, spq: palletPickAllocations.spqSnapshot,
         cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked,
         quantityReserved: palletPickAllocations.quantityReserved, quantityPicked: palletPickAllocations.quantityPicked,
+        cartonsReleased: palletPickAllocations.cartonsReleased, quantityReleased: palletPickAllocations.quantityReleased,
+        pickCondition: palletPickAllocations.pickCondition, recoveryAppliedAt: palletPickAllocations.recoveryAppliedAt,
         status: palletPickAllocations.status,
       }).from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
         .where(and(eq(pickListItems.pickListId, pickListId), inArray(palletPickAllocations.id, ids)))
         .for("update", { of: palletPickAllocations })) as AnyRecord[];
       if (rows.length !== ids.length) return { ok: false as const, errors: ["allocation_not_found"] };
-      if (rows.some((row) => row.status !== "picked" || Number(row.cartonsPicked) !== Number(row.cartonsReserved) || Number(row.quantityPicked) !== Number(row.quantityReserved))) {
+      if (rows.some((row) => !isResolvedPickAllocation({
+        status: String(row.status), cartonsReserved: Number(row.cartonsReserved), quantityReserved: Number(row.quantityReserved),
+        cartonsPicked: Number(row.cartonsPicked), quantityPicked: Number(row.quantityPicked),
+        cartonsReleased: Number(row.cartonsReleased), quantityReleased: Number(row.quantityReleased),
+        pickCondition: row.pickCondition as "good" | "missing" | "damaged", recoveryApplied: Boolean(row.recoveryAppliedAt),
+      }))) {
         return { ok: false as const, errors: ["source_pick_incomplete"] };
       }
       const assigned = (await db.select({ allocationId: outboundPalletManifestSources.palletPickAllocationId,
@@ -1587,15 +1651,250 @@ export async function updateCommittedPickListLineItems(
   resolver: RequestAuthorizationResolver,
   pickListId: string,
   updates: UpdateCommittedPickListLine[],
-  _rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  expectedUpdatedAt: string,
+  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<UpdateCommittedPickListResult> {
   const perm = await requirePermission(resolver, "pick_list.execute");
   if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  if (!pickListId || updates.length === 0) {
+  if (!pickListId || updates.length === 0 || !Number.isFinite(new Date(expectedUpdatedAt).getTime())) {
     return { ok: false, errors: ["invalid_payload"] };
   }
+  const ids = updates.map((update) => String(update.lineId).trim());
+  if (ids.some((id) => !id) || new Set(ids).size !== ids.length || updates.some((update) =>
+    !Number.isSafeInteger(update.qty) || update.qty < 0 || !Number.isSafeInteger(update.spq) || update.spq <= 0
+      || !Number.isSafeInteger(update.numberOfBoxes) || update.numberOfBoxes < 0
+      || update.qty !== update.numberOfBoxes * update.spq)) return { ok: false, errors: ["invalid_payload"] };
 
-  return { ok: false, errors: ["pick_list_replacement_required"] };
+  try {
+    const txResult = await withRlsTransaction(rlsDeps, async (tx) => {
+      const db = tx.db as DbLike;
+      const [list] = (await db.select({ id: pickLists.id, status: pickLists.status, approvedAt: pickLists.approvedAt,
+        pausedAt: pickLists.pausedAt, deletedAt: pickLists.deletedAt, updatedAt: pickLists.updatedAt,
+        customerPartyId: pickLists.customerPartyId, flowType: pickLists.flowType,
+        commitmentId: inventoryCommitments.id, commitmentStatus: inventoryCommitments.status,
+      }).from(pickLists).leftJoin(inventoryCommitments, eq(inventoryCommitments.pickListId, pickLists.id))
+        .where(eq(pickLists.id, pickListId)).limit(1).for("update", { of: pickLists })) as AnyRecord[];
+      if (!list) return { ok: false as const, errors: ["not_found"] };
+      if (list.deletedAt || list.status !== "allocated" || list.approvedAt || list.pausedAt) {
+        return { ok: false as const, errors: [list.pausedAt ? "pick_list_paused" : "pick_list_not_editable"] };
+      }
+      if (new Date(list.updatedAt).toISOString() !== new Date(expectedUpdatedAt).toISOString()) {
+        return { ok: false as const, errors: ["stale_pick_list"] };
+      }
+      if (!list.commitmentId || list.commitmentStatus !== "active") return { ok: false as const, errors: ["commitment_not_active"] };
+
+      const currentLines = (await db.select({ id: pickListItems.id, itemId: pickListItems.itemId,
+        itemCode: pickListItems.itemCode, customerItemCode: pickListItems.customerItemCode,
+        description: pickListItems.itemDescription, spq: pickListItems.spq, qty: pickListItems.qty,
+        numberOfBoxes: pickListItems.numberOfBoxes, unitPrice: pickListItems.unitPrice,
+      }).from(pickListItems).where(and(eq(pickListItems.pickListId, pickListId), sql`${pickListItems.qty} > 0`))
+        .for("update", { of: pickListItems })) as AnyRecord[];
+      if (!currentLines.length || currentLines.length !== updates.length
+          || currentLines.some((line) => !ids.includes(String(line.id)))) return { ok: false as const, errors: ["pick_list_lines_changed"] };
+      const lineById = new Map(currentLines.map((line) => [String(line.id), line]));
+      if (updates.some((update) => {
+        const line = lineById.get(update.lineId);
+        return !line || Number(line.spq) !== update.spq;
+      })) return { ok: false as const, errors: ["pick_list_lines_changed"] };
+
+      const allocations = (await db.select({ id: palletPickAllocations.id, status: palletPickAllocations.status,
+        recoveryRequestId: palletPickAllocations.recoveryApprovalRequestId,
+      }).from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+        .where(and(eq(pickListItems.pickListId, pickListId), sql`${pickListItems.qty} > 0`))
+        .for("update", { of: palletPickAllocations })) as AnyRecord[];
+      if (allocations.some((allocation) => allocation.status !== "reserved" || allocation.recoveryRequestId)) {
+        return { ok: false as const, errors: ["physical_pick_requires_replacement"] };
+      }
+      const [manifest] = (await db.select({ id: outboundPalletManifests.id }).from(outboundPalletManifests)
+        .where(eq(outboundPalletManifests.pickListId, pickListId)).limit(1).for("update")) as AnyRecord[];
+      if (manifest) return { ok: false as const, errors: ["manifest_already_started"] };
+
+      const oldCommitmentLines = (await db.select({ id: inventoryCommitmentLines.id,
+        pickListItemId: inventoryCommitmentLines.pickListItemId, balanceId: inventoryCommitmentLines.lotLocationBalanceId,
+        qty: inventoryCommitmentLines.qtyCommitted, status: inventoryCommitmentLines.status,
+      }).from(inventoryCommitmentLines).where(and(eq(inventoryCommitmentLines.commitmentId, String(list.commitmentId)),
+        eq(inventoryCommitmentLines.status, "active"))).for("update", { of: inventoryCommitmentLines })) as AnyRecord[];
+      if (oldCommitmentLines.length !== currentLines.length) return { ok: false as const, errors: ["commitment_mismatch"] };
+
+      const demand = new Map<string, { itemId: string; qty: number; spq: number; itemCode: string;
+        customerItemCode: string | null; description: string | null; unitPrice: string | null }>();
+      for (const update of updates) {
+        const line = lineById.get(update.lineId)!;
+        const current = demand.get(String(line.itemId)) ?? { itemId: String(line.itemId), qty: 0,
+          spq: update.spq, itemCode: String(line.itemCode), customerItemCode: line.customerItemCode == null ? null : String(line.customerItemCode),
+          description: line.description == null ? null : String(line.description), unitPrice: line.unitPrice == null ? null : String(line.unitPrice) };
+        if (current.spq !== update.spq || current.customerItemCode !== (line.customerItemCode == null ? null : String(line.customerItemCode))
+            || current.unitPrice !== (line.unitPrice == null ? null : String(line.unitPrice))) {
+          return { ok: false as const, errors: ["inconsistent_item_snapshot"] };
+        }
+        current.qty += update.qty;
+        demand.set(String(line.itemId), current);
+      }
+      const activeDemand = [...demand.values()].filter((row) => row.qty > 0);
+      if (!activeDemand.length) return { ok: false as const, errors: ["cancel_pick_list_instead"] };
+      if (list.flowType === "trading" && activeDemand.some((row) => !row.unitPrice)) {
+        return { ok: false as const, errors: ["trading_price_missing"] };
+      }
+      if (!db.execute) return { ok: false as const, errors: ["document_number_unavailable"] };
+
+      const itemPlans: Array<{ meta: typeof activeDemand[number]; rows: AnyRecord[]; lines: Array<{ lotId: string; locationId: string; qtyAllocated: number }> }> = [];
+      for (const meta of activeDemand) {
+        if (meta.qty % meta.spq !== 0) return { ok: false as const, errors: ["quantity_must_match_cartons"] };
+        const stockRows = (await db.select({ balanceId: lotLocationBalances.id,
+          qtyRemaining: lotLocationBalances.qtyRemaining, qtyCommitted: lotLocationBalances.qtyCommitted,
+          version: lotLocationBalances.version, lotId: lots.id, lotNumber: lots.lotNumber,
+          lotStatus: lots.status, receivedAt: lots.createdAt, expiryDate: lots.expiryDate,
+          expiryPolicy: items.expiryPolicy, expiryPolicyVersion: items.expiryPolicyVersion,
+          isPerishable: items.isPerishable, itemId: items.id, itemCode: items.code,
+          description: items.description, spq: items.spq, locationId: locations.id, locationLabel: locations.label,
+          locationType: locations.locationType, locationActive: locations.isActive,
+        }).from(lotLocationBalances).innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
+          .innerJoin(items, eq(items.id, lots.itemId)).innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
+          .where(and(eq(items.id, meta.itemId), eq(lots.flowType, list.flowType), eq(lots.status, "available"),
+            eq(locations.isActive, true), eq(locations.locationType, "storage"),
+            sql`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId}) = ${list.customerPartyId}`))
+          .for("update", { of: lotLocationBalances })) as AnyRecord[];
+        const ownCommitments = new Map<string, number>();
+        for (const row of oldCommitmentLines) {
+          const qty = Number(row.qty);
+          if (qty <= 0) continue;
+          ownCommitments.set(String(row.balanceId), (ownCommitments.get(String(row.balanceId)) ?? 0) + qty);
+        }
+        const allocation = allocate(stockRows.map((row) => ({ lotId: String(row.lotId), lotNumber: String(row.lotNumber),
+          locationId: String(row.locationId), locationLabel: String(row.locationLabel), lotStatus: String(row.lotStatus),
+          expiryPolicy: row.expiryPolicy, qtyRemaining: Number(row.qtyRemaining),
+          qtyCommitted: Math.max(0, Number(row.qtyCommitted) - (ownCommitments.get(String(row.balanceId)) ?? 0)),
+          receivedAt: new Date(row.receivedAt), expiryDate: row.expiryDate ? new Date(`${row.expiryDate}T00:00:00.000Z`) : null,
+        })), meta.qty, stockRows[0]?.isPerishable === true, meta.spq);
+        if (!allocation.ok) return { ok: false as const, errors: ["unable_to_reserve_stock"] };
+        itemPlans.push({ meta, rows: stockRows, lines: allocation.lines });
+      }
+
+      const plannedExpiry = itemPlans.flatMap((plan) => plan.lines.map((line) => {
+        const row = plan.rows.find((candidate) => candidate.lotId === line.lotId && candidate.locationId === line.locationId)!;
+        return { itemId: plan.meta.itemId, lotId: line.lotId, locationId: line.locationId, qty: line.qtyAllocated,
+          expiryDate: row.expiryDate == null ? null : String(row.expiryDate), expiryPolicy: row.expiryPolicy,
+          expiryPolicyVersion: row.expiryPolicyVersion, lotStatus: row.lotStatus, isPerishable: row.isPerishable === true };
+      }));
+      if (expiryReleaseReview(plannedExpiry, new Date()).length) return { ok: false as const, errors: ["expiry_acknowledgement_required"] };
+
+      const before = currentLines.map((line) => ({ itemId: line.itemId, qty: line.qty, cartons: line.numberOfBoxes,
+        customerItemCode: line.customerItemCode, lotNumber: line.lotNumber, locationLabel: line.locationLabel }));
+      const updatedAt = new Date();
+      for (const line of oldCommitmentLines) {
+        const [balance] = (await db.select({ id: lotLocationBalances.id, qtyCommitted: lotLocationBalances.qtyCommitted,
+          version: lotLocationBalances.version }).from(lotLocationBalances)
+          .where(eq(lotLocationBalances.id, String(line.balanceId))).limit(1).for("update")) as AnyRecord[];
+        if (!balance || Number(balance.qtyCommitted) < Number(line.qty)) throw new ConcurrentModificationError("reservation_balance_changed");
+        const released = await db.update(lotLocationBalances).set({ qtyCommitted: sql`${lotLocationBalances.qtyCommitted} - ${Number(line.qty)}`,
+          version: sql`${lotLocationBalances.version} + 1`, updatedAt })
+          .where(and(eq(lotLocationBalances.id, String(balance.id)), eq(lotLocationBalances.version, Number(balance.version)),
+            sql`${lotLocationBalances.qtyCommitted} >= ${Number(line.qty)}`)).returning({ id: lotLocationBalances.id });
+        if (!released.length) throw new ConcurrentModificationError("reservation_balance_changed");
+      }
+      await db.update(inventoryCommitmentLines).set({ status: "released", updatedAt })
+        .where(and(eq(inventoryCommitmentLines.commitmentId, String(list.commitmentId)), eq(inventoryCommitmentLines.status, "active")));
+      await db.update(palletPickAllocations).set({ status: "voided", updatedAt })
+        .where(inArray(palletPickAllocations.id, allocations.map((allocation) => String(allocation.id))));
+      await db.update(pickListItems).set({ qty: 0, numberOfBoxes: 0 }).where(inArray(pickListItems.id, currentLines.map((line) => String(line.id))));
+
+      const after: Array<Record<string, unknown>> = [];
+      for (const plan of itemPlans) for (const planned of plan.lines) {
+        const stock = plan.rows.find((row) => row.lotId === planned.lotId && row.locationId === planned.locationId);
+        if (!stock) throw new Error("unable_to_reserve_stock");
+        const [balance] = (await db.select({ id: lotLocationBalances.id, qtyRemaining: lotLocationBalances.qtyRemaining,
+          qtyCommitted: lotLocationBalances.qtyCommitted, version: lotLocationBalances.version })
+          .from(lotLocationBalances).where(eq(lotLocationBalances.id, String(stock.balanceId))).limit(1).for("update")) as AnyRecord[];
+        if (!balance) throw new Error("unable_to_reserve_stock");
+        const reserved = await db.update(lotLocationBalances).set({ qtyCommitted: sql`${lotLocationBalances.qtyCommitted} + ${planned.qtyAllocated}`,
+          version: sql`${lotLocationBalances.version} + 1`, updatedAt })
+          .where(and(eq(lotLocationBalances.id, String(balance.id)), eq(lotLocationBalances.version, Number(balance.version)),
+            sql`${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted} >= ${planned.qtyAllocated}`))
+          .returning({ id: lotLocationBalances.id });
+        if (!reserved.length) throw new ConcurrentModificationError("reservation_balance_changed");
+        const [newItem] = await db.insert(pickListItems).values({ pickListId, itemId: plan.meta.itemId,
+          itemCode: plan.meta.itemCode, customerItemCode: plan.meta.customerItemCode, itemDescription: plan.meta.description,
+          lotId: planned.lotId, lotNumber: String(stock.lotNumber), locationId: planned.locationId,
+          locationLabel: String(stock.locationLabel), qty: planned.qtyAllocated, spq: plan.meta.spq,
+          numberOfBoxes: planned.qtyAllocated / plan.meta.spq, unitPrice: plan.meta.unitPrice,
+        }).returning({ id: pickListItems.id });
+        let cartonsLeft = planned.qtyAllocated / plan.meta.spq;
+        const palletRows = (await db.select({ palletId: palletLocationAllocations.palletUuid, palletCode: pallets.palletId,
+          contentId: palletLocationAllocations.palletContentId, contentQuantity: palletLocationAllocations.quantity,
+          remainingQuantity: sql<number>`GREATEST(0, ${palletLocationAllocations.quantity} - COALESCE((SELECT SUM(m.quantity_removed) FROM public.pallet_allocation_movements m WHERE m.pallet_content_id = ${palletLocationAllocations.palletContentId} AND m.location_id = ${palletLocationAllocations.locationId}), 0))`,
+          spq: palletLocationAllocations.spqSnapshot, locationId: palletLocationAllocations.locationId,
+          locationLabel: locations.label,
+        }).from(palletLocationAllocations).innerJoin(pallets, eq(pallets.id, palletLocationAllocations.palletUuid))
+          .innerJoin(palletContents, eq(palletContents.id, palletLocationAllocations.palletContentId))
+          .innerJoin(locations, eq(locations.id, palletLocationAllocations.locationId))
+          .where(and(eq(pallets.status, "active"), eq(pallets.handlingUnitType, "pallet"),
+            eq(palletContents.itemId, plan.meta.itemId), eq(palletContents.lotId, planned.lotId),
+            eq(palletLocationAllocations.locationId, planned.locationId), eq(palletLocationAllocations.spqSnapshot, plan.meta.spq),
+            eq(locations.isActive, true), eq(locations.locationType, "storage")))
+          .orderBy(asc(pallets.createdAt), asc(pallets.palletId)).for("update", { of: palletLocationAllocations })) as AnyRecord[];
+        for (const source of palletRows) {
+          if (cartonsLeft <= 0) break;
+          const held = await db.select({ quantity: sql<number>`COALESCE(SUM(${palletPickAllocations.quantityReserved} - ${palletPickAllocations.quantityReleased}), 0)` })
+            .from(palletPickAllocations).where(and(eq(palletPickAllocations.palletContentId, String(source.contentId)),
+              eq(palletPickAllocations.sourceLocationId, String(source.locationId)), inArray(palletPickAllocations.status, ["reserved", "picked", "short"])));
+          const available = Math.max(0, Math.min(Number(source.contentQuantity), Number(source.remainingQuantity)) - Number(held[0]?.quantity ?? 0));
+          const cartons = Math.min(cartonsLeft, Math.floor(available / plan.meta.spq));
+          if (!cartons) continue;
+          await db.insert(palletPickAllocations).values({ pickListItemId: String(newItem.id), sourcePalletId: String(source.palletId),
+            palletContentId: String(source.contentId), sourceLocationId: String(source.locationId), itemId: plan.meta.itemId,
+            lotId: planned.lotId, itemCodeSnapshot: plan.meta.itemCode, lotNumberSnapshot: String(stock.lotNumber),
+            sourcePalletIdSnapshot: String(source.palletCode), locationLabelSnapshot: String(source.locationLabel),
+            spqSnapshot: plan.meta.spq, cartonsReserved: cartons, quantityReserved: cartons * plan.meta.spq,
+            reservedByUserId: perm.context.userId });
+          cartonsLeft -= cartons;
+        }
+        if (cartonsLeft > 0) throw new Error("pallet_traceability_incomplete");
+        await db.insert(inventoryCommitmentLines).values({ commitmentId: String(list.commitmentId), pickListItemId: String(newItem.id),
+          lotLocationBalanceId: String(balance.id), qtyCommitted: planned.qtyAllocated, qtyExecuted: 0, status: "active" });
+        after.push({ itemId: plan.meta.itemId, itemCode: plan.meta.itemCode,
+          customerItemCode: plan.meta.customerItemCode, description: plan.meta.description,
+          qty: planned.qtyAllocated, cartons: planned.qtyAllocated / plan.meta.spq, spq: plan.meta.spq,
+          unitPrice: plan.meta.unitPrice, lotId: planned.lotId, lotNumber: stock.lotNumber,
+          locationId: planned.locationId, locationLabel: stock.locationLabel });
+      }
+      const listUpdated = await db.update(pickLists).set({ updatedAt })
+        .where(and(eq(pickLists.id, pickListId), eq(pickLists.updatedAt, list.updatedAt))).returning({ id: pickLists.id });
+      if (!listUpdated.length) throw new ConcurrentModificationError("stale_pick_list");
+      const previousDocuments = (await db.select({ id: generatedDocuments.id })
+        .from(generatedDocuments).where(and(eq(generatedDocuments.sourceType, "inventory_commitment"),
+          eq(generatedDocuments.sourceId, String(list.commitmentId)), eq(generatedDocuments.documentType, "pick_list"),
+          sql`${generatedDocuments.status} <> 'voided'`)).orderBy(asc(generatedDocuments.createdAt)).for("update")) as AnyRecord[];
+      const documentNumberRows = await db.execute(sql`SELECT generate_document_number('pick_list') AS document_number`) as Array<{ document_number?: string }>;
+      const documentNumber = documentNumberRows[0]?.document_number;
+      if (!documentNumber) throw new Error("document_number_unavailable");
+      const previousDocumentIds = previousDocuments.map((document) => String(document.id));
+      for (const documentId of previousDocumentIds) {
+        await db.update(generatedDocuments).set({ status: "voided" }).where(eq(generatedDocuments.id, documentId));
+        await db.insert(documentEvents).values({ documentId, eventType: "superseded", actorId: perm.context.userId,
+          metadata: { reason: "Pick-list allocation revised before approval.", pickListId } });
+      }
+      const [revisionDocument] = await db.insert(generatedDocuments).values({
+        documentType: "pick_list", documentNumber, templateVersion: "1.0", sourceType: "inventory_commitment",
+        sourceId: String(list.commitmentId), snapshotHash: hashSnapshot({ pickListId, commitmentId: list.commitmentId,
+          revisionAt: updatedAt.toISOString(), lines: after }), status: "pending",
+        ...(previousDocumentIds.at(-1) ? { supersedesId: previousDocumentIds.at(-1),
+          supersessionReason: "Pick-list allocation revised before approval." } : {}),
+        createdBy: perm.context.userId,
+      }).returning({ id: generatedDocuments.id });
+      if (!revisionDocument?.id) throw new Error("document_generation_unavailable");
+      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "draft_revised",
+        reason: "Allocated demand revised before approval or physical picking.", phase: "pick_list_edit",
+        progress: { expectedUpdatedAt, before, after, changedBy: perm.context.userId }, actorUserId: perm.context.userId });
+      return { ok: true as const, updatedAt: updatedAt.toISOString() };
+    });
+    if (txResult.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+    return txResult.value;
+  } catch (error) {
+    console.error("Pick list revision failed", error);
+    const message = error instanceof Error ? error.message : "unable_to_update_pick_list";
+    const safeMessages = new Set(["unable_to_reserve_stock", "pallet_traceability_incomplete", "reservation_balance_changed", "expiry_acknowledgement_required", "trading_price_missing", "stale_pick_list", "document_number_unavailable", "document_generation_unavailable"]);
+    return { ok: false, errors: [safeMessages.has(message) ? message : "unable_to_update_pick_list"] };
+  }
 }
 
 /** Cancel an allocated list before any physical pick; release reservations atomically. */
@@ -1689,7 +1988,7 @@ async function dispatchPalletOnly(
         expiryDate: lots.expiryDate, lotStatus: lots.status, expiryPolicy: items.expiryPolicy,
         expiryPolicyVersion: items.expiryPolicyVersion, isPerishable: items.isPerishable,
       }).from(pickListItems).innerJoin(lots, eq(lots.id, pickListItems.lotId)).innerJoin(items, eq(items.id, pickListItems.itemId))
-        .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
+        .where(and(eq(pickListItems.pickListId, pickListId), sql`${pickListItems.qty} > 0`))) as AnyRecord[];
       if (!lines.length) return { ok: false as const, errors: ["no_pick_lines"] };
 
       const now = new Date();
@@ -1707,6 +2006,8 @@ async function dispatchPalletOnly(
         locationId: palletPickAllocations.sourceLocationId, itemId: palletPickAllocations.itemId, lotId: palletPickAllocations.lotId,
         cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked,
         quantityReserved: palletPickAllocations.quantityReserved, quantityPicked: palletPickAllocations.quantityPicked,
+        cartonsReleased: palletPickAllocations.cartonsReleased, quantityReleased: palletPickAllocations.quantityReleased,
+        pickCondition: palletPickAllocations.pickCondition, recoveryAppliedAt: palletPickAllocations.recoveryAppliedAt,
         allocationStatus: palletPickAllocations.status, palletStatus: pallets.status,
         contentItemId: palletContents.itemId, contentLotId: palletContents.lotId,
         mappedQuantity: sql<number>`GREATEST(0, ${palletLocationAllocations.quantity} - COALESCE((SELECT SUM(m.quantity_removed) FROM public.pallet_allocation_movements m WHERE m.pallet_content_id = ${palletLocationAllocations.palletContentId} AND m.location_id = ${palletLocationAllocations.locationId}), 0))`,
@@ -1720,20 +2021,28 @@ async function dispatchPalletOnly(
           eq(palletLocationAllocations.locationId, palletPickAllocations.sourceLocationId)))
         .innerJoin(locations, eq(locations.id, palletPickAllocations.sourceLocationId))
         .where(eq(pickListItems.pickListId, pickListId)).for("update", { of: palletPickAllocations, noWait: true })) as AnyRecord[];
-      if (!allocations.length) return { ok: false as const, errors: ["pallet_allocation_missing"] };
+      const dispatchedAllocations = allocations.filter((row) => hasPickedQuantity({
+        status: String(row.allocationStatus), cartonsReserved: Number(row.cartonsReserved), quantityReserved: Number(row.quantityReserved),
+        cartonsPicked: Number(row.cartonsPicked), quantityPicked: Number(row.quantityPicked),
+        cartonsReleased: Number(row.cartonsReleased), quantityReleased: Number(row.quantityReleased),
+      }));
+      if (!dispatchedAllocations.length) return { ok: false as const, errors: ["pallet_allocation_missing"] };
       const insertedTransactions: Array<{ id: string }> = [];
       for (const line of lines) {
-        const rows = allocations.filter((row) => row.pickListItemId === line.id);
-        if (!rows.length || rows.some((row) => row.allocationStatus !== "picked"
-            || Number(row.quantityPicked) !== Number(row.quantityReserved)
-            || Number(row.cartonsPicked) !== Number(row.cartonsReserved)
+        const rows = dispatchedAllocations.filter((row) => row.pickListItemId === line.id);
+        if (!rows.length || rows.some((row) => !isResolvedPickAllocation({
+            status: String(row.allocationStatus), cartonsReserved: Number(row.cartonsReserved), quantityReserved: Number(row.quantityReserved),
+            cartonsPicked: Number(row.cartonsPicked), quantityPicked: Number(row.quantityPicked),
+            cartonsReleased: Number(row.cartonsReleased), quantityReleased: Number(row.quantityReleased),
+            pickCondition: row.pickCondition as "good" | "missing" | "damaged", recoveryApplied: Boolean(row.recoveryAppliedAt),
+          })
             || row.palletStatus !== "active" || row.contentItemId !== line.itemId || row.contentLotId !== line.lotId
             || !row.locationActive || row.locationType !== "storage"
-            || Number(row.mappedQuantity) < Number(row.quantityReserved))) {
+            || Number(row.mappedQuantity) < Number(row.quantityPicked))) {
           return { ok: false as const, errors: ["pallet_pick_incomplete"] };
         }
-        if (rows.reduce((sum, row) => sum + Number(row.quantityReserved), 0) !== Number(line.qty)
-            || rows.reduce((sum, row) => sum + Number(row.cartonsReserved), 0) !== Number(line.boxes)) {
+        if (rows.reduce((sum, row) => sum + Number(row.quantityPicked), 0) !== Number(line.qty)
+            || rows.reduce((sum, row) => sum + Number(row.cartonsPicked), 0) !== Number(line.boxes)) {
           return { ok: false as const, errors: ["pallet_pick_quantity_mismatch"] };
         }
       }
@@ -1758,10 +2067,10 @@ async function dispatchPalletOnly(
         total.quantity += Number(link.quantity);
         manifestTotals.set(String(link.allocationId), total);
       }
-      if (manifestTotals.size !== allocations.length || allocations.some((source) => {
+      if (manifestTotals.size !== dispatchedAllocations.length || dispatchedAllocations.some((source) => {
         const total = manifestTotals.get(String(source.id));
-        return !total || total.cartons !== Number(source.cartonsReserved)
-          || total.quantity !== Number(source.quantityReserved);
+        return !total || total.cartons !== Number(source.cartonsPicked)
+          || total.quantity !== Number(source.quantityPicked);
       })) return { ok: false as const, errors: ["outbound_manifest_mismatch"] };
 
       // Validate every pallet's complete physical count before writing any
@@ -1787,7 +2096,7 @@ async function dispatchPalletOnly(
 
       // Consume source quantities through the append-only movement ledger.
       // Placement and pallet-content rows remain immutable audit snapshots.
-      for (const allocation of allocations) {
+      for (const allocation of dispatchedAllocations) {
         const [source] = (await db.select({ quantity: palletLocationAllocations.quantity, cartons: palletLocationAllocations.cartonCount,
           contentQuantity: palletContents.quantity, contentCartons: palletContents.cartonCount,
           remainingQuantity: sql<number>`GREATEST(0, ${palletLocationAllocations.quantity} - COALESCE((SELECT SUM(m.quantity_removed) FROM public.pallet_allocation_movements m WHERE m.pallet_content_id = ${palletLocationAllocations.palletContentId} AND m.location_id = ${palletLocationAllocations.locationId}), 0))`,
@@ -1798,10 +2107,10 @@ async function dispatchPalletOnly(
             eq(palletLocationAllocations.locationId, String(allocation.locationId)),
             eq(palletLocationAllocations.palletContentId, String(allocation.palletContentId))))
           .limit(1).for("update", { of: palletLocationAllocations })) as AnyRecord[];
-        if (!source || Number(source.remainingQuantity) < Number(allocation.quantityReserved)
-            || Number(source.remainingCartons) < Number(allocation.cartonsReserved)
-            || Number(source.contentQuantity) < Number(allocation.quantityReserved)
-            || Number(source.contentCartons) < Number(allocation.cartonsReserved)) {
+        if (!source || Number(source.remainingQuantity) < Number(allocation.quantityPicked)
+            || Number(source.remainingCartons) < Number(allocation.cartonsPicked)
+            || Number(source.contentQuantity) < Number(allocation.quantityPicked)
+            || Number(source.contentCartons) < Number(allocation.cartonsPicked)) {
           throw new ConcurrentModificationError("pallet_source_quantity_changed");
         }
         await db.insert(palletAllocationMovements).values({
@@ -1811,13 +2120,13 @@ async function dispatchPalletOnly(
           pickListId,
           locationId: String(allocation.locationId),
           movementType: "dispatch",
-          cartonsRemoved: Number(allocation.cartonsReserved),
-          quantityRemoved: Number(allocation.quantityReserved),
-          spqSnapshot: Number(allocation.quantityReserved) / Number(allocation.cartonsReserved),
+          cartonsRemoved: Number(allocation.cartonsPicked),
+          quantityRemoved: Number(allocation.quantityPicked),
+          spqSnapshot: Number(allocation.quantityPicked) / Number(allocation.cartonsPicked),
           actorUserId: userId,
         });
         await db.update(palletPickAllocations).set({ status: "dispatched", updatedAt: new Date() })
-          .where(and(eq(palletPickAllocations.id, String(allocation.id)), eq(palletPickAllocations.status, "picked")));
+          .where(and(eq(palletPickAllocations.id, String(allocation.id)), inArray(palletPickAllocations.status, ["picked", "short"])));
         await db.insert(palletEvents).values({ palletId: String(allocation.sourcePalletId), eventType: "source_pick_consumed",
           eventData: { pickListId, allocationId: allocation.id, itemId: allocation.itemId, lotId: allocation.lotId,
             locationId: allocation.locationId, cartons: allocation.cartonsReserved, quantity: allocation.quantityReserved }, actorUserId: userId });

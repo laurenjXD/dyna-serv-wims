@@ -197,12 +197,12 @@ const pickerResolver = () =>
   });
 
 describe("committed pick-list corrections", () => {
-  it("rejects in-place line edits so corrections use a replacement draft", async () => {
+  it("requires an optimistic revision timestamp before attempting an edit", async () => {
     const result = await updateCommittedPickListLineItems(pickerResolver(), "pick-list-1", [
       { lineId: "line-1", qty: 200, spq: 100, numberOfBoxes: 2 },
-    ]);
+    ], "");
 
-    expect(result).toEqual({ ok: false, errors: ["pick_list_replacement_required"] });
+    expect(result).toEqual({ ok: false, errors: ["invalid_payload"] });
   });
 });
 

@@ -9,12 +9,12 @@ import { EditPickListClient } from "./_components/EditPickListClient";
 
 interface PageProps {
   params: Promise<{ pickListId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; result?: string }>;
 }
 
 export default async function EditPickListPage({ params, searchParams }: PageProps) {
   const { pickListId } = await params;
-  const { error } = await searchParams;
+  const { error, result } = await searchParams;
   const resolver = await createPageResolver();
 
   const permResult = await requirePermission(resolver, "pick_list.execute");
@@ -49,7 +49,11 @@ export default async function EditPickListPage({ params, searchParams }: PagePro
       pickListId={pickListId}
       pickListNumber={pickList.pickListNumber}
       status={pickList.status}
+      approved={Boolean(pickList.approvedAt)}
+      paused={Boolean(pickList.pausedAt)}
+      updatedAt={pickList.updatedAt?.toISOString() ?? ""}
       error={error}
+      result={result}
       initialItems={initialItems}
     />
   );

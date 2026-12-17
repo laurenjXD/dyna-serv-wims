@@ -41,7 +41,7 @@
 // below — the join below is the data-access-side half of that boundary,
 // not a substitute for it.
 
-import { and, desc, eq, gte, lte, or, sql, ilike, isNotNull, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, or, sql, ilike, isNotNull, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { generatedDocuments } from "@/lib/db/schema/documents";
 import { inventoryCommitments } from "@/lib/db/schema/commitments";
@@ -378,12 +378,12 @@ export async function listPickListArchiveDocuments(
   filters: DocumentArchiveFilter = {},
 ): Promise<PickListArchiveRow[]> {
   const draUploader = alias(userProfiles, "dra_source_uploader");
-  const readyPickListDocument = and(
+  const currentPickListDocument = and(
     eq(generatedDocuments.documentType, "pick_list"),
     eq(generatedDocuments.sourceType, "inventory_commitment"),
-    eq(generatedDocuments.status, "ready"),
+    inArray(generatedDocuments.status, ["ready", "pending", "failed"]),
   );
-  const conditions = [or(readyPickListDocument, isNotNull(pickLists.draSourcePath))!];
+  const conditions = [or(currentPickListDocument, isNotNull(pickLists.draSourcePath))!];
 
   if (filters.partyId) {
     conditions.push(eq(pickLists.customerPartyId, filters.partyId));
@@ -433,7 +433,7 @@ export async function listPickListArchiveDocuments(
       draSourceSha256: pickLists.draSourceSha256,
       draSourceUploadedAt: pickLists.draSourceUploadedAt,
       draSourceUploaderName: draUploader.displayName,
-      itemCount: sql<number>`coalesce((select count(*)::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
+      itemCount: sql<number>`coalesce((select count(*)::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id} and ${pickListItems.qty} > 0), 0)`,
       packageCount: sql<number>`coalesce((select sum(${pickListItems.numberOfBoxes})::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
       totalQuantity: sql<number>`coalesce((select sum(${pickListItems.qty})::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
       deliveryReceiptPath: pickLists.deliveryReceiptPath,
@@ -445,7 +445,7 @@ export async function listPickListArchiveDocuments(
       eq(generatedDocuments.sourceId, inventoryCommitments.id),
       eq(generatedDocuments.documentType, "pick_list"),
       eq(generatedDocuments.sourceType, "inventory_commitment"),
-      eq(generatedDocuments.status, "ready"),
+      inArray(generatedDocuments.status, ["ready", "pending", "failed"]),
     ))
     .innerJoin(parties, eq(parties.id, pickLists.customerPartyId))
     .leftJoin(userProfiles, eq(userProfiles.id, generatedDocuments.createdBy))
@@ -539,7 +539,7 @@ export async function listAcknowledgementReceiptArchiveDocuments(
       dispatchedByName: userProfiles.displayName,
       generatedAt: generatedDocuments.generatedAt,
       createdAt: generatedDocuments.createdAt,
-      itemCount: sql<number>`coalesce((select count(*)::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
+      itemCount: sql<number>`coalesce((select count(*)::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id} and ${pickListItems.qty} > 0), 0)`,
       packageCount: sql<number>`coalesce((select sum(${pickListItems.numberOfBoxes})::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
       totalQuantity: sql<number>`coalesce((select sum(${pickListItems.qty})::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
       totalAmount: sql<number>`coalesce((select sum(coalesce(${pickListItems.unitPrice}, 0) * ${pickListItems.qty})::numeric from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,

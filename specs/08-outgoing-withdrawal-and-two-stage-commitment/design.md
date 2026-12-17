@@ -413,3 +413,13 @@ The mobile floor layout uses a single-column sequence and clear stop cards; all 
 
 - Product Owner: User, explicit approval in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
+
+### Implementation review — alternate-source recovery (2026-12-18)
+
+Apple HIG topics reviewed for this mobile web surface: [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility/), [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), and [Design Principles](https://developer.apple.com/design/human-interface-guidelines/design-principles). Applied as web patterns: persistent inline state beside the affected source row, explicit pending/approved/rejected labels, a labeled candidate selector with item/lot/location/Pallet ID and remaining-carton count, keyboard-visible focus, and large touch controls. Feedback stays visible until the operator can act; status is conveyed with text and contrast rather than color alone. Apple platform-specific controls are not copied, and this is not a claim of Apple platform conformance.
+
+The recovery UI requires an approval reason, leaves the pick list open while pending/rejected, and applies an approved alternate through a server transaction before it becomes a pickable allocation. Zero-picked original rows remain in the audit record but are excluded from active pick-line/document views. Verification is focused TypeScript/unit coverage only; live PostgreSQL validation remains outstanding.
+
+Allocated pre-approval edits are quantity-led by customer part number. Saving locks the list, active commitments, balances, and source pallet placements; recomputes FIFO/FEFO; releases the old reservation; creates replacement snapshot rows; and supersedes the prior pick-list document. A submitted `updated_at` value rejects stale forms. Once approved, paused, physically picked, or manifest work begins, the update action fails closed. Set a demand line to zero to remove it; cancel the entire list with a reason to release all remaining reservations. New item demand is added through a replacement draft so item/customer mapping and FIFO planning are revalidated.
+
+Damage recorded at a source stop is preserved as a condition and blocks pick completion, alternate recovery, and dispatch. The current approved contract does not yet define a safe supervisor disposition that holds/quarantines damaged cartons and adjusts replacement demand, so the record remains blocked for separate disposition work.

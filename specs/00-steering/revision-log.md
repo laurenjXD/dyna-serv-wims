@@ -3659,3 +3659,26 @@ source reservation, source remainder release, and audit events atomic. Pending
 or rejected requests must leave demand open and block outbound manifest
 creation/dispatch. User approved this behavior; implementation and real-
 PostgreSQL concurrency/idempotency verification remain outstanding.
+
+Implementation update (2026-12-18): migration 0138 and the short-pick service
+now record released source quantities, request an exact alternate Pallet ID,
+lot, and location, consume supervisor approval, and reserve the replacement in
+one transaction. Pending or rejected work remains blocked. The floor UI exposes
+request state and offers same-item/SPQ candidates with remaining-carton counts.
+Zero-picked source rows remain in audit history and are hidden from active
+pick/document line views. TypeScript and focused unit tests pass; PostgreSQL
+validation, including RLS, function execution, concurrency, and idempotency,
+remains outstanding because no local PostgreSQL/Docker runtime is available.
+
+Migration 0138 also records source-pick condition and the time an approved
+alternate was applied. Damaged picks remain blocked from alternate recovery
+and dispatch because no approved quarantine/disposition contract exists yet;
+this gap stays open in Spec 08 rather than allowing damaged stock to ship.
+
+The same remediation adds pre-approval allocated-list revisions with optimistic
+`updated_at` checks, atomic FIFO/FEFO reservation recalculation, pallet-source
+reallocation, immutable lifecycle/document supersession history, and reasoned
+cancellation. Editing is blocked after approval, pause, physical picking, or
+manifest creation. New item demand uses a replacement draft. Apple HIG
+Accessibility, Feedback, and Design Principles guidance is recorded in Spec
+08 and translated to visible mobile-web states and touch controls.

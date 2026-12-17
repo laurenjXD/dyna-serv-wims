@@ -36,12 +36,16 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
 ## Remaining implementation and verification
 
 - [x] Carry the reviewed original DRA file and its checksum through a pending FIFO/FEFO override request and the later approved pick-list commit; retain one linked source in Documents with the final pick-list ID and actor/time history.
-- [ ] Preserve partial picked quantity and source remainder, then create a
+- [x] Preserve partial picked quantity and source remainder, then create a
       supervisor approval request for the missing quantity and exact alternate
       FIFO/FEFO lot/location/source Pallet ID.
-- [ ] Keep pending/rejected alternate requests open and block outbound pallet
+- [x] Keep pending/rejected alternate requests open and block outbound pallet
       creation and dispatch until approved replacement quantities are picked.
-- [ ] Complete state-aware pick-list CRUD: editable drafts, atomic revisions of
+- [ ] Add an authorized damage disposition for damaged source picks. Current
+      behavior records the condition and blocks alternate recovery/dispatch;
+      define the hold, replacement-demand, and audit contract before enabling
+      a supervisor resolution action.
+- [x] Complete state-aware pick-list CRUD: editable drafts, atomic revisions of
       allocated work before picking, cancellation/release, and immutable posted
       history after dispatch.
 - [ ] Add operator selection for unexpected item/lot pairs during manifest

@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from "react";
 
-type Allocation = { id: string; pickListItemId: string; locationId: string; palletId: string; locationLabel: string; lotNumber: string; itemCode: string; cartonsReserved: number; cartonsPicked: number; spq: number; status: string };
+type Allocation = { id: string; pickListItemId: string; itemId: string; lotId: string; locationId: string; palletId: string; locationLabel: string; lotNumber: string; itemCode: string; cartonsReserved: number; cartonsPicked: number; cartonsReleased: number; pickCondition: "good" | "missing" | "damaged"; recoveryAppliedAt: Date | null; recoveryApprovalRequestId: string | null; spq: number; status: string };
 type Item = { id: string; itemId: string; customerItemCode?: string | null; itemCode: string; itemDescription?: string | null; lotNumber: string; locationLabel: string; qty: number; spq: number; numberOfBoxes: number };
+type RecoveryCandidate = { id: string; itemId: string; palletId: string; lotId: string; lotNumber: string; locationId: string; locationLabel: string; itemCode: string; spq: number; expiresAt: string | null; receivedAt: Date; availableCartons: number };
+type RecoveryRequest = { id: string; requestNumber: string; status: string; outcome: string | null; decisionReason: string | null };
 type Rack = { rack: string; x: number; y: number; width: number; height: number };
 type MapLocation = { id: string | null; label: string; x: number; y: number };
 type RouteStop = { id: string; label: string; x: number | null; y: number | null; allocations: Allocation[] };
@@ -47,9 +49,11 @@ function suggestedStops(allocations: Allocation[], locations: MapLocation[]): Ro
   return [...ordered, ...unmapped];
 }
 
-export function PalletPickWorkspace({ items, allocations, racks, mapLocations, mapAvailable, paused, pauseReason, recordPick, pause, resume, resultMessage, errorMessage }: {
+export function PalletPickWorkspace({ items, allocations, racks, mapLocations, mapAvailable, paused, pauseReason, recordPick, pause, resume, resultMessage, errorMessage, recoveryCandidates, recoveryRequests, requestAlternate, applyAlternate }: {
   items: Item[]; allocations: Allocation[]; racks: Rack[]; mapLocations: MapLocation[]; mapAvailable: boolean; paused: boolean; pauseReason?: string | null;
   recordPick: (formData: FormData) => void; pause: (formData: FormData) => void; resume: () => void; resultMessage?: string | null; errorMessage?: string | null;
+  recoveryCandidates: RecoveryCandidate[]; recoveryRequests: RecoveryRequest[];
+  requestAlternate: (formData: FormData) => void; applyAlternate: (formData: FormData) => void;
 }) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const stops = useMemo(() => suggestedStops(allocations, mapLocations), [allocations, mapLocations]);
@@ -143,7 +147,26 @@ export function PalletPickWorkspace({ items, allocations, racks, mapLocations, m
             <label className="grid gap-1 text-base font-semibold">Condition<select name="condition" className="min-h-14 rounded-lg border border-outline-variant bg-white px-3 text-base"><option value="good">All counted cartons are in good condition</option><option value="damaged">Damage found</option><option value="missing">Short count</option></select></label>
             <p className="text-base text-text-grey">If the quantity differs or cartons are damaged, the line needs review before dispatch.</p>
             <button disabled={paused} className="min-h-16 w-full rounded-xl bg-brand-navy px-5 text-lg font-bold text-white focus-visible:outline focus-visible:outline-2 disabled:opacity-60">Record picked quantity</button>
-          </form> : <p className="mt-3 text-base font-semibold" role="status">{allocation.status === "picked" ? "Quantity recorded" : `Needs review · ${allocation.status}`}</p>}
+          </form> : <p className="mt-3 text-base font-semibold" role="status">{allocation.status === "picked" ? "Quantity recorded" : allocation.status === "short" ? `${allocation.cartonsPicked} cartons picked · ${allocation.cartonsReleased} cartons released. Alternate source approval is required before dispatch.` : `Needs review · ${allocation.status}`}</p>}
+          {allocation.status === "short" && !paused && (() => {
+            const recovery = recoveryRequests.find((request) => request.id === allocation.recoveryApprovalRequestId);
+            const missingCartons = allocation.cartonsReserved - allocation.cartonsPicked;
+            const candidates = recoveryCandidates.filter((candidate) => candidate.itemId === allocation.itemId && candidate.spq === allocation.spq);
+            if (allocation.pickCondition === "damaged") return <p className="mt-3 rounded-lg border border-red-700 bg-red-50 p-3 text-base font-semibold text-red-950" role="alert">Damage was reported at this source. Keep the pick list and pallet blocked; a supervisor must resolve the damaged stock before dispatch. An alternate quantity request is unavailable for this damaged observation.</p>;
+            if (missingCartons <= 0) return <p className="mt-3 rounded-lg border border-amber-700 bg-amber-50 p-3 text-base text-amber-950" role="alert">The carton count is complete, but this source was recorded with a condition exception. Supervisor disposition is required before dispatch.</p>;
+            if (recovery?.status === "pending") return <p className="mt-3 rounded-lg border border-amber-700 bg-amber-50 p-3 text-base text-amber-950" role="status">Request {recovery.requestNumber} is waiting for supervisor review. The released cartons remain unreserved and dispatch is blocked.</p>;
+            if (recovery?.status === "approved") return <div className="mt-3 rounded-lg border border-emerald-700 bg-emerald-50 p-3 text-base text-emerald-950"><p className="font-semibold">Request {recovery.requestNumber} approved</p><p className="mt-1">Reserve {missingCartons} cartons from the approved alternate source, then pick them at its location.</p><form action={applyAlternate} className="mt-3"><input type="hidden" name="allocationId" value={allocation.id}/><input type="hidden" name="approvalRequestId" value={recovery.id}/><button className="min-h-14 w-full rounded-lg bg-brand-navy px-4 font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">Apply approved source</button></form></div>;
+            return <form action={requestAlternate} className="mt-4 grid gap-3 rounded-lg border border-amber-700 bg-amber-50 p-3" aria-label={`Request alternate source for ${allocation.itemCode}`}>
+              <div><h4 className="text-base font-bold text-amber-950">Resolve {missingCartons} missing cartons</h4><p className="mt-1 text-base text-amber-950">Choose an available pallet with the same item and pack size. A supervisor must approve this exact lot and location before it can be reserved.</p></div>
+              {recovery?.status === "rejected" && <p className="rounded-md bg-white p-3 text-base text-amber-950" role="status">Request {recovery.requestNumber} was not approved{recovery.decisionReason ? `: ${recovery.decisionReason}` : ". Choose a source and submit a new request."}</p>}
+              {recovery?.status === "expired" && <p className="rounded-md bg-white p-3 text-base text-amber-950" role="status">Request {recovery.requestNumber} expired before a decision. Choose an available source and submit a new request.</p>}
+              <input type="hidden" name="allocationId" value={allocation.id}/><input type="hidden" name="idempotencyKey" value={crypto.randomUUID()}/>
+              <label className="grid gap-1 text-base font-semibold text-amber-950">Available alternate pallet, lot and location<select required name="alternateAllocationId" defaultValue="" className="min-h-14 rounded-lg border border-outline-variant bg-white px-3 text-base text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-blue"><option value="" disabled>Select a source</option>{candidates.map((candidate) => <option key={candidate.id} value={candidate.id} disabled={candidate.availableCartons < missingCartons}>{candidate.itemCode} · Lot {candidate.lotNumber} · {candidate.locationLabel} · Pallet {candidate.palletId} · {candidate.availableCartons} cartons available{candidate.expiresAt ? ` · expires ${candidate.expiresAt}` : ""}</option>)}</select></label>
+              {!candidates.some((candidate) => candidate.availableCartons >= missingCartons) && <p className="text-base font-semibold text-amber-950" role="status">No matching pallet currently has {missingCartons} available cartons. Dispatch remains blocked until stock is located or the shortage is otherwise resolved.</p>}
+              <label className="grid gap-1 text-base font-semibold text-amber-950">Reason for alternate source<textarea required name="reason" minLength={10} maxLength={500} rows={3} className="rounded-lg border border-outline-variant bg-white p-3 text-base text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-blue" placeholder="Describe the short count and why this source is suitable." /></label>
+              <button disabled={!candidates.some((candidate) => candidate.availableCartons >= missingCartons)} className="min-h-14 w-full rounded-lg bg-brand-navy px-4 font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60">Request supervisor approval</button>
+            </form>;
+          })()}
           </article>)}</div>
           </section>;
         })}</div>
