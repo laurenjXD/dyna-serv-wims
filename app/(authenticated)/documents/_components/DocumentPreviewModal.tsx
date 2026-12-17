@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/icons";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export interface PreviewDocData {
   id: string;
@@ -291,6 +292,7 @@ export function DocumentPreviewModal({
               </a>
             )}
 
+            <Tooltip content="Close preview modal">
             <button
               type="button"
               onClick={onClose}
@@ -299,6 +301,7 @@ export function DocumentPreviewModal({
             >
               <X size={18} />
             </button>
+            </Tooltip>
           </div>
         </div>
 

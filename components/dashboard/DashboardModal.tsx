@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { X } from "@/components/ui/icons";
 
 export type ModalSize = "sm" | "md" | "lg" | "xl" | "full";
@@ -77,12 +78,21 @@ export function Modal({
                 {title && <Dialog.Title className="font-heading text-lg font-bold tracking-tight text-text-primary">{title}</Dialog.Title>}
                 {description && <Dialog.Description className={`mt-1 font-body text-text-secondary ${activeSurface === "floor" ? "text-body-md" : "text-sm"}`}>{description}</Dialog.Description>}
               </div>
-              {showCloseButton && (
+              {showCloseButton && activeSurface === "floor" && (
+                <Dialog.Close asChild>
+                  <button type="button" className={`flex shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-slate-100 hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary min-h-14 min-w-14`} aria-label="Close modal">
+                    <X className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </Dialog.Close>
+              )}
+              {showCloseButton && activeSurface !== "floor" && (
+                <Tooltip content="Close modal">
                 <Dialog.Close asChild>
                   <button type="button" className={`flex shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-slate-100 hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${activeSurface === "floor" ? "min-h-14 min-w-14" : "min-h-11 min-w-11"}`} aria-label="Close modal">
                     <X className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </Dialog.Close>
+                </Tooltip>
               )}
             </div>
           )}
