@@ -7,7 +7,7 @@ export interface FilterDateInputProps extends Omit<InputHTMLAttributes<HTMLInput
 
 export function FilterDateInput({ label, className = "", ...props }: FilterDateInputProps) {
   return (
-    <label data-ui="filter-date-input" className={`group inline-flex h-12 w-full min-w-0 max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 sm:w-auto sm:min-w-[210px] ${className}`}>
+    <label data-ui="filter-date-input" className={`group inline-flex h-12 w-full min-w-0 max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 sm:w-auto sm:min-w-0 ${className}`}>
       <CalendarDays size={19} strokeWidth={2.25} className="shrink-0 text-text-secondary" aria-hidden="true" />
       <span className="shrink-0 font-label text-xs font-bold uppercase tracking-[0.08em] text-text-secondary">{label}:</span>
       <span className="relative min-w-0 flex-1">
