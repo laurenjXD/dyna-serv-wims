@@ -246,9 +246,9 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 
 Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
 
-- **`items.scan_mode`** (`text`, NOT NULL, default `pallet`, check in `pallet` or `carton`). Sets whether receiving and picking of the item use pallet scanning or carton scanning (`amendment-scan-per-pallet.md` R-SP-9).
+- **`items.scan_mode`** is a legacy compatibility field. Current operator workflows use Pallet ID only and never select carton scanning; retained `carton` values/schema are historical and do not authorize physical carton IDs, labels, or scans.
 - **`parties.proof_requirement`** (`text`, NOT NULL, default `count`, check in `count` or `carton`). Applies to customer organizations. `carton` means the customer requires box-level proof on partial picks (`08` D-PK1).
-- **Effective proof level** for a pick stop is `carton` when the item's `scan_mode` is `carton` or the customer's `proof_requirement` is `carton`. Otherwise `count`.
+- **Current pick proof level** is aggregate carton count and base-unit quantity against the source Pallet ID/location allocation. Earlier carton-level proof rules are superseded by the 2026-12-17 pallet-only amendment.
 - **History rule:** changing either field never rewrites history. The proof level is stored on each pick stop at commitment. The scan mode in effect is stored on each receiving lot group at commit.
 - **Audit:** every change to either field is written to `audit_log`.
 - **Access:** writes require the existing `items.manage` and `parties.manage` capabilities. Reads follow the existing `items.read` and `parties.read` rules.

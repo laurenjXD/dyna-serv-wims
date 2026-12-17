@@ -35,13 +35,13 @@
     inset: auto !important;
     box-sizing: border-box !important;
     width: 50mm !important;
-    height: auto !important;
+    height: 50mm !important;
     min-height: 50mm !important;
-    max-height: none !important;
+    max-height: 50mm !important;
     max-width: 50mm !important;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: visible !important;
+    overflow: hidden !important;
     background: #fff !important;
     font-size: 6pt !important;
     line-height: 1.1 !important;
@@ -55,14 +55,15 @@
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    justify-content: space-between !important;
-    gap: 1mm !important;
-    width: 49.5mm !important;
-    height: 49.5mm !important;
-    min-height: 49.5mm !important;
-    max-width: 49.5mm !important;
-    margin: 0.25mm auto !important;
-    padding: 1.5mm !important;
+    justify-content: center !important;
+    gap: 2mm !important;
+    width: 50mm !important;
+    height: 50mm !important;
+    min-height: 50mm !important;
+    max-height: 50mm !important;
+    max-width: 50mm !important;
+    margin: 0 auto !important;
+    padding: 2mm !important;
     overflow: hidden !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
@@ -76,58 +77,25 @@
     break-after: auto !important;
   }
 
-  .pallet-label-print-brand {
-    margin: 0 !important;
-    font-size: 6pt !important;
-    line-height: 7pt !important;
-  }
-
   .pallet-label-print-qr {
-    flex: 0 0 15mm !important;
-    width: 15mm !important;
-    height: 15mm !important;
+    flex: 0 0 36mm !important;
+    width: 36mm !important;
+    height: 36mm !important;
     margin: 0 auto !important;
     padding: 0 !important;
   }
 
   .pallet-label-print-qr svg {
     display: block !important;
-    width: 15mm !important;
-    height: 15mm !important;
+    width: 36mm !important;
+    height: 36mm !important;
   }
 
   .pallet-label-print-id {
     max-width: 100% !important;
     margin: 0 !important;
     overflow-wrap: anywhere !important;
-    font-size: 6pt !important;
-    line-height: 7pt !important;
-  }
-
-  .pallet-label-print-contents {
-    flex: 1 1 auto !important;
-    align-self: stretch !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 1mm 0 0 !important;
-    overflow: hidden !important;
-    text-align: left !important;
-  }
-
-  .pallet-label-print-contents-heading {
-    margin: 0 0 0.5mm !important;
-    font-size: 5.5pt !important;
-    line-height: 6pt !important;
-  }
-
-  .pallet-label-print-content-row {
-    margin: 0 0 0.5mm !important;
-    overflow-wrap: anywhere !important;
-    font-size: 5pt !important;
-    line-height: 1.05 !important;
-  }
-
-  .pallet-label-print-content-row > p {
-    margin: 0 !important;
+    font-size: 7pt !important;
+    line-height: 8pt !important;
   }
 }

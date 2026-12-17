@@ -1,8 +1,8 @@
 # Design System Proposal — 2026-12-03
 
-**Status:** Proposed; awaiting Product Owner review  
-**Decision requested:** Approve this target system and staged remediation direction  
-**Scope:** UI presentation and interaction only. No implementation authorization is implied.
+**Status:** Approved for the receiving, Master Inventory pallet, pick-list, dispatch, WRR, CIPL, and DRA surfaces
+**Approval:** Product Owner, explicit direction in conversation, 2026-12-18. The workflow surfaces named above are authorized for implementation under this proposal. This is not a blanket authorization to redesign unrelated areas.
+**Scope:** UI presentation and interaction only. Approved feature contracts continue to govern business behavior, permissions, and data.
 
 The detailed data table/grid architecture, responsive rules, tokens, accessibility model, and source coverage register are in the companion [Data Table and Responsive Grid Proposal](data-table-design-proposal-2026-12-03.md).
 
@@ -18,7 +18,7 @@ The later [Brand Alignment Audit](brand-alignment-audit-2026-12-03.md) supersede
 
 ## 2. Proposed source of truth
 
-Preserve the approved workflow, mobile-first, accessibility, and interaction rules in `specs/00-steering/ui-ux-design-plan.md`. Per the user's later direction, use the company logo and color swatches from the supplied brand PDF as the brand identity baseline. Reconcile the color/type portions of the steering plan, runtime tokens and stale `design-system/dyna-serv-wims/MASTER.md` only after this proposal is approved. Keep required domain terminology and workflow contracts from approved feature specs; this proposal only governs presentation.
+Preserve the approved workflow, mobile-first, accessibility, and interaction rules in `specs/00-steering/ui-ux-design-plan.md`. Per the user's later direction, use the company logo and color swatches from the supplied brand PDF as the brand identity baseline. This approval applies to the listed workflow surfaces; it does not authorize a site-wide token/font migration in this implementation. Keep required domain terminology and workflow contracts from approved feature specs; this proposal governs presentation on the listed surfaces. The superseded `design-system/dyna-serv-wims/MASTER.md` remains historical and is not a source for new UI.
 
 ### Proposed color tokens
 
@@ -181,6 +181,6 @@ Items                         sr-only: “Loading items”
 
 Before implementation, each slice must map to its owning feature spec and have the required approved task status/sign-offs. Where the target presentation changes approved workflow behavior, amend the owning feature spec and obtain its normal approval first.
 
-## 9. Approval requested
+## 9. Approval record
 
-Please approve or revise the proposed source of truth, tokens/fonts, floor sizing, skeleton-everywhere rule, shared component architecture, motion proposal, and staged rollout. No production code has been changed. After approval, the next step is to reconcile feature-level tasks and implement only the slices authorized by their governing specs.
+Product Owner approved use of this proposal for receiving, Master Inventory pallet, pick-list, dispatch, WRR, CIPL, and DRA interface work on 2026-12-18. Apply the approved source hierarchy, semantic UI feedback, responsive sizing, shared component architecture, and state coverage to those routes. HIG recommendations are adapted to accessible web patterns; this does not claim Apple-platform conformance. No global token/font migration is included.

@@ -80,33 +80,26 @@ describe("lib/db/queries/documents archive query suite", () => {
         createdByName: "Alice Planner",
         generatedAt: new Date("2026-08-02T12:00:00Z"),
         createdAt: new Date("2026-08-02T11:00:00Z"),
+        draSourcePath: null,
+        draSourceFileName: null,
+        draSourceSha256: null,
+        draSourceUploadedAt: null,
+        draSourceUploaderName: null,
         itemCount: 3,
         packageCount: 15,
         totalQuantity: 150,
       },
     ];
 
-    const mockDb: any = {
-      select: vi.fn().mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          innerJoin: vi.fn().mockReturnValue({
-            innerJoin: vi.fn().mockReturnValue({
-              innerJoin: vi.fn().mockReturnValue({
-                leftJoin: vi.fn().mockReturnValue({
-                  where: vi.fn().mockReturnValue({
-                    orderBy: vi.fn().mockReturnValue({
-                      limit: vi.fn().mockReturnValue({
-                        offset: vi.fn().mockResolvedValue(mockRows),
-                      }),
-                    }),
-                  }),
-                }),
-              }),
-            }),
-          }),
-        }),
-      }),
-    };
+    const chain: any = {};
+    chain.from = vi.fn(() => chain);
+    chain.leftJoin = vi.fn(() => chain);
+    chain.innerJoin = vi.fn(() => chain);
+    chain.where = vi.fn(() => chain);
+    chain.orderBy = vi.fn(() => chain);
+    chain.limit = vi.fn(() => chain);
+    chain.offset = vi.fn().mockResolvedValue(mockRows);
+    const mockDb: any = { select: vi.fn(() => chain) };
 
     const result = await listPickListArchiveDocuments(mockDb, {
       search: "PL-2026",

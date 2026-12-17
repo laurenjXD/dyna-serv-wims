@@ -17,7 +17,6 @@ import { commitReceivingPalletDraft, saveReceivingPalletDraftAllocations } from 
 import { type LocationOption } from "../../../_components/LocationCombobox";
 import { PalletQrScanInput } from "./PalletQrScanInput";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
-import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { ReceivingStepper, type ReceivingStepId } from "@/components/receiving/ReceivingStepper";
 import { StorageAllocationEditor } from "./StorageAllocationEditor";
 import { AllocationVerificationFields } from "./AllocationVerificationFields";
@@ -257,29 +256,29 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   } satisfies Partial<Record<ReceivingStepId, string>>;
 
   return <main className="mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 pt-4 pb-6 text-slate-950">
-    <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
+    <Link href={`/receiving/${wrrId}`} className="inline-flex min-h-14 items-center rounded-lg border border-outline-variant bg-surface-white px-4 text-base font-bold text-brand-navy">← WRR overview · {wrr.wrrNumber}</Link>
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
-    {!editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
-    {editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
-    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{editingAllocations ? stepLabel : `Confirmation · Step 4 of 4${batchSuffix}`}</p>
+    {!editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-14 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-base font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
+    {editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-14 items-center rounded-lg border border-outline-variant/60 bg-white px-4 text-base font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
+    <p className="mt-3 text-base font-semibold uppercase tracking-wide text-slate-600">{editingAllocations ? stepLabel : `Confirmation · Step 4 of 4${batchSuffix}`}</p>
     <h1 className="mt-1 text-2xl font-bold">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
       <h2 className="text-base font-bold">Pallets in this receiving batch</h2>
-      <ul className="mt-2 space-y-2">{batchPalletStatuses.map((pallet) => <li key={pallet.id} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
+      <ul className="mt-2 space-y-2">{batchPalletStatuses.map((pallet) => <li key={pallet.id} className="flex min-h-14 items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
         <span className="min-w-0">
-          <span className="block break-all font-mono text-sm font-bold">{pallet.palletId}</span>
+          <span className="block break-all font-mono text-base font-bold">{pallet.palletId}</span>
           {pallet.id === draftId && <span className="mt-0.5 block text-xs text-slate-600">{contents.length} product/lot {contents.length === 1 ? "line" : "lines"} · {contents.reduce((total, row) => total + row.cartonCount, 0)} cartons</span>}
         </span>
-        <span className={`shrink-0 text-sm font-semibold ${pallet.status === "Completed" || pallet.status === "Verified" ? "text-emerald-700" : "text-amber-800"}`}>{pallet.status}</span>
+        <span className={`shrink-0 text-base font-semibold ${pallet.status === "Completed" || pallet.status === "Verified" ? "text-emerald-700" : "text-amber-800"}`}>{pallet.status}</span>
       </li>)}</ul>
     </section>}
-    {query.error && <div className="mt-4 space-y-2"><p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.error === "location_occupied" && !editingAllocations && <Link href={locationHref} className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">Change storage location</Link>}</div>}
+    {query.error && <div className="mt-4 space-y-2"><p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.error === "location_occupied" && !editingAllocations && <Link href={locationHref} className="inline-flex min-h-14 items-center rounded-lg border border-brand-navy px-4 text-base font-bold text-brand-navy hover:bg-brand-navy/5">Change storage location</Link>}</div>}
     <form id="location-allocation-form" action={place} className="mt-4 space-y-3">
       {editingAllocations && <>
         <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} locationSummary={locationSummary} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Storage locations with remaining capacity are occupied by other pallets. Choose an available location or ask a supervisor to review the rack assignments.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((pendingDraftId) => pendingDraftId !== draftId) ? "Proceed to Step 2" : "Proceed to Step 3"} batchPallets={stagedDrafts.map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} /></>}
+        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">Storage locations with remaining capacity are occupied by other pallets. Choose an available location or ask a supervisor to review the rack assignments.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((pendingDraftId) => pendingDraftId !== draftId) ? "Proceed to Step 2" : "Proceed to Step 3"} batchPallets={stagedDrafts.map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} /></>}
       </>}
 
       {!editingAllocations && <>
@@ -303,14 +302,14 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
           lotNumber: contents.find((content) => content.id === allocation.draftContentId)?.lotNumber ?? "Unknown lot",
         }))} />
         {query.error === "expiry_acknowledgement_required" && <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <label className="flex min-h-11 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
-          <label htmlFor="expiry-reason" className="block text-sm font-semibold text-amber-950">Reason</label>
-          <textarea id="expiry-reason" name="expiryReason" maxLength={1000} className="min-h-16 w-full rounded-lg border border-slate-400 bg-white p-2 text-sm" />
+          <label className="flex min-h-14 items-start gap-3 text-base text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
+          <label htmlFor="expiry-reason" className="block text-base font-semibold text-amber-950">Reason</label>
+          <textarea id="expiry-reason" name="expiryReason" maxLength={1000} className="min-h-16 w-full rounded-lg border border-slate-400 bg-white p-2 text-base" />
         </section>}
         <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{batchTotal > 1 && batchOrdinal < batchTotal ? "Proceed to Step 3" : "Confirm placement"}</button>
+        <button type="submit" name="flowAction" value="place" className="min-h-14 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{batchTotal > 1 && batchOrdinal < batchTotal ? "Proceed to Step 3" : "Confirm placement"}</button>
       </div>}
     </form>
   </main>;

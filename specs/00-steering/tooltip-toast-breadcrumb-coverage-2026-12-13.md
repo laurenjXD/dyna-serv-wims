@@ -3,6 +3,8 @@
 **Status:** Approved by the Product Owner in conversation on 2026-12-13.
 **Scope:** Progressive help and action feedback across the existing UI. This does not alter business rules, permissions, calculations, or workflow state.
 
+**Pallet-only workflow update (2026-12-18):** For receiving, Master Inventory, pick/dispatch, WRR, CIPL, and DRA, use the state and placement contract in [Workflow Feedback Assessment](workflow-feedback-assessment-2026-12-18.md). Physical floor outcomes remain inline and server-confirmed. Per-carton labels/scans are retired; this register describes pallet and item/lot quantity visibility only.
+
 ## Shared interaction rules
 
 - Use the shared `Tooltip` for short, supplemental explanations on office surfaces. Attach it to an explicit help/info control for unfamiliar business terms; do not require hover to discover that help exists. Keyboard focus must reveal the same content.
@@ -74,7 +76,7 @@ Definitions below are starting copy grounded in the approved feature contracts. 
 | Stock count / reconciliation (tab/action) | Comparing the physical count with the recorded quantity and reviewing any difference before the adjustment is confirmed. |
 | Transfer (queue/tab) | Moving stock between warehouse locations while retaining its item and lot traceability. |
 | Pallet ID (traceability detail) | The system-issued identifier for a physical pallet and its recorded contents. |
-| Carton traceability (lot detail) | The registered carton labels associated with the lot, used to verify which cartons can be allocated. |
+| Pallet contents (pallet detail) | The item and lot quantities recorded under a Pallet ID, with their current distribution across storage locations. |
 
 ### Other repeated business terms (add when the corresponding page is touched)
 
@@ -123,6 +125,6 @@ Use one short message after confirmed completion; use inline alerts for anything
 - Added `BusinessTermHelp`, a shared icon control built on the existing accessible `Tooltip` primitive, with a 44px office target, visible focus, and a descriptive accessible name.
 - Added glossary entry points to the VMI billing overview (CBM, storage rate/footprint, accrued fees, daily balance replay), SOA archive (SOA, locked FX, period close), migration workspace (opening stock, staging, UBoT VMI snapshot), and Master Inventory register (SPQ, CBM, FIFO/FEFO, available quantity).
 - Shared `PageBreadcrumb` and `toast`/`Toaster` primitives predate this pass. Existing breadcrumbs and toast callers remain governed by the route and placement rules above. This pass did not add redundant toast calls where billing, migration, or inventory already show an inline confirmed result.
-- Remaining work: sweep all other routes for business terminology and missing office breadcrumbs; assess each confirmed office action for missing toast feedback; manually review keyboard/touch behavior and responsive placement in a rendered browser.
+- Current workflow remediation: route/state/toast/tooltip/breadcrumb coverage for Receiving, Master Inventory Pallets, Pick Lists, Dispatch, WRR, CIPL, and DRA is assessed in `workflow-feedback-assessment-2026-12-18.md`. Implementation and evidence are tracked there; this file remains the cross-application placement register.
 
 This is a coverage register, not a claim that every listed occurrence is already implemented. Completion should be recorded against each route/component and manually reviewed at office and floor breakpoints.

@@ -711,6 +711,24 @@ describe("requestFifoOverride — exact alternate pallet approval", () => {
     }));
   });
 
+  it("freezes the reviewed DRA source metadata in the approval snapshot", async () => {
+    const oldest = allocationRow({ lotId: "lot-oldest", lotNumber: "LOT-OLD", receivedAt: new Date("2026-01-01T00:00:00Z") });
+    const newer = allocationRow({ balanceId: "balance-uuid-2", lotId: "lot-newer", lotNumber: "LOT-NEW", locationId: "loc-uuid-2", locationLabel: "B1-02", receivedAt: new Date("2026-02-01T00:00:00Z"), allocationVersion: 7 });
+    const db = makeWithdrawalDb([], [[oldest, newer]]);
+    const input = validCommitInput();
+    input.lines[0].lotId = "lot-newer";
+    input.lines[0].locationId = "loc-uuid-2";
+    const uploadedAt = new Date("2026-12-18T00:00:00.000Z");
+    const draSource = { path: "pick-list-sources/request/source.csv", fileName: "source.csv", mimeType: "text/csv", sha256: "a".repeat(64), uploadedByUserId: "requester-1", uploadedAt };
+
+    const result = await requestFifoOverride(supervisorResolver(), input, "Source location unavailable.", mockRlsDeps(db).deps, draSource);
+
+    expect(result.ok).toBe(true);
+    expect(db._inserted).toContainEqual(expect.objectContaining({
+      targetSnapshot: expect.objectContaining({ dra_source: draSource }),
+    }));
+  });
+
   it("rejects an override request when the selected pallet is already the FIFO recommendation", async () => {
     const db = makeWithdrawalDb([], [[allocationRow()]]);
     const result = await requestFifoOverride(supervisorResolver(), validCommitInput(), "Use the normally assigned source pallet.", mockRlsDeps(db).deps);

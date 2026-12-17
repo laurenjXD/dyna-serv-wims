@@ -20,7 +20,7 @@ type Source = {
 export type ReviewedDraImport = {
   organizationId: string; flowType: Model; customerPartyId: string; endCustomerPartyId: string;
   rows: Array<{ itemId: string; boxes: number; customerItemCode: string }>;
-  fileName: string; excludedCount: number;
+  file: File; fileName: string; excludedCount: number;
 };
 type Props = {
   file: File; stock: Source[];
@@ -346,7 +346,7 @@ export function DraImportReview(props: Props) {
               if (!canApply || !flowType) return;
               onApply({ organizationId, flowType, customerPartyId: flowType === "vmi" || flowType === "supplies" ? organizationId : customerPartyId,
                 endCustomerPartyId: flowType === "vmi" ? endCustomerPartyId : flowType === "supplies" ? organizationId : customerPartyId,
-                fileName: file.name, excludedCount: rows.length - included.length,
+                file, fileName: file.name, excludedCount: rows.length - included.length,
                 rows: included.map((detail) => ({ itemId: detail.row.itemId, boxes: detail.boxes, customerItemCode: detail.row.customerItemCode.trim() })) });
             }}>Use reviewed lines</button></div>
         </div>

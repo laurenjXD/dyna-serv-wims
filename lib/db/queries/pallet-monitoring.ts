@@ -46,35 +46,47 @@ export type StockPalletTrace = {
   cartonCount: number;
   available: number;
   reserved: number;
-  locations: Array<{ id: string; label: string | null; cartons: number; cartonIds: string[] }>;
+  locations: Array<{ id: string; label: string | null; cartons: number; quantity: number; uom: string }>;
 };
 
 /** Original receiving pallet identity nested under the item's lot in Stock View. */
 export async function listStockPalletTraceability(db: DbLike): Promise<Record<string, StockPalletTrace[]>> {
   const result = rowsOf(await db.execute(sql`
-    WITH location_units AS (
-      SELECT iu.pallet_ref, iu.lot_id, l.id AS location_id, l.label,
-        count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined'))::int AS cartons,
-        count(*) FILTER (WHERE iu.status='available')::int AS available,
-        count(*) FILTER (WHERE iu.status IN ('reserved','selected'))::int AS reserved,
-        COALESCE(jsonb_agg(iu.carton_id ORDER BY iu.unit_index)
-          FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined')), '[]'::jsonb) AS carton_ids
-      FROM public.inventory_units iu
-      JOIN public.locations l ON l.id=iu.location_id
-      WHERE iu.pallet_ref IS NOT NULL
-      GROUP BY iu.pallet_ref, iu.lot_id, l.id, l.label
-      HAVING count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined')) > 0
+    WITH movement_totals AS (
+      SELECT pallet_content_id, location_id,
+        sum(cartons_removed)::int AS cartons_removed,
+        sum(quantity_removed)::int AS quantity_removed
+      FROM public.pallet_allocation_movements
+      GROUP BY pallet_content_id, location_id
+    ), reservation_totals AS (
+      SELECT pallet_content_id, source_location_id AS location_id,
+        sum(cartons_reserved)::int AS cartons_reserved
+      FROM public.pallet_pick_allocations
+      WHERE status IN ('reserved','picked','short')
+      GROUP BY pallet_content_id, source_location_id
+    ), allocation_rows AS (
+      SELECT p.id AS pallet_uuid, p.pallet_id, pla.lot_id, pla.location_id, loc.label,
+        item.uom,
+        GREATEST(pla.carton_count-COALESCE(mt.cartons_removed,0),0)::int AS cartons,
+        GREATEST(pla.quantity-COALESCE(mt.quantity_removed,0),0)::int AS quantity,
+        LEAST(GREATEST(pla.carton_count-COALESCE(mt.cartons_removed,0),0),
+          COALESCE(rt.cartons_reserved,0))::int AS reserved
+      FROM public.pallet_location_allocations pla
+      JOIN public.pallets p ON p.id=pla.pallet_uuid AND p.status='active' AND p.handling_unit_type='pallet'
+      JOIN public.locations loc ON loc.id=pla.location_id
+      JOIN public.items item ON item.id=pla.item_id
+      LEFT JOIN movement_totals mt ON mt.pallet_content_id=pla.pallet_content_id AND mt.location_id=pla.location_id
+      LEFT JOIN reservation_totals rt ON rt.pallet_content_id=pla.pallet_content_id AND rt.location_id=pla.location_id
     ), pallet_lots AS (
-      SELECT p.id AS pallet_uuid, p.pallet_id, lu.lot_id,
-        sum(lu.cartons)::int AS cartons,
-        sum(lu.available)::int AS available,
-        sum(lu.reserved)::int AS reserved,
-        jsonb_agg(jsonb_build_object('id',lu.location_id,'label',lu.label,
-          'cartons',lu.cartons,'cartonIds',lu.carton_ids) ORDER BY lu.label) AS locations
-      FROM public.pallets p
-      JOIN location_units lu ON lu.pallet_ref=p.id
-      WHERE p.handling_unit_type='pallet'
-      GROUP BY p.id,p.pallet_id,lu.lot_id
+      SELECT pallet_uuid,pallet_id,lot_id,
+        sum(cartons)::int AS cartons,
+        sum(cartons-reserved)::int AS available,
+        sum(reserved)::int AS reserved,
+        jsonb_agg(jsonb_build_object('id',location_id,'label',label,'cartons',cartons,
+          'quantity',quantity,'uom',uom) ORDER BY label) AS locations
+      FROM allocation_rows
+      WHERE cartons>0
+      GROUP BY pallet_uuid,pallet_id,lot_id
     )
     SELECT lot_id,pallet_id,cartons,available,reserved,locations
     FROM pallet_lots ORDER BY pallet_id
@@ -87,10 +99,7 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
       cartonCount: Number(row.cartons ?? 0),
       available: Number(row.available ?? 0),
       reserved: Number(row.reserved ?? 0),
-      locations: parseJson<{ id: string; label: string | null; cartons: number; cartonIds: unknown }>(row.locations).map((location) => ({
-        ...location,
-        cartonIds: parseJson<string>(location.cartonIds),
-      })),
+      locations: parseJson<{ id: string; label: string | null; cartons: number; quantity: number; uom: string }>(row.locations),
     });
   }
   return output;
@@ -381,32 +390,23 @@ export type PalletBoxGroup = {
   locationLabel: string | null;
   itemCode: string;
   itemName: string;
+  uom: string;
   lotNumber: string;
   onHand: number;
-  available: number;
-  reserved: number;
   cartonCount: number;
 };
 
 export async function listPalletBoxGroups(db: DbLike, palletId: string): Promise<PalletBoxGroup[]> {
   const result = rowsOf(await db.execute(sql`
-    SELECT current.id AS handling_unit_id, current.pallet_id AS handling_unit_code,
-      iu.location_id, loc.label AS location_label, item.code AS item_code, item.name AS item_name,
-      lot.lot_number,
-      count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined'))::int AS on_hand,
-      count(*) FILTER (WHERE iu.status = 'available')::int AS available,
-      count(*) FILTER (WHERE iu.status IN ('reserved','selected'))::int AS reserved,
-      count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined'))::int AS carton_count
-    FROM public.inventory_units iu
-    JOIN public.lots lot ON lot.id = iu.lot_id
-    JOIN public.items item ON item.id = lot.item_id
-    JOIN public.locations loc ON loc.id = iu.location_id
-    LEFT JOIN public.pallets current ON current.id = iu.current_handling_unit_ref
-    WHERE iu.pallet_ref = (
-      SELECT id FROM public.pallets WHERE pallet_id = ${palletId} AND handling_unit_type = 'pallet'
-    )
-    GROUP BY current.id, current.pallet_id, iu.location_id, loc.label, item.code, item.name, lot.lot_number
-    ORDER BY loc.label, item.code, lot.lot_number
+    SELECT NULL::uuid AS handling_unit_id, NULL::text AS handling_unit_code,
+      pla.location_id, loc.label AS location_label, item.code AS item_code, item.name AS item_name,
+      item.uom, pla.lot_number, pla.quantity AS recorded_quantity, pla.carton_count
+    FROM public.pallet_location_allocations pla
+    JOIN public.pallets p ON p.id = pla.pallet_uuid
+    JOIN public.items item ON item.id = pla.item_id
+    JOIN public.locations loc ON loc.id = pla.location_id
+    WHERE p.pallet_id = ${palletId} AND p.handling_unit_type = 'pallet'
+    ORDER BY loc.label, item.code, pla.lot_number
   `));
   return result.map((row) => ({
     handlingUnitId: typeof row.handling_unit_id === "string" ? row.handling_unit_id : null,
@@ -415,10 +415,9 @@ export async function listPalletBoxGroups(db: DbLike, palletId: string): Promise
     locationLabel: typeof row.location_label === "string" ? row.location_label : null,
     itemCode: String(row.item_code),
     itemName: String(row.item_name),
+    uom: String(row.uom ?? "units"),
     lotNumber: String(row.lot_number),
-    onHand: Number(row.on_hand ?? 0),
-    available: Number(row.available ?? 0),
-    reserved: Number(row.reserved ?? 0),
+    onHand: Number(row.recorded_quantity ?? 0),
     cartonCount: Number(row.carton_count ?? 0),
   }));
 }

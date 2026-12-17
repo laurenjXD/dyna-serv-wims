@@ -553,6 +553,7 @@ export function MultiItemPickListDraft({
   const [lines, setLines] = useState<DraftLine[]>(() => [blankDraftLine("draft-line-1")]);
   const [openAllocationLineIds, setOpenAllocationLineIds] = useState<Set<string>>(() => new Set());
   const [draFile, setDraFile] = useState<File | null>(null);
+  const [draSourceFile, setDraSourceFile] = useState<File | null>(null);
   const [importSummary, setImportSummary] = useState<{ type: "success" | "warning" | "error"; message: string; details?: string[] } | null>(null);
   const visibleCustomers = useMemo(() => customers.filter((customer) =>
     flowType === "vmi"
@@ -948,10 +949,21 @@ export function MultiItemPickListDraft({
     setCustomerPartyId(review.customerPartyId);
     setEndCustomerPartyId(review.endCustomerPartyId);
     setLines(nextLines);
+    setDraSourceFile(review.file);
     setOpenAllocationLineIds(new Set());
     setDraFile(null);
     setImportSummary({ type: warnings.length || review.excludedCount ? "warning" : "success",
       message: `Imported ${nextLines.length} line(s) from ${review.fileName} into the draft: ${requested} boxes requested, ${allocated} allocated in preview. ${review.excludedCount} source row(s) explicitly excluded. Review the lot and location allocations before generating the pick list.`, details: warnings });
+  }
+
+  async function createPickListWithSource(formData: FormData) {
+    if (draSourceFile) formData.set("draSource", draSourceFile);
+    await createAction(formData);
+  }
+
+  async function requestOverrideWithSource(formData: FormData) {
+    if (draSourceFile) formData.set("draSource", draSourceFile);
+    await overrideAction(formData);
   }
 
   return (
@@ -1361,7 +1373,7 @@ export function MultiItemPickListDraft({
                   />
                 )}
               </div>
-              <form action={overrideAction}>
+              <form action={requestOverrideWithSource}>
                 <input type="hidden" name="request" value={overrideRequest} />
                 <input type="hidden" name="reason" value={overrideReason} />
                 <PendingActionButton
@@ -1377,7 +1389,7 @@ export function MultiItemPickListDraft({
           ) : (
             <div className="flex flex-wrap items-end justify-end gap-3">
               {!request && generationBlocker && <p className="max-w-sm text-right font-body text-xs text-amber-700">{generationBlocker}</p>}
-              <form action={createAction}>
+              <form action={createPickListWithSource}>
               <ExpiryAcknowledgementFields lines={expiryReviewLines} />
               <input type="hidden" name="request" value={request} />
               <PendingActionButton

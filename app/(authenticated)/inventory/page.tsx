@@ -65,6 +65,14 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   const activeTab: TabKey = resolveInventoryTab(tabParam);
 
   const pickListErrorMessages: Record<string, { primary: string; next: string }> = {
+    dra_source_invalid: {
+      primary: "The original DRA file could not be archived because it is empty, unsupported, or larger than 10 MB.",
+      next: "Choose a supported Excel, CSV, or PDF DRA under 10 MB and review it again.",
+    },
+    dra_source_archive_failed: {
+      primary: "The original DRA could not be saved to Documents, so no pick list was created.",
+      next: "Check your connection and retry the pick-list creation with the source file attached.",
+    },
     forbidden: {
       primary: "Your account does not have permission to generate pick lists.",
       next: "Ask an administrator to grant the required inventory permission.",

@@ -7,7 +7,6 @@ import { items } from "@/lib/db/schema/items";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { saveReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { PalletContentsForm } from "./PalletContentsForm";
-import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import Link from "next/link";
@@ -42,7 +41,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     if (!Number.isSafeInteger(expectedCartons) || expectedCartons < 1) continue;
     lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, expectedCartons, allocatedCartons, remainingCartons, unitCbm: Number(line.unitCbm ?? 0), uom: line.uom });
   }
-  if (!lines.length) return <main className="mx-auto min-h-screen w-full max-w-3xl px-4 py-8 text-slate-950"><PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4"/><section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-6" role="status"><p className="text-sm font-semibold uppercase tracking-wide text-emerald-900">Receiving complete</p><h1 className="mt-1 text-2xl font-bold text-emerald-950">All expected pallet contents are assigned</h1><p className="mt-3 text-base text-emerald-950">Every carton accounted for on this WRR is now placed under its Pallet ID and storage location. Inventory is visible by item, lot, and location.</p>{result === "pallet_placed" && <p className="mt-3 text-base">Last placed: {pallet || "Pallet recorded"}{location ? ` · ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}</p>}{result === "split_error" && <p role="alert" className="mt-3 text-base">The pallet split could not be completed. Review the saved pallet and ask a supervisor to reconcile its remaining contents before continuing.</p>}<Link href="/receiving" className="mt-5 inline-flex min-h-14 items-center rounded-lg bg-slate-900 px-5 text-base font-bold text-white">Return to Receiving</Link></section></main>;
+  if (!lines.length) return <main className="mx-auto min-h-screen w-full max-w-3xl px-4 py-8 text-on-surface"><Link href={`/receiving/${wrrId}`} className="mb-4 inline-flex min-h-14 items-center rounded-lg border border-outline-variant bg-surface-white px-4 text-base font-bold text-brand-navy">← WRR overview · {wrr.wrrNumber}</Link><section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-6" role="status"><p className="text-base font-semibold uppercase tracking-wide text-emerald-900">Receiving complete</p><h1 className="mt-1 text-2xl font-bold text-emerald-950">All expected pallet contents are assigned</h1><p className="mt-3 text-base text-emerald-950">Every carton accounted for on this WRR is now placed under its Pallet ID and storage location. Inventory is visible by item, lot, and location.</p>{result === "pallet_placed" && <p className="mt-3 text-base">Last placed: {pallet || "Pallet recorded"}{location ? ` · ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}</p>}{result === "split_error" && <p role="alert" className="mt-3 text-base">The pallet split could not be completed. Review the saved pallet and ask a supervisor to reconcile its remaining contents before continuing.</p>}<Link href="/receiving" className="mt-5 inline-flex min-h-14 items-center rounded-lg bg-brand-navy px-5 text-base font-bold text-white">Return to Receiving</Link></section></main>;
 
   async function save(formData: FormData) {
     "use server";
@@ -60,11 +59,11 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl bg-slate-50 px-4 pb-8 pt-5 text-slate-950 sm:px-6 lg:px-8">
-      <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
+      <Link href={`/receiving/${wrrId}`} className="inline-flex min-h-14 items-center rounded-lg border border-outline-variant bg-surface-white px-4 text-base font-bold text-brand-navy">← WRR overview · {wrr.wrrNumber}</Link>
       <ReceivingStepper current="grouping" />
-      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet grouping · Step 1 of 4</p>
+      <p className="mt-3 text-base font-semibold uppercase tracking-wide text-slate-700">Pallet grouping · Step 1 of 4</p>
       <h1 className="mt-1 text-2xl font-bold">Build one pallet</h1>
-      <p className="mt-2 text-base text-slate-700">Count the item and lot cartons physically on this pallet. After saving, print and attach its Pallet ID label, scan it, choose one storage location, then confirm placement.</p>
+      <p className="mt-2 text-base text-slate-800">Count the item and lot cartons physically on this pallet. After saving, print and attach its Pallet ID label, scan it, assign each item and lot quantity to one or more storage locations, then confirm placement.</p>
       {released === "1" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">The released pallet is no longer counted against the WRR. Its cartons are available for this new pallet.</p>}
       {created === "1" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet contents saved. Build the next pallet from the remaining cartons below.</p>}
       {result === "pallet_placed" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet {pallet || "contents"} was placed{location ? ` at ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}. Continue building the next pallet from the remaining WRR quantity.</p>}

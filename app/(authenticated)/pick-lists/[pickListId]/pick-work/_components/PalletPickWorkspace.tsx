@@ -107,24 +107,24 @@ export function PalletPickWorkspace({ items, allocations, racks, mapLocations, m
           return <li key={stop.id}>
             <a href={`#source-${firstAllocation?.id}`} className="flex min-h-14 items-center gap-3 rounded-lg border border-outline-variant px-3 py-2 text-on-surface hover:bg-surface-light-grey focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-blue">
               <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-navy font-bold text-white">{index + 1}</span>
-              <span className="min-w-0 flex-1"><strong className="block truncate">{stop.label}</strong><span className="text-sm">{stop.allocations.length} reserved source {stop.allocations.length === 1 ? "row" : "rows"}</span></span>
-              <span className="shrink-0 text-sm font-semibold">{complete ? "Recorded" : hasException ? "Review needed" : "Open"}</span>
+              <span className="min-w-0 flex-1"><strong className="block truncate">{stop.label}</strong><span className="text-base">{stop.allocations.length} reserved source {stop.allocations.length === 1 ? "row" : "rows"}</span></span>
+              <span className="shrink-0 text-base font-semibold">{complete ? "Recorded" : hasException ? "Review needed" : "Open"}</span>
             </a>
           </li>;
         })}
       </ol>
-      {mapAvailable && stops.some((stop) => stop.x === null || stop.y === null) && <p className="mt-3 text-sm text-text-grey">Some locations are not placed on the map; they remain in the checklist and can be completed in any order.</p>}
+      {mapAvailable && stops.some((stop) => stop.x === null || stop.y === null) && <p className="mt-3 text-base text-text-grey">Some locations are not placed on the map; they remain in the checklist and can be completed in any order.</p>}
     </section>
 
-    {paused && <section className="mb-5 rounded-xl border-2 border-amber-700 bg-amber-50 p-4" role="status"><h2 className="text-lg font-bold">Pick list paused</h2><p className="mt-1">{pauseReason || "Reservations remain held while this list is paused."}</p><form action={resume} className="mt-3"><button className="min-h-12 rounded-lg bg-brand-navy px-5 font-bold text-white focus-visible:outline focus-visible:outline-2">Resume picking</button></form></section>}
+    {paused && <section className="mb-5 rounded-xl border-2 border-amber-700 bg-amber-50 p-4" role="status"><h2 className="text-lg font-bold">Pick list paused</h2><p className="mt-1">{pauseReason || "Reservations remain held while this list is paused."}</p><form action={resume} className="mt-3"><button className="min-h-14 rounded-lg bg-brand-navy px-5 font-bold text-white focus-visible:outline focus-visible:outline-2">Resume picking</button></form></section>}
 
     {!paused && <div className="space-y-5">{demandGroups.map((group) => {
       const totalCartons = group.rows.reduce((sum, row) => sum + Number(row.numberOfBoxes), 0);
       const totalUnits = group.rows.reduce((sum, row) => sum + Number(row.qty), 0);
       return <section key={group.id} className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-sm sm:p-6" aria-labelledby={`item-${group.id}`}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><p className="text-sm font-bold uppercase tracking-wide text-text-secondary">Customer part number</p><h2 id={`item-${group.id}`} className="mt-1 break-words font-mono text-xl font-bold text-heading">{group.customerItemCode || "Not mapped"}</h2></div>
-          <div><p className="text-sm font-bold uppercase tracking-wide text-text-secondary">Item code</p><p className="mt-1 break-words font-mono text-xl font-bold text-heading">{group.itemCode}</p></div>
+          <div><p className="text-base font-bold uppercase tracking-wide text-text-secondary">Customer part number</p><h2 id={`item-${group.id}`} className="mt-1 break-words font-mono text-xl font-bold text-heading">{group.customerItemCode || "Not mapped"}</h2></div>
+          <div><p className="text-base font-bold uppercase tracking-wide text-text-secondary">Item code</p><p className="mt-1 break-words font-mono text-xl font-bold text-heading">{group.itemCode}</p></div>
         </div>
         <p className="mt-2 text-base text-on-surface">{group.description || "No item description"}</p>
         <p className="mt-1 text-base text-text-grey">Demand: {totalCartons} cartons · {totalUnits} units</p>
@@ -138,9 +138,9 @@ export function PalletPickWorkspace({ items, allocations, racks, mapLocations, m
           <p className="mt-1 text-base">Reserved {allocation.cartonsReserved} cartons · Recorded {allocation.cartonsPicked}</p>
           {allocation.status === "reserved" ? <form action={recordPick} className="mt-4 grid gap-3">
             <input type="hidden" name="allocationId" value={allocation.id}/>
-            <label className="flex min-h-12 items-center gap-3 rounded-lg bg-surface-light-grey p-3 text-base"><input required type="checkbox" name="atListedLocationConfirmed" value="yes" className="size-5"/><span>I am at the listed location: <strong>{allocation.locationLabel}</strong></span></label>
-            <label className="grid gap-1 text-base font-semibold">Cartons picked<input required type="number" min="0" max={allocation.cartonsReserved} step="1" inputMode="numeric" name="cartonsPicked" value={counts[allocation.id] ?? allocation.cartonsReserved} onChange={(event) => setCounts((current) => ({ ...current, [allocation.id]: Number(event.target.value) }))} className="min-h-12 rounded-lg border border-outline-variant px-3 text-base" /></label>
-            <label className="grid gap-1 text-base font-semibold">Condition<select name="condition" className="min-h-12 rounded-lg border border-outline-variant bg-white px-3 text-base"><option value="good">All counted cartons are in good condition</option><option value="damaged">Damage found</option><option value="missing">Short count</option></select></label>
+            <label className="flex min-h-14 items-center gap-3 rounded-lg bg-surface-light-grey p-3 text-base"><input required type="checkbox" name="atListedLocationConfirmed" value="yes" className="size-5"/><span>I am at the listed location: <strong>{allocation.locationLabel}</strong></span></label>
+            <label className="grid gap-1 text-base font-semibold">Cartons picked<input required type="number" min="0" max={allocation.cartonsReserved} step="1" inputMode="numeric" name="cartonsPicked" value={counts[allocation.id] ?? allocation.cartonsReserved} onChange={(event) => setCounts((current) => ({ ...current, [allocation.id]: Number(event.target.value) }))} className="min-h-14 rounded-lg border border-outline-variant px-3 text-base" /></label>
+            <label className="grid gap-1 text-base font-semibold">Condition<select name="condition" className="min-h-14 rounded-lg border border-outline-variant bg-white px-3 text-base"><option value="good">All counted cartons are in good condition</option><option value="damaged">Damage found</option><option value="missing">Short count</option></select></label>
             <p className="text-base text-text-grey">If the quantity differs or cartons are damaged, the line needs review before dispatch.</p>
             <button disabled={paused} className="min-h-16 w-full rounded-xl bg-brand-navy px-5 text-lg font-bold text-white focus-visible:outline focus-visible:outline-2 disabled:opacity-60">Record picked quantity</button>
           </form> : <p className="mt-3 text-base font-semibold" role="status">{allocation.status === "picked" ? "Quantity recorded" : `Needs review · ${allocation.status}`}</p>}
@@ -151,8 +151,8 @@ export function PalletPickWorkspace({ items, allocations, racks, mapLocations, m
     })}</div>}
 
     {!paused && <form action={pause} className="mt-6 rounded-xl border border-outline-variant bg-surface-white p-4">
-      <input type="hidden" name="phase" value="source_pallet_pick"/><label className="grid gap-1 text-base font-semibold">Reason for pausing<input name="reason" required maxLength={500} className="min-h-12 rounded-lg border border-outline-variant px-3 text-base" /></label>
-      <button className="mt-3 min-h-12 rounded-lg border border-outline-variant px-5 font-bold focus-visible:outline focus-visible:outline-2">Pause and keep reservations</button>
+      <input type="hidden" name="phase" value="source_pallet_pick"/><label className="grid gap-1 text-base font-semibold">Reason for pausing<input name="reason" required maxLength={500} className="min-h-14 rounded-lg border border-outline-variant px-3 text-base" /></label>
+      <button className="mt-3 min-h-14 rounded-lg border border-outline-variant px-5 font-bold focus-visible:outline focus-visible:outline-2">Pause and keep reservations</button>
     </form>}
   </main>;
 }

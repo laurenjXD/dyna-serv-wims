@@ -435,6 +435,7 @@ export async function requestFifoOverride(
   input: unknown,
   reason: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  draSource?: { path: string; fileName: string; mimeType: string; sha256: string; uploadedByUserId: string; uploadedAt: Date },
 ): Promise<RequestFifoOverrideResult> {
   const permission = await requirePermission(resolver, "fifo_override.request");
   if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
@@ -570,6 +571,7 @@ export async function requestFifoOverride(
           reason: trimmedReason,
           allocation_version: selected.allocationVersion,
           requested_at: now.toISOString(),
+          ...(draSource ? { dra_source: draSource } : {}),
         },
         partyId: data.partyId,
         requesterUserId: permission.context.userId,
@@ -605,6 +607,7 @@ export async function commitWithdrawal(
   resolver: RequestAuthorizationResolver,
   input: unknown,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  draSource?: { path: string; fileName: string; mimeType: string; sha256: string; uploadedByUserId: string; uploadedAt: Date },
 ): Promise<CommitWithdrawalResult> {
   // Step 1: Authorization — pick_list.generate is required (design.md §6 step 1).
   // 2026-08-08: was "withdrawal.request", an unseeded, unjustified capability
@@ -624,6 +627,10 @@ export async function commitWithdrawal(
   }
 
   const data = validation.data;
+  // An approved FIFO override can carry the original DRA from its request
+  // snapshot. Resolve it from the database inside the same transaction as
+  // approval consumption; never accept an object path from the later form.
+  let effectiveDraSource = draSource;
 
   // Step 3: Provisional item code gate (design.md §6 step 4)
   // Must run before any DB write; aborts entire generation if any line is provisional.
@@ -769,6 +776,29 @@ export async function commitWithdrawal(
       }
 
       if (data.approvalRequestId) {
+        const [sourceApproval] = (await db.select({
+          status: approvalRequests.status,
+          approvalType: approvalRequests.approvalType,
+          targetSnapshot: approvalRequests.targetSnapshot,
+        }).from(approvalRequests)
+          .where(eq(approvalRequests.id, data.approvalRequestId)).limit(1)) as AnyRecord[];
+        if (sourceApproval?.status === "approved" && sourceApproval.approvalType === "fifo_override") {
+          const snapshot = sourceApproval.targetSnapshot as Record<string, unknown> | null;
+          const source = snapshot?.dra_source as Record<string, unknown> | undefined;
+          const uploadedAt = source?.uploadedAt ? new Date(String(source.uploadedAt)) : null;
+          if (source && typeof source.path === "string" && typeof source.fileName === "string"
+            && typeof source.mimeType === "string" && typeof source.sha256 === "string"
+            && typeof source.uploadedByUserId === "string" && uploadedAt && Number.isFinite(uploadedAt.getTime())) {
+            effectiveDraSource = {
+              path: source.path,
+              fileName: source.fileName,
+              mimeType: source.mimeType,
+              sha256: source.sha256,
+              uploadedByUserId: source.uploadedByUserId,
+              uploadedAt,
+            };
+          }
+        }
         const requestedLine = data.lines[0];
         const selected = rows.find((row) =>
           row.lotId === requestedLine.lotId && row.locationId === requestedLine.locationId,
@@ -882,6 +912,14 @@ export async function commitWithdrawal(
         customerPartyId,
         endCustomerPartyId: recipientPartyId,
         flowType: data.flowType,
+        ...(effectiveDraSource ? {
+          draSourcePath: effectiveDraSource.path,
+          draSourceFileName: effectiveDraSource.fileName,
+          draSourceMimeType: effectiveDraSource.mimeType,
+          draSourceSha256: effectiveDraSource.sha256,
+          draSourceUploadedAt: effectiveDraSource.uploadedAt,
+          draSourceUploadedByUserId: effectiveDraSource.uploadedByUserId,
+        } : {}),
         // Commitment reserves the stock but does not certify that warehouse
         // picking is complete. Explicit approval is the only path from
         // allocated into the Dispatch queue.
@@ -890,6 +928,15 @@ export async function commitWithdrawal(
       .returning();
 
     const pickListId = (insertedPickList as { id: string }).id;
+    if (effectiveDraSource) {
+      await db.insert(pickListLifecycleEvents).values({
+        pickListId,
+        eventType: "dra_source_archived",
+        phase: "pick_list_generation",
+        progress: { fileName: effectiveDraSource.fileName, mimeType: effectiveDraSource.mimeType, sha256: effectiveDraSource.sha256 },
+        actorUserId: effectiveDraSource.uploadedByUserId,
+      });
+    }
     await recordExpiryAcknowledgement(db, "generation", pickListId, userId, data.expiryAcknowledgement, expiryLines, expiryNow);
 
     // Commitment TTL — 24 hours from creation, computed server-side (design.md

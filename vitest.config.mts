@@ -38,6 +38,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "."),
+      // Next resolves this marker during server bundling; Vitest runs these
+      // component tests in a browser-like environment where the marker is a
+      // no-op rather than an installed package.
+      "server-only": path.resolve(__dirname, "lib/test/server-only.ts"),
     },
   },
 });

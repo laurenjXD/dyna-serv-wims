@@ -5,6 +5,7 @@ import { parties } from "./parties";
 import { items } from "./items";
 import { locations } from "./locations";
 import { lots } from "./lots";
+import { userProfiles } from "./rbac";
 
 export const pickLists = pgTable("pick_lists", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -18,6 +19,12 @@ export const pickLists = pgTable("pick_lists", {
   deliveryReceiptPath: text("delivery_receipt_path"),
   deliveryReceiptStatus: text("delivery_receipt_status").default("missing").notNull(),
   deliveryReceiptUploadedAt: timestamp("delivery_receipt_uploaded_at"),
+  draSourcePath: text("dra_source_path"),
+  draSourceFileName: text("dra_source_file_name"),
+  draSourceMimeType: text("dra_source_mime_type"),
+  draSourceSha256: varchar("dra_source_sha256", { length: 64 }),
+  draSourceUploadedAt: timestamp("dra_source_uploaded_at", { withTimezone: true }),
+  draSourceUploadedByUserId: uuid("dra_source_uploaded_by_user_id").references(() => userProfiles.id),
   deletedAt: timestamp("deleted_at"),
   pausedAt: timestamp("paused_at", { withTimezone: true }),
   pausedByUserId: uuid("paused_by_user_id"),

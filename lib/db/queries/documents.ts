@@ -42,6 +42,7 @@
 // not a substitute for it.
 
 import { and, desc, eq, gte, lte, or, sql, ilike, isNotNull, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { generatedDocuments } from "@/lib/db/schema/documents";
 import { inventoryCommitments } from "@/lib/db/schema/commitments";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
@@ -109,11 +110,16 @@ export type PickListArchiveRow = {
   itemCount: number;
   packageCount: number;
   totalQuantity: number;
-  snapshotHash: string;
+  snapshotHash: string | null;
   artifactPath: string | null;
   createdByName: string | null;
   generatedAt: Date | null;
   createdAt: Date;
+  draSourcePath: string | null;
+  draSourceFileName: string | null;
+  draSourceSha256: string | null;
+  draSourceUploadedAt: Date | null;
+  draSourceUploaderName: string | null;
   deliveryReceiptPath: string | null;
   deliveryReceiptStatus: string;
 };
@@ -371,11 +377,13 @@ export async function listPickListArchiveDocuments(
   db: DbLike,
   filters: DocumentArchiveFilter = {},
 ): Promise<PickListArchiveRow[]> {
-  const conditions = [
+  const draUploader = alias(userProfiles, "dra_source_uploader");
+  const readyPickListDocument = and(
     eq(generatedDocuments.documentType, "pick_list"),
     eq(generatedDocuments.sourceType, "inventory_commitment"),
     eq(generatedDocuments.status, "ready"),
-  ];
+  );
+  const conditions = [or(readyPickListDocument, isNotNull(pickLists.draSourcePath))!];
 
   if (filters.partyId) {
     conditions.push(eq(pickLists.customerPartyId, filters.partyId));
@@ -384,16 +392,17 @@ export async function listPickListArchiveDocuments(
     conditions.push(eq(pickLists.flowType, filters.flowType as any));
   }
   if (filters.from) {
-    conditions.push(gte(generatedDocuments.createdAt, new Date(`${filters.from}T00:00:00.000Z`)));
+    conditions.push(gte(sql<Date>`COALESCE(${generatedDocuments.createdAt}, ${pickLists.createdAt})`, new Date(`${filters.from}T00:00:00.000Z`)));
   }
   if (filters.to) {
-    conditions.push(lte(generatedDocuments.createdAt, new Date(`${filters.to}T23:59:59.999Z`)));
+    conditions.push(lte(sql<Date>`COALESCE(${generatedDocuments.createdAt}, ${pickLists.createdAt})`, new Date(`${filters.to}T23:59:59.999Z`)));
   }
   if (filters.search) {
     const term = `%${filters.search.trim()}%`;
     const searchCondition = or(
       ilike(generatedDocuments.documentNumber, term),
       ilike(pickLists.pickListNumber, term),
+      ilike(pickLists.draSourceFileName, term),
       ilike(parties.name, term),
       ilike(parties.code, term),
     );
@@ -404,37 +413,45 @@ export async function listPickListArchiveDocuments(
 
   const rows = await db
     .select({
-      id: generatedDocuments.id,
+      id: sql<string>`coalesce(${generatedDocuments.id}::text, ${pickLists.id}::text)`,
       pickListId: pickLists.id,
-      documentNumber: generatedDocuments.documentNumber,
+      documentNumber: sql<string>`coalesce(${generatedDocuments.documentNumber}, ${pickLists.pickListNumber})`,
       pickListNumber: pickLists.pickListNumber,
       customerPartyId: pickLists.customerPartyId,
       customerPartyName: parties.name,
       customerPartyCode: parties.code,
       flowType: pickLists.flowType,
-      status: generatedDocuments.status,
+      status: sql<string>`coalesce(${generatedDocuments.status}, 'source_only')`,
       pickListStatus: pickLists.status,
       snapshotHash: generatedDocuments.snapshotHash,
       artifactPath: generatedDocuments.artifactPath,
       createdByName: userProfiles.displayName,
       generatedAt: generatedDocuments.generatedAt,
-      createdAt: generatedDocuments.createdAt,
+      createdAt: pickLists.createdAt,
+      draSourcePath: pickLists.draSourcePath,
+      draSourceFileName: pickLists.draSourceFileName,
+      draSourceSha256: pickLists.draSourceSha256,
+      draSourceUploadedAt: pickLists.draSourceUploadedAt,
+      draSourceUploaderName: draUploader.displayName,
       itemCount: sql<number>`coalesce((select count(*)::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
       packageCount: sql<number>`coalesce((select sum(${pickListItems.numberOfBoxes})::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
       totalQuantity: sql<number>`coalesce((select sum(${pickListItems.qty})::int from ${pickListItems} where ${pickListItems.pickListId} = ${pickLists.id}), 0)`,
       deliveryReceiptPath: pickLists.deliveryReceiptPath,
       deliveryReceiptStatus: pickLists.deliveryReceiptStatus,
     })
-    .from(generatedDocuments)
-    .innerJoin(
-      inventoryCommitments,
-      eq(inventoryCommitments.id, generatedDocuments.sourceId),
-    )
-    .innerJoin(pickLists, eq(pickLists.id, inventoryCommitments.pickListId))
+    .from(pickLists)
+    .leftJoin(inventoryCommitments, eq(inventoryCommitments.pickListId, pickLists.id))
+    .leftJoin(generatedDocuments, and(
+      eq(generatedDocuments.sourceId, inventoryCommitments.id),
+      eq(generatedDocuments.documentType, "pick_list"),
+      eq(generatedDocuments.sourceType, "inventory_commitment"),
+      eq(generatedDocuments.status, "ready"),
+    ))
     .innerJoin(parties, eq(parties.id, pickLists.customerPartyId))
     .leftJoin(userProfiles, eq(userProfiles.id, generatedDocuments.createdBy))
+    .leftJoin(draUploader, eq(draUploader.id, pickLists.draSourceUploadedByUserId))
     .where(and(...conditions))
-    .orderBy(desc(generatedDocuments.createdAt))
+    .orderBy(desc(sql<Date>`COALESCE(${generatedDocuments.createdAt}, ${pickLists.createdAt})`))
     .limit(filters.limit ?? 50)
     .offset(filters.offset ?? 0);
 
@@ -457,6 +474,11 @@ export async function listPickListArchiveDocuments(
     createdByName: r.createdByName,
     generatedAt: r.generatedAt,
     createdAt: r.createdAt,
+    draSourcePath: r.draSourcePath ?? null,
+    draSourceFileName: r.draSourceFileName ?? null,
+    draSourceSha256: r.draSourceSha256 ?? null,
+    draSourceUploadedAt: r.draSourceUploadedAt ?? null,
+    draSourceUploaderName: r.draSourceUploaderName ?? null,
     deliveryReceiptPath: r.deliveryReceiptPath ?? null,
     deliveryReceiptStatus: r.deliveryReceiptStatus ?? "missing",
   }));

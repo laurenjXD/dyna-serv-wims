@@ -3,7 +3,7 @@
 import { useState, useMemo, useCallback } from "react";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, Download, Share2, Package, FileText, Paperclip } from "@/components/ui/icons";
+import { Eye, Download, Share2, Package, Paperclip } from "@/components/ui/icons";
 import type { PickListArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DocumentReprintDialog } from "./DocumentReprintDialog";
@@ -41,14 +41,23 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
     { id: "customer", accessorFn: (row) => row.customerPartyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.customerPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.customerPartyCode}</div></div> },
     { accessorKey: "flowType", header: "Inventory Model", cell: ({ row }) => <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-1 font-label text-label uppercase text-brand-navy">{row.original.flowType}</span> },
     { accessorKey: "packageCount", header: "Qty / Total", meta: { align: "right" }, cell: ({ row }) => <div><div className="font-mono text-mono-md font-bold text-on-surface">{row.original.packageCount.toLocaleString()} ctns</div><div className="font-mono text-mono-sm text-text-grey">{row.original.totalQuantity.toLocaleString()} pcs total</div></div> },
+    { id: "draSource", header: "Original DRA", cell: ({ row }) => {
+      const record = row.original;
+      if (!record.draSourcePath) return <span className="text-text-grey">No DRA archived</span>;
+      const uploadedDate = record.draSourceUploadedAt ? new Date(record.draSourceUploadedAt) : null;
+      return <div className="max-w-64 space-y-1">
+        <a href={`/api/documents/pick-lists/${record.pickListId}/dra/download`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-outline-variant px-3 font-label text-label font-bold text-brand-navy underline"><Paperclip size={14} />{record.draSourceFileName ?? "Download original DRA"}</a>
+        {uploadedDate && <p className="text-xs text-text-grey">Archived {uploadedDate.toLocaleDateString()} by {record.draSourceUploaderName ?? "warehouse user"}</p>}
+        {record.draSourceSha256 && <p className="break-all font-mono text-[10px] text-text-grey" title="SHA-256 source file checksum">SHA-256 {record.draSourceSha256}</p>}
+      </div>;
+    } },
     {
       id: "actions", header: "Actions", enableSorting: false, meta: { align: "right" },
       cell: ({ row }) => {
         const record = row.original;
-        const openPreview = (deliveryReceipt: boolean) => setPreviewDoc({ id: record.pickListId, documentNumber: deliveryReceipt ? `DRA-${record.documentNumber.replace(/^PL-/, "")}` : record.documentNumber, title: deliveryReceipt ? "Delivery Receipt & Acknowledgement Receipt (DR / AR)" : "Pick List Work Order", documentType: deliveryReceipt ? "acknowledgement_receipt" : "pick_list", status: record.status, snapshotHash: record.snapshotHash, generatedAt: record.generatedAt ?? record.createdAt, organizationName: record.customerPartyName, actorName: record.createdByName, previewUrl: deliveryReceipt ? record.deliveryReceiptPath ?? `/pick-lists/${record.pickListId}/receipt` : `/pick-lists/${record.pickListId}/print`, downloadUrl: deliveryReceipt ? record.deliveryReceiptPath ?? `/pick-lists/${record.pickListId}/receipt` : `/pick-lists/${record.pickListId}/print` });
+        const openPreview = () => setPreviewDoc({ id: record.pickListId, documentNumber: record.documentNumber, title: "Pick List Work Order", documentType: "pick_list", status: record.status, snapshotHash: record.snapshotHash, generatedAt: record.generatedAt ?? record.createdAt, organizationName: record.customerPartyName, actorName: record.createdByName, previewUrl: `/pick-lists/${record.pickListId}/print`, downloadUrl: `/pick-lists/${record.pickListId}/print` });
         return <div className="flex flex-wrap items-center justify-end gap-2">
-          <button type="button" onClick={() => openPreview(false)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> {record.deliveryReceiptPath ? "PL" : "Preview"}</button>
-          {record.deliveryReceiptPath && <button type="button" onClick={() => openPreview(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Paperclip size={14} /> DRA</button>}
+          <button type="button" onClick={openPreview} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> Preview</button>
           <button type="button" onClick={() => handleShare(record)} aria-label={`Share Pick List ${record.documentNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 text-text-grey hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Share2 size={14} /><span className="sm:hidden">Share</span></button>
           <button type="button" onClick={() => handleDownload(record)} aria-label={`Open Pick List ${record.documentNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3 text-surface-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Download size={14} /><span className="sm:hidden">Open</span></button>
         </div>;
@@ -62,9 +71,9 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
         <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
           <Package size={24} aria-hidden="true" />
         </div>
-        <h3 className="font-heading text-title-sm font-bold text-on-surface">No Pick Lists or DRA Documents</h3>
+        <h3 className="font-heading text-title-sm font-bold text-on-surface">No Pick Lists or DRA Sources</h3>
         <p className="mt-1 max-w-md font-body text-body-sm text-text-grey">
-          No outbound pick lists or delivery receipts match your active filters. Generate new pick lists in Outgoing Withdrawal to view them here.
+          No outbound pick lists or archived DRA source files match your active filters. Generate a pick list in Master Inventory to add its source document here.
         </p>
       </div>
     );
@@ -78,8 +87,8 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
         onSearchValueChange={onSearchValueChange}
         columns={columns}
         data={rows}
-        title="Pick Lists and Delivery Receipts"
-        subtitle="Outbound work orders and their generated acknowledgement documents."
+        title="Pick Lists and DRA Sources"
+        subtitle="Outbound work orders and the original DRA files linked to each pick-list ID."
         enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}

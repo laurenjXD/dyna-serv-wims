@@ -5,6 +5,11 @@ Updated: 2026-12-17 — Product Owner pallet-only amendment
 
 ## Purpose
 
+**Pallet-only physical identity:** carton totals are quantities, not identities.
+No current workflow generates or requires physical carton QR IDs, labels, or
+scans. Older identity requirements and deployed records are retained only as
+superseded history and audit compatibility.
+
 This specification defines physical handling-unit identity and traceability for
 warehouse stock. A Pallet ID is the physical identity. Each Pallet ID resolves
 to its current manifest, item/lot quantities, storage locations, parent
@@ -39,8 +44,11 @@ inventory and lot-location balances remain the quantity authority.
    allocation row per item/lot/location. Picking and dispatch SHALL reconcile
    those rows without collapsing distinct lots or locations.
 9. Every physical count discrepancy SHALL remain visible and block dispatch
-   until an authorized recount or disposition is recorded with actor, time,
-   and reason. A recount SHALL append evidence; it SHALL NOT overwrite history.
+   until a recount matches the frozen manifest and confirmed pick quantity.
+   This reconciliation path SHALL NOT permit a supervisor to approve a changed
+   quantity. Any persistent mismatch remains blocked pending a separately
+   authorized stock disposition. A recount SHALL append evidence; it SHALL NOT
+   overwrite history.
 10. Pallet history SHALL be searchable from Master Inventory and expose the
     Pallet ID, current manifest, item/lot/location allocations, parent/source
     links, status, and event timeline under existing permissions.

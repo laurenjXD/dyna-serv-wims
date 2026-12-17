@@ -207,6 +207,22 @@ This amendment supersedes all earlier requirements that create, reserve, display
 9. Authorized users SHALL be able to pause and resume in-progress picking and pre-commit dispatch. Pause records actor, timestamp, reason, stage, and completed progress; it blocks further mutations and **retains reservations until resumed or cancelled**. Resume rechecks authorization, reservation/version, lot expiry, pallet contents/location, unresolved exceptions, and outbound manifest parity. Failed revalidation keeps the work paused and presents the required resolution. Final atomic dispatch cannot be paused after commit.
 10. Mobile floor screens SHALL reflow to a single-column, no-horizontal-scroll layout; expose labeled controls and manual quantity entry; keep focus and status feedback accessible; provide non-color-only states and touch targets of at least 44 × 44 CSS pixels (with the primary floor action following the 64-pixel steering target). Dispatch scans only the outbound Pallet ID QR. Apply the UI design plan and reviewed Apple HIG topics using accessible web patterns; do not claim Apple-platform conformance.
 
+## Approved clarification — dispatch discrepancy recovery is recount-only (2026-12-18)
+
+When a dispatch count differs from the frozen manifest, dispatch SHALL remain
+blocked. The operator recounts and records the physical contents until every
+manifest item/lot carton and base-unit quantity matches the confirmed pick
+quantity and condition is acceptable. This path SHALL NOT permit a supervisor
+to approve a different quantity, edit the confirmed pick, or release inventory
+on a mismatch. The audit trail retains the initial observation and each
+recount (actor, time, prior/current count, and reason). Unexpected contents
+remain a blocking discrepancy until a separately authorized physical stock
+disposition exists; this clarification does not invent a new inventory
+movement.
+
+Product Owner approval: User, 2026-12-18. Second approval: System standing
+approval convention, 2026-12-18.
+
 ## Approved clarification — DRA demand, FIFO location split, and advisory route (2026-12-17)
 
 - DRA import supplies carton demand by Customer Part Number; it does not choose lots or locations. The system maps the Customer Part Number to the internal Item Code, verifies the requested carton quantity against SPQ, then applies FIFO/FEFO to select lots. Within each selected lot, it allocates the needed cartons across that lot's available locations and source pallets before moving to the next eligible lot.

@@ -3616,3 +3616,46 @@ event, expiry acknowledgement, and idempotency result. A second full rollback
 replay passed, including deferred constraints. No inventory was posted and the
 staged pallet remains available for the operator to retry. See the approved
 Receiving/Inventory refinement amendment for the verification record.
+## 2026-12-18 — Workflow audit remediation scope and feedback system
+
+Product Owner authorized implementation of the full receiving → Master
+Inventory pallet visibility → pick-list/picking → dispatch flow, including
+WRR/CIPL and DRA import handling, on the latest `origin/v1` baseline. The
+2026-12-03 Design System Proposal is approved for these named workflow
+surfaces only; this does not authorize unrelated route redesign or a
+site-wide token/font migration. Approved feature specs continue to govern
+business behavior. The superseded `design-system/dyna-serv-wims/MASTER.md`
+is not used for new UI.
+
+The focused [Workflow Feedback Assessment](workflow-feedback-assessment-2026-12-18.md)
+records route states, toast versus inline feedback, tooltip/breadcrumb use,
+accessible recovery, current Apple HIG guidance, and provisional scoring
+limits. Reviewed Apple HIG topics: Design Principles, Feedback, Accessibility,
+Alerts, and Text Fields. For physical operations, feedback stays visible next
+to the work and reports success only after server confirmation; alerts are
+reserved for consequential choices; progress, empty, unavailable, validation,
+offline, conflict, and success remain distinct states.
+
+Product Owner decisions received 2026-12-18: preserve the original DRA in
+Documents and record the associated pick-list ID; resolve dispatch count
+discrepancies through a physical recount until the observed quantities match
+the confirmed pick quantities. This reconciliation path does not authorize a
+supervisor quantity change. DRA review can remain a local draft until its
+pick-list ID exists; source archival must succeed before the resulting list is
+reported as created. Post-pick cancellation still lacks an approved stock
+disposition and remains blocked. No production schema or data was changed for
+this work.
+
+## Cross-track request — short-pick recovery allocation fields (2026-12-18)
+
+The approved Spec 08 recovery task requires conserving confirmed picked stock
+and releasing only the unpicked source remainder, then replacing the missing
+quantity through a supervisor-approved alternate FIFO/FEFO pallet/location.
+Before authoring migration 0138, coordinate the locked pick-allocation schema,
+withdrawal transaction, and approval lifecycle changes. The migration must
+preserve immutable original reservation and actual-pick evidence, constrain
+replacement quantity to the remaining demand, and make approval consumption,
+source reservation, source remainder release, and audit events atomic. Pending
+or rejected requests must leave demand open and block outbound manifest
+creation/dispatch. User approved this behavior; implementation and real-
+PostgreSQL concurrency/idempotency verification remain outstanding.

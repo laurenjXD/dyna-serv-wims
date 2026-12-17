@@ -35,6 +35,7 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
 
 ## Remaining implementation and verification
 
+- [x] Carry the reviewed original DRA file and its checksum through a pending FIFO/FEFO override request and the later approved pick-list commit; retain one linked source in Documents with the final pick-list ID and actor/time history.
 - [ ] Preserve partial picked quantity and source remainder, then create a
       supervisor approval request for the missing quantity and exact alternate
       FIFO/FEFO lot/location/source Pallet ID.
@@ -44,7 +45,9 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
       allocated work before picking, cancellation/release, and immutable posted
       history after dispatch.
 - [ ] Add operator selection for unexpected item/lot pairs during manifest
-      verification and a supervisor disposition route for unresolved variance.
+      verification. Unexpected contents remain blocked until a separate
+      authorized stock disposition exists; dispatch count recovery is recount-
+      only and cannot approve quantity changes.
 - [ ] Validate every manifest scan/count loop and 2 × 2 inch print output on
       supported warehouse phones and printers.
 - [ ] Validate migration 0134 syntax, constraints, RLS, concurrency,

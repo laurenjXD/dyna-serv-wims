@@ -76,16 +76,16 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
     <section aria-label="Pallet storage allocation" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3 sm:p-4">
       <div>
         <h2 className="text-base font-bold">3. Choose a location for each item and lot</h2>
-        <p className="mt-1 text-sm text-slate-700">Keep this Pallet ID for the original pallet group. Assign each carton count to an available Storage location; split an item and lot row across locations when needed. Live capacity is shown in each suggestion.</p>
+        <p className="mt-1 text-base text-slate-700">Keep this Pallet ID for the original pallet group. Assign each carton count to an available Storage location; split an item and lot row across locations when needed. Live capacity is shown in each suggestion.</p>
       </div>
-      {batchPallets.length > 1 && <section aria-label="Pallet location status" className="space-y-2 rounded-lg border border-slate-200 p-3"><h3 className="font-semibold">Pallets in this batch</h3><ul className="space-y-2">{batchPallets.map((pallet) => <li key={pallet.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2"><span className="min-w-0 break-all font-mono text-sm font-bold">{pallet.palletId}{pallet.id === currentDraftId ? " · Current" : ""}</span><span className="flex shrink-0 items-center gap-3">{pallet.completed ? <><span className="font-semibold text-emerald-700">Completed</span>{pallet.id !== currentDraftId && <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and edit completed pallet ${pallet.palletId}`}>Edit</button>}</> : pallet.id === currentDraftId ? <span className="font-semibold text-amber-800">Pending</span> : <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and open pending pallet ${pallet.palletId}`}>Pending</button>}</span></li>)}</ul></section>}
+      {batchPallets.length > 1 && <section aria-label="Pallet location status" className="space-y-2 rounded-lg border border-slate-200 p-3"><h3 className="font-semibold">Pallets in this batch</h3><ul className="space-y-2">{batchPallets.map((pallet) => <li key={pallet.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2"><span className="min-w-0 break-all font-mono text-base font-bold">{pallet.palletId}{pallet.id === currentDraftId ? " · Current" : ""}</span><span className="flex shrink-0 items-center gap-3">{pallet.completed ? <><span className="font-semibold text-emerald-700">Completed</span>{pallet.id !== currentDraftId && <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-14 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and edit completed pallet ${pallet.palletId}`}>Edit</button>}</> : pallet.id === currentDraftId ? <span className="font-semibold text-amber-800">Pending</span> : <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-14 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and open pending pallet ${pallet.palletId}`}>Pending</button>}</span></li>)}</ul></section>}
       <div className="space-y-3">
         {contents.map((content) => {
           const rows = destinationsByContent[content.id] ?? [];
           const assigned = cartonTotals.get(content.id) ?? 0;
           return <section key={content.id} aria-label={`${content.itemName}, lot ${content.lotNumber}`} className="rounded-lg border border-slate-200 p-3">
             <h3 className="text-base font-semibold">{content.itemName} · Lot {content.lotNumber}</h3>
-            <p className="mt-1 text-sm text-slate-700">{content.cartonCount} cartons · {content.quantity} {content.uom ?? "units"} · {assigned} assigned</p>
+            <p className="mt-1 text-base text-slate-700">{content.cartonCount} cartons · {content.quantity} {content.uom ?? "units"} · {assigned} assigned</p>
             <div className="mt-3 space-y-3">
               {rows.map((destination, index) => {
                 const chosenCbm = destination.cartonCount * (Number(content.unitCbm) || 0);
@@ -96,20 +96,20 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
                 });
                 return <div key={`${content.id}-${index}`} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
                   <LocationCombobox id={`storage-${content.id}-${index}`} options={locationOptions} value={destination.locationLabel} onChange={(value) => updateDestination(content.id, index, "locationLabel", value)} placeholder="Search available storage locations" required ariaLabel={`Storage location for ${content.itemName}, lot ${content.lotNumber}, allocation ${index + 1}`} />
-                  <label className="grid gap-1 text-sm font-semibold">Cartons here<input type="number" min={1} max={content.cartonCount} step={1} inputMode="numeric" value={destination.cartonCount} onChange={(event) => updateDestination(content.id, index, "cartonCount", Number(event.target.value))} className="min-h-12 rounded-md border border-slate-400 bg-white px-3 text-base" aria-label={`Cartons of ${content.itemName}, lot ${content.lotNumber}, at destination ${index + 1}`} /></label>
-                  {rows.length > 1 && <button type="button" onClick={() => removeDestination(content.id, index)} className="min-h-11 rounded-md border border-slate-400 bg-white px-3 text-sm font-semibold text-slate-800">Remove location</button>}
+                  <label className="grid gap-1 text-base font-semibold">Cartons here<input type="number" min={1} max={content.cartonCount} step={1} inputMode="numeric" value={destination.cartonCount} onChange={(event) => updateDestination(content.id, index, "cartonCount", Number(event.target.value))} className="min-h-14 rounded-md border border-slate-400 bg-white px-3 text-base" aria-label={`Cartons of ${content.itemName}, lot ${content.lotNumber}, at destination ${index + 1}`} /></label>
+                  {rows.length > 1 && <button type="button" onClick={() => removeDestination(content.id, index)} className="min-h-14 rounded-md border border-slate-400 bg-white px-3 text-base font-semibold text-slate-800">Remove location</button>}
                 </div>;
               })}
             </div>
-            {content.cartonCount > rows.length && <button type="button" onClick={() => addDestination(content)} className="mt-3 min-h-11 rounded-md border border-brand-navy px-3 text-sm font-semibold text-brand-navy hover:bg-brand-navy/5">Split this item and lot across another location</button>}
-            {assigned !== content.cartonCount && <p className="mt-2 text-sm font-semibold text-amber-900" role="status">Assign exactly {content.cartonCount} cartons across the locations above. {Math.max(0, content.cartonCount - assigned)} remain unassigned.</p>}
+            {content.cartonCount > rows.length && <button type="button" onClick={() => addDestination(content)} className="mt-3 min-h-14 rounded-md border border-brand-navy px-3 text-base font-semibold text-brand-navy hover:bg-brand-navy/5">Split this item and lot across another location</button>}
+            {assigned !== content.cartonCount && <p className="mt-2 text-base font-semibold text-amber-900" role="status">Assign exactly {content.cartonCount} cartons across the locations above. {Math.max(0, content.cartonCount - assigned)} remain unassigned.</p>}
           </section>;
         })}
       </div>
-      <p role="status" aria-live="polite" className="text-sm text-slate-700">Pallet total: {totalCartons} cartons · {totalCbm.toFixed(2)} CBM · {new Set(allocations.map((allocation) => allocation.locationLabel)).size} selected locations</p>
+      <p role="status" aria-live="polite" className="text-base text-slate-700">Pallet total: {totalCartons} cartons · {totalCbm.toFixed(2)} CBM · {new Set(allocations.map((allocation) => allocation.locationLabel)).size} selected locations</p>
       <input type="hidden" name="flowAction" value="save_location" />
       <input type="hidden" name="allocations" value={JSON.stringify(allocations)} />
     </section>
-    <button type="submit" disabled={!complete} className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
+    <button type="submit" disabled={!complete} className="min-h-14 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
   </>;
 }

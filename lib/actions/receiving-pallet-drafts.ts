@@ -42,7 +42,7 @@ export type SaveReceivingPalletDraftResult =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "placement_required" | "placement_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;
@@ -399,15 +399,6 @@ export async function commitReceivingPalletDraft(
           VALUES ($1,$2,$3,$3,0) ON CONFLICT (lot_id,location_id) DO UPDATE SET qty_received=public.lot_location_balances.qty_received+EXCLUDED.qty_received, qty_remaining=public.lot_location_balances.qty_remaining+EXCLUDED.qty_remaining, version=public.lot_location_balances.version+1, updated_at=now()`, [entry.lotId,entry.locationId,qty]);
         await runRows(tx, `INSERT INTO public.inventory_transactions (transaction_number,lot_id,item_id,movement_type,to_location_id,qty,flow_type,commercial_invoice_no,wrr_id,performed_by_user_id)
           VALUES ($1,$2,$3,'receiving',$4,$5,$6,$7,$8,$9)`, [`RCV-${String(pallet.id).replaceAll("-","").slice(0,24)}-${units}`,entry.lotId,c.item_id,entry.locationId,qty,draft.flow_type,draft.commercial_invoice_no,draft.wrr_id,session.userId]);
-        const end = start + Number(entry.cartonCount);
-        for (let index=start; index<end; index++) {
-          const unitId = deriveWrrUnitId(lineId,index);
-          palletPosition++;
-          const cartonId = `${String(draft.pallet_id)}-${String(palletPosition).padStart(3,"0")}`;
-          await runRows(tx, `INSERT INTO public.inventory_units (unit_id,carton_id,unit_index,wrr_item_id,pallet_ref,pallet_position,lot_id,location_id,status)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [unitId,cartonId,index,lineId,pallet.id,palletPosition,entry.lotId,entry.locationId,"available"]);
-          units++;
-        }
         await runRows(tx, `INSERT INTO public.wrr_item_putaway_allocations (wrr_item_id,location_id,qty,created_by_user_id) VALUES ($1,$2,$3,$4) ON CONFLICT (wrr_item_id,location_id) DO UPDATE SET qty=public.wrr_item_putaway_allocations.qty+EXCLUDED.qty,updated_at=now()`, [lineId,entry.locationId,entry.cartonCount,session.userId]);
       }
       await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,{ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons },session.userId]);

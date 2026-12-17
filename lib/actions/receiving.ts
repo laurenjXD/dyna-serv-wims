@@ -1623,6 +1623,13 @@ export async function uploadAndParseCiplDocument(
       console.error("CIPL import: storage was unavailable for the parsed document", { wrrId, error });
     }
 
+    if (!storagePath) {
+      return {
+        ok: false,
+        error: "The document was read but could not be saved to the receiving record. Check your connection or storage access, then select the file again. No import rows were created.",
+      };
+    }
+
     return {
       ok: true,
       path: storagePath,
