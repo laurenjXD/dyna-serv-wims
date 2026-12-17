@@ -84,6 +84,7 @@ import {
   validateReceivingOrganization,
   validateVmiEndCustomer,
 } from "@/lib/organizations/relationship-contract";
+import { isOutboundManifestReconciled } from "@/lib/withdrawal/pallet-pick-conservation";
 
 const defaultRlsDeps: RlsTransactionDeps = {
   getAuthenticatedSession,
@@ -1513,7 +1514,6 @@ export async function observeOutboundPallet(
       if (!expectedRows.length) return { ok: false as const, errors: ["empty_manifest"] };
       const expectedKeys = new Set(expectedRows.map((row) => `${row.itemId}|${row.lotId}`));
       const seen = new Set<string>();
-      let matched = true;
       for (const observation of input.observations) {
         const key = `${observation.itemId}|${observation.lotId}`;
         if (seen.has(key) || !Number.isSafeInteger(observation.cartonsObserved) || observation.cartonsObserved < 0
@@ -1523,7 +1523,15 @@ export async function observeOutboundPallet(
         }
         seen.add(key);
         const expected = expectedRows.find((row) => `${row.itemId}|${row.lotId}` === key);
-        if (!expected && (observation.cartonsObserved === 0 && observation.quantityObserved === 0)) continue;
+        const [prior] = (await db.select({ id: outboundPalletObservations.id, cartonsObserved: outboundPalletObservations.cartonsObserved,
+          quantityObserved: outboundPalletObservations.quantityObserved, condition: outboundPalletObservations.condition,
+          itemCode: outboundPalletObservations.itemCodeSnapshot, lotNumber: outboundPalletObservations.lotNumberSnapshot,
+          cartonsExpected: outboundPalletObservations.cartonsExpected, quantityExpected: outboundPalletObservations.quantityExpected,
+        }).from(outboundPalletObservations).where(and(eq(outboundPalletObservations.manifestId, String(manifest.id)),
+          eq(outboundPalletObservations.itemId, observation.itemId), eq(outboundPalletObservations.lotId, observation.lotId))).limit(1)) as AnyRecord[];
+        // Ignore a newly-added blank row, but allow a recount to persist zero
+        // after a previously recorded extra item/lot is physically removed.
+        if (!expected && !prior && observation.cartonsObserved === 0 && observation.quantityObserved === 0) continue;
         const expectedCartons = Number(expected?.cartons ?? 0);
         const expectedQuantity = Number(expected?.quantity ?? 0);
         let itemCode = String(expected?.itemCode ?? "");
@@ -1543,13 +1551,6 @@ export async function observeOutboundPallet(
         if (!Number.isSafeInteger(spq) || spq < 1 || observation.quantityObserved !== observation.cartonsObserved * spq) {
           return { ok: false as const, errors: ["observed_quantity_must_match_cartons"] };
         }
-        if (!expected || expectedCartons !== observation.cartonsObserved || expectedQuantity !== observation.quantityObserved || observation.condition !== "good") matched = false;
-        const [prior] = (await db.select({ id: outboundPalletObservations.id, cartonsObserved: outboundPalletObservations.cartonsObserved,
-          quantityObserved: outboundPalletObservations.quantityObserved, condition: outboundPalletObservations.condition,
-          itemCode: outboundPalletObservations.itemCodeSnapshot, lotNumber: outboundPalletObservations.lotNumberSnapshot,
-          cartonsExpected: outboundPalletObservations.cartonsExpected, quantityExpected: outboundPalletObservations.quantityExpected,
-        }).from(outboundPalletObservations).where(and(eq(outboundPalletObservations.manifestId, String(manifest.id)),
-          eq(outboundPalletObservations.itemId, observation.itemId), eq(outboundPalletObservations.lotId, observation.lotId))).limit(1)) as AnyRecord[];
         const current = { itemId: observation.itemId, lotId: observation.lotId, itemCode, lotNumber,
           cartonsExpected: expectedCartons, quantityExpected: expectedQuantity,
           cartonsObserved: observation.cartonsObserved, quantityObserved: observation.quantityObserved, condition: observation.condition };
@@ -1571,17 +1572,22 @@ export async function observeOutboundPallet(
             currentObservation: current, actorUserId: permission.context.userId });
         }
       }
-      if ([...expectedKeys].some((key) => !seen.has(key))) matched = false;
       const persisted = (await db.select({ itemId: outboundPalletObservations.itemId, lotId: outboundPalletObservations.lotId,
         cartonsExpected: outboundPalletObservations.cartonsExpected, quantityExpected: outboundPalletObservations.quantityExpected,
         cartonsObserved: outboundPalletObservations.cartonsObserved, quantityObserved: outboundPalletObservations.quantityObserved,
         condition: outboundPalletObservations.condition,
       }).from(outboundPalletObservations).where(eq(outboundPalletObservations.manifestId, String(manifest.id)))) as AnyRecord[];
-      matched = matched && expectedRows.every((expected) => {
-        const actual = persisted.find((row) => row.itemId === expected.itemId && row.lotId === expected.lotId);
-        return actual && Number(actual.cartonsObserved) === Number(expected.cartons)
-          && Number(actual.quantityObserved) === Number(expected.quantity) && actual.condition === "good";
-      }) && persisted.every((row) => expectedKeys.has(`${row.itemId}|${row.lotId}`));
+      const everyExpectedRowSubmitted = [...expectedKeys].every((key) => seen.has(key));
+      const reconciled = isOutboundManifestReconciled(
+        expectedRows.map((row) => ({ itemId: String(row.itemId), lotId: String(row.lotId),
+          cartonsExpected: Number(row.cartons), quantityExpected: Number(row.quantity),
+          cartonsObserved: 0, quantityObserved: 0, condition: "good" })),
+        persisted.map((row) => ({ itemId: String(row.itemId), lotId: String(row.lotId),
+          cartonsExpected: Number(row.cartonsExpected), quantityExpected: Number(row.quantityExpected),
+          cartonsObserved: Number(row.cartonsObserved), quantityObserved: Number(row.quantityObserved),
+          condition: String(row.condition) })),
+      );
+      const matched = everyExpectedRowSubmitted && reconciled;
       if (matched) {
         await db.update(outboundPalletManifests).set({ status: "verified", verifiedByUserId: permission.context.userId, verifiedAt: new Date(), updatedAt: new Date() })
           .where(eq(outboundPalletManifests.id, String(manifest.id)));

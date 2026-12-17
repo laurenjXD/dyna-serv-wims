@@ -25,3 +25,38 @@ export function isResolvedPickAllocation(row: PickAllocationConservation): boole
 export function hasPickedQuantity(row: PickAllocationConservation): boolean {
   return row.cartonsPicked > 0 && row.quantityPicked > 0;
 }
+
+export type OutboundManifestCount = {
+  itemId: string;
+  lotId: string;
+  cartonsExpected: number;
+  quantityExpected: number;
+  cartonsObserved: number;
+  quantityObserved: number;
+  condition: string;
+};
+
+/**
+ * A manifest reconciles when every frozen row is counted exactly and every
+ * unexpected item/lot previously observed on the outbound pallet has a
+ * recount showing zero cartons/units in good condition.
+ */
+export function isOutboundManifestReconciled(
+  expectedRows: OutboundManifestCount[],
+  observations: OutboundManifestCount[],
+): boolean {
+  if (expectedRows.length === 0) return false;
+  const expectedByKey = new Map(expectedRows.map((row) => [`${row.itemId}|${row.lotId}`, row]));
+  if (expectedByKey.size !== expectedRows.length) return false;
+
+  for (const expected of expectedRows) {
+    const actual = observations.find((row) => row.itemId === expected.itemId && row.lotId === expected.lotId);
+    if (!actual || actual.cartonsObserved !== expected.cartonsExpected
+        || actual.quantityObserved !== expected.quantityExpected || actual.condition !== "good") return false;
+  }
+
+  return observations.every((row) => {
+    if (expectedByKey.has(`${row.itemId}|${row.lotId}`)) return true;
+    return row.cartonsObserved === 0 && row.quantityObserved === 0 && row.condition === "good";
+  });
+}

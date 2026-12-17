@@ -48,10 +48,11 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
 - [x] Complete state-aware pick-list CRUD: editable drafts, atomic revisions of
       allocated work before picking, cancellation/release, and immutable posted
       history after dispatch.
-- [ ] Add operator selection for unexpected item/lot pairs during manifest
-      verification. Unexpected contents remain blocked until a separate
-      authorized stock disposition exists; dispatch count recovery is recount-
-      only and cannot approve quantity changes.
+- [x] Record unexpected item/lot rows during manifest verification and retain
+      them in count history. After the contents are physically removed from the
+      outbound pallet, the operator can recount them as zero/good; positive or
+      damaged unexpected contents remain blocked. This records no inventory or
+      demand quantity change and cannot approve quantity overrides.
 - [ ] Validate every manifest scan/count loop and 2 × 2 inch print output on
       supported warehouse phones and printers.
 - [ ] Validate the complete pallet-pick and short-recovery migration chain

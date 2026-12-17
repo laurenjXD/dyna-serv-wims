@@ -21,6 +21,7 @@ import { pickListItems } from "@/lib/db/schema/pick_lists";
 import { pausePickList, resumePickList, releaseExpiryBlockedPickList } from "@/lib/actions/withdrawals";
 import { evaluateExpiry, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
+import { isOutboundManifestReconciled } from "@/lib/withdrawal/pallet-pick-conservation";
 import { dispatchPickList, createOutboundPalletManifest, observeOutboundPallet, recordOutboundPalletLabelPrint } from "@/lib/actions/withdrawals";
 import { PalletOnlyDispatchWorkspace } from "./_components/PalletOnlyDispatchWorkspace";
 
@@ -59,13 +60,19 @@ export default async function DispatchPage({ params }: { params: Promise<{ pickL
       cartons: outboundPalletManifestLines.cartonsExpected, quantity: outboundPalletManifestLines.quantityExpected })
       .from(outboundPalletManifestLines).where(eq(outboundPalletManifestLines.manifestId, manifest.id));
     const observations = await db.select({ itemId: outboundPalletObservations.itemId, lotId: outboundPalletObservations.lotId,
+      itemCode: outboundPalletObservations.itemCodeSnapshot, lotNumber: outboundPalletObservations.lotNumberSnapshot,
       cartons: outboundPalletObservations.cartonsObserved, quantity: outboundPalletObservations.quantityObserved,
       condition: outboundPalletObservations.condition })
       .from(outboundPalletObservations).where(eq(outboundPalletObservations.manifestId, manifest.id));
-    const matched = manifest.status === "verified" && lines.length > 0 && observations.length === lines.length
-      && lines.every((line) => observations.some((observation) => observation.itemId === line.itemId
-        && observation.lotId === line.lotId && Number(observation.cartons) === Number(line.cartons)
-        && Number(observation.quantity) === Number(line.quantity) && observation.condition === "good"));
+    const matched = manifest.status === "verified" && isOutboundManifestReconciled(
+      lines.map((line) => ({ itemId: line.itemId, lotId: line.lotId,
+        cartonsExpected: Number(line.cartons), quantityExpected: Number(line.quantity),
+        cartonsObserved: 0, quantityObserved: 0, condition: "good" })),
+      observations.map((observation) => ({ itemId: observation.itemId, lotId: observation.lotId,
+        cartonsExpected: 0, quantityExpected: 0,
+        cartonsObserved: Number(observation.cartons), quantityObserved: Number(observation.quantity),
+        condition: String(observation.condition) })),
+    );
     return { ...manifest, lines, observations, matched, candidates };
   }));
 
@@ -112,7 +119,7 @@ export default async function DispatchPage({ params }: { params: Promise<{ pickL
         const [itemId, lotId] = pair.split(":");
         const cartonsObserved = Number(formData.get(`extra_cartons_${index}`) ?? 0);
         const quantityObserved = Number(formData.get(`extra_quantity_${index}`) ?? 0);
-        if (!itemId || !lotId || (cartonsObserved === 0 && quantityObserved === 0)) return [];
+        if (!itemId || !lotId) return [];
         return [{ itemId, lotId, cartonsObserved, quantityObserved,
           condition: String(formData.get(`extra_condition_${index}`) ?? "extra") as "good" | "damaged" | "missing" | "extra" }];
       });

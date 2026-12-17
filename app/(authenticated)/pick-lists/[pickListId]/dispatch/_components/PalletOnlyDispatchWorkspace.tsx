@@ -5,7 +5,7 @@ import QRCode from "react-qr-code";
 import { MobileQRScanner } from "@/components/barcode/MobileQRScanner";
 
 type Line = { itemId: string; lotId: string; itemCode: string; lotNumber: string; cartons: number; quantity: number };
-type Observation = { itemId: string; lotId: string; cartons: number; quantity: number; condition: string };
+type Observation = { itemId: string; lotId: string; itemCode: string; lotNumber: string; cartons: number; quantity: number; condition: string };
 type Candidate = { itemId: string; lotId: string; itemCode: string; lotNumber: string; spq: number };
 type Manifest = { id: string; palletId: string; status: string; lines: Line[]; observations: Observation[]; matched: boolean; candidates: Candidate[]; observe: (formData: FormData) => void; recordPrint: () => Promise<{ ok: boolean; errors?: string[] }> };
 type Allocation = { id: string; itemCode: string; lotNumber: string; sourcePalletId: string; location: string; spq: number; cartonsPicked: number; quantityPicked: number; assignedCartons: number; remainingCartons: number };
@@ -89,8 +89,18 @@ function ManifestCard({ manifest, index, paused }: { manifest: Manifest; index: 
   const [scan, setScan] = useState("");
   const [printing, setPrinting] = useState(false);
   const [printMessage, setPrintMessage] = useState("");
-  const [extraRows, setExtraRows] = useState<number[]>([]);
-  const [candidateSearch, setCandidateSearch] = useState<Record<number, string>>({});
+  const expectedKeys = new Set(manifest.lines.map((line) => `${line.itemId}|${line.lotId}`));
+  const unexpectedObservations = manifest.observations.filter((observation) =>
+    !expectedKeys.has(`${observation.itemId}|${observation.lotId}`));
+  const unresolvedUnexpected = unexpectedObservations.filter((observation) =>
+    observation.cartons !== 0 || observation.quantity !== 0 || observation.condition !== "good");
+  const clearedUnexpected = unexpectedObservations.filter((observation) =>
+    observation.cartons === 0 && observation.quantity === 0 && observation.condition === "good");
+  const [extraRows, setExtraRows] = useState<string[]>(() => unresolvedUnexpected.map((observation) => `saved:${observation.itemId}|${observation.lotId}`));
+  const [nextExtraRow, setNextExtraRow] = useState(0);
+  const [candidateSearch, setCandidateSearch] = useState<Record<string, string>>(() => Object.fromEntries(
+    unresolvedUnexpected.map((observation) => [`saved:${observation.itemId}|${observation.lotId}`, observation.itemCode]),
+  ));
   const saved = manifest.observations.length > 0;
   return <section className="mt-5 rounded-xl border border-outline-variant bg-white p-4">
     <h2 className="text-xl font-bold">Outbound pallet {index + 1}</h2>
@@ -113,33 +123,48 @@ function ManifestCard({ manifest, index, paused }: { manifest: Manifest; index: 
     </div>
     {!paused && <form action={manifest.observe} className="mt-4 space-y-4">
       <label className="grid gap-1 text-base font-semibold">Scan this outbound Pallet ID
-        <input required name="palletId" aria-label={`Scanned outbound Pallet ID for pallet ${index + 1}`} value={scan} onChange={(event) => setScan(event.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} className="min-h-14 rounded-lg border px-3 font-mono text-base" />
+        <input required name="palletId" aria-label={`Scanned outbound Pallet ID for pallet ${index + 1}`} aria-describedby={`pallet-scan-help-${manifest.id}`} value={scan} onChange={(event) => setScan(event.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} className="min-h-14 rounded-lg border px-3 font-mono text-base" />
       </label>
-      <p className="text-base">Use a camera, handheld scanner, or type the Pallet ID. The scan must match this manifest.</p>
+      <p id={`pallet-scan-help-${manifest.id}`} className="text-base">Use a camera, handheld scanner, or type the Pallet ID. The scan must match this manifest.</p>
       <MobileQRScanner onScan={setScan} />
       {manifest.lines.map((line, lineIndex) => <fieldset key={`${line.itemId}-${line.lotId}`} className="rounded-xl border p-4">
         <legend className="px-1 text-lg font-bold">{line.itemCode} · Lot {line.lotNumber}</legend>
         <p className="text-base">Expected: {line.cartons} cartons · {line.quantity} units</p>
+        {(() => {
+          const previous = manifest.observations.find((observation) => observation.itemId === line.itemId && observation.lotId === line.lotId);
+          return <>
         <input type="hidden" name={`itemId_${lineIndex}`} value={line.itemId} /><input type="hidden" name={`lotId_${lineIndex}`} value={line.lotId} />
-        <label className="mt-3 grid gap-1 text-base font-semibold">Cartons observed<input required type="number" min="0" step="1" inputMode="numeric" name={`cartons_${lineIndex}`} defaultValue={line.cartons} className="min-h-14 rounded-lg border px-3" /></label>
-        <label className="mt-3 grid gap-1 text-base font-semibold">Units observed<input required type="number" min="0" step="1" inputMode="numeric" name={`quantity_${lineIndex}`} defaultValue={line.quantity} className="min-h-14 rounded-lg border px-3" /></label>
-        <label className="mt-3 grid gap-1 text-base font-semibold">Condition<select name={`condition_${lineIndex}`} className="min-h-14 rounded-lg border bg-white px-3"><option value="good">Good</option><option value="missing">Missing</option><option value="extra">Extra</option><option value="damaged">Damaged</option></select></label>
+        <label className="mt-3 grid gap-1 text-base font-semibold">Cartons observed<input required type="number" min="0" step="1" inputMode="numeric" name={`cartons_${lineIndex}`} defaultValue={previous?.cartons ?? line.cartons} className="min-h-14 rounded-lg border px-3" /></label>
+        <label className="mt-3 grid gap-1 text-base font-semibold">Units observed<input required type="number" min="0" step="1" inputMode="numeric" name={`quantity_${lineIndex}`} defaultValue={previous?.quantity ?? line.quantity} className="min-h-14 rounded-lg border px-3" /></label>
+        <label className="mt-3 grid gap-1 text-base font-semibold">Condition<select name={`condition_${lineIndex}`} defaultValue={previous?.condition ?? "good"} className="min-h-14 rounded-lg border bg-white px-3"><option value="good">Good</option><option value="missing">Missing</option><option value="extra">Extra</option><option value="damaged">Damaged</option></select></label>
+          </>;
+        })()}
       </fieldset>)}
       <section aria-labelledby={`unexpected-heading-${manifest.id}`} className="rounded-xl border border-amber-700 p-4">
         <h3 id={`unexpected-heading-${manifest.id}`} className="text-lg font-bold">Unexpected item or lot</h3>
-        <p className="mt-1 text-base">Record what is physically present. If it differs from the frozen manifest, dispatch stays blocked. Recount once; if the mismatch remains, keep the pallet blocked and escalate it. Do not change the confirmed pick quantities here.</p>
-        {extraRows.map((row, index) => <fieldset key={row} className="mt-3 grid gap-3 border-t pt-3">
+        <p className="mt-1 text-base">Record what is physically present. If it differs from the frozen manifest, dispatch stays blocked. Recount the pallet; if the mismatch remains, keep it blocked and escalate. Do not change the confirmed pick quantities here.</p>
+        {clearedUnexpected.length > 0 && <p role="status" className="mt-3 rounded-lg border border-emerald-700 bg-emerald-50 p-3">Recount cleared: {clearedUnexpected.map((observation) => `${observation.itemCode} · Lot ${observation.lotNumber}`).join("; ")} — 0 cartons remain on this pallet.</p>}
+        {extraRows.map((row, index) => {
+          const saved = row.startsWith("saved:")
+            ? unexpectedObservations.find((observation) => row === `saved:${observation.itemId}|${observation.lotId}`)
+            : undefined;
+          const search = candidateSearch[row] ?? "";
+          return <fieldset key={row} className="mt-3 grid gap-3 border-t pt-3">
           <legend className="font-semibold">Unexpected row {index + 1}</legend>
+          {saved && <p className="text-base">Previously counted: {saved.cartons} cartons · {saved.quantity} units · {saved.condition}. After physically removing these contents, recount at zero and choose “Good / removed”.</p>}
           <label htmlFor={`extra-search-${manifest.id}-${row}`} className="grid gap-1 font-semibold">Search item code or lot number
-            <input id={`extra-search-${manifest.id}-${row}`} type="search" value={candidateSearch[row] ?? ""}
+            <input id={`extra-search-${manifest.id}-${row}`} type="search" value={search}
               onChange={(event) => setCandidateSearch((current) => ({ ...current, [row]: event.target.value }))}
               autoComplete="off" className="min-h-14 rounded-lg border px-3" />
           </label>
           <label className="grid gap-1 font-semibold">Select matching item and lot
-            <select required name={`extra_source_${index}`} defaultValue="" className="min-h-14 rounded-lg border bg-white px-3">
+            <select required name={`extra_source_${index}`} defaultValue={saved ? `${saved.itemId}:${saved.lotId}` : ""} className="min-h-14 rounded-lg border bg-white px-3">
               <option value="" disabled>Select an item and lot</option>
+              {saved && !manifest.candidates.some((candidate) => candidate.itemId === saved.itemId && candidate.lotId === saved.lotId) && (
+                <option value={`${saved.itemId}:${saved.lotId}`}>{saved.itemCode} · Lot {saved.lotNumber}</option>
+              )}
               {manifest.candidates.filter((candidate) => {
-                const query = (candidateSearch[row] ?? "").trim().toLocaleLowerCase();
+                const query = search.trim().toLocaleLowerCase();
                 return !query || candidate.itemCode.toLocaleLowerCase().includes(query) || candidate.lotNumber.toLocaleLowerCase().includes(query);
               }).map((candidate) => <option key={`${candidate.itemId}:${candidate.lotId}`} value={`${candidate.itemId}:${candidate.lotId}`}>
                 {candidate.itemCode} · Lot {candidate.lotNumber}
@@ -147,15 +172,16 @@ function ManifestCard({ manifest, index, paused }: { manifest: Manifest; index: 
             </select>
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 font-semibold">Cartons found<input name={`extra_cartons_${index}`} type="number" min="0" step="1" inputMode="numeric" defaultValue="0" className="min-h-14 rounded-lg border px-3" /></label>
-            <label className="grid gap-1 font-semibold">Units found<input name={`extra_quantity_${index}`} type="number" min="0" step="1" inputMode="numeric" defaultValue="0" className="min-h-14 rounded-lg border px-3" /></label>
+            <label className="grid gap-1 font-semibold">Cartons found<input name={`extra_cartons_${index}`} type="number" min="0" step="1" inputMode="numeric" defaultValue={saved?.cartons ?? 0} className="min-h-14 rounded-lg border px-3" /></label>
+            <label className="grid gap-1 font-semibold">Units found<input name={`extra_quantity_${index}`} type="number" min="0" step="1" inputMode="numeric" defaultValue={saved?.quantity ?? 0} className="min-h-14 rounded-lg border px-3" /></label>
           </div>
-          <label className="grid gap-1 font-semibold">Condition<select name={`extra_condition_${index}`} className="min-h-14 rounded-lg border bg-white px-3"><option value="extra">Extra</option><option value="damaged">Damaged</option></select></label>
-          <button type="button" onClick={() => setExtraRows((rows) => rows.filter((value) => value !== row))} className="min-h-14 justify-self-start rounded-lg border px-3 font-semibold">Remove unexpected row</button>
-        </fieldset>)}
-        <button type="button" onClick={() => setExtraRows((rows) => [...rows, (rows.at(-1) ?? -1) + 1])} className="mt-3 min-h-14 rounded-lg border border-amber-800 px-4 font-bold">Add unexpected item or lot</button>
+          <label className="grid gap-1 font-semibold">Condition<select name={`extra_condition_${index}`} defaultValue={saved?.condition ?? "extra"} className="min-h-14 rounded-lg border bg-white px-3"><option value="good">Good / removed</option><option value="extra">Extra is still present</option><option value="damaged">Damaged</option></select></label>
+          {!saved && <button type="button" onClick={() => setExtraRows((rows) => rows.filter((value) => value !== row))} className="min-h-14 justify-self-start rounded-lg border px-3 font-semibold">Remove blank row</button>}
+        </fieldset>;
+        })}
+        <button type="button" onClick={() => { setExtraRows((rows) => [...rows, `draft:${nextExtraRow}`]); setNextExtraRow((value) => value + 1); }} className="mt-3 min-h-14 rounded-lg border border-amber-800 px-4 font-bold">Add unexpected item or lot</button>
       </section>
-      <label className="grid gap-1 text-base font-semibold">Recount note (required after a previous count)<input name="recountReason" autoComplete="off" className="min-h-14 rounded-lg border px-3" /></label>
+      <label className="grid gap-1 text-base font-semibold">Recount note (required after a previous count)<input name="recountReason" required={saved} autoComplete="off" className="min-h-14 rounded-lg border px-3" /></label>
       <button className="min-h-14 w-full rounded-xl bg-brand-navy px-5 text-lg font-bold text-white">Record pallet count</button>
     </form>}
     {manifest.matched && <p role="status" aria-live="polite" className="mt-3 rounded-lg border border-emerald-700 bg-emerald-50 p-3 font-semibold">Pallet ID and item/lot quantities verified. This pallet is ready for dispatch.</p>}

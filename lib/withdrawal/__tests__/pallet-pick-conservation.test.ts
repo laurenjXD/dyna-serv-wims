@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasPickedQuantity, isResolvedPickAllocation } from "../pallet-pick-conservation";
+import { hasPickedQuantity, isOutboundManifestReconciled, isResolvedPickAllocation } from "../pallet-pick-conservation";
 
 describe("pallet pick conservation before dispatch", () => {
   it("accepts a fully picked allocation", () => {
@@ -31,5 +31,27 @@ describe("pallet pick conservation before dispatch", () => {
   it("requires the approved alternate to be applied before a short source is complete", () => {
     expect(isResolvedPickAllocation({ status: "short", cartonsReserved: 5, quantityReserved: 50, cartonsPicked: 2,
       quantityPicked: 20, cartonsReleased: 3, quantityReleased: 30, pickCondition: "missing" })).toBe(false);
+  });
+
+  it("allows a recount to clear a previously observed extra item/lot after it is physically removed", () => {
+    const expected = [{ itemId: "item-a", lotId: "lot-a", cartonsExpected: 2, quantityExpected: 20,
+      cartonsObserved: 2, quantityObserved: 20, condition: "good" }];
+    const observations = [
+      ...expected,
+      { itemId: "item-b", lotId: "lot-b", cartonsExpected: 0, quantityExpected: 0,
+        cartonsObserved: 0, quantityObserved: 0, condition: "good" },
+    ];
+    expect(isOutboundManifestReconciled(expected, observations)).toBe(true);
+  });
+
+  it("keeps an unexpected item/lot blocked until its recount is zero", () => {
+    const expected = [{ itemId: "item-a", lotId: "lot-a", cartonsExpected: 2, quantityExpected: 20,
+      cartonsObserved: 2, quantityObserved: 20, condition: "good" }];
+    const observations = [
+      ...expected,
+      { itemId: "item-b", lotId: "lot-b", cartonsExpected: 0, quantityExpected: 0,
+        cartonsObserved: 1, quantityObserved: 10, condition: "extra" },
+    ];
+    expect(isOutboundManifestReconciled(expected, observations)).toBe(false);
   });
 });

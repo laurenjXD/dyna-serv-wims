@@ -1,28 +1,11 @@
-// DispatchConfirmationPage contract tests.
+// Pallet-only dispatch contract tests.
 //
 // Traceability:
-//   specs/08-outgoing-withdrawal-and-two-stage-commitment/requirements.md
-//     R7.5  — Final dispatch confirmation SHALL atomically verify the commitment
-//             and scans, decrement authoritative inventory, release the committed
-//             quantity, transition the pick list, and insert an immutable
-//             inventory_transaction with movement_type = 'pick'.
-//     R7.8  — After all pick/scan lines on a pick list are accepted, the floor
-//             user or supervisor SHALL proceed directly to dispatch; Stage 2
-//             verifies scans, decrements inventory, releases reservations, writes
-//             the immutable pick transaction, and makes the priced
-//             acknowledgement_receipt available.
-//     R7.9  — Stage 2 SHALL have no quality-check branch that blocks or reroutes
-//             dispatch.
-//     §5 acceptance criterion — "After all pick scans are accepted, dispatch is
-//             direct and has no pre-dispatch inspection route or state."
-//   specs/08-outgoing-withdrawal-and-two-stage-commitment/design.md §3 (route),
-//     §7 (Stage 2 dispatch disposition)
-//   specs/00-steering/ui-ux-design-plan.md §3 (floor surface: 64px primary CTA,
-//     active: press, no glassmorphism, solid bg-brand-red for primary action,
-//     one primary action per screen)
+//   specs/08-outgoing-withdrawal-and-two-stage-commitment/design.md — physical
+//     picks are quantity-attested; dispatch scans outbound Pallet IDs and
+//     verifies frozen item/lot manifests. No carton QR is accepted.
 //
-// Surface: FLOOR — final dispatch confirmation at 375px viewport.
-// Expected failure mode: "Cannot find module '../page'" — page does not exist.
+// Surface: FLOOR — outbound pallet verification and final dispatch.
 
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -31,59 +14,62 @@ import { dirname, resolve } from "node:path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pageSource = () => readFileSync(resolve(__dirname, "../page.tsx"), "utf8");
-const checklistSource = () => readFileSync(resolve(__dirname, "../_components/PickListInteractiveChecklist.tsx"), "utf8");
-const scanFormSource = () => readFileSync(resolve(__dirname, "../_components/OfflineDispatchScanForm.tsx"), "utf8");
+const workspaceSource = () => readFileSync(resolve(__dirname, "../_components/PalletOnlyDispatchWorkspace.tsx"), "utf8");
 
-describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/dispatch/page.tsx)", () => {
-  // R7.5, R7.8 — page must exist as a module and export a default component
-  // so the floor dispatch confirmation screen can be reached after all pick
-  // scans are accepted.
+describe("Pallet-only DispatchPage", () => {
   it("AC R7.5/R7.8: exports a default component", async () => {
     const mod = await import("../page");
     expect(typeof mod.default).toBe("function");
   });
 
-  // R7.9 — no inspection or quality-check branch; the page must model a direct
-  // confirmation flow. Enforced structurally: the page must export exactly one
-  // default component with a traceable name (no anonymous wrappers that could
-  // hide an implicit branch).
-  it("AC R7.9: default export has a non-empty function name (no anonymous wrapper)", async () => {
+  it("exports a named page component", async () => {
     const mod = await import("../page");
     expect(mod.default.name.length).toBeGreaterThan(0);
   });
 
-  it("counts repeated shared item or lot QR scans at dispatch", () => {
-    const source = `${pageSource()}\n${scanFormSource()}`;
-    expect(source).toContain('name="barcode"');
-    expect(source).toContain("selectPickUnit");
-    expect(source).toContain("Confirm assigned source");
-    expect(source).toContain("cartons stored separately, the existing location label");
-    expect(source).toContain("Individual carton QR labels are not required");
-    expect(source).not.toContain('name="pickListItemId"');
-    expect(source).toContain("Confirm Dispatch");
-  });
-
-  it("keeps allocated approval out of the dispatch surface", () => {
+  it("routes allocated work to picking and admits only picked work to dispatch", () => {
     const source = pageSource();
-    expect(source).toContain('const scanReady = pickList.status === "picked";');
-    // Renamed from allBoxesScanned: dispatch is gated on every committed line being verified.
-    expect(source).toContain("const allLinesVerified = scanReady && items.length > 0 && remainingLineCount === 0;");
-    expect(source).toContain('if (pickList.status === "allocated")');
-    expect(source).toContain('redirect(`/pick-lists/${pickListId}/pick`)');
-    expect(source).not.toContain("Line Items Locked After Reservation");
-    expect(source).not.toContain("Approve Pick List Before Scanning");
+    expect(source).toContain('if (list.status === "allocated") redirect(`/pick-lists/${pickListId}/pick-work`)');
+    expect(source).toContain('if (list.status !== "picked") redirect(`/pick-lists/${pickListId}/pick`)');
+    expect(source).toContain("dispatchPickList");
   });
 
-  it("uses a direct floor back action instead of an office breadcrumb trail", () => {
-    const source = pageSource();
-    expect(source).toContain('aria-label="Back to Outgoing"');
-    expect(source).not.toContain("PageBreadcrumb");
+  it("scans outbound Pallet IDs and offers camera/manual fallback", () => {
+    const source = workspaceSource();
+    expect(source).toContain('name="palletId"');
+    expect(source).toContain('aria-describedby={`pallet-scan-help-${manifest.id}`}');
+    expect(source).toContain('id={`pallet-scan-help-${manifest.id}`}');
+    expect(source).toContain("Use a camera, handheld scanner, or type the Pallet ID");
+    expect(source).toContain("MobileQRScanner");
+    expect(source).not.toContain("OfflineDispatchScanForm");
+    expect(source).not.toContain("selectPickUnit");
   });
 
-  it("keeps dispatch checklist copy and controls at the floor minimum", () => {
-    const source = `${pageSource()}\n${checklistSource()}`;
-    expect(source).not.toMatch(/text-(?:xs|sm|body-xs|body-sm|mono-xs)/);
-    expect(source).not.toMatch(/\b(?:h|min-h)-(?:9|10|11|12)\b/);
+  it("prints the 2 by 2 inch outbound label and gates dispatch on verified manifests", () => {
+    const source = workspaceSource();
+    expect(source).toContain("Print / reprint 2 × 2 in");
+    expect(source).toContain("size-[50mm]");
+    expect(source).toContain("!allVerified || expiryBlocked || allocations.length > 0");
+    expect(source).toContain("Record pallet count");
+  });
+
+  it("records unexpected rows and supports a zero/good recount without a quantity override", () => {
+    const page = pageSource();
+    const workspace = workspaceSource();
+    expect(page).toContain("extraObservations");
+    expect(workspace).toContain("Recount cleared");
+    expect(workspace).toContain("Good / removed");
+    expect(workspace).toContain("Recount the pallet; if the mismatch remains");
+    expect(workspace).not.toContain("Recount once");
+    expect(workspace).toContain("dispatch stays blocked.");
+    expect(workspace).toContain("Do not change the confirmed pick quantities here");
+  });
+
+  it("keeps pause and recovery controls accessible with floor-sized inputs", () => {
+    const source = workspaceSource();
+    expect(source).toContain("Pause and keep reservations");
+    expect(source).toContain("Resume dispatch");
     expect(source).toContain("min-h-14");
+    expect(source).toContain("aria-live=\"polite\"");
   });
 });
