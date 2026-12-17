@@ -129,13 +129,13 @@ function ManifestCard({ manifest, index, paused }: { manifest: Manifest; index: 
       <MobileQRScanner onScan={setScan} />
       {manifest.lines.map((line, lineIndex) => <fieldset key={`${line.itemId}-${line.lotId}`} className="rounded-xl border p-4">
         <legend className="px-1 text-lg font-bold">{line.itemCode} · Lot {line.lotNumber}</legend>
-        <p className="text-base">Expected: {line.cartons} cartons · {line.quantity} units</p>
+        <p id={`expected-counts-${manifest.id}-${lineIndex}`} className="text-base">Expected: {line.cartons} cartons · {line.quantity} units</p>
         {(() => {
           const previous = manifest.observations.find((observation) => observation.itemId === line.itemId && observation.lotId === line.lotId);
           return <>
         <input type="hidden" name={`itemId_${lineIndex}`} value={line.itemId} /><input type="hidden" name={`lotId_${lineIndex}`} value={line.lotId} />
-        <label className="mt-3 grid gap-1 text-base font-semibold">Cartons observed<input required type="number" min="0" step="1" inputMode="numeric" name={`cartons_${lineIndex}`} defaultValue={previous?.cartons ?? line.cartons} className="min-h-14 rounded-lg border px-3" /></label>
-        <label className="mt-3 grid gap-1 text-base font-semibold">Units observed<input required type="number" min="0" step="1" inputMode="numeric" name={`quantity_${lineIndex}`} defaultValue={previous?.quantity ?? line.quantity} className="min-h-14 rounded-lg border px-3" /></label>
+        <label className="mt-3 grid gap-1 text-base font-semibold">Cartons observed<input required type="number" min="0" step="1" inputMode="numeric" name={`cartons_${lineIndex}`} defaultValue={previous?.cartons ?? line.cartons} aria-describedby={`expected-counts-${manifest.id}-${lineIndex}`} className="min-h-14 rounded-lg border px-3" /></label>
+        <label className="mt-3 grid gap-1 text-base font-semibold">Units observed<input required type="number" min="0" step="1" inputMode="numeric" name={`quantity_${lineIndex}`} defaultValue={previous?.quantity ?? line.quantity} aria-describedby={`expected-counts-${manifest.id}-${lineIndex}`} className="min-h-14 rounded-lg border px-3" /></label>
         <label className="mt-3 grid gap-1 text-base font-semibold">Condition<select name={`condition_${lineIndex}`} defaultValue={previous?.condition ?? "good"} className="min-h-14 rounded-lg border bg-white px-3"><option value="good">Good</option><option value="missing">Missing</option><option value="extra">Extra</option><option value="damaged">Damaged</option></select></label>
           </>;
         })()}
