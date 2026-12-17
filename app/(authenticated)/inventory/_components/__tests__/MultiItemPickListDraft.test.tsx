@@ -18,6 +18,14 @@ afterEach(() => {
 vi.mock("../../_actions", () => ({
   parseDraDocumentAction: vi.fn(),
 }));
+// Keep workflow assertions focused on allocation/business logic. The actual
+// searchable combobox behavior is verified in components/ui's own test.
+vi.mock("@/components/ui/SearchableSelect", async () => {
+  const React = await import("react");
+  return {
+    SearchableSelect: ({ children, label: _label, helperText: _helperText, error: _error, options: _options, onValueChange: _onValueChange, surface: _surface, sizeVariant: _sizeVariant, wrapperClassName: _wrapperClassName, inputClassName: _inputClassName, ...props }: Record<string, unknown> & { children?: React.ReactNode }) => React.createElement("select", props as React.SelectHTMLAttributes<HTMLSelectElement>, children),
+  };
+});
 
 const stock = [{
   itemId: "item-1",

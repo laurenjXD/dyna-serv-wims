@@ -7,6 +7,14 @@ import { DraImportReview } from "../DraImportReview";
 import type { DraParseResult } from "@/lib/parsers/dra-parser";
 
 vi.mock("../../_actions", () => ({ parseDraDocumentAction: vi.fn() }));
+// These workflow tests exercise DRA review decisions. SearchableSelect's
+// React Aria interaction contract is covered by its own component test.
+vi.mock("@/components/ui/SearchableSelect", async () => {
+  const React = await import("react");
+  return {
+    SearchableSelect: ({ children, label: _label, helperText: _helperText, error: _error, options: _options, onValueChange: _onValueChange, surface: _surface, sizeVariant: _sizeVariant, wrapperClassName: _wrapperClassName, inputClassName: _inputClassName, ...props }: Record<string, unknown> & { children?: React.ReactNode }) => React.createElement("select", props as React.SelectHTMLAttributes<HTMLSelectElement>, children),
+  };
+});
 
 const stock = [{
   itemId: "item-1",

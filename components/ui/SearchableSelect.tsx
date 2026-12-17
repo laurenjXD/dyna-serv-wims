@@ -10,6 +10,7 @@ import {
   ListBox as AriaListBox,
   ListBoxItem as AriaListBoxItem,
   Popover as AriaPopover,
+  useFilter,
 } from "react-aria-components";
 import type { Key } from "react-aria-components";
 import { ChevronDown, Search, X } from "@/components/ui/icons";
@@ -117,11 +118,16 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
       ...option,
       key: `option-${index}-${option.value}`,
     }));
+    const { contains } = useFilter({ sensitivity: "base" });
     const isControlled = value !== undefined;
     const initialValue = String(defaultValue ?? rawOptions[0]?.value ?? "");
     const [internalValue, setInternalValue] = useState(initialValue);
     const selectedValue = isControlled ? String(value ?? "") : internalValue;
-    const selectedOption = keyedOptions.find((option) => option.value === selectedValue);
+    // An empty option is a placeholder, not a committed selection or the
+    // input text. Otherwise users must erase its label before searching.
+    const selectedOption = selectedValue
+      ? keyedOptions.find((option) => option.value === selectedValue)
+      : undefined;
     const hasCommittedSelection = Boolean(selectedOption);
     const formValue = selectedOption?.value ?? "";
     const selectionInvalid = Boolean(required && !hasCommittedSelection);
@@ -135,6 +141,13 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
     const inputValue = queryState?.forValue === selectedValue && queryState.text !== null
       ? queryState.text
       : selectedOption?.label ?? "";
+    const searchText = queryState?.text?.trim() ?? "";
+    const visibleOptions = searchText
+      ? keyedOptions.filter((option) => contains(
+          [option.label, option.description, option.group].filter(Boolean).join(" "),
+          searchText,
+        ))
+      : keyedOptions;
     const floor = surface === "floor";
     const sizeClass = sizeVariant === "sm" ? "min-h-11 text-sm" : sizeVariant === "lg" ? "min-h-12 text-base" : "min-h-11 text-base";
     const fieldClass = inputClassName || `w-full rounded-xl border font-body text-text-primary outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${floor ? "border-outline-variant bg-surface-white text-on-surface placeholder:text-text-secondary min-h-14" : "border-border bg-surface"} ${sizeClass} pl-10 pr-12 ${className}`;
@@ -198,7 +211,8 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
           isRequired={false}
           isInvalid={Boolean(error)}
           allowsCustomValue={false}
-          items={keyedOptions}
+          allowsEmptyCollection
+          items={visibleOptions}
         >
           <div className="relative flex min-w-0 items-center">
             <Search className={`pointer-events-none absolute left-3.5 size-4 ${floor ? "text-white/70" : "text-text-secondary"}`} aria-hidden="true" />

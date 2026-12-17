@@ -3689,3 +3689,27 @@ instructions. Removed that dead component. The pallet placement camera scanner
 remains; legacy offline receiving scan envelopes continue to be rejected and
 cannot post inventory. This is a cleanup of retired UI, not a receiving-flow
 redesign. The receiving review found no other live carton-scan screen.
+
+Master Inventory section navigation now reflows to a two-column handheld link
+grid and becomes inline navigation on wider screens. It no longer requires
+horizontal tab-strip scrolling or assigns tab roles without the corresponding
+tab keyboard model. Reviewed Apple HIG Accessibility, Layout, and Navigation;
+applied visible focus, 44px minimum link height, and `aria-current` web
+navigation semantics. Source inspection and the production build pass; browser
+viewport confirmation remains open.
+
+The shared `SearchableSelect` now filters typed text against each option's
+label, description, and group. Empty-valued options act as placeholders so
+their prompt is not inserted into the search query; no-match feedback remains
+available to assistive technology. This repairs the DRA and pick-list search
+controls used for recipient, item, and location selection. Reviewed Apple HIG
+Accessibility, Text Fields, and Feedback and translated them to labeled
+comboboxes, keyboard/touch option selection, and a distinct no-match state.
+The focused component test and inventory/DRA workflow tests pass.
+
+Read-only Supabase review confirmed the production database has not received
+the new pallet recovery migration chain: its latest valid project migration is
+0130, and the history also contains one malformed URL-valued migration row.
+Do not apply migration 0138 alone or push a production migration until the
+intervening 0131–0137 migrations and duplicate local 0134 filename prefix are
+reconciled and the full chain is validated against PostgreSQL.

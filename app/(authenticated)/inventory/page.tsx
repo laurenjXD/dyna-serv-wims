@@ -16,7 +16,8 @@
 //   specs/00-steering/revision-log.md (2026-08-09 restructuring — Ledger tab
 //     moved to /outgoing; new Stock View and Daily Inspection placeholder tabs)
 //
-// Surface: Office — desktop-first, secondary mobile support.
+// Surface: Shared office and handheld inventory work; mobile-first navigation
+// with denser table views progressively available on wider screens.
 // Permission gate: pick_list.read
 
 import Link from "next/link";
@@ -145,12 +146,8 @@ export default async function InventoryPage({ searchParams }: PageProps) {
         title="Master Inventory"
         description="Review stock, pallets, pick lists, and inspection work."
       />
-      <div
-        role="tablist"
-        aria-label="Inventory sections"
-        className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30"
-      >
-        <div className="flex gap-6 overflow-x-auto">
+      <div className="flex flex-col gap-3 border-b border-outline-variant/30 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-0">
+        <nav aria-label="Inventory sections" className="grid grid-cols-2 gap-2 sm:flex sm:gap-6">
           {TABS.map((tab) => {
             const isActive = tab.key === activeTab;
             const href =
@@ -167,18 +164,17 @@ export default async function InventoryPage({ searchParams }: PageProps) {
               <Link
                 key={tab.key}
                 href={href}
-                role="tab"
-                aria-selected={isActive}
-                className={`flex h-12 shrink-0 items-center border-b-2 px-1 font-label text-label font-semibold tracking-[0.03em] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${isActive
-                    ? "border-on-surface text-on-surface"
-                    : "border-transparent text-text-grey hover:text-on-surface"
+                aria-current={isActive ? "page" : undefined}
+                className={`flex min-h-11 items-center rounded-lg border px-3 py-2 font-label text-label font-semibold tracking-[0.03em] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy sm:min-h-12 sm:rounded-none sm:border-x-0 sm:border-t-0 sm:px-1 sm:pb-3 ${isActive
+                    ? "border-brand-navy bg-brand-navy/5 text-on-surface sm:border-b-2 sm:bg-transparent"
+                    : "border-outline-variant/50 text-text-grey hover:bg-surface-light-grey hover:text-on-surface sm:border-b-2 sm:border-transparent sm:bg-transparent"
                   }`}
               >
                 {tab.label}
               </Link>
             );
           })}
-        </div>
+        </nav>
         {activeTab === "stock-view" && (
           <div className="flex items-center pb-2">
             <Link

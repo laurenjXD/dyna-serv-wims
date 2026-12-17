@@ -54,8 +54,13 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
       only and cannot approve quantity changes.
 - [ ] Validate every manifest scan/count loop and 2 × 2 inch print output on
       supported warehouse phones and printers.
-- [ ] Validate migration 0134 syntax, constraints, RLS, concurrency,
-      idempotency, and conservation against real PostgreSQL before deployment.
+- [ ] Validate the complete pallet-pick and short-recovery migration chain
+      (0131–0138) for ordering, syntax, constraints, RLS, concurrency,
+      idempotency, and quantity conservation against real PostgreSQL before
+      deployment. Production currently reports migration 0130 as its latest
+      valid project migration and contains one malformed migration-history
+      entry; reconcile the history and duplicate local 0134 filename prefix
+      before applying this chain.
 - [ ] Complete accessibility review at 375/430 px and tablet widths, including
       keyboard-only use, screen-reader announcements, focus recovery, contrast,
       and camera/manual scan fallback.
