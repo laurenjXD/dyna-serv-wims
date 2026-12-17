@@ -45,6 +45,8 @@ describe("stock register lot and location pills", () => {
     const first = screen.getByRole("button", { name: "Show lots and locations for A, 1 lot across 1 location" });
     const second = screen.getByRole("button", { name: "Show lots and locations for B, 12 lots across 1 location" });
     expect(first.className).toContain("w-44");
+    expect(first.className).toContain("min-h-11");
+    expect(first.className).toContain("text-sm");
     expect(second.className).toContain("w-44");
     fireEvent.click(first);
     expect(screen.getByRole("button", { name: "Hide lots and locations for A, 1 lot across 1 location" }).getAttribute("aria-expanded")).toBe("true");

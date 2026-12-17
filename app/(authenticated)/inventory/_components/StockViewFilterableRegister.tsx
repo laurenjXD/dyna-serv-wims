@@ -92,7 +92,9 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
             <button
               type="button"
               onClick={() => setExpandedItemId(expandedItemId === item.itemId ? null : item.itemId)}
-              className="inline-flex min-w-0 items-center gap-1 text-left font-mono font-bold text-brand-navy hover:underline"
+              aria-expanded={expandedItemId === item.itemId}
+              aria-label={`${expandedItemId === item.itemId ? "Hide" : "Show"} lot details for ${item.itemCode}`}
+              className="inline-flex min-h-11 min-w-0 items-center gap-2 text-left font-mono text-base font-bold text-brand-navy hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
               title="Show lot details"
             >
               {expandedItemId === item.itemId ? <ChevronDown size={14} className="shrink-0" /> : <ChevronDown size={14} className="-rotate-90 shrink-0" />}
@@ -170,7 +172,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
             onClick={() => setExpandedItemId(isExpanded ? null : item.itemId)}
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? "Hide" : "Show"} lots and locations for ${item.itemCode}, ${lotCount} ${lotCount === 1 ? "lot" : "lots"} across ${locationCount} ${locationCount === 1 ? "location" : "locations"}`}
-            className={`group inline-flex w-44 max-w-full items-center justify-between gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums transition-all shadow-xs ${
+            className={`group inline-flex min-h-11 w-44 max-w-full items-center justify-between gap-2 rounded-full border px-3 py-2 text-sm font-bold tabular-nums transition-all shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${
               isExpanded
                 ? "border-brand-navy bg-brand-navy text-surface-white"
                 : "border-slate-200 bg-surface-white text-brand-navy hover:bg-slate-50 hover:border-brand-navy/40"
@@ -404,7 +406,8 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
           <button
             type="button"
             onClick={() => setSelectedItemForView(item)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-navy px-3 py-1.5 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-xs"
+            aria-label={`View details for ${item.itemCode}`}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-navy px-4 py-2 text-sm font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
           >
             <Eye size={13} /> View
           </button>
@@ -456,7 +459,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                       </span>
                       <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</span>
                     </summary>
-                    <div className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs">
+                    <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 text-sm">
                       <div className="flex justify-between gap-2 text-text-grey"><span>Location:</span><span className="font-mono font-semibold text-slate-800">{lot.locationLabels.join(", ") || "—"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Manufactured:</span><span className="font-mono text-slate-800">{lot.manufactureDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Expiry:</span><span className="font-mono text-slate-800">{lot.expiryDate || "Not dated"}</span></div>
