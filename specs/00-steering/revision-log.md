@@ -3682,3 +3682,10 @@ cancellation. Editing is blocked after approval, pause, physical picking, or
 manifest creation. New item demand uses a replacement draft. Apple HIG
 Accessibility, Feedback, and Design Principles guidance is recorded in Spec
 08 and translated to visible mobile-web states and touch controls.
+
+The carton-scan route already redirected to pallet receiving, but an unreferenced
+offline receiving scan component still contained obsolete carton/item scan
+instructions. Removed that dead component. The pallet placement camera scanner
+remains; legacy offline receiving scan envelopes continue to be rejected and
+cannot post inventory. This is a cleanup of retired UI, not a receiving-flow
+redesign. The receiving review found no other live carton-scan screen.
