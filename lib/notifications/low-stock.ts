@@ -1,11 +1,11 @@
-import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { notifications } from "@/lib/db/schema/notifications";
-import { roles, userProfiles, userRoles } from "@/lib/db/schema/rbac";
 import { systemSettings } from "@/lib/db/schema/system_settings";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { Resend } from "resend";
+import { resolveGlobalCapabilityAudience } from "@/lib/notifications/capability-audience";
 
 const LOW_STOCK_COOLDOWN_HOURS = 24;
 
@@ -78,20 +78,10 @@ export async function emitLowStockAlerts(): Promise<number> {
 
     if (lowStockRows.length === 0) return 0;
 
-    const recipients = await db
-      .select({ userId: userProfiles.id })
-      .from(userProfiles)
-      .innerJoin(userRoles, eq(userRoles.userId, userProfiles.id))
-      .innerJoin(roles, eq(roles.id, userRoles.roleId))
-      .where(and(
-        eq(userProfiles.status, "active"),
-        inArray(roles.key, ["administrator", "supervisor"]),
-        eq(roles.isActive, true),
-        isNull(userRoles.revokedAt),
-        or(isNull(userRoles.validUntil), gt(userRoles.validUntil, new Date())),
-      ));
-
-    const uniqueRecipientIds = [...new Set(recipients.map((row) => row.userId))];
+    const uniqueRecipientIds = await resolveGlobalCapabilityAudience({
+      resource: "inventory",
+      action: "read",
+    });
     const cooldownStart = new Date(Date.now() - LOW_STOCK_COOLDOWN_HOURS * 60 * 60 * 1000);
     const serviceClient = createServiceRoleClient();
     let created = 0;

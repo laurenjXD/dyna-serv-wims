@@ -47,7 +47,7 @@ Notification categories SHALL be explicit and extensible, including approval att
 
 `14` routes approved events and metrics from owning features; it never recalculates inventory state. Each alert below names its source metric, the threshold/event condition, the owning feature, and the scoped recipient.
 
-1. **Low stock** — `qty_available` (from `lot_inventory_totals`) falls below an item's `reorder_level`. Source: computed by `01`/`16` derived view; `14` consumes the approved view/event, never queries `lot_location_balances` directly. Recipient: supervisors with `inventory.read` capability in scope. Severity: warning. Cooldown: one alert per item per configurable period (default 24 h) to prevent flooding.
+1. **Low stock** — `qty_available` (from `lot_inventory_totals`) falls below an item's `reorder_level`. Source: computed by `01`/`16` derived view; `14` consumes the approved view/event, never queries `lot_location_balances` directly. Recipient: users currently granted `inventory.read` in scope; routing does not branch on role names. Severity: warning. Cooldown: one alert per item per configurable period (default 24 h) to prevent flooding.
 
 2. **Lot expiry approaching** — a perishable lot's `expiry_date` is within a configurable advance-notice window (defaults: 30 days and 7 days). Source: scheduled evaluation against the `lots` table by `14`'s evaluation job using approved read access. Recipient: supervisors with `inventory.read`. Severity: warning (30-day window), critical (7-day window).
 

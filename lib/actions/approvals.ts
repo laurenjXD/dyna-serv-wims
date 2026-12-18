@@ -19,6 +19,7 @@ import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { isExpired } from "@/lib/approval/expiry";
 import { checkSelfApproval } from "@/lib/approval/self-approval";
+import { notifyPendingApproval } from "@/lib/notifications/approval-pending";
 import { transitionRequest } from "@/lib/approval/state-machine";
 import type { ApprovalEvent } from "@/lib/approval/state-machine";
 import { approvalRequests, approvalDecisions } from "@/lib/db/schema/approvals";
@@ -373,11 +374,26 @@ export async function createFifoOverrideRequest(
           status: "pending",
           expiryAt,
         })
-        .returning({ id: approvalRequests.id });
-      return { ok: true, requestId: inserted.id } as const;
+        .returning({ id: approvalRequests.id, requestNumber: approvalRequests.requestNumber });
+      return { ok: true, requestId: inserted.id, requestNumber: inserted.requestNumber } as const;
     });
 
     if (rlsResult.kind === "unauthenticated") return { ok: false, error: "Forbidden" };
+    if (rlsResult.value.ok) {
+      try {
+        await notifyPendingApproval({
+          id: rlsResult.value.requestId,
+          requestNumber: rlsResult.value.requestNumber,
+          requesterUserId: userId,
+          partyId: input.partyId || null,
+          flowType: snapshot.flow_type,
+        });
+      } catch (notificationError) {
+        // Notification failure must not reverse or misreport the committed
+        // approval request. The approval remains visible in its source queue.
+        console.error("[notifications] pending approval fan-out failed", notificationError);
+      }
+    }
     revalidatePath("/approvals");
     return rlsResult.value;
   } catch (err: unknown) {

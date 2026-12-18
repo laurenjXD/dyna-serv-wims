@@ -75,6 +75,10 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it, vi } from "vitest";
+const notifyGlobalCapabilityAudience = vi.fn();
+vi.mock("@/lib/notifications/capability-audience", () => ({
+  notifyGlobalCapabilityAudience: (...args: unknown[]) => notifyGlobalCapabilityAudience(...args),
+}));
 import type {
   AuthorizationContext,
   AuthorizationResolution,
@@ -399,6 +403,35 @@ describe("createWrr — success (R1.1, R1.4, design.md §4)", () => {
     // Header and line records are staged together.
     expect(db.insert).toHaveBeenCalledTimes(2);
     expect((db._inserted[1] as AnyRecord[])[0].uom).toBe("piece");
+  });
+
+  it("(Spec 14 amendment AC: created receiving work notifies eligible reviewers) emits receiving_pending to receiving.confirm after the staged WRR commits and excludes its creator", async () => {
+    notifyGlobalCapabilityAudience.mockClear().mockResolvedValue(1);
+    const db = makeReceivingDb([], [{
+      id: "item-master-uuid-1",
+      defaultSupplierPartyId: "party-uuid-vendor",
+      isActive: true,
+      isPerishable: false,
+      spq: 1,
+      uom: "piece",
+    }]);
+
+    const result = await createWrr(
+      authorizedConfirmResolver(),
+      validCreateWrrInput(),
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(notifyGlobalCapabilityAudience).toHaveBeenCalledWith(expect.objectContaining({
+      capability: { resource: "receiving", action: "confirm" },
+      category: "receiving_pending",
+      sourceType: "receiving",
+      sourceId: result.wrrId,
+      flowType: "vmi",
+      excludeUserId: "user-uuid-staff",
+    }));
   });
 
   it("does not bind a CIPL source code to an item without an explicit enrolled item selection", async () => {
@@ -976,4 +1009,5 @@ describe("startReceiving — success (R2.4, design.md §4)", () => {
     expect(updatedPayload).toBeDefined();
     expect(updatedPayload["status"]).toBe("receiving_in_progress");
   });
+
 });

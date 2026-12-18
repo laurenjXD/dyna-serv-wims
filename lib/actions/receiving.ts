@@ -56,6 +56,7 @@ import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getStorageClient } from "@/lib/supabase/storage";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
+import { expireWorkflowAudienceNotice, notifyGlobalCapabilityAudience } from "@/lib/notifications/capability-audience";
 import { validateCiplFile, buildCiplObjectPath } from "@/lib/receiving/cipl-upload";
 import { createHash, randomUUID } from "node:crypto";
 import { boxesToPieces, exactCartonCount, positiveInteger } from "@/lib/inventory/quantities";
@@ -550,6 +551,20 @@ export async function createWrr(
     // here. Same path lib/actions/receiving-discrepancies.ts and
     // lib/actions/trading-pricing.ts already use.
     const createdWrrId = rlsResult.value.wrrId;
+    try {
+      await notifyGlobalCapabilityAudience({
+        capability: { resource: "receiving", action: "confirm" },
+        category: "receiving_pending",
+        title: "Incoming receiving work",
+        body: "An incoming receipt is waiting to be started. Open Receiving to review current work.",
+        sourceType: "receiving",
+        sourceId: createdWrrId,
+        flowType: data.flowType,
+        excludeUserId: userId,
+      });
+    } catch (notificationError) {
+      console.error("[notifications] receiving audience fan-out failed", notificationError);
+    }
     if (data.ciplFileUrl) {
       await db.insert(auditLog).values({
         actorUserId: userId,
@@ -608,7 +623,15 @@ export async function cancelWrr(
       ? { ok: true } satisfies CancelWrrResult
       : { ok: false, errors: ["This WRR can no longer be cancelled."] } satisfies CancelWrrResult;
   });
-  return result.kind === "unauthenticated" ? { ok: false, errors: ["forbidden"] } : result.value;
+  if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+  if (result.value.ok) {
+    try {
+      await expireWorkflowAudienceNotice("receiving_pending", "receiving", wrrId);
+    } catch (notificationError) {
+      console.error("[notifications] cancelled receiving notice expiry failed", notificationError);
+    }
+  }
+  return result.value;
 }
 
 /** Updates a staged WRR header. Expected lines are deliberately locked once
@@ -1101,6 +1124,13 @@ export async function startReceiving(
 
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
+  }
+  if (rlsResult.value.ok) {
+    try {
+      await expireWorkflowAudienceNotice("receiving_pending", "receiving", wrrId);
+    } catch (notificationError) {
+      console.error("[notifications] receiving notice expiry failed", notificationError);
+    }
   }
   return rlsResult.value;
 }

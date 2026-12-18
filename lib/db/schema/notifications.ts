@@ -33,7 +33,8 @@
 // party + flow_type + category/channel intersection is deferred; this slice
 // has no cross-recipient producers yet for that intersection to matter
 // against, per the revision-log scoping decision.
-import { pgTable, uuid, text, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { flowTypeEnum } from "./enums";
 
 export const notifications = pgTable(
@@ -73,5 +74,8 @@ export const notifications = pgTable(
       table.recipientUserId,
       table.createdAt.desc(),
     ),
+    workflowEventRecipientUnique: uniqueIndex("notifications_workflow_event_recipient_unique")
+      .on(table.category, table.sourceType, table.sourceId, table.recipientUserId)
+      .where(sql`${table.category} IN ('approval_pending', 'receiving_pending', 'pick_pending', 'dispatch_pending', 'quarantine') AND ${table.sourceId} IS NOT NULL`),
   }),
 );

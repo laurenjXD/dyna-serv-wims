@@ -47,7 +47,8 @@ import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { generatedDocuments } from "@/lib/db/schema/documents";
 import { auditLog } from "@/lib/db/schema/audit";
 import { approvalRequests } from "@/lib/db/schema/approvals";
-import { inventoryUnits, cartonStatusHistory } from "@/lib/db/schema/inventory_units";
+import { notifyPendingApproval } from "@/lib/notifications/approval-pending";
+import { expireWorkflowAudienceNotice, notifyGlobalCapabilityAudience } from "@/lib/notifications/capability-audience";
 import { pallets } from "@/lib/db/schema/pallets";
 import { palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
@@ -337,6 +338,17 @@ export async function requestFifoOverride(
       return created as { id: string; requestNumber: string };
     });
     if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+    try {
+      await notifyPendingApproval({
+        id: result.value.id,
+        requestNumber: result.value.requestNumber,
+        requesterUserId: permission.context.userId,
+        partyId: data.partyId,
+        flowType: data.flowType,
+      });
+    } catch (notificationError) {
+      console.error("[notifications] pending approval fan-out failed", notificationError);
+    }
     return { ok: true, requestId: result.value.id, requestNumber: result.value.requestNumber };
   } catch (error) {
     const code = error instanceof Error ? error.message : "override_request_failed";
@@ -860,7 +872,23 @@ export async function commitWithdrawal(
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
   }
-  if (rlsResult.value.ok) await emitLowStockAlerts();
+  if (rlsResult.value.ok) {
+    try {
+      await notifyGlobalCapabilityAudience({
+        capability: { resource: "pick_list", action: "execute" },
+        category: "pick_pending",
+        title: "Pick work available",
+        body: "A pick list is ready. Open Master Inventory to review current work.",
+        sourceType: "inventory",
+        sourceId: rlsResult.value.pickListId,
+        flowType: data.flowType,
+        excludeUserId: perm.context.userId,
+      });
+    } catch (notificationError) {
+      console.error("[notifications] pick audience fan-out failed", notificationError);
+    }
+    await emitLowStockAlerts();
+  }
   return rlsResult.value;
 }
 
@@ -1187,7 +1215,7 @@ export async function completeExactPick(
     const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
       const db = tx.db as DbLike;
       const headerRows = (await db
-        .select({ status: pickLists.status })
+        .select({ status: pickLists.status, flowType: pickLists.flowType })
         .from(pickLists)
         .where(eq(pickLists.id, pickListId))
         .limit(1)) as AnyRecord[];
@@ -1208,10 +1236,28 @@ export async function completeExactPick(
         .where(and(eq(pickLists.id, pickListId), eq(pickLists.status, "allocated")))
         .returning({ id: pickLists.id })) as AnyRecord[];
       if (updated.length !== 1) return { ok: false as const, errors: ["invalid_status"] };
-      return { ok: true as const };
+      return { ok: true as const, flowType: headerRows[0].flowType };
     });
 
     if (rlsResult.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+    if (rlsResult.value.ok) {
+      try {
+        await expireWorkflowAudienceNotice("pick_pending", "inventory", pickListId);
+        await notifyGlobalCapabilityAudience({
+          capability: { resource: "dispatch", action: "execute" },
+          category: "dispatch_pending",
+          title: "Dispatch work available",
+          body: "A picked list is ready for dispatch. Open Outgoing to review current work.",
+          sourceType: "dispatch",
+          sourceId: pickListId,
+          flowType: rlsResult.value.flowType,
+          excludeUserId: perm.context.userId,
+        });
+      } catch (notificationError) {
+        console.error("[notifications] dispatch audience fan-out failed", notificationError);
+      }
+      return { ok: true };
+    }
     return rlsResult.value;
   } catch (error) {
     console.error("Exact pick completion failed", error);

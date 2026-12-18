@@ -18,7 +18,7 @@
 // through withRlsTransaction (lib/db/rls-transaction.ts), as
 // lib/actions/notifications.ts's markNotificationReadAction does.
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, notInArray, or, sql } from "drizzle-orm";
 import { db as defaultDb } from "@/lib/db/client";
 import { notifications } from "@/lib/db/schema/notifications";
 
@@ -58,6 +58,7 @@ export type NotificationRow = {
 export async function getUnreadNotificationCount(
   userId: string,
   executor: DbLike = defaultDb,
+  hiddenCategories: string[] = [],
 ): Promise<number> {
   const [countRow] = await executor
     .select({ count: sql<string>`count(*)` })
@@ -66,6 +67,8 @@ export async function getUnreadNotificationCount(
       and(
         eq(notifications.recipientUserId, userId),
         isNull(notifications.readAt),
+        or(isNull(notifications.expiresAt), gt(notifications.expiresAt, new Date())),
+        hiddenCategories.length ? notInArray(notifications.category, hiddenCategories) : undefined,
       ),
     );
 
@@ -87,6 +90,7 @@ export async function listRecentNotifications(
   userId: string,
   limit: number,
   executor: DbLike = defaultDb,
+  hiddenCategories: string[] = [],
 ): Promise<NotificationRow[]> {
   const rows: NotificationRow[] = await executor
     .select({
@@ -102,7 +106,11 @@ export async function listRecentNotifications(
       expiresAt: notifications.expiresAt,
     })
     .from(notifications)
-    .where(eq(notifications.recipientUserId, userId))
+    .where(and(
+      eq(notifications.recipientUserId, userId),
+      or(isNull(notifications.expiresAt), gt(notifications.expiresAt, new Date())),
+      hiddenCategories.length ? notInArray(notifications.category, hiddenCategories) : undefined,
+    ))
     .orderBy(desc(notifications.createdAt))
     .limit(limit);
 
