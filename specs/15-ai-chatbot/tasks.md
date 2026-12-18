@@ -18,14 +18,22 @@ No model provider integration, prompt templates, chat tables, retrieval adapter,
 
 ## Approved scope amendments
 
+- [x] The assistant is internal-staff-only. Party / Organization Portal access
+  is deferred without a committed delivery date. The launcher is absent from
+  portal pages, and chat/disclosure endpoints deny party-role sessions before
+  retrieval, provider calls, or acknowledgment writes. (Product Owner scope
+  clarification, 2026-12-16.)
+
 - [x] OpenRouter is the initial server-side provider gateway with free-model
   routing subject to a model/provider data-policy allowlist, shared quota
   budget, no silent paid fallback, and server-only secrets. See
   [amendment-openrouter-provider.md](amendment-openrouter-provider.md).
-- [x] The assistant is available contextually across authenticated staff and
-  party pages, and its persona presentation follows the current
-  server-resolved roles, effective grants, and page family. Permissions and tools are recalculated for every
-  request; persona never grants access.
+- [x] The former party-facing assistant scope is superseded by the internal-
+  only amendment above. For internal pages, permissions and tools are
+  recalculated for every request; presentation never grants access.
+- [x] Internal assistant work modes follow the current server-resolved role
+  persona, effective grants, and page family. Work modes affect presentation
+  only and never grant access.
 - [x] Reports, analytics, and dashboard use hybrid RAG: approved help/metric
   knowledge retrieval plus fresh, narrowly typed structured projections under
   current authorization and RLS. No global vector index over protected live
@@ -36,14 +44,19 @@ No model provider integration, prompt templates, chat tables, retrieval adapter,
 - [x] Interface guidance reviewed 2026-12-16: Apple HIG Sidebars, Popovers,
   Accessibility; translated to accessible web patterns per the existing WIMS
   shell and mobile-first floor design plan. No Apple conformance is claimed.
+- [x] Approved system-wide assistant amendment (2026-12-18): expand retrieval
+  across implemented, approved internal modules; use additive current grants
+  for multiple roles; analyze troubleshooting from owner-approved live
+  evidence; preserve read-only and opt-in import assistance boundaries. See
+  [amendment-system-wide-assistant/design.md](amendment-system-wide-assistant/design.md).
 
 ## 1. Resolve AI, privacy, and product policy
 
 Testing: product/security/privacy/design review; revision-log update.
 
-- [ ] Select the approved model/provider, environment separation, region, retention, training/data-use, and fallback policy.
+- [x] Approve the internal pilot provider route: `openrouter/free`, variable free model/provider, no pinned region, and mandatory per-request ZDR/data-collection-denial/no-fallback controls. The concise first-use disclosure states this; full provider/account logging details remain in the later Privacy Notice work.
 - [ ] Decide whether full conversations are retained, the retention/deletion/export process, support access, legal hold, and incident handling.
-- [ ] Define supported user roles, party-user availability, answer freshness/as-of requirements, and citation format.
+- [ ] Define supported internal user roles, answer freshness/as-of requirements, and citation format. — Party / Organization Portal access is deferred by the 2026-12-16 scope amendment above.
 - [x] Define rate limits, quotas, concurrency, cost budgets, alerts, and abuse handling. — 20 msg/hour, 100 msg/day via Upstash; abuse-signal sessions consume full window; operator-level overrides delegated to `04`. (design.md §11.5, 2026-08-05)
 - [ ] Define prohibited requests and the human/owning-feature handoff language.
 - [ ] Record decisions in `specs/00-steering/revision-log.md`.
@@ -142,7 +155,11 @@ the approved contract. The implementation must also complete these additions:
 
 ## Sign-off
 
-- [x] Initial provider direction and supported-role scope approved (OpenRouter free-only routing with ZDR/data-collection denial requested and no sensitive data before route verification). Route-specific provider, region, retention/training, support-access, and application-logging facts remain release gates in the 2026-12-16 amendment below.
+- [x] Initial provider direction and supported-role scope approved (OpenRouter
+  free-only routing with per-request ZDR/data-collection denial and no provider
+  fallback; the versioned internal notice explains that provider/model vary
+  and the route does not pin region. Only verified provider/configuration facts
+  may be stated.)
 - [x] Retrieval adapters, fields, citations, source links, and feature ownership are approved.
 - [x] RBAC/RLS, prompt-injection, redaction, history, deletion, and audit controls pass review.
 - [x] Offline/Tier 2 and no-mutation boundaries are verified.
@@ -153,12 +170,12 @@ the approved contract. The implementation must also complete these additions:
 
 ## First-use AI disclosure amendment — 2026-12-16
 
-- [ ] Reconcile the conflicting provider/privacy completion status and verify live route, eligible regions, retention/training/data-use, support access, and application logging before approving or publishing disclosure copy.
+- [x] Reconcile provider/privacy scope for the internal pilot: use the free router with per-request privacy constraints and state the dynamic provider/model and unpinned region in the versioned notice. Full Privacy Notice and account/logging details remain future work.
 - [ ] Require current-version acknowledgment before retrieval for a model response, provider payload construction, or provider request; fail closed for AI when document/hash/policy is missing or stale.
 - [ ] Implement the contextual disclosure and **Continue without the assistant** flow using approved published content only; keep all non-AI workflows usable and preserve scanner focus.
 - [ ] Add unit, server integration, RLS, and Playwright coverage for request suppression, stale/missing versions, failed writes, duplicate submissions, provider failure, and non-AI continuation.
 - [ ] Review current Apple HIG Generative AI, Privacy, Onboarding, and Accessibility guidance; apply Impeccable Operate, `ui-ux-pro-max`, the WIMS design system, and the error-message writing guide; record the translated web patterns.
-- [x] Product/Operations and Technical/Security scope sign-off — User confirmed collective sign-off in conversation, 2026-12-16; organization legal/content approval and verified provider facts remain release gates.
+- [x] Product/Operations and Technical/Security scope sign-off — User confirmed internal-only scope and concise first-use notice, 2026-12-16; full Terms and Privacy Notice remain future work.
 
 ## Selectable work modes amendment — 2026-12-17
 
@@ -178,3 +195,4 @@ the approved contract. The implementation must also complete these additions:
       personalities, including Troubleshooting Guide, 2026-12-17.
 - [x] Technical/Security sign-off — System; modes do not add access or actions,
       2026-12-17.
+

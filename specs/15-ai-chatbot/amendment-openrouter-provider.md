@@ -118,12 +118,14 @@ movement to screen readers, and remembers its position on the current browser.
 It remains closed until explicitly opened and uses a full-height mobile
 assistant surface.
 The free-model configuration may use OpenRouter's dedicated `openrouter/free`
-router because it selects only currently available free variants. Provider
-failover is permitted only for the already selected free model and only among
-endpoints that pass the per-request ZDR and data-collection-denial filters.
-The model itself never falls back to a different model, and paid models are
-never allowed. The OpenRouter account must also be configured for ZDR Only
-before `OPENROUTER_DATA_POLICY_APPROVED` is enabled.
+router because it selects only currently available free variants; per-request
+ZDR and data-collection denial remain mandatory, and provider/paid fallback
+remains disabled. The application enforces these controls on every request.
+The concise versioned first-use notice explains that the free router can vary
+its model and inference provider and that no processing region is pinned. The
+user-approved 2026-12-16 pilot amendment supersedes the earlier account-level
+ZDR Only environment gate; the full provider/account logging review remains
+part of the later Privacy Notice and production review.
 
 ## Interface guidance reviewed
 

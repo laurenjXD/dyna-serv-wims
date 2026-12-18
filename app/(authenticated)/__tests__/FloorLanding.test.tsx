@@ -55,7 +55,7 @@
 //     "Cannot find module '../_components/FloorLanding'".
 
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { FloorLanding } from "../_components/FloorLanding";
 
 const baseProps = {
@@ -133,5 +133,14 @@ describe("FloorLanding (specs/05-ui-shell-and-navigation/tasks.md §7 — Quick 
     const links = within(container).getAllByRole("link");
     const hrefs = links.map((link) => link.getAttribute("href"));
     expect(hrefs).toContain("/receiving/new");
+  });
+
+  it("keeps the mobile first view concise while making the priority queue available on demand", () => {
+    render(<FloorLanding {...baseProps} workQueue={[{ id: "wrr-1", title: "Receive WRR-1", category: "inbound_wrr", priority: "normal", slaLabel: "Oldest first", actionUrl: "/receiving/wrr-1", actionLabel: "Open WRR" }]} />);
+    const toggle = screen.getByRole("button", { name: "Show queue" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Hide queue" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Receive WRR-1")).toBeInTheDocument();
   });
 });

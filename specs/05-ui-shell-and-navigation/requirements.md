@@ -132,6 +132,10 @@ Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounde
 8. Suggestions SHALL use only already-authorized rows or a server query that applies the existing capability and RLS scope. Client-side filtering SHALL NOT widen access or replace server authorization.
 9. Search suggestions SHALL communicate loading, no-match, unavailable, and offline states distinctly. Search terms and selected IDs/values SHALL not be persisted as search history without a separately approved privacy decision.
 10. Exact barcode/QR scanner inputs and scan-confirmation lookups SHALL retain their exact-match, scan-first workflow and SHALL NOT offer predictive record substitution.
+11. On compact screens, shared list filters SHALL open in a labeled modal sheet from a clearly named, touch-sized filter icon; on wider screens, per-field filters MAY remain in anchored popovers. Active filters SHALL be indicated and clearable without changing the list's authorized query scope.
+12. Compact ledger cards SHALL keep the most useful record identity and available primary actions visible. Inventory ledgers SHALL prioritize item code and lot when both are part of the record; secondary fields SHALL remain reachable through an accessible disclosure.
+13. Compact document cards SHALL keep the document's primary identifier and available actions visible, with secondary metadata reachable through an accessible disclosure.
+14. Shared list layouts SHALL adapt to narrow widths without page-level horizontal overflow or large unused gaps, while preserving semantic desktop tables and each feature's workflow-specific fields and actions.
 
 ### R11. General operational landing page (`/`)
 

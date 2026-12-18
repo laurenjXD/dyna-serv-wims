@@ -768,7 +768,9 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         </div>
       </main>
       <IdleSessionTracker tier={tier} />
-      <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} />
+      {context && !context.activeRoleKeys.includes("party_user") && pathname !== "/portal" && !pathname?.startsWith("/portal/") ? (
+        <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} />
+      ) : null}
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   PackageCheck,
@@ -60,6 +60,7 @@ export function FloorLanding({
   pendingSyncCount?: number;
   workQueue?: SmartWorkItem[];
 }) {
+  const [showPriorityQueue, setShowPriorityQueue] = useState(false);
   // The queue must be authoritative. Never show sample work items on the
   // operational floor surface; an empty result means there is no queued work.
   const authoritativeWorkQueue = workQueue;
@@ -224,14 +225,19 @@ export function FloorLanding({
 
       {/* ── Priority Work Queue ────────────────────────────────────────────── */}
       <section aria-label="Priority work queue" className="space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <h2 className="font-heading text-eyebrow uppercase text-text-grey">
             Priority Work Queue
           </h2>
-          <span className="font-label text-label-xs font-semibold text-text-grey">Oldest First</span>
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline font-label text-label-xs font-semibold text-text-grey">Oldest First</span>
+            <button type="button" className="sm:hidden min-h-11 rounded-lg px-3 font-label text-body-md font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy" aria-expanded={showPriorityQueue} aria-controls="floor-priority-queue" onClick={() => setShowPriorityQueue((value) => !value)}>
+              {showPriorityQueue ? "Hide queue" : "Show queue"}
+            </button>
+          </div>
         </div>
 
-        <div className="space-y-2.5">
+        <div id="floor-priority-queue" className={`${showPriorityQueue ? "block" : "hidden"} sm:block space-y-2.5`}>
           {authoritativeWorkQueue.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-outline-variant/50 bg-surface-white p-5 text-center">
               <p className="font-body text-body-md font-semibold text-on-surface">No priority work is currently queued.</p>

@@ -5,6 +5,14 @@ Updated: 2026-08-05
 
 ## 1. Design intent
 
+**Internal-only scope amendment — 2026-12-16:** The authenticated assistant
+surface and all assistant endpoints are staff-only. Party / Organization
+Portal assistant access is deferred without a committed delivery date. The
+shared shell must omit the launcher on portal pages, and the server must deny
+party-role sessions even if a request is made directly. References below to
+party scopes and party-safe projections describe source-data boundaries for
+internal users; they do not define a supported party-user assistant persona.
+
 The assistant is a server-mediated, retrieval-grounded read-only service. The browser submits a question and conversation context; the server resolves the current user and authorization, retrieves a small set of approved projections, calls the approved model provider, validates the response envelope, and returns an answer with source references.
 
 The model is a translator and explainer, not a database client, workflow engine, policy authority, or second audit trail. Source features continue to own authoritative records and commands.
@@ -71,7 +79,7 @@ The server rejects malformed, overlong, uncited operational answers where a sour
 
 ## 6. Authorization and privacy
 
-Every source adapter runs with the current user-bound authorization context and RLS. Conversation context is not authorization context: historic messages and source references are rechecked before reuse. Party-user prompts are limited to their active party and optional flow scopes. Internal users still require the relevant capability; an administrator role is not a blanket service-role bypass.
+Every source adapter runs with the current internal user's authorization context and RLS. Conversation context is not authorization context: historic messages and source references are rechecked before reuse. Where an internal user is restricted to assigned parties or flows for an underlying workflow, the adapter enforces those same scopes. An administrator role is not a blanket service-role bypass. Party-role sessions are rejected before retrieval.
 
 Separate projection types should distinguish internal operational fields from party-safe fields. Trading buy cost/margin, VMI internal billing details, inspection evidence, credentials, security events, and unrelated-party records are excluded unless an explicit approved capability and projection permit the field.
 
@@ -116,10 +124,10 @@ These eight tools are the complete allowed set in v1. Adding or enabling a tool 
 
 Each tool resolves the calling user's authorization context before executing:
 
-- `get_stock_levels`, `get_lot_detail`: require `inventory.read` (global). For VMI party users (`assigned_party` scope), results are filtered to `lots.owner_party_id` matching the user's active `user_party_scopes`. Trading party users have no direct `lots` grant (per `02` §7.4); `get_stock_levels` for Trading party users returns not-found rather than leaking cross-party lot state.
-- `get_item_info`: requires `items.read` (global) for internal users. Party users receive only the `party_visible_items` projection defined in `02` §7.4 — `buying_price`, `selling_price`, `min_reorder_level`, and `default_supplier_party_id` are never returned.
-- `get_party_info`: requires `parties.read`. Party users receive only the record for their own assigned party. Cross-party lookup returns not-found.
-- `get_recent_transactions`: requires `inventory.read` (global). Party users have no grant on `inventory_transactions` (per `02` §7.4) and receive a capability-denied response.
+- `get_stock_levels`, `get_lot_detail`: require `inventory.read` (global). A caller limited to `assigned_party` scope is filtered to `lots.owner_party_id` matching the active `user_party_scopes`. Trading-only scopes have no direct `lots` grant (per `02` §7.4), so these queries return not-found rather than leaking cross-party lot state.
+- `get_item_info`: requires `items.read` (global) for broad access. A caller limited to an assigned-party capability receives only the `party_visible_items` projection defined in `02` §7.4 — `buying_price`, `selling_price`, `min_reorder_level`, and `default_supplier_party_id` are never returned.
+- `get_party_info`: requires `parties.read` for broad access. An assigned-party-only caller receives only the record for the assigned party. Cross-party lookup returns not-found.
+- `get_recent_transactions`: requires `inventory.read` (global). A caller with only party-scoped access has no grant on `inventory_transactions` (per `02` §7.4) and receives a capability-denied response.
 - `get_low_stock_items`: requires `reporting.read` (global) or `inventory.read` (global).
 - `get_pending_items`: capability is type-dependent — `receiving.view` for WRRs, `pick_list.read` for pick lists, `inspection.perform` or `inspection.resolve` for inspection records.
 - `get_analytics_summary`: requires `reporting.read` (`global`, `supervisor`/`administrator` only per `02-rbac-roles` and `16` §6.1). Floor staff (`warehouse_staff`) never hold `reporting.read` (per `16` FR-2.4/§2) and therefore never receive this tool's schema at all — the model is not offered the tool, not merely refused when asked. Party users are likewise excluded: `16` §6.1 grants party users only `reporting.party_read` (`assigned_party` scope), which this tool does not accept as a substitute, so party sessions do not receive this tool's schema either. The six `16` FR-1.2 KPI metrics and the FR-1.4 heatmap aggregate are counts and quantity sums, not Trading revenue, cost, profit, margin, or price references; none of this tool's returned fields fall under `reporting.financial_read` (`02`; `16` §6.1, line 562), so no field-level financial gating applies to `get_analytics_summary` as currently scoped. If a future revision adds a financial-flavored metric to this tool's return set, that field must additionally require `reporting.financial_read` and must be removed at the projection/RLS boundary for callers who lack it — never returned as null — consistent with `16` §6.1's "Financial absence must remove the columns... not return nulls" discipline; that revision would itself require a spec amendment to this registry, not a silent field addition.
@@ -190,7 +198,7 @@ The chatbot is disabled when `OfflineStatus.connectivity !== 'online'` as define
 
 ## First-use disclosure amendment — 2026-12-16
 
-Before retrieval or provider-bound payload construction, resolve the current `ai_disclosure` through `policy_document_current_versions` and confirm a matching `user_policy_acceptances` event for the authenticated user and version. If there is no current published version, its content hash does not verify, policy configuration is unapproved, or the acknowledgment write fails, do not retrieve data for a model answer and do not call the provider. Present the contextual disclosure and **Continue without the assistant** route; that action leaves WIMS navigation and non-AI work unchanged. The approved version text is sourced from `policy_document_versions.content_markdown`; do not hard-code legal or provider claims in the UI. Preserve Tier 2 online-only behavior and never interrupt an active scanner loop.
+Before retrieval or provider-bound payload construction, resolve the current `ai_disclosure` through `policy_document_current_versions` and confirm a matching `user_policy_acceptances` event for the authenticated user and version. The internal pilot uses the concise system-seeded v1 notice in `policy_document_versions`; it accurately states the dynamic free model/provider route, the lack of a pinned region, and the per-request ZDR/data-collection-denial/no-fallback controls. Only verified configuration and provider-policy facts may appear in the notice; do not hard-code legal or provider claims in UI code. If no current published version exists, its content hash does not verify, policy configuration or API key/model is unavailable, or acknowledgment write fails, do not retrieve data for a model answer or call the provider. Present the approved disclosure and **Continue without the assistant** route; that action leaves WIMS navigation and non-AI work unchanged. Full Terms and Privacy Notice publication is separate and does not block the staff-only pilot. Preserve Tier 2 online-only behavior and never interrupt an active scanner loop.
 
 ## Selectable work modes amendment — 2026-12-17
 
@@ -222,3 +230,14 @@ Layout, and Controls guidance on 2026-12-17: use familiar labeled controls,
 clear focus order and announcements, adequate touch targets, and more than one
 interaction method. These principles are translated to accessible web patterns;
 Apple platform conformance is not claimed.
+
+## System-wide assistant amendment — 2026-12-18
+
+The approved [system-wide assistant amendment](amendment-system-wide-assistant/design.md)
+expands the target to all implemented, approved internal staff modules. The
+assistant derives eligible typed adapters from the user's current additive
+grant union, while page context and persona affect presentation only. It may
+analyze authorized live workflow and validation evidence even when no knowledge
+document answers the question. It remains read-only, online-only, and
+source-cited. Infrastructure, provider, and security diagnostics remain gated
+on separate Spec 02/04 approval; no raw-log or service-role access is allowed.

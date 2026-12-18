@@ -147,7 +147,7 @@ export function ColumnFilter<TData extends RowData>({
             : "text-text-grey hover:bg-slate-200/80 hover:text-on-surface"
         }`}
       >
-        <Filter size={11} className={isActive ? "fill-current stroke-current" : ""} />
+        <Filter size={18} aria-hidden="true" className={isActive ? "fill-current stroke-current" : ""} />
       </button>
 
       {/* Filter popover. It is a menu, so it sits on the slice 9 ladder's

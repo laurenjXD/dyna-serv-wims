@@ -28,13 +28,13 @@ import {
   Layers,
   RotateCcw,
   Database,
-  Filter,
   SlidersHorizontal,
 } from "@/components/ui/icons";
 import { ColumnFilter } from "./ColumnFilter";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
+import { Modal, ModalBody } from "@/components/ui/Modal";
 
 // ── Built-in Standard TanStack Filter Functions ───────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -330,10 +330,11 @@ export function DataTable<TData>({
   const mobileFilterControl = filterableHeaders && filterableHeaders.length > 0 ? (
     <button
       type="button"
-      onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
-      className="md:hidden inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 shadow-xs"
+      onClick={() => setMobileFilterDrawerOpen(true)}
+      aria-label="Open filters"
+      className="md:hidden inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
     >
-      <SlidersHorizontal size={13} />
+      <SlidersHorizontal size={16} aria-hidden="true" />
       Filters {columnFilters.length > 0 && `(${columnFilters.length})`}
     </button>
   ) : null;
@@ -415,34 +416,27 @@ export function DataTable<TData>({
         {headerToolbarPlacement === "below-title" && <div className="border-t border-slate-200/60 pt-3">{headerToolbar}</div>}
         {headerContent && <div className="border-t border-slate-200/60 pt-3">{headerContent}</div>}
 
-        {/* Mobile Filter Drawer Dropdown (when toggled on mobile screens) */}
-        {mobileFilterDrawerOpen && filterableHeaders && (
-          <div className="md:hidden rounded-xl border border-slate-200 bg-white p-3 space-y-3 shadow-inner">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <span className="text-xs font-bold text-brand-navy flex items-center gap-1.5">
-                <Filter size={13} /> Column Filters
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileFilterDrawerOpen(false)}
-                className="text-[11px] font-bold text-brand-navy hover:underline"
-              >
-                Done
-              </button>
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              {filterableHeaders.map((header) => {
-                const colHeader = header.column.columnDef.header;
-                const headerText = typeof colHeader === "string" ? colHeader : header.column.id;
-                return (
-                  <div key={header.id} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/60 p-2">
-                    <span className="text-sm font-semibold text-slate-800">{headerText}</span>
-                    <ColumnFilter column={header.column} table={table} />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        {filterableHeaders && (
+          <Modal isOpen={mobileFilterDrawerOpen} onClose={() => setMobileFilterDrawerOpen(false)} title="Filter records" size="md" className="md:hidden">
+            <ModalBody className="space-y-3">
+              <p className="text-sm text-text-secondary">Choose filters to narrow the records shown.</p>
+              <div className="grid grid-cols-1 gap-3">
+                {filterableHeaders.map((header) => {
+                  const colHeader = header.column.columnDef.header;
+                  const headerText = typeof colHeader === "string" ? colHeader : header.column.id;
+                  return (
+                    <div key={header.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-outline-variant/50 bg-surface-white p-3">
+                      <span className="min-w-0 text-sm font-semibold text-on-surface">{headerText}</span>
+                      <ColumnFilter column={header.column} table={table} />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex justify-end border-t border-outline-variant/50 pt-3">
+                <button type="button" onClick={() => setMobileFilterDrawerOpen(false)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-navy px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Done</button>
+              </div>
+            </ModalBody>
+          </Modal>
         )}
 
         {/* Row count & Active status summary */}
@@ -711,7 +705,16 @@ export function DataTable<TData>({
                 </div>
 
                 {/* Mobile Card Grid Details */}
-                <div className="grid grid-cols-2 gap-2.5 text-sm">
+                {detailCells.length > 0 && <button
+                  type="button"
+                  aria-expanded={row.getIsExpanded()}
+                  onClick={() => row.toggleExpanded()}
+                  className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+                >
+                  {row.getIsExpanded() ? "Hide details" : `View ${detailCells.length} details`}
+                  {row.getIsExpanded() ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                </button>}
+                {row.getIsExpanded() && <div className="grid grid-cols-2 gap-2.5 border-t border-outline-variant/50 pt-3 text-sm">
                   {detailCells.map((cell) => {
                     const colHeader = cell.column.columnDef.header;
                     const label = typeof colHeader === "string" ? colHeader : cell.column.id;
@@ -733,7 +736,7 @@ export function DataTable<TData>({
                       </div>
                     );
                   })}
-                </div>
+                </div>}
 
                 {/* Optional Expandable Details */}
                 {(row.getIsExpanded() || isRowExpanded?.(row)) && renderRowSubComponent && (

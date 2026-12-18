@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type KeyboardEvent } from "react";
 import { Bot, Send, Sparkles } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody } from "@/components/ui/Modal";
@@ -10,22 +9,20 @@ import { useOfflineStatus } from "@/lib/offline/provider";
 import { assistantPageContextFromPath } from "@/lib/ai/auth/assistant-page-context";
 import { usePathname } from "next/navigation";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
-import { assistantWorkModeDetails, ASSISTANT_WORK_MODES, defaultAssistantWorkMode, type AssistantWorkMode } from "@/lib/ai/work-modes";
+import type { PublishedPolicyDocument } from "@/lib/policy-documents";
 
-type AnswerSource = { title: string; href: string; sourceType: "help" | "report" | "record"; asOf?: string };
+type AnswerSource = { title: string; href?: string; sourceType: "help" | "report" | "record"; asOf?: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; sources?: AnswerSource[] };
-const ERROR_COPY = "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.";
+type LauncherPosition = { left: number; top: number };
 const LAUNCHER_SIZE = 56;
 const EDGE_GAP = 8;
 const POSITION_STORAGE_KEY = "wims:assistant-launcher-position:v1";
-
-type LauncherPosition = { left: number; top: number };
 
 function clampLauncherPosition(position: LauncherPosition, safe: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }): LauncherPosition {
   const desktop = window.innerWidth >= 1024;
   const minLeft = desktop ? (safe.desktopSidebarOpen ? 280 : 80) : EDGE_GAP;
   const maxLeft = Math.max(minLeft, window.innerWidth - LAUNCHER_SIZE - EDGE_GAP);
-  const minTop = safe.scanFlow ? EDGE_GAP : desktop ? 84 : 64;
+  const minTop = safe.scanFlow ? EDGE_GAP : (desktop ? 84 : 64);
   const bottomClearance = safe.floor && !desktop && !safe.scanFlow ? 128 : EDGE_GAP;
   const maxTop = Math.max(minTop, window.innerHeight - LAUNCHER_SIZE - bottomClearance);
   return {
@@ -34,34 +31,19 @@ function clampLauncherPosition(position: LauncherPosition, safe: { floor: boolea
   };
 }
 
-function positionAnnouncement(position: LauncherPosition): string {
-  return `Assistant button moved to ${Math.round(position.left)} pixels from the left and ${Math.round(position.top)} pixels from the top.`;
+function describePosition(position: LauncherPosition): string {
+  const horizontalMax = Math.max(1, window.innerWidth - LAUNCHER_SIZE - EDGE_GAP * 2);
+  const verticalMax = Math.max(1, window.innerHeight - LAUNCHER_SIZE - EDGE_GAP * 2);
+  const horizontal = Math.round(((position.left - EDGE_GAP) / horizontalMax) * 100);
+  const vertical = Math.round(((position.top - EDGE_GAP) / verticalMax) * 100);
+  return `Assistant button position: ${horizontal}% from the left, ${vertical}% from the top. Use Enter or Space to open it.`;
 }
 
-function chatErrorMessage(status: number, code: string | undefined): string {
-  if (code === "openrouter_free_quota") {
-    return "The OpenRouter free request limit has been reached. Wait for it to reset, then try again. An administrator can review the account’s OpenRouter usage.";
-  }
-  if (code === "free_provider_capacity") {
-    return "The free model provider is temporarily at capacity. Wait a few minutes, then try again.";
-  }
-  if (code === "provider_rate_limited") {
-    return "OpenRouter or its free model provider is rate limiting requests. Wait a few minutes, then try again. If this continues, ask an administrator to review OpenRouter’s usage limits.";
-  }
-  if (code === "assistant_rate_limited") {
-    return "The assistant is receiving requests too quickly. Wait about a minute, then try again.";
-  }
-  if (code === "assistant_quota_exhausted" || status === 429) {
-    return "The assistant has reached its request limit. Try again later.";
-  }
-  if (code === "assistant_not_configured") {
-    return "The assistant is not configured for this environment. Contact your administrator.";
-  }
-  return ERROR_COPY;
-}
+const ERROR_COPY = "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.";
 
 export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }) {
   const pathname = usePathname() ?? "/";
+  const isPartyPortal = pathname === "/portal" || pathname.startsWith("/portal/");
   const pageContext = assistantPageContextFromPath(pathname);
   const { formatDateTime } = useFormatSettings();
   const connectivity = useConnectivityStatus();
@@ -72,27 +54,51 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
-  const [workMode, setWorkMode] = useState<AssistantWorkMode>(() => defaultAssistantWorkMode(pageContext));
+  const [disclosure, setDisclosure] = useState<PublishedPolicyDocument | null>(null);
+  const [disclosureAcknowledged, setDisclosureAcknowledged] = useState(false);
+  const [disclosureLoading, setDisclosureLoading] = useState(false);
+  const [disclosureError, setDisclosureError] = useState<string | null>(null);
+  const [acknowledgingDisclosure, setAcknowledgingDisclosure] = useState(false);
   const [position, setPosition] = useState<LauncherPosition>({ left: 0, top: 0 });
   const [positionReady, setPositionReady] = useState(false);
   const [moveAnnouncement, setMoveAnnouncement] = useState("");
   const dragStart = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null);
   const didDrag = useRef(false);
-  const modeChosen = useRef(false);
 
-  useEffect(() => setMounted(true), []);
   useEffect(() => {
-    if (!positionReady) {
-      let saved: LauncherPosition | null = null;
-      try {
-        const value = JSON.parse(window.localStorage.getItem(POSITION_STORAGE_KEY) ?? "null") as Partial<LauncherPosition> | null;
-        if (value && Number.isFinite(value.left) && Number.isFinite(value.top)) saved = { left: value.left!, top: value.top! };
-      } catch { /* Use the default placement when storage is unavailable or malformed. */ }
-      const bottomOffset = floor ? 136 : 24;
-      setPosition(clampLauncherPosition(saved ?? { left: window.innerWidth - LAUNCHER_SIZE - 24, top: window.innerHeight - LAUNCHER_SIZE - bottomOffset }, { floor, scanFlow, desktopSidebarOpen }));
-      setPositionReady(true);
-    }
+    if (!open) return;
+    const controller = new AbortController();
+    setDisclosureLoading(true);
+    setDisclosureError(null);
+    void fetch("/api/ai/disclosure", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const result = await response.json() as { document?: PublishedPolicyDocument; acknowledged?: boolean; error?: string };
+        if (!response.ok || !result.document) throw new Error(result.error ?? "The AI disclosure is not available yet.");
+        setDisclosure(result.document);
+        setDisclosureAcknowledged(Boolean(result.acknowledged));
+      })
+      .catch((loadError: unknown) => {
+        if (controller.signal.aborted) return;
+        setDisclosure(null);
+        setDisclosureAcknowledged(false);
+        setDisclosureError(loadError instanceof Error ? loadError.message : "The AI disclosure is not available yet.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDisclosureLoading(false);
+      });
+    return () => controller.abort();
+  }, [open]);
+
+  useEffect(() => {
+    if (positionReady) return;
+    let saved: LauncherPosition | null = null;
+    try {
+      const value = JSON.parse(window.localStorage.getItem(POSITION_STORAGE_KEY) ?? "null") as Partial<LauncherPosition> | null;
+      if (value && Number.isFinite(value.left) && Number.isFinite(value.top)) saved = { left: value.left!, top: value.top! };
+    } catch { /* Use the default position when storage is unavailable or malformed. */ }
+    const mobileFloorOffset = floor ? 128 : 24;
+    setPosition(clampLauncherPosition(saved ?? { left: window.innerWidth - LAUNCHER_SIZE - 24, top: window.innerHeight - LAUNCHER_SIZE - mobileFloorOffset }, { floor, scanFlow, desktopSidebarOpen }));
+    setPositionReady(true);
   }, [floor, scanFlow, desktopSidebarOpen, positionReady]);
 
   useEffect(() => {
@@ -111,12 +117,8 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
     try { window.localStorage.setItem(POSITION_STORAGE_KEY, JSON.stringify(position)); } catch { /* Dragging still works for this page view. */ }
   }, [position, positionReady]);
 
-  useEffect(() => {
-    if (!modeChosen.current && turns.length === 0) setWorkMode(defaultAssistantWorkMode(pageContext));
-  }, [pageContext, turns.length]);
-
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
-    if (event.button !== 0 || !positionReady) return;
+    if (event.button !== 0) return;
     dragStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: position.left, top: position.top };
     didDrag.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -133,7 +135,7 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
 
   function endDrag(event: PointerEvent<HTMLButtonElement>) {
     if (dragStart.current?.pointerId === event.pointerId) dragStart.current = null;
-    if (didDrag.current) setMoveAnnouncement(positionAnnouncement(position));
+    if (didDrag.current) setMoveAnnouncement(describePosition(position));
     if (didDrag.current) window.setTimeout(() => { didDrag.current = false; }, 0);
   }
 
@@ -148,8 +150,43 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
     event.preventDefault();
     const next = clampLauncherPosition({ left: position.left + offset.left, top: position.top + offset.top }, { floor, scanFlow, desktopSidebarOpen });
     setPosition(next);
-    setMoveAnnouncement(positionAnnouncement(next));
+    setMoveAnnouncement(describePosition(next));
   }
+
+  async function acknowledgeDisclosure() {
+    if (!disclosure || !isOnline || acknowledgingDisclosure) return;
+    setAcknowledgingDisclosure(true);
+    setDisclosureError(null);
+    try {
+      const response = await fetch("/api/ai/disclosure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ versionId: disclosure.id, confirmed: true }),
+      });
+      const result = await response.json() as { acknowledged?: boolean; error?: string };
+      if (!response.ok || !result.acknowledged) {
+        setDisclosureError(result.error ?? "Your response could not be recorded. Try again later.");
+        if (response.status === 409) {
+          setDisclosureAcknowledged(false);
+          void fetch("/api/ai/disclosure", { cache: "no-store" }).then(async (currentResponse) => {
+            const current = await currentResponse.json() as { document?: PublishedPolicyDocument; acknowledged?: boolean; error?: string };
+            if (!currentResponse.ok || !current.document) throw new Error(current.error ?? "The AI disclosure is not available yet.");
+            setDisclosure(current.document);
+            setDisclosureAcknowledged(Boolean(current.acknowledged));
+            setDisclosureError("The disclosure changed. Review the current version before continuing.");
+          }).catch(() => setDisclosureError("The current AI disclosure is not available yet."));
+        }
+        return;
+      }
+      setDisclosureAcknowledged(true);
+      setDisclosureError(null);
+    } catch {
+      setDisclosureError("Your response could not be recorded. Check your connection and try again.");
+    } finally {
+      setAcknowledgingDisclosure(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = question.trim();
@@ -162,11 +199,24 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
       const response = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: trimmed, pageContext, workMode }),
+        body: JSON.stringify({ question: trimmed, pageContext }),
       });
-      const result = await response.json() as { answer?: string; sources?: AnswerSource[]; code?: string };
+      const result = await response.json() as { answer?: string; sources?: AnswerSource[]; error?: string };
       if (!response.ok || typeof result.answer !== "string") {
-        setError(chatErrorMessage(response.status, result.code));
+        if (response.status === 428) {
+          setTurns((current) => current.slice(0, -1));
+          setQuestion(trimmed);
+          setDisclosureAcknowledged(false);
+          setDisclosureError("The current disclosure needs your review before a message can be sent.");
+          void fetch("/api/ai/disclosure", { cache: "no-store" }).then(async (currentResponse) => {
+            const current = await currentResponse.json() as { document?: PublishedPolicyDocument; acknowledged?: boolean; error?: string };
+            if (!currentResponse.ok || !current.document) throw new Error(current.error ?? "The AI disclosure is not available yet.");
+            setDisclosure(current.document);
+            setDisclosureAcknowledged(Boolean(current.acknowledged));
+            setDisclosureError("The disclosure changed. Review the current version before continuing.");
+          }).catch(() => setDisclosureError("The current AI disclosure is not available yet."));
+        }
+        setError(response.status === 429 ? "The assistant has reached its request limit. Try again later." : ERROR_COPY);
         return;
       }
       setTurns((current) => [...current, { role: "assistant", content: result.answer!, sources: result.sources ?? [] }]);
@@ -177,35 +227,34 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
     }
   }
 
+  if (isPartyPortal) return null;
+
   return (
     <>
-      {mounted && createPortal(
-        <div className="print:hidden fixed z-[45]" style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
-          <button
-            type="button"
-            aria-label="Open WIMS assistant. Drag to move, or use arrow keys to reposition."
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            aria-describedby="assistant-launcher-help"
-            title="Open WIMS assistant; drag or use arrow keys to move"
-            onPointerDown={startDrag}
-            onPointerMove={moveDrag}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
-            onKeyDown={moveWithKeyboard}
-            onClick={(event) => {
-              if (didDrag.current) { didDrag.current = false; event.preventDefault(); return; }
-              setOpen(true);
-            }}
-            className="flex h-14 w-14 touch-none items-center justify-center rounded-full border border-primary/20 bg-primary text-surface shadow-elevation-3 transition-colors hover:bg-primary/90 active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-          >
-            <Sparkles size={23} aria-hidden="true" />
-          </button>
-          <span id="assistant-launcher-help" className="sr-only">Open the WIMS assistant.</span>
-          <span className="sr-only" aria-live="polite">{moveAnnouncement}</span>
-        </div>,
-        document.body,
-      )}
+      <div className="print:hidden fixed z-[45]" style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
+        <button
+          type="button"
+          aria-label="Open AI assistant. Drag to move, or use arrow keys to reposition."
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-describedby="assistant-launcher-help"
+          title="Ask AI · drag to move · use arrow keys to reposition"
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onKeyDown={moveWithKeyboard}
+          onClick={(event) => {
+            if (didDrag.current) { didDrag.current = false; event.preventDefault(); return; }
+            setOpen(true);
+          }}
+          className="flex h-14 w-14 touch-none select-none items-center justify-center rounded-full border border-primary/20 bg-primary text-surface shadow-elevation-3 transition-colors hover:bg-primary/90 active:cursor-grabbing active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 cursor-grab"
+        >
+          <Sparkles size={23} aria-hidden="true" />
+        </button>
+        <span id="assistant-launcher-help" className="sr-only">Hold and drag to move. On a keyboard, use arrow keys to move 20 pixels or Shift plus an arrow key to move 64 pixels. The button stays clear of the header, sidebar, and floor navigation.</span>
+        <span className="sr-only" role="status" aria-live="polite">{moveAnnouncement}</span>
+      </div>
 
       <Modal
         isOpen={open}
@@ -218,24 +267,36 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
         className="!inset-0 !left-0 !top-0 !h-dvh !max-h-dvh !w-full !max-w-none !translate-x-0 !translate-y-0 !rounded-none md:!inset-y-6 md:!left-auto md:!right-6 md:!top-6 md:!h-[calc(100dvh-3rem)] md:!max-h-[calc(100dvh-3rem)] md:!w-[min(32rem,calc(100vw-3rem))] md:!translate-x-0 md:!translate-y-0 md:!rounded-2xl"
       >
         <ModalBody className="flex flex-col gap-4 p-4 md:p-6">
-          <div className="shrink-0 border-b border-border pb-3">
-            <label htmlFor="assistant-work-mode" className="font-label text-body-md font-semibold text-text-primary">Choose an assistant focus</label>
-            <select
-              id="assistant-work-mode"
-              value={workMode}
-              onChange={(event) => {
-                if (ASSISTANT_WORK_MODES.some((mode) => mode.id === event.target.value)) {
-                  modeChosen.current = true;
-                  setWorkMode(event.target.value as AssistantWorkMode);
-                }
-              }}
-              aria-describedby="assistant-work-mode-description"
-              className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-md text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {ASSISTANT_WORK_MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
-            </select>
-            <p id="assistant-work-mode-description" className="mt-1 text-body-sm text-text-secondary">{assistantWorkModeDetails(workMode).description} Your access stays based on your WIMS role.</p>
-          </div>
+          {!disclosureAcknowledged ? (
+            <section aria-labelledby="assistant-disclosure-title" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-background p-4">
+              <div>
+                <h2 id="assistant-disclosure-title" className="font-heading text-headline-sm font-semibold text-heading">Before using the AI assistant</h2>
+                <p className="mt-2 font-body text-body-md leading-6 text-text-secondary">Review how the assistant handles information before sending a message. You can continue using WIMS without it.</p>
+              </div>
+              {disclosureLoading ? <p role="status" className="font-body text-body-md text-text-secondary">Loading the current disclosure…</p> : null}
+              {disclosureError ? <p role="alert" className="rounded-lg border border-status-held/40 bg-status-held/5 p-3 font-body text-body-md text-text-primary">{disclosureError}</p> : null}
+              {disclosure ? (
+                <div className="space-y-3">
+                  <p className="font-body text-body-sm text-text-secondary">Version {disclosure.version} · effective {disclosure.effectiveAt.slice(0, 10)}</p>
+                  {disclosure.contentSourceUrl ? (
+                    <a href={disclosure.contentSourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-body text-body-md font-semibold text-primary underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
+                      Read the organization’s AI disclosure
+                    </a>
+                  ) : null}
+                  <details className="rounded-lg border border-border bg-surface p-3">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center font-label text-label font-semibold text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">View this version</summary>
+                    <div className="mt-3 max-h-72 overflow-y-auto whitespace-pre-wrap font-body text-body-md leading-6 text-text-primary">{disclosure.contentMarkdown}</div>
+                  </details>
+                  <Button type="button" variant="primary" size="floor" surface="floor" disabled={!isOnline || acknowledgingDisclosure} onClick={() => void acknowledgeDisclosure()}>
+                    {acknowledgingDisclosure ? "Recording your response…" : disclosure.requiredAction === "consented" ? "I consent and continue" : "I acknowledge and continue"}
+                  </Button>
+                </div>
+              ) : null}
+              {!isOnline ? <p role="status" className="font-body text-body-md text-text-secondary">Connect to the internet to review or acknowledge the disclosure. No AI request was sent.</p> : null}
+              <Button type="button" variant="secondary" size="floor" surface="floor" onClick={() => setOpen(false)}>Continue without the assistant</Button>
+            </section>
+          ) : (
+          <>
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" aria-live="polite" aria-relevant="additions text">
             {turns.length === 0 && (
               <div className="rounded-xl border border-border bg-background p-4 text-body-md text-text-primary">
@@ -252,10 +313,16 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
                     <p className="font-label text-label font-bold text-text-secondary">Sources</p>
                     <ul className="mt-1 space-y-1">
                       {turn.sources.map((source) => (
-                        <li key={`${source.href}-${source.title}`}>
-                          <a className="font-body text-body-md text-primary underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" href={source.href}>
-                            {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
-                          </a>
+                        <li key={`${source.href ?? source.title}-${source.title}`}>
+                          {source.href ? (
+                            <a className="font-body text-body-md text-primary underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" href={source.href}>
+                              {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
+                            </a>
+                          ) : (
+                            <span className="font-body text-body-md text-text-secondary">
+                              {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -286,6 +353,8 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
               </Button>
             </div>
           </form>
+          </>
+          )}
         </ModalBody>
       </Modal>
     </>

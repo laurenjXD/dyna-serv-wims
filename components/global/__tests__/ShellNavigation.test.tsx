@@ -510,7 +510,11 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
         onCloseMobileNav={onCloseMobileNav}
       />,
     );
-    await user.click(screen.getByRole("button", { name: /close navigation menu/i }));
+    const closeButton = screen.getByRole("button", { name: /close navigation menu/i });
+    await user.hover(closeButton);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Close navigation menu");
+    expect(closeButton).toHaveAttribute("aria-describedby");
+    await user.click(closeButton);
     expect(onCloseMobileNav).toHaveBeenCalled();
   });
 
@@ -698,6 +702,32 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
       />,
     );
     expect(screen.getByTestId("floor-tab-bar")).toBeInTheDocument();
+  });
+
+  it("hides on downward scroll and returns on upward scroll or at the page top", () => {
+    const originalScrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    let scrollY = 100;
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => scrollY });
+    try {
+      render(<ShellNavigation tier="floor" context={receivingOnlyContext} currentPath="/receiving" />);
+      const bar = screen.getByTestId("floor-tab-bar");
+      expect(bar).not.toHaveAttribute("aria-hidden", "true");
+
+      scrollY = 130;
+      fireEvent.scroll(window);
+      expect(bar).toHaveAttribute("aria-hidden", "true");
+
+      scrollY = 110;
+      fireEvent.scroll(window);
+      expect(bar).not.toHaveAttribute("aria-hidden", "true");
+
+      scrollY = 0;
+      fireEvent.scroll(window);
+      expect(bar).not.toHaveAttribute("aria-hidden", "true");
+    } finally {
+      if (originalScrollY) Object.defineProperty(window, "scrollY", originalScrollY);
+      else Reflect.deleteProperty(window, "scrollY");
+    }
   });
 });
 

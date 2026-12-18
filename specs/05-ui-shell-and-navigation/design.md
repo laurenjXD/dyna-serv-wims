@@ -333,6 +333,16 @@ All feature tables consume this shared contract:
 - **Shared Filter Bar**: Standard fields: Date range (`from`, `to`), Organization, Inventory Model, and item/entity search.
 - **Flow-Based Item Code Display**: `vmi` → `supplier_item_code`; `trading`/`supplies` → `dsgc_item_number`. The forbidden label `dsgc part number` is prohibited.
 
+### 8.2 Responsive filter and record disclosure
+
+- On compact viewports, one labeled filter icon opens a bottom sheet containing the list's existing authorized filters. On wider viewports, field-level filter controls use a small anchored popover. Both presentations retain current filter semantics and results; they only change how controls are reached.
+- The sheet announces its title, supports keyboard dismissal and focus return, and gives active filters a visible count and a clear action. Individual filters remain labeled and operable by touch and keyboard.
+- Mobile list cards keep the feature's primary identity and permitted actions in the summary. Inventory ledgers put item code and lot first when available; document archives keep their document identifier and actions visible. Other fields are labeled and progressively disclosed inline.
+- Disclosure controls expose `aria-expanded` and `aria-controls`, use visible focus, and keep content in reading order. The desktop semantic table remains available at its established breakpoint.
+- Use compact, consistent spacing, wrapping long identifiers and actions rather than widening the page. Do not remove fields, alter workflow order, or infer action permissions in the presentation layer.
+
+Apple Human Interface Guidelines reviewed 2026-12-18: Layout (progressive disclosure and adaptable layout), Popovers (small, contextual transient controls; avoid on compact layouts), Tab bars (stable top-level navigation), and Accessibility (labels, focus, and assistive access). Translate relevant guidance into accessible web sheets, popovers, and disclosures within the WIMS system; no Apple-platform conformance is claimed.
+
 ### 8.1 Search, autosuggest, and selectable-option contract
 
 The Product Owner's 2026-12-16 request applies autosuggest to every user-facing search field and searchable suggestions to every value-selection dropdown. This extends the shared interaction contract; it does not authorize broader data visibility or change feature workflow ownership.
