@@ -85,11 +85,14 @@ BEGIN
 END;
 $$;
 
+GRANT health_snapshot_writer TO postgres WITH SET TRUE;
 ALTER FUNCTION health_internal.record_system_health_snapshot(text, text, text, text, integer) OWNER TO health_snapshot_writer;
 REVOKE CREATE ON SCHEMA health_internal FROM health_snapshot_writer;
 COMMENT ON ROLE health_snapshot_writer IS 'Non-login, INSERT-only function owner for sanitized health collection.';
+SET ROLE health_snapshot_writer;
 REVOKE ALL ON FUNCTION health_internal.record_system_health_snapshot(text, text, text, text, integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION health_internal.record_system_health_snapshot(text, text, text, text, integer) TO health_snapshot_collector_development, health_snapshot_collector_preview, health_snapshot_collector_staging, health_snapshot_collector_production;
+RESET ROLE;
 
 CREATE OR REPLACE FUNCTION public.purge_system_health_snapshots()
 RETURNS integer LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$

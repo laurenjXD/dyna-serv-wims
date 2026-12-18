@@ -13,6 +13,7 @@ END $$;
 COMMENT ON ROLE assistant_knowledge_indexer IS 'Provision a dedicated operator-managed LOGIN and grant this role only for curated assistant vector indexing; never use service_role.';
 COMMENT ON ROLE assistant_knowledge_index_writer IS 'Non-login, least-privilege function owner for fixed assistant vector indexing RPC.';
 GRANT USAGE ON SCHEMA ai_internal TO assistant_knowledge_indexer, assistant_knowledge_index_writer;
+GRANT USAGE ON SCHEMA extensions TO assistant_knowledge_indexer, assistant_knowledge_index_writer;
 GRANT CREATE ON SCHEMA ai_internal TO assistant_knowledge_index_writer;
 
 CREATE TABLE ai_internal.assistant_knowledge_vectors (
@@ -89,10 +90,8 @@ BEGIN
   ) VALUES (p_document_id, p_document_version, p_audience, p_required_capabilities, p_model_id, p_embedding);
 END;
 $$;
+GRANT assistant_knowledge_index_writer TO postgres WITH SET TRUE;
 ALTER FUNCTION ai_internal.upsert_assistant_knowledge_vector(text, text, text, text[], text, extensions.vector) OWNER TO assistant_knowledge_index_writer;
-REVOKE CREATE ON SCHEMA ai_internal FROM assistant_knowledge_index_writer;
-REVOKE ALL ON FUNCTION ai_internal.upsert_assistant_knowledge_vector(text, text, text, text[], text, extensions.vector) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION ai_internal.upsert_assistant_knowledge_vector(text, text, text, text[], text, extensions.vector) TO assistant_knowledge_indexer;
 
 CREATE OR REPLACE FUNCTION ai_internal.delete_assistant_knowledge_vectors(p_document_id text)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -106,6 +105,12 @@ BEGIN
   RETURN deleted_count;
 END;
 $$;
+GRANT assistant_knowledge_index_writer TO postgres WITH SET TRUE;
 ALTER FUNCTION ai_internal.delete_assistant_knowledge_vectors(text) OWNER TO assistant_knowledge_index_writer;
+REVOKE CREATE ON SCHEMA ai_internal FROM assistant_knowledge_index_writer;
+SET ROLE assistant_knowledge_index_writer;
+REVOKE ALL ON FUNCTION ai_internal.upsert_assistant_knowledge_vector(text, text, text, text[], text, extensions.vector) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION ai_internal.upsert_assistant_knowledge_vector(text, text, text, text[], text, extensions.vector) TO assistant_knowledge_indexer;
 REVOKE ALL ON FUNCTION ai_internal.delete_assistant_knowledge_vectors(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION ai_internal.delete_assistant_knowledge_vectors(text) TO assistant_knowledge_indexer;
+RESET ROLE;
