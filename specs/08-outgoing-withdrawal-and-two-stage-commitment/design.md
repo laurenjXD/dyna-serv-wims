@@ -9,7 +9,11 @@ Updated: 2026-11-04 (DRA import runtime contract; approval unchanged)
 
 Record planned/reserved, good picked, damaged, and missing quantities as
 separate facts per source allocation. A damaged count atomically opens or links
-an outbound Inspection case and creates a hold; it never satisfies good demand.
+an outbound Inspection case and creates a hold. Physically separate damaged
+quantity to an eligible Inspection location; if a distinct pallet is used,
+create a child Pallet ID and record parent lineage. Do not label or scan
+individual cartons. Good cartons may continue to outbound staging. Damaged
+quantity never satisfies good demand.
 The missing demand remains open. A supervisor decision binds to one exact
 alternate FIFO/FEFO candidate and quantity, is consumed once, and only permits a
 new pick allocation; the alternate must still pass the normal online physical

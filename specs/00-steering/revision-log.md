@@ -3763,6 +3763,10 @@ Product Owner approved these operating rules:
 - A damaged source pick creates a linked Inspection case, keeps customer demand
   open, and routes replacement quantity through supervisor approval of an
   eligible FIFO/FEFO alternate.
+- The picker physically isolates the damaged quantity at an eligible
+  Inspection location while good cartons can continue through outbound
+  staging. Create a child Pallet ID only when the damaged quantity is physically
+  placed on a separate pallet; preserve source lineage.
 - Inspection sampling is an item/lot quantity split. Generate a child Pallet ID
   only when the sample is physically placed on a separate pallet; preserve
   source-pallet lineage and link the Inspection location and case.

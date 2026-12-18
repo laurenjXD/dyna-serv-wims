@@ -14,7 +14,10 @@ Status: Approved
   Pallet ID/carton quantity. Approval does not itself fulfill demand; the
   approved alternate must still be physically picked and recorded as good.
 - Damaged quantity remains held for Inspection disposition and cannot be
-  picked, assigned to an outbound manifest, or dispatched as good stock.
+  picked, assigned to an outbound manifest, or dispatched as good stock. The
+  operator physically separates it to an eligible Inspection location; if it
+  is placed on a separate pallet, create a child Pallet ID and preserve source
+  pallet lineage. Good cartons may continue through normal outbound picking.
 - If cancellation is requested after picking begins, the pick list and all
   unresolved reservations remain open. Require a physical recount tied to the
   exact source pallet/location/item/lot and a supervisor-approved reconciliation
