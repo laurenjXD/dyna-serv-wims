@@ -3742,3 +3742,17 @@ The Product Owner decided that active tabs across the application use a flat,
 square-ended underline with no rounded treatment or shadow. The shared `Tabs`
 component and global tab styling now follow this rule so page tabs remain
 visually consistent across desktop and mobile.
+
+## 2026-12-18 — Master Data CRUD density and Material form order
+
+The Product Owner approved a focused presentation pass for Organization,
+Material, and Location CRUD, including existing Material import and Location
+generation. Long enrollment forms use a safe-area-aware sticky Save/Cancel
+bar. Material creation/edit begins with Material Origin Organization, then
+shows the inherited Inventory Model read-only, followed by Category,
+Subcategory, and identity/code. The selected Organization remains the source
+of truth; validation, fields, capabilities, mutations, and deactivate-not-delete
+semantics are unchanged. This reconciles the previous generic Inventory
+Model-first wording with the approved inherited-model rule. Reviewed Apple HIG
+Layout, Text Fields, Accessibility, Feedback, Buttons, and Design Principles;
+applied as accessible web guidance without claiming Apple-platform conformance.

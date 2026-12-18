@@ -370,14 +370,14 @@ function LocationViewSwitcher({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="inline-flex rounded-xl border border-outline-variant bg-surface-white p-1 shadow-xs" aria-label="Location view">
-        <Link href={href("table")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "table" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "table" ? "page" : undefined}>
+      <nav className="flex min-w-0 border-b border-outline-variant/40" aria-label="Location view">
+        <Link href={href("table")} className={`inline-flex min-h-11 items-center border-b-2 px-4 font-label text-label transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${view === "table" ? "border-brand-navy font-semibold text-on-surface" : "border-transparent text-text-grey hover:text-on-surface"}`} aria-current={view === "table" ? "page" : undefined}>
           Table View
         </Link>
-        <Link href={href("map")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "map" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "map" ? "page" : undefined}>
+        <Link href={href("map")} className={`inline-flex min-h-11 items-center border-b-2 px-4 font-label text-label transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${view === "map" ? "border-brand-navy font-semibold text-on-surface" : "border-transparent text-text-grey hover:text-on-surface"}`} aria-current={view === "map" ? "page" : undefined}>
           Map View
         </Link>
-      </div>
+      </nav>
     </div>
   );
 }
