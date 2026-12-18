@@ -190,6 +190,7 @@ export function LocationsEnrollmentTable({
       onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["label"]}
       title="Warehouse Location Grid"
+      headerToolbarPlacement="below-title"
       subtitle="All locations, including those outside the saved map. Capacity reflects current stock."
       icon={<MapPin size={18} />}
       enableGrouping={true}

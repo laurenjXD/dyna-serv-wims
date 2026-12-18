@@ -3725,6 +3725,17 @@ and Accessibility guidance for visual hierarchy, adaptable controls, and
 clear grouping, applied as web guidance without claiming Apple-platform
 conformance.
 
+## 2026-12-18 — Master Data table toolbars use one layout
+
+The Product Owner flagged inconsistent header wrapping on the Material Catalog
+and Warehouse Location Grid. Keep their titles and descriptions together in
+the first cream-card row; place search/grouping on the left and page actions on
+the right in a shared toolbar row. Apply the same placement to Organizations
+and wrap the toolbar consistently at narrower widths. Reviewed Apple HIG Layout
+and Accessibility guidance for clear grouping, adaptable controls, and an
+operable reading/focus order; applied as web guidance without claiming
+Apple-platform conformance.
+
 ## 2026-12-18 — Flat active tab indicator
 
 The Product Owner decided that active tabs across the application use a flat,
