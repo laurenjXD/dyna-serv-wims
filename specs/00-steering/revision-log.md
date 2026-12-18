@@ -3692,6 +3692,15 @@ Search, date range, and inventory-model controls stay in the card, update the
 server-backed query as they change, and preserve their values in the URL for
 refresh, sharing, and pagination.
 
+## 2026-12-18 — List controls stay inside the primary card
+
+The Product Owner decided that search, filters, and list actions belong
+together inside the primary cream card for each data list. Remove detached
+duplicate toolbars and duplicate filter controls. On Approval Requests, the
+Pending, Approved, and Expired summary cards are informational; the status
+filter appears once inside the Approval Requests card alongside search,
+reason, and Request Override.
+
 ## 2026-12-18 — Flat active tab indicator
 
 The Product Owner decided that active tabs across the application use a flat,
