@@ -1,6 +1,6 @@
 # Proposed Spec 15 Amendment — Sanitized Health Diagnostics Design
 
-Status: Draft — pending Spec 02 and Spec 04 source-owner review  
+Status: Approved
 Updated: 2026-12-18
 
 ## 1. Dependencies and boundaries
@@ -73,9 +73,9 @@ at most two rows initially. A snapshot older than 15 minutes is marked stale;
 missing, stale, or unknown checks remain explicit, not silently omitted.
 
 The result source is labeled **WIMS health checks** with an as-of timestamp and
-links to a protected operations runbook route, not a raw provider console URL.
+links only to a protected operations route after one is approved; otherwise no citation link is emitted.
 The assistant may report observations, clearly label hypotheses, and direct an
-Administrator to the runbook. It cannot initiate checks, restart services, or
+Administrator to the approved destination when available. It cannot initiate checks, restart services, or
 modify health records.
 
 ## 6. Verification contract
@@ -88,12 +88,12 @@ tests verify no adapter call without the current grant and that unauthorized
 users cannot distinguish missing data from inaccessible data. Playwright
 checks the assistant citation and unavailable/stale presentation.
 
-## 7. Open implementation gates
+## 7. Deployment and link gates
 
-- Spec 04 must approve the concrete health checks and collection mechanism.
-- Spec 01 must accept the table in its canonical schema inventory.
-- Spec 02 must approve the capability identifier, Administrator assignment,
-  and RLS expression.
-- Technical/database review must confirm the least-privilege collector writer
-  and purge scheduler are available in each environment.
-- Approval is needed before a protected runbook route or source link is named.
+- Before production collection, provision the dedicated collector login and
+  verify pg_cron, pg_net, Vault, environment secrets, and the approved purge
+  alert destination in each environment.
+- Do not emit a clickable health citation until a protected health page or
+  operations runbook is approved and implemented. Until then, show the source
+  label and as-of timestamp and advise the Administrator to check service
+  health through their existing operations process.

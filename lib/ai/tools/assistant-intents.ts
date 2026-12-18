@@ -11,7 +11,8 @@ export type FeatureAssistantIntent =
   | { tool: "get_location_status"; label?: string }
   | { tool: "get_vmi_billing_facts" }
   | { tool: "get_trading_price_facts" }
-  | { tool: "get_migration_status" };
+  | { tool: "get_migration_status" }
+  | { tool: "get_system_health" };
 
 /** Deterministic, bounded intent routing. It never derives grants from text. */
 export function classifyFeatureAssistantIntents(
@@ -56,6 +57,9 @@ export function classifyFeatureAssistantIntents(
   }
   if (/\b(ubot|migration batch|migration status|opening balance import)\b/i.test(question) && can("get_migration_status")) {
     intents.push({ tool: "get_migration_status" });
+  }
+  if (/\b(system health|service health|system troubleshooting|service outage|is wims (?:working|down|available)|app (?:down|unavailable)|database (?:down|unavailable))\b/i.test(question) && can("get_system_health")) {
+    intents.push({ tool: "get_system_health" });
   }
   return intents;
 }

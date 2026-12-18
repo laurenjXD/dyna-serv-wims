@@ -64,4 +64,11 @@ describe("permission-filtered assistant intent routing", () => {
       { tool: "get_migration_status" },
     ]);
   });
+
+  it("routes system health only to a user granted diagnostics access", () => {
+    expect(classifyFeatureAssistantIntents("Is WIMS down? Check system health", [])).toEqual([]);
+    expect(classifyFeatureAssistantIntents("Is WIMS down? Check system health", ["get_system_health"])).toEqual([
+      { tool: "get_system_health" },
+    ]);
+  });
 });

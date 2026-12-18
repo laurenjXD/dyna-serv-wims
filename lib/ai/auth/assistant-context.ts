@@ -24,7 +24,8 @@ export type AssistantTool =
   | "get_analytics_summary"
   | "get_vmi_billing_facts"
   | "get_trading_price_facts"
-  | "get_migration_status";
+  | "get_migration_status"
+  | "get_system_health";
 
 export type AssistantPersona = "floor" | "supervisor" | "administrator";
 
@@ -84,6 +85,7 @@ const TOOL_GRANTS: Record<AssistantTool, readonly { resource: string; action: st
     { resource: "items", action: "manage", scope: "global" },
     { resource: "locations", action: "manage", scope: "global" },
   ],
+  get_system_health: [{ resource: "diagnostics", action: "read", scope: "global" }],
 };
 
 function personaFor(context: AuthorizationContext): AssistantPersona {
@@ -107,6 +109,9 @@ function hasToolGrant(context: AuthorizationContext, tool: AssistantTool): boole
         const [resource, action] = capability.split(".");
         return context.grants.some((grant) => grant.resource === resource && grant.action === action && grant.scopeKind === "global");
       });
+  }
+  if (tool === "get_system_health") {
+    return context.grants.some((grant) => grant.resource === "diagnostics" && grant.action === "read" && grant.scopeKind === "global");
   }
   const grants = TOOL_GRANTS[tool];
   return grants.some((required) => context.grants.some((grant) =>

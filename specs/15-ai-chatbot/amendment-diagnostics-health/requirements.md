@@ -1,6 +1,6 @@
 # Proposed Spec 15 Amendment — Sanitized Health Diagnostics
 
-Status: Draft — pending Spec 02 and Spec 04 source-owner review  
+Status: Approved
 Updated: 2026-12-18
 
 ## 1. Purpose and scope
@@ -9,8 +9,8 @@ This proposal adds a narrow, read-only WIMS health summary to the internal
 assistant. It enables evidence-based troubleshooting of supported service
 availability without exposing raw telemetry, user records, or provider logs.
 It supplements `specs/15-ai-chatbot/amendment-system-wide-assistant/` and
-depends on approved amendments to Specs 02 and 04 before application code or
-schema is implemented.
+depends on the approved health snapshot and RBAC amendments in Specs 01, 02,
+and 04.
 
 The approved product choices are: app-owned sanitized health summaries only;
 Administrator-only access; 30-day retention; no prompts, responses, personal
@@ -22,7 +22,7 @@ data, raw logs, stack traces, SQL, secrets, or provider-specific raw events.
 - Spec 04 owns the health snapshot schema, source checks, safe writer,
   collection schedule, retention/purge, and operational monitoring.
 - Spec 15 owns the assistant adapter, evidence labels, response behavior, and
-  citation to the health summary screen/runbook.
+  citation to a protected health summary screen or operations runbook, once an approved destination exists.
 - Spec 01 must review canonical naming and whether the operational snapshot
   belongs in its schema inventory before migration implementation.
 
@@ -77,7 +77,7 @@ proposal while it remains Draft.
    latency. It MAY describe a likely cause only when supported by cited
    observations.
 2. It SHALL label stale or absent evidence and provide a safe monitoring
-   runbook destination; it SHALL NOT claim that an issue is resolved or that a
+   approved handoff guidance without an invented link; it SHALL NOT claim that an issue is resolved or that a
    dependency is healthy without current evidence.
 3. No health query or answer may change system state.
 
@@ -97,7 +97,7 @@ proposal while it remains Draft.
 
 ## 5. Approval state
 
-Product choices confirmed by the user on 2026-12-18. Spec 02 RBAC ownership,
-Spec 04 health-source/retention ownership, Spec 01 schema inventory review,
-and the Technical Lead implementation review remain pending. Do not mark this
-amendment Approved until those reviews and sign-offs are recorded.
+Product and owner/technical contract decisions approved by the authorized user
+on 2026-12-18. Production alert routing and any clickable health destination
+remain deployment/future-UI gates; the assistant emits source/as-of metadata
+without a link until a protected destination exists.

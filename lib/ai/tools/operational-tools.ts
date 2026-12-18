@@ -17,6 +17,7 @@ import { getPickListStatus } from "@/lib/ai/tools/picklist-adapter";
 import { getTransferStatus } from "@/lib/ai/tools/transfer-adapter";
 import { getWrrStatus } from "@/lib/ai/tools/wrr-adapter";
 import { getTradingPriceFacts, getVmiBillingFacts } from "@/lib/ai/tools/financial-adapters";
+import { getSystemHealth } from "@/lib/ai/tools/system-health-adapter";
 import { classifyFeatureAssistantIntents } from "@/lib/ai/tools/assistant-intents";
 import { items, lots, lotLocationBalances, locations, parties, partyRoles, inventoryTransactions, wrrDocuments, wrrInspectionLogs, pickLists, migrationBatches, migrationSourceRows, migrationExceptions } from "@/lib/db/schema";
 
@@ -99,6 +100,8 @@ function allowedForTool(auth: AssistantAuthorization, tool: AssistantTool): bool
     case "get_migration_status":
       return auth.context.activeRoleKeys.includes("administrator") &&
         hasGrant(auth, "parties", "manage") && hasGrant(auth, "items", "manage") && hasGrant(auth, "locations", "manage");
+    case "get_system_health":
+      return hasGrant(auth, "diagnostics", "read");
   }
 }
 
@@ -375,6 +378,23 @@ export async function selectOperationalTools(question: string, auth: AssistantAu
         break;
       }
       case "get_migration_status": results.push(await getMigrationStatus(auth)); break;
+      case "get_system_health": {
+        const health = await getSystemHealth(auth);
+        results.push({
+          tool: intent.tool,
+          status: health.status === "grounded" ? "grounded" : "not_available",
+          asOf: health.asOf,
+          facts: health.facts.map((fact) => ({
+            service: fact.serviceKey,
+            status: fact.status,
+            finding: fact.findingCode,
+            observedAt: fact.observedAt,
+            latencyMs: fact.latencyMs ?? null,
+          })),
+          sourceLabel: health.sourceLabel,
+        });
+        break;
+      }
     }
   }
   if (/low\s*stock|reorder|below.*level/.test(q) && auth.allowedTools.includes("get_low_stock_items")) results.push(await getLowStockItems(auth));

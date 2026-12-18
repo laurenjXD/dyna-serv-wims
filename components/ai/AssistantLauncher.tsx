@@ -11,7 +11,7 @@ import { usePathname } from "next/navigation";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import type { PublishedPolicyDocument } from "@/lib/policy-documents";
 
-type AnswerSource = { title: string; href: string; sourceType: "help" | "report" | "record"; asOf?: string };
+type AnswerSource = { title: string; href?: string; sourceType: "help" | "report" | "record"; asOf?: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; sources?: AnswerSource[] };
 type LauncherPosition = { left: number; top: number };
 const LAUNCHER_SIZE = 56;
@@ -313,10 +313,16 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
                     <p className="font-label text-label font-bold text-text-secondary">Sources</p>
                     <ul className="mt-1 space-y-1">
                       {turn.sources.map((source) => (
-                        <li key={`${source.href}-${source.title}`}>
-                          <a className="font-body text-body-md text-primary underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" href={source.href}>
-                            {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
-                          </a>
+                        <li key={`${source.href ?? source.title}-${source.title}`}>
+                          {source.href ? (
+                            <a className="font-body text-body-md text-primary underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" href={source.href}>
+                              {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
+                            </a>
+                          ) : (
+                            <span className="font-body text-body-md text-text-secondary">
+                              {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>

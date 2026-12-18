@@ -121,4 +121,14 @@ describe("assistant authorization projection", () => {
     }));
     expect(wrongRole.allowedTools).not.toContain("get_migration_status");
   });
+
+  it("exposes system diagnostics only when diagnostics.read is in the current global grant set", () => {
+    const ordinary = buildAssistantAuthorization(context());
+    expect(ordinary.allowedTools).not.toContain("get_system_health");
+    const administrator = buildAssistantAuthorization(context({
+      activeRoleKeys: ["administrator"],
+      grants: [{ resource: "diagnostics", action: "read", scopeKind: "global" }],
+    }));
+    expect(administrator.allowedTools).toContain("get_system_health");
+  });
 });
