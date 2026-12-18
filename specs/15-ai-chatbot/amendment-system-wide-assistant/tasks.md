@@ -112,3 +112,18 @@ Updated: 2026-12-18
   statement access, which this office-only tool does not use) and Trading
   policy RLS requires `trading_policies.read`.
 - [x] Focused projection/authorization tests pass (3 tests).
+
+## 9. UBoT migration status projection (2026-12-18)
+
+- [x] Reuse the existing staging tables and migration screen authorization:
+  active Administrator plus `parties.manage`, `items.manage`, and
+  `locations.manage`; every query remains user-bound under RLS.
+- [x] Expose at most 10 batch summaries with only status, flow, opening date,
+  source-row count, and blocking/warning/open exception counts. No batch IDs,
+  filenames, paths, source-row values, exception text, hashes, or notes reach
+  the model.
+- [x] Keep CIPL/DRA/bulk item import status help-only because no equivalent
+  server-owned current batch projection was verified.
+- [x] Import projection reviewer confirmed the existing migration screen
+  applies this stricter gate and the database RLS policy remains final.
+- [ ] Add real-Postgres RLS and role-revocation coverage for the new summary.

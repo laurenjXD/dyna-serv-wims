@@ -18,7 +18,7 @@ import { getTransferStatus } from "@/lib/ai/tools/transfer-adapter";
 import { getWrrStatus } from "@/lib/ai/tools/wrr-adapter";
 import { getTradingPriceFacts, getVmiBillingFacts } from "@/lib/ai/tools/financial-adapters";
 import { classifyFeatureAssistantIntents } from "@/lib/ai/tools/assistant-intents";
-import { items, lots, lotLocationBalances, locations, parties, partyRoles, inventoryTransactions, wrrDocuments, wrrInspectionLogs, pickLists } from "@/lib/db/schema";
+import { items, lots, lotLocationBalances, locations, parties, partyRoles, inventoryTransactions, wrrDocuments, wrrInspectionLogs, pickLists, migrationBatches, migrationSourceRows, migrationExceptions } from "@/lib/db/schema";
 
 type AppDb = PostgresJsDatabase<typeof schema>;
 const RLS_DEPS = { getAuthenticatedSession, pool: rlsPool };
@@ -96,6 +96,9 @@ function allowedForTool(auth: AssistantAuthorization, tool: AssistantTool): bool
       return hasGrant(auth, "reporting", "financial_read");
     case "get_trading_price_facts":
       return hasGrant(auth, "reporting", "financial_read") && hasGrant(auth, "trading_policies", "read");
+    case "get_migration_status":
+      return auth.context.activeRoleKeys.includes("administrator") &&
+        hasGrant(auth, "parties", "manage") && hasGrant(auth, "items", "manage") && hasGrant(auth, "locations", "manage");
   }
 }
 
@@ -296,6 +299,55 @@ export async function getPendingItems(auth: AssistantAuthorization, type?: "wrr"
   return result(tool, facts.slice(0, 30), "Work queues");
 }
 
+export async function getMigrationStatus(auth: AssistantAuthorization): Promise<ToolResult> {
+  const tool: AssistantTool = "get_migration_status";
+  if (!auth.allowedTools.includes(tool) || !allowedForTool(auth, tool)) return result(tool, [], "UBoT migration batches");
+  const facts = await runRls(auth, async (db) => {
+    const batches = await db.select({
+      id: migrationBatches.id,
+      status: migrationBatches.status,
+      flowType: migrationBatches.flowType,
+      openingDate: migrationBatches.openingDate,
+    }).from(migrationBatches).orderBy(desc(migrationBatches.createdAt)).limit(10);
+    if (!batches.length) return [];
+    const batchIds = batches.map((batch) => batch.id);
+    const [rowCounts, exceptionCounts] = await Promise.all([
+      db.select({ batchId: migrationSourceRows.batchId, count: sql<number>`count(*)::int` })
+        .from(migrationSourceRows).where(inArray(migrationSourceRows.batchId, batchIds)).groupBy(migrationSourceRows.batchId),
+      db.select({
+        batchId: migrationExceptions.batchId,
+        severity: migrationExceptions.severity,
+        resolutionStatus: migrationExceptions.resolutionStatus,
+        count: sql<number>`count(*)::int`,
+      }).from(migrationExceptions).where(inArray(migrationExceptions.batchId, batchIds))
+        .groupBy(migrationExceptions.batchId, migrationExceptions.severity, migrationExceptions.resolutionStatus),
+    ]);
+    const rowsByBatch = new Map(rowCounts.map((row) => [row.batchId, Number(row.count)]));
+    const exceptionsByBatch = new Map<string, { blocking: number; warning: number; open: number }>();
+    for (const row of exceptionCounts) {
+      const counts = exceptionsByBatch.get(row.batchId) ?? { blocking: 0, warning: 0, open: 0 };
+      const count = Number(row.count);
+      if (row.severity === "blocking") counts.blocking += count;
+      if (row.severity === "warning") counts.warning += count;
+      if (row.resolutionStatus === "open") counts.open += count;
+      exceptionsByBatch.set(row.batchId, counts);
+    }
+    return batches.map((batch) => {
+      const exceptions = exceptionsByBatch.get(batch.id) ?? { blocking: 0, warning: 0, open: 0 };
+      return {
+        status: batch.status,
+        flowType: batch.flowType,
+        openingDate: batch.openingDate,
+        sourceRowCount: rowsByBatch.get(batch.id) ?? 0,
+        blockingExceptionCount: exceptions.blocking,
+        warningExceptionCount: exceptions.warning,
+        openExceptionCount: exceptions.open,
+      };
+    });
+  });
+  return result(tool, facts, "UBoT migration batches");
+}
+
 export async function selectOperationalTools(question: string, auth: AssistantAuthorization): Promise<ToolResult[]> {
   const q = question.toLowerCase();
   const code = question.match(/\b(?:item|code|part(?:\s*number)?)\s*[:#-]?\s*([a-z0-9][a-z0-9._/-]{1,49})\b/i)?.[1];
@@ -322,6 +374,7 @@ export async function selectOperationalTools(question: string, auth: AssistantAu
         results.push({ tool: intent.tool, ...value });
         break;
       }
+      case "get_migration_status": results.push(await getMigrationStatus(auth)); break;
     }
   }
   if (/low\s*stock|reorder|below.*level/.test(q) && auth.allowedTools.includes("get_low_stock_items")) results.push(await getLowStockItems(auth));

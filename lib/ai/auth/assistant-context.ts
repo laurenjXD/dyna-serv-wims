@@ -23,7 +23,8 @@ export type AssistantTool =
   | "get_approval_status"
   | "get_analytics_summary"
   | "get_vmi_billing_facts"
-  | "get_trading_price_facts";
+  | "get_trading_price_facts"
+  | "get_migration_status";
 
 export type AssistantPersona = "floor" | "supervisor" | "administrator";
 
@@ -78,6 +79,11 @@ const TOOL_GRANTS: Record<AssistantTool, readonly { resource: string; action: st
     { resource: "reporting", action: "financial_read", scope: "global" },
     { resource: "trading_policies", action: "read", scope: "global" },
   ],
+  get_migration_status: [
+    { resource: "parties", action: "manage", scope: "global" },
+    { resource: "items", action: "manage", scope: "global" },
+    { resource: "locations", action: "manage", scope: "global" },
+  ],
 };
 
 function personaFor(context: AuthorizationContext): AssistantPersona {
@@ -94,6 +100,13 @@ function hasToolGrant(context: AuthorizationContext, tool: AssistantTool): boole
       const [resource, action] = capability.split(".");
       return context.grants.some((grant) => grant.resource === resource && grant.action === action && grant.scopeKind === "global");
     });
+  }
+  if (tool === "get_migration_status") {
+    return context.activeRoleKeys.includes("administrator") &&
+      ["parties.manage", "items.manage", "locations.manage"].every((capability) => {
+        const [resource, action] = capability.split(".");
+        return context.grants.some((grant) => grant.resource === resource && grant.action === action && grant.scopeKind === "global");
+      });
   }
   const grants = TOOL_GRANTS[tool];
   return grants.some((required) => context.grants.some((grant) =>

@@ -10,7 +10,8 @@ export type FeatureAssistantIntent =
   | { tool: "get_document_status" }
   | { tool: "get_location_status"; label?: string }
   | { tool: "get_vmi_billing_facts" }
-  | { tool: "get_trading_price_facts" };
+  | { tool: "get_trading_price_facts" }
+  | { tool: "get_migration_status" };
 
 /** Deterministic, bounded intent routing. It never derives grants from text. */
 export function classifyFeatureAssistantIntents(
@@ -52,6 +53,9 @@ export function classifyFeatureAssistantIntents(
   }
   if (/\b(trading price|sell price|rate card|buy cost|margin|trading pricing)\b/i.test(question) && can("get_trading_price_facts")) {
     intents.push({ tool: "get_trading_price_facts" });
+  }
+  if (/\b(ubot|migration batch|migration status|opening balance import)\b/i.test(question) && can("get_migration_status")) {
+    intents.push({ tool: "get_migration_status" });
   }
   return intents;
 }

@@ -95,4 +95,30 @@ describe("assistant authorization projection", () => {
     ] }));
     expect(trading.allowedTools).toContain("get_trading_price_facts");
   });
+
+  it("keeps migration summaries behind the migration screen's full Administrator gate", () => {
+    const onlyParties = buildAssistantAuthorization(context({
+      activeRoleKeys: ["administrator"],
+      grants: [{ resource: "parties", action: "manage", scopeKind: "global" }],
+    }));
+    expect(onlyParties.allowedTools).not.toContain("get_migration_status");
+    const completeGate = buildAssistantAuthorization(context({
+      activeRoleKeys: ["administrator"],
+      grants: [
+        { resource: "parties", action: "manage", scopeKind: "global" },
+        { resource: "items", action: "manage", scopeKind: "global" },
+        { resource: "locations", action: "manage", scopeKind: "global" },
+      ],
+    }));
+    expect(completeGate.allowedTools).toContain("get_migration_status");
+    const wrongRole = buildAssistantAuthorization(context({
+      activeRoleKeys: ["supervisor"],
+      grants: [
+        { resource: "parties", action: "manage", scopeKind: "global" },
+        { resource: "items", action: "manage", scopeKind: "global" },
+        { resource: "locations", action: "manage", scopeKind: "global" },
+      ],
+    }));
+    expect(wrongRole.allowedTools).not.toContain("get_migration_status");
+  });
 });

@@ -57,4 +57,11 @@ describe("permission-filtered assistant intent routing", () => {
       { tool: "get_trading_price_facts" },
     ]);
   });
+
+  it("routes UBoT migration questions only to the permitted summary tool", () => {
+    expect(classifyFeatureAssistantIntents("What is the latest UBoT migration status?", [])).toEqual([]);
+    expect(classifyFeatureAssistantIntents("What is the latest UBoT migration status?", ["get_migration_status"])).toEqual([
+      { tool: "get_migration_status" },
+    ]);
+  });
 });
