@@ -3691,3 +3691,10 @@ separate filter panel and avoid a duplicate search or generic Filter action.
 Search, date range, and inventory-model controls stay in the card, update the
 server-backed query as they change, and preserve their values in the URL for
 refresh, sharing, and pagination.
+
+## 2026-12-18 — Flat active tab indicator
+
+The Product Owner decided that active tabs across the application use a flat,
+square-ended underline with no rounded treatment or shadow. The shared `Tabs`
+component and global tab styling now follow this rule so page tabs remain
+visually consistent across desktop and mobile.
