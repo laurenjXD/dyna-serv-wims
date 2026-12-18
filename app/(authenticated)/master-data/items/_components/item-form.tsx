@@ -16,6 +16,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useFormDraft } from "@/lib/enrollment/use-form-draft";
 import { RefreshCw } from "@/components/ui/icons";
 import { MASTER_DATA_FIELD, MASTER_DATA_STICKY_FORM_ACTION_ROW } from "../../_components/presentation";
+import { SectionJumpNavigation } from "@/components/global/SectionJumpNavigation";
 import type { ItemFormState } from "../_actions";
 import type { ItemDetail, CategoryOption, SupplierPartyOption } from "@/lib/db/queries/items";
 import { MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
@@ -271,12 +272,23 @@ export function ItemForm({
 
       <EnrollmentFormFeedback error={state.error} fieldErrors={state.fieldErrors} pending={isPending} />
 
+      <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:items-start">
+        <SectionJumpNavigation mode="index" label="Item form sections" sections={[
+          { id: "section-classification", label: "Classification & hierarchy" },
+          { id: "section-identifiers", label: "Item identifiers" },
+          { id: "section-packaging", label: "Packaging & handling" },
+          { id: "section-dimensions", label: "Dimensions & volume" },
+          { id: "section-pricing", label: "Pricing" },
+          { id: "section-inventory", label: "Inventory & expiry" },
+        ]} />
+        <div className="min-w-0 space-y-8">
+
       {/* Section: Classification — per workflow:
           1. Inventory Model -> 2. Category (based on model) -> [Beside it] FG/RAW Classification -> 3. Subcategory (Last in Hierarchy). */}
       <section aria-labelledby="section-classification">
         <h2
           id="section-classification"
-          className="mb-4 font-heading font-semibold text-data-display text-on-surface"
+          className="mb-4 scroll-mt-24 font-heading font-semibold text-data-display text-on-surface"
         >
           Classification &amp; Hierarchy
         </h2>
@@ -498,7 +510,7 @@ export function ItemForm({
       <section aria-labelledby="section-identifiers" className="mt-8">
         <h2
           id="section-identifiers"
-          className="mb-4 font-heading font-semibold text-data-display text-on-surface"
+          className="mb-4 scroll-mt-24 font-heading font-semibold text-data-display text-on-surface"
         >
           Additional Identifiers
         </h2>
@@ -593,7 +605,7 @@ export function ItemForm({
       <section aria-labelledby="section-packaging" className="mt-8">
         <h2
           id="section-packaging"
-          className="mb-4 font-heading font-semibold text-data-display text-on-surface"
+          className="mb-4 scroll-mt-24 font-heading font-semibold text-data-display text-on-surface"
         >
           Packaging &amp; UOM
         </h2>
@@ -814,7 +826,7 @@ export function ItemForm({
       <section aria-labelledby="section-dimensions" className="mt-8">
         <h2
           id="section-dimensions"
-          className="mb-4 font-heading font-semibold text-data-display text-on-surface"
+          className="mb-4 scroll-mt-24 font-heading font-semibold text-data-display text-on-surface"
         >
           Dimensions &amp; Volume
         </h2>
@@ -937,7 +949,7 @@ export function ItemForm({
       <section aria-labelledby="section-pricing" className="mt-8">
         <h2
           id="section-pricing"
-          className="mb-4 font-heading font-semibold text-data-display text-on-surface"
+          className="mb-4 scroll-mt-24 font-heading font-semibold text-data-display text-on-surface"
         >
           Pricing
         </h2>
@@ -996,7 +1008,7 @@ export function ItemForm({
       <section aria-labelledby="section-inventory" className="mt-8">
         <h2
           id="section-inventory"
-          className="mb-4 font-heading font-semibold text-data-display text-on-surface"
+          className="mb-4 scroll-mt-24 font-heading font-semibold text-data-display text-on-surface"
         >
           Inventory Settings
         </h2>
@@ -1089,6 +1101,8 @@ export function ItemForm({
         >
           {isPending ? "Saving…" : isEdit ? "Save Changes" : "Create Item"}
         </button>
+      </div>
+        </div>
       </div>
     </form>
   );

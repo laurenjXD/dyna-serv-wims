@@ -3756,3 +3756,30 @@ semantics are unchanged. This reconciles the previous generic Inventory
 Model-first wording with the approved inherited-model rule. Reviewed Apple HIG
 Layout, Text Fields, Accessibility, Feedback, Buttons, and Design Principles;
 applied as accessible web guidance without claiming Apple-platform conformance.
+Approved cross-feature contract: `storage-position-shared-pallet-capacity-
+amendment-2026-12-18.md`; requirements/design/tasks updated for 01, 06, 07,
+08, 23, 25, and 26. UI guidance reviewed: Apple HIG Layout, Inputs, and
+Accessibility; local `/ui-ux-pro-max` guidance for progressive disclosure,
+compact forms, and clear validation feedback.
+
+## 2026-12-18 — Approved context-aware long-page navigation
+
+The Product Owner and System approved the cross-page scroll-navigation task.
+Implementation adds focused section navigation to the expanded SOA appendix and
+six-group item form; exception search, severity filtering, and ten-row pagination in
+normal document flow for migration review; viewport-based active-panel tracking
+in Reports; and a dashboard Back to Top control that appears only on a long
+page after substantial scrolling. Receiving placement remains free of added
+navigation because its allocation editor has no separate long-form section
+structure and its confirmation step is an active scan flow. Existing WRR tabs,
+forms, pick queue, paginated workspaces, and print/PDF surfaces retain their
+navigation contracts. Top-level tabs in Inventory, Receiving, Outgoing,
+Billing, and Documents now scroll to and focus the destination content while
+preserving applicable search, filter, period, and party selection state.
+
+Reviewed Apple HIG Layout, Accessibility, Focus and Selection, Keyboards, and
+Scroll Views. Translated applicable guidance into web anchor navigation,
+keyboard focus, reduced-motion-aware scrolling, 44px controls, and removal of
+same-axis nested scrolling. Consulted the local `ui-ux-pro-max` guidance for
+keyboard navigation, focus visibility, reduced motion, touch targets, and
+predictable long-page scrolling.

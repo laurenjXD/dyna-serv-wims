@@ -32,6 +32,7 @@ import { PickListsTable } from "./_components/PickListsTable";
 import { AcknowledgementReceiptsTable } from "./_components/AcknowledgementReceiptsTable";
 import { StatementsOfAccountTable } from "./_components/StatementsOfAccountTable";
 import { ReportDocumentsTable } from "./_components/ReportDocumentsTable";
+import { TabChangeScrollTarget } from "@/components/global/TabChangeScrollTarget";
 
 interface PageProps {
   searchParams: Promise<{
@@ -95,6 +96,18 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
   const validTabs = ["wrr", "cipl", "pick-lists", "acknowledgement-receipts", "soa", "reports"] as const;
   type DocTab = typeof validTabs[number];
   const activeTab: DocTab = validTabs.includes(tabParam as DocTab) ? (tabParam as DocTab) : "wrr";
+  const preservedFilters = new URLSearchParams();
+  for (const [key, value] of [
+    ["q", searchQuery],
+    ["partyId", partyParam],
+    ["flowType", flowParam],
+    ["status", statusParam],
+    ["from", fromParam],
+    ["to", toParam],
+  ] as const) {
+    if (value) preservedFilters.set(key, value);
+  }
+  const preservedFilterQuery = preservedFilters.toString();
 
   const documentScope = authorizationContext?.grants.find(
     (grant) => grant.resource === "documents" && grant.action === "read",
@@ -205,7 +218,7 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
           return (
             <Link
               key={tab.key}
-              href={`/documents?tab=${tab.key}`}
+              href={`/documents?tab=${tab.key}${preservedFilterQuery ? `&${preservedFilterQuery}` : ""}#workspace-tab-content`}
               role="tab"
               aria-selected={isActive}
               className={`flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 text-center font-body text-xs sm:text-sm font-semibold transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy lg:flex-1 ${
@@ -233,7 +246,7 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
       </div>
 
       {/* Tab Table Body */}
-      <div>
+      <div id="workspace-tab-content" tabIndex={-1} className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-brand-navy">
         {activeTab === "wrr" && <WrrDocumentsTable rows={wrrRows} filters={tableFilters} />}
         {activeTab === "cipl" && <CiplDocumentsTable rows={ciplRows} filters={tableFilters} />}
         {activeTab === "pick-lists" && <PickListsTable rows={pickListRows} filters={tableFilters} />}
@@ -249,6 +262,7 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
         )}
         {activeTab === "reports" && <ReportDocumentsTable rows={reportRows} filters={tableFilters} />}
       </div>
+      <TabChangeScrollTarget navigationKey={activeTab} />
     </div>
   );
 }

@@ -85,6 +85,29 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
   const storageKey = accountId.trim() ? reportWorkspaceStorageKey(accountId) : null;
 
   useEffect(() => {
+    const syncHash = () => {
+      const key = window.location.hash.replace(/^#report-panel-/, "") as ReportPanelKey;
+      if (available.includes(key)) setActiveSection(key);
+      else setActiveSection(ordered(saved.filter((panel) => available.includes(panel.key)))[0]?.key ?? null);
+    };
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    window.addEventListener("popstate", syncHash);
+    if (typeof window.IntersectionObserver === "undefined") {
+      return () => { window.removeEventListener("hashchange", syncHash); window.removeEventListener("popstate", syncHash); };
+    }
+    const observer = new window.IntersectionObserver((entries) => {
+      const current = entries.filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      const key = current?.target.id.replace(/^report-panel-/, "") as ReportPanelKey | undefined;
+      if (key && available.includes(key)) setActiveSection(key);
+    }, { rootMargin: "-18% 0px -68% 0px", threshold: [0, 0.15, 0.5] });
+    const elements = available.map((key) => document.getElementById(`report-panel-${key}`)).filter((element): element is HTMLElement => Boolean(element));
+    elements.forEach((element) => observer.observe(element));
+    return () => { window.removeEventListener("hashchange", syncHash); window.removeEventListener("popstate", syncHash); observer.disconnect(); };
+  }, [available, editing, saved]);
+
+  useEffect(() => {
     let restored: ReportPanelLayout[] | null = null;
     try {
       const raw = storageKey ? window.localStorage.getItem(storageKey) : null;
@@ -99,19 +122,6 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
   }, [storageKey, available, canReadFinancial, defaults]);
 
   const visible = saved.filter((panel) => reportPanelAllowed(panel.key, canReadFinancial, available));
-  const visibleKeySignature = visible.map((panel) => panel.key).join(",");
-  useEffect(() => {
-    const visibleKeys = visibleKeySignature.split(",").filter(Boolean) as ReportPanelKey[];
-    const fallbackSection = visibleKeys[0] ?? null;
-    const syncActiveSection = () => {
-      const hashKey = window.location.hash.replace(/^#report-panel-/, "");
-      const selectedSection = visibleKeys.find((key) => key === hashKey);
-      setActiveSection(selectedSection ?? fallbackSection);
-    };
-    syncActiveSection();
-    window.addEventListener("hashchange", syncActiveSection);
-    return () => window.removeEventListener("hashchange", syncActiveSection);
-  }, [visibleKeySignature]);
   const draftVisible = ordered(draft.filter((panel) => reportPanelAllowed(panel.key, canReadFinancial, available)));
   const remaining = available.filter((key) => !draftVisible.some((panel) => panel.key === key));
   const selectedIndex = draftVisible.findIndex((panel) => panel.key === selected);
@@ -150,7 +160,17 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
       {!editing && visible.length > 1 && <nav aria-label="Report sections" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto border-b border-border scrollbar-none">
         {ordered(visible).map((panel) => {
           const isActive = activeSection === panel.key;
-          return <a key={panel.key} href={`#report-panel-${panel.key}`} aria-current={isActive ? "location" : undefined} onClick={() => setActiveSection(panel.key)}
+          return <a key={panel.key} href={`#report-panel-${panel.key}`} aria-current={isActive ? "location" : undefined} onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+            event.preventDefault();
+            const id = `report-panel-${panel.key}`;
+            const target = document.getElementById(id);
+            if (!target) return;
+            window.history.pushState(null, "", `#${id}`);
+            setActiveSection(panel.key);
+            target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+            target.focus({ preventScroll: true });
+          }}
             className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-none border-b-2 px-3 pb-2 pt-2 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy ${isActive ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}>
             {REPORT_PANELS[panel.key].label}
           </a>;

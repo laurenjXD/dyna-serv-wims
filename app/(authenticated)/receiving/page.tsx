@@ -26,6 +26,7 @@ import { QuickJumpScanner } from "./_components/QuickJumpScanner";
 import { WrrFilterableTable } from "./_components/WrrFilterableTable";
 import { WrrLedgerFilterableTable } from "./_components/WrrLedgerFilterableTable";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
+import { TabChangeScrollTarget } from "@/components/global/TabChangeScrollTarget";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
 import { cancelWrr } from "@/lib/actions/receiving";
@@ -91,6 +92,10 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
     tabParam === "wrrs" ? "wrrs" :
     tabParam === "ledger" ? "ledger" :
     "receive";
+  const tabFilters = new URLSearchParams();
+  for (const [key, value] of [["status", statusFilter], ["q", q], ["from", from], ["to", to], ["flow", flow]] as const) {
+    if (value) tabFilters.set(key, value);
+  }
 
   const resolver = await createPageResolver();
 
@@ -139,12 +144,9 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
       >
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
-          const href =
-            tab.key === "receive"
-              ? "/receiving"
-              : tab.key === "wrrs"
-              ? "/receiving?tab=wrrs"
-              : "/receiving?tab=ledger";
+          const hrefParams = new URLSearchParams(tabFilters);
+          if (tab.key !== "receive") hrefParams.set("tab", tab.key);
+          const href = `/receiving?${hrefParams.toString()}#workspace-tab-content`;
           return (
             <Link
               key={tab.key}
@@ -164,6 +166,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
         })}
       </div>
 
+      <div id="workspace-tab-content" tabIndex={-1} className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-brand-navy">
       {activeTab === "receive" ? (
         <ReceiveTab statusFilter={statusFilter} pageParam={pageParam} canCancel={canCreate} cancelled={cancelledParam === "1"} cancelError={cancelErrorParam === "1"} />
       ) : activeTab === "wrrs" ? (
@@ -171,6 +174,8 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
       ) : (
         <LedgerTab filters={{ q, from, to, flow: flow as IncomingLedgerFilters["flow"] }} page={pageParam} />
       )}
+      </div>
+      <TabChangeScrollTarget navigationKey={activeTab} />
     </PageContainer>
   );
 }

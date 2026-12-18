@@ -8,6 +8,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 //     §2 (typography — font-mono for numeric columns per §9)
 
 import Link from "next/link";
+import { TabChangeScrollTarget } from "@/components/global/TabChangeScrollTarget";
 import { BookOpen, FileText, LayoutDashboard, Receipt, Settings } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -188,6 +189,8 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
 
   const canSeeMargin = hasTradingPriceInternalVisibility(permResult.context);
   const vmiTotal = vmiSummaryRows.reduce((sum, r) => sum + r.subtotal, 0);
+  const tabPeriodQuery = new URLSearchParams({ month: String(selectedMonth), year: String(selectedYear) });
+  if (selectedPartyId) tabPeriodQuery.set("partyId", selectedPartyId);
 
   return (
     <div className="mx-auto max-w-container">
@@ -208,10 +211,10 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
         className="mt-6 flex flex-wrap gap-1 border-b border-outline-variant/30"
       >
         {([
-          ["overview", "Overview", `/billing-pricing?section=overview${selectedPartyId ? `&partyId=${selectedPartyId}` : ""}`, LayoutDashboard],
-          ["ledger", "Ledger", `/billing-pricing?section=ledger&subtab=${ledgerSubtab}${selectedPartyId ? `&partyId=${selectedPartyId}` : ""}`, BookOpen],
-          ["soa", "Statement of Account (SOA)", `/billing-pricing?section=soa${selectedPartyId ? `&partyId=${selectedPartyId}` : ""}`, FileText],
-          ["configuration", "Configuration", `/billing-pricing?section=configuration&subtab=${configurationSubtab}${selectedPartyId ? `&partyId=${selectedPartyId}` : ""}`, Settings],
+          ["overview", "Overview", `/billing-pricing?section=overview&${tabPeriodQuery.toString()}#workspace-tab-content`, LayoutDashboard],
+          ["ledger", "Ledger", `/billing-pricing?section=ledger&subtab=${ledgerSubtab}&${tabPeriodQuery.toString()}#workspace-tab-content`, BookOpen],
+          ["soa", "Statement of Account (SOA)", `/billing-pricing?section=soa&${tabPeriodQuery.toString()}#workspace-tab-content`, FileText],
+          ["configuration", "Configuration", `/billing-pricing?section=configuration&subtab=${configurationSubtab}&${tabPeriodQuery.toString()}#workspace-tab-content`, Settings],
         ] as const).map(([section, label, href, Icon]) => (
           <Link
             key={section}
@@ -230,6 +233,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
         ))}
       </div>
 
+      <div id="workspace-tab-content" tabIndex={-1} className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-brand-navy">
       {/* Tab 1: Overview */}
       {activeSection === "overview" && (
         <div className="mt-6">
@@ -422,6 +426,8 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
           />
         </div>
       )}
+      </div>
+      <TabChangeScrollTarget navigationKey={activeSection} />
 
     </div>
   );

@@ -31,6 +31,7 @@ import { listPickLists } from "@/lib/db/queries/withdrawals";
 import { listActiveEndCustomers, listActiveCustomerFlowParties } from "@/lib/db/queries/parties";
 import { listInspectionAndTransferQueue } from "@/lib/db/queries/transfers";
 import { WorkflowState } from "@/components/ui/WorkflowState";
+import { TabChangeScrollTarget } from "@/components/global/TabChangeScrollTarget";
 import { resolveInventoryTab, type TabKey } from "./_lib/resolveInventoryTab";
 import { InspectionTab } from "./_components/InspectionTab";
 import { MultiItemPickListDraft } from "./_components/MultiItemPickListDraft";
@@ -63,6 +64,10 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   const { tab: tabParam, q, count: countId, error: countError, pickListView, pickListError, overrideRequested, pickListCreated, palletPage, palletFilter, palletSort } = await searchParams;
 
   const activeTab: TabKey = resolveInventoryTab(tabParam);
+  const tabFilters = new URLSearchParams();
+  for (const [key, value] of [["q", q], ["pickListView", pickListView], ["palletFilter", palletFilter], ["palletSort", palletSort]] as const) {
+    if (value) tabFilters.set(key, value);
+  }
 
   const pickListErrorMessages: Record<string, { primary: string; next: string }> = {
     forbidden: {
@@ -145,16 +150,9 @@ export default async function InventoryPage({ searchParams }: PageProps) {
         <div className="flex gap-6 overflow-x-auto">
           {TABS.map((tab) => {
             const isActive = tab.key === activeTab;
-            const href =
-              tab.key === "stock-view"
-                ? "/inventory"
-                : tab.key === "pick-lists"
-                  ? "/inventory?tab=pick-lists"
-                  : tab.key === "pallet-monitoring"
-                    ? "/inventory?tab=pallet-monitoring"
-                    : tab.key === "inspection"
-                      ? "/inventory?tab=inspection"
-                      : "/inventory?tab=stock-count";
+            const hrefParams = new URLSearchParams(tabFilters);
+            if (tab.key !== "stock-view") hrefParams.set("tab", tab.key);
+            const href = `/inventory?${hrefParams.toString()}#workspace-tab-content`;
             return (
               <Link
                 key={tab.key}
@@ -205,6 +203,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
         </AutoDismissNotice>
       )}
 
+      <div id="workspace-tab-content" tabIndex={-1} className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-brand-navy">
       {activeTab === "stock-view" ? (
         <StockViewTab query={q} />
       ) : activeTab === "pick-lists" ? (
@@ -231,6 +230,8 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       ) : (
         <InspectionTabSection />
       )}
+      </div>
+      <TabChangeScrollTarget navigationKey={activeTab} />
     </PageContainer>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { DashboardHeader, type DateHorizon } from "./DashboardHeader";
+import { ConditionalBackToTop } from "@/components/global/ConditionalBackToTop";
 import { KpiGrid } from "./KpiGrid";
 import { FlowMovementChart } from "./FlowMovementChart";
 import { DeliveryPerformanceChart } from "./DeliveryPerformanceChart";
@@ -172,6 +173,7 @@ export function OperationsDashboard({
           onEditingChange={setEditingDashboard}
           showEditButton={false}
         />
+        <ConditionalBackToTop />
       </div>
     );
   }
@@ -235,6 +237,8 @@ export function OperationsDashboard({
           <p className="mt-3 font-body text-body-sm text-text-grey">No recent warehouse activity.</p>
         )}
       </section>
+
+      <ConditionalBackToTop />
 
     </div>
   );

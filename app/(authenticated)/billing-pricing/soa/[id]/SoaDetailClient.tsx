@@ -7,6 +7,7 @@ import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
 import { DEFAULT_DOCUMENT_TEMPLATE, type DocumentTemplate } from "@/lib/documents/document-template";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { SectionJumpNavigation } from "@/components/global/SectionJumpNavigation";
 
 export interface SoaCategory {
   name: string;
@@ -112,8 +113,8 @@ function AppendixSection({
   pageBreakBefore?: boolean;
 }) {
   return (
-    <div id={id} className={`mt-6 ${pageBreakBefore ? "print-page-break" : "print-avoid-break"}`}>
-      <h3 className="font-mono text-[9px] leading-3 font-bold text-slate-600 uppercase tracking-widest mb-2 print:text-black print:mb-1">
+    <div id={id} className={`mt-6 scroll-mt-24 ${pageBreakBefore ? "print-page-break" : "print-avoid-break"}`}>
+      <h3 tabIndex={-1} className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-brand-navy font-mono text-xs leading-4 font-bold text-slate-600 uppercase tracking-widest mb-2 print:text-[9px] print:leading-3 print:text-black print:mb-1">
         {title}
       </h3>
       <div className="border border-slate-300 overflow-x-auto print:overflow-visible print:border-slate-400">
@@ -457,6 +458,16 @@ export function SoaDetailClient({
 
       {/* ── Appendix body (hidden on screen until toggled; always prints) ── */}
       <div className={`${showAppendix ? "" : "hidden"} print:block print-page-break`}>
+
+        {showAppendix && <div className="no-print mb-4 rounded-xl border border-slate-200 bg-white p-3">
+          <SectionJumpNavigation label="SOA appendix sections" sections={[
+            { id: "section-2", label: "Delivery and distribution" },
+            { id: "section-3", label: "LOA permits" },
+            { id: "section-4", label: "Contractual fees" },
+            { id: "section-5", label: "Manpower activity" },
+            { id: "section-7", label: "Daily storage calculation" },
+          ]} />
+        </div>}
 
         <AppendixSection id="section-2" title="Appendix A — Delivery and Distribution Detail Schedule">
           <AppendixTable headers={["Date", "DR Number", "Consignee / Destination", "Delivery ($)", "Doc Fee ($)", "Remarks"]}>

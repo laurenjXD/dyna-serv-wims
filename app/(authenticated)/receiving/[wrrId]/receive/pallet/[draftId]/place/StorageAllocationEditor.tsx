@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { LocationCombobox, type LocationOption } from "../../../_components/LocationCombobox";
+import { SectionJumpNavigation } from "@/components/global/SectionJumpNavigation";
 
 type Content = { id: string; itemName: string; lotNumber: string; cartonCount: number; quantity: number; uom: string | null; unitCbm: number };
 type Allocation = { draftContentId: string; locationLabel: string; cartonCount: number };
@@ -80,11 +81,12 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
       </div>
       {batchPallets.length > 1 && <section aria-label="Pallet location status" className="space-y-2 rounded-lg border border-slate-200 p-3"><h3 className="font-semibold">Pallets in this batch</h3><ul className="space-y-2">{batchPallets.map((pallet) => <li key={pallet.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2"><span className="min-w-0 break-all font-mono text-sm font-bold">{pallet.palletId}{pallet.id === currentDraftId ? " · Current" : ""}</span><span className="flex shrink-0 items-center gap-3">{pallet.completed ? <><span className="font-semibold text-emerald-700">Completed</span>{pallet.id !== currentDraftId && <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and edit completed pallet ${pallet.palletId}`}>Edit</button>}</> : pallet.id === currentDraftId ? <span className="font-semibold text-amber-800">Pending</span> : <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and open pending pallet ${pallet.palletId}`}>Pending</button>}</span></li>)}</ul></section>}
       <div className="space-y-3">
+        {contents.length >= 4 && <SectionJumpNavigation label="Pallet item and lot sections" sections={contents.map((content) => ({ id: `pallet-content-${content.id}`, label: `${content.itemName} · Lot ${content.lotNumber}` }))} />}
         {contents.map((content) => {
           const rows = destinationsByContent[content.id] ?? [];
           const assigned = cartonTotals.get(content.id) ?? 0;
-          return <section key={content.id} aria-label={`${content.itemName}, lot ${content.lotNumber}`} className="rounded-lg border border-slate-200 p-3">
-            <h3 className="text-base font-semibold">{content.itemName} · Lot {content.lotNumber}</h3>
+          return <section key={content.id} id={`pallet-content-${content.id}`} aria-label={`${content.itemName}, lot ${content.lotNumber}`} className="scroll-mt-24 rounded-lg border border-slate-200 p-3">
+            <h3 tabIndex={-1} className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy">{content.itemName} · Lot {content.lotNumber}</h3>
             <p className="mt-1 text-sm text-slate-700">{content.cartonCount} cartons · {content.quantity} {content.uom ?? "units"} · {assigned} assigned</p>
             <div className="mt-3 space-y-3">
               {rows.map((destination, index) => {

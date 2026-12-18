@@ -21,6 +21,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { TabChangeScrollTarget } from "@/components/global/TabChangeScrollTarget";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -64,7 +65,7 @@ export default async function OutgoingPage({
 
       <div className="mt-6 flex gap-1 border-b border-outline-variant/30" role="tablist" aria-label="Outgoing sections">
         <Link
-          href="/outgoing"
+          href="/outgoing#workspace-tab-content"
           role="tab"
           aria-selected={activeTab === "dispatch"}
           className={`border-b-2 px-4 py-3 font-label text-label font-bold transition-colors ${
@@ -76,7 +77,7 @@ export default async function OutgoingPage({
           Dispatch
         </Link>
         <Link
-          href="/outgoing?tab=ledger"
+          href="/outgoing?tab=ledger#workspace-tab-content"
           role="tab"
           aria-selected={activeTab === "ledger"}
           className={`border-b-2 px-4 py-3 font-label text-label font-bold transition-colors ${
@@ -89,11 +90,14 @@ export default async function OutgoingPage({
         </Link>
       </div>
 
+      <div id="workspace-tab-content" tabIndex={-1} className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-brand-navy">
       {activeTab === "dispatch" ? (
         <DispatchTab canExecute={canExecute} />
       ) : (
         <OutgoingLedgerTab resolver={resolver} receiptStatus={receiptStatus} receiptUpload={receiptUpload} />
       )}
+      </div>
+      <TabChangeScrollTarget navigationKey={activeTab} />
     </PageContainer>
   );
 }
