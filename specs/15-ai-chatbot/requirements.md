@@ -5,6 +5,16 @@ Updated: 2026-08-05
 
 ## 1. Purpose and scope
 
+**Internal-only scope amendment — 2026-12-16:** The assistant is available only
+to authenticated internal WIMS users. Party / Organization Portal assistant
+access is deferred without a committed delivery date. Party records may still
+appear as authorized data for an internal user's permitted work, but a party
+account must not see the launcher, read/acknowledge the AI disclosure, or call
+an assistant endpoint. The old party-user persona requirements below are
+superseded as caller-scope requirements; party/flow authorization remains a
+data-access boundary for internal users where the underlying workflow requires
+it.
+
 This feature provides an authenticated, conversational assistant for explaining authorized warehouse and 3PL information, guiding users to approved screens, summarizing visible records, and answering operational questions with clear source references.
 
 The assistant is advisory only. It SHALL NOT approve work, allocate or move inventory, alter receiving or inspection results, change Trading prices, create or issue documents, manage RBAC, close billing, or write audit facts. Any consequential action remains in the owning feature and requires its normal server-side authorization and confirmation flow.
@@ -27,7 +37,6 @@ The v1 scope is text chat with bounded, read-only retrieval from approved applic
 - **Warehouse/floor user** — asks for short, authorized explanations or navigation help without interrupting scan execution.
 - **Office operator** — summarizes receiving, transfer, withdrawal, pick-list, or order information they can already access.
 - **Approver/reviewer** — asks for a read-only summary of a pending request; approval still occurs in `09`.
-- **Trading/VMI/party user** — asks about only their permitted records; internal cost, margin, unrelated party data, and restricted VMI details remain unavailable.
 - **Administrator/operations user** — uses approved system/help content and authorized operational summaries; service-role access is never granted through chat.
 
 ## 4. Functional requirements
@@ -58,7 +67,7 @@ The v1 scope is text chat with bounded, read-only retrieval from approved applic
 
 ### R4. Data protection and provider handling
 
-1. AI provider calls SHALL be server-side and shall use approved provider configuration, key management, region/retention settings, and environment isolation.
+1. AI provider calls SHALL be server-side and use a free-only OpenRouter route with server-only credentials, environment-specific configuration, and mandatory per-request `zdr: true`, `data_collection: "deny"`, and `allow_fallbacks: false` constraints.
 2. The system SHALL minimize prompts to the fields required for the question and redact credentials, tokens, unnecessary personal data, internal cost/margin, and protected evidence.
 3. The product SHALL define whether prompts/responses are retained, for how long, who can access them, and whether provider retention/training is disabled or otherwise approved.
 4. Logs and traces SHALL contain correlation IDs and sanitized metadata, not full sensitive prompts or responses by default.
@@ -102,8 +111,22 @@ These requirements close the gap between the chatbot's retrieval model and the t
 
 ## 7. Decisions required before approval
 
-- Approved model/provider, regions, retention, training/data-use settings, and fallback policy.
-- Initial read-only tools/query functions and fields allowed for each role/party/flow scope. **Amended 2026-08-07**: the tool set is not limited to inventory/operational data. `design.md` §10 adds an 8th tool, `get_analytics_summary`, covering `16-reporting-and-analytics`'s KPI/activity-volume metrics, gated on `reporting.read` (`supervisor`/`administrator` only, per `02-rbac-roles` and `16` §6.1) so floor staff and party users never receive its schema. None of its current fields require `reporting.financial_read`; see `design.md` §10.1 for the field-level rule that applies if a future revision adds a financial metric.
+- Internal pilot route: OpenRouter's `openrouter/free` router, whose model and inference provider may vary; the application does not pin a processing region. Per-request ZDR/data-collection denial and no-fallback controls are mandatory. The concise first-use disclosure states these limits. Exact provider/account logging details remain for the later full Privacy Notice and do not block the internal pilot.
+- Initial read-only tools/query functions and fields allowed for each internal role and applicable party/flow data scope. **Amended 2026-08-07**: the tool set is not limited to inventory/operational data. `design.md` §10 adds an 8th tool, `get_analytics_summary`, covering `16-reporting-and-analytics`'s KPI/activity-volume metrics, gated on `reporting.read` (`supervisor`/`administrator` only, per `02-rbac-roles` and `16` §6.1) so floor staff never receive its schema. Party-role users cannot invoke the assistant under the 2026-12-16 internal-only amendment. None of its current fields require `reporting.financial_read`; see `design.md` §10.1 for the field-level rule that applies if a future revision adds a financial metric.
 - Chat-history retention, deletion/export, audit, incident response, and support access policy.
 - Source citation format and acceptable answer freshness/as-of semantics.
-- Usage quotas, rate limits, budget alerts, and whether the assistant is enabled for party users in v1.
+- Usage quotas, rate limits, and budget alerts.
+
+## First-use AI disclosure amendment — 2026-12-16
+
+Before a user's first provider-bound request, the assistant SHALL identify itself as AI and display the current concise internal disclosure. It SHALL explain that the user's prompt and selected permission-scoped WIMS records may be sent to OpenRouter; its free router may vary the model and inference provider; the WIMS route does not pin a processing region; and each request asks for ZDR, data-collection denial, and no provider fallback. The disclosure SHALL describe the limits of those provider controls accurately. The user SHALL have a clear **Continue without the assistant** action. No prompt, retrieval intended for the provider, or provider request may proceed without a server-confirmed acknowledgment for the current version. Missing content, stale version, or failed acknowledgment SHALL fail closed for AI while leaving non-AI workflows available. Full employee Terms and Privacy Notice publication is separate and is not a prerequisite for the internal AI pilot. Existing read-only, scoped, online-only boundaries and scanner-focus behavior remain unchanged.
+
+## System-wide assistant amendment — 2026-12-18
+
+The [approved amendment requirements](amendment-system-wide-assistant/requirements.md)
+extend v1 to all implemented, approved internal staff modules, with access
+derived from the current additive grant union. It permits evidence-based
+troubleshooting from authorized live workflow projections without requiring a
+matching help document. Read-only, no-arbitrary-query, no-mutation, and
+suggestion-only import boundaries remain unchanged. Infrastructure and
+security diagnostics require separate Spec 02/04 approval before use.

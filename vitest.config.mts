@@ -38,6 +38,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "."),
+      // Next.js marker package is not installed in this test runtime. Keep its
+      // server-only boundary as a no-op for Vitest module resolution.
+      "server-only": path.resolve(__dirname, "vitest.server-only.stub.ts"),
     },
   },
 });
