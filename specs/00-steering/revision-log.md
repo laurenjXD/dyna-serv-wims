@@ -3713,6 +3713,18 @@ Reviewed Apple HIG Layout and Accessibility guidance for adaptable layout,
 clear grouping, control spacing, and operable inputs; applied as web guidance
 without claiming Apple-platform conformance.
 
+## 2026-12-18 — Reports controls and section navigation align
+
+The Product Owner requested a layout correction on Reports after the filter
+action wrapped onto its own row and the section links and Customize reports
+action appeared disconnected. Keep the date range, grouping, inventory model,
+and Apply filters aligned in a responsive grid; stack them on narrow screens.
+Render report section links with the shared flat underline treatment and place
+Customize reports alongside them on wide screens. Reviewed Apple HIG Layout
+and Accessibility guidance for visual hierarchy, adaptable controls, and
+clear grouping, applied as web guidance without claiming Apple-platform
+conformance.
+
 ## 2026-12-18 — Flat active tab indicator
 
 The Product Owner decided that active tabs across the application use a flat,
