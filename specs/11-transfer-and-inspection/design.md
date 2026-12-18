@@ -2,6 +2,24 @@
 
 Status: Approved
 
+## Approved pallet-only inspection sampling and offline evidence amendment — 2026-12-18
+
+Inspection sampling is represented as an item/lot quantity split from the
+source pallet. A child Pallet ID is created only when the sample is physically
+placed on a separate pallet; retain the source Pallet ID, item, lot, source and
+Inspection locations, case, quantity, actor, time, and reason as linked audit
+history. Do not create a physical carton QR, label, or scan step. The source
+pallet remains at its current location with the conserved remainder.
+
+Offline capture may queue photos, notes, and measurements for an authorized,
+open Inspection case. Replay must reauthorize the actor, verify the case remains
+open, validate the evidence and attachment, and apply idempotently. Offline
+replay cannot scan or relocate pallets, alter inventory quantity, or resolve a
+case. These operations require an online authoritative command.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-18.
+- Second approver: System standing approval convention, 2026-12-18.
+
 ## Approved amendment — pallet-only handling identity (2026-12-17)
 
 Current physical placement belongs to a pallet. A sampling/breakout event records item-scoped lot, quantity, source Pallet ID/location, destination and actor; when the physical remainder is separated, identify the child pallet and preserve parent lineage. Do not print or scan a one-carton identity. This does not bypass inspection holds, transfer authorization, capacity, or immutable movement history.

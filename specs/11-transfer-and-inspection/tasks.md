@@ -1,7 +1,23 @@
 # Transfer & Inspection — Implementation Plan
 
 Status: Approved
-Updated: 2026-12-18 — pallet-only inspection task clarified
+Updated: 2026-12-18 — pallet-only sampling and evidence-only offline amendment
+
+## Approved sampling and offline evidence amendment
+
+- [x] Sample by item/lot quantity from a source pallet; create a child Pallet ID
+      only when physically placing the sample on a separate pallet.
+- [x] Preserve source pallet lineage, quantity conservation, Inspection
+      location/case, actor, time, and reason; do not create carton QR labels or
+      scans.
+- [x] Permit offline photo/note/measurement evidence for an open case only;
+      scans, quantity mutations, movement, and resolution stay online-only.
+- [ ] Implement the atomic sampling command, authorization, capacity and
+      reservation checks, audit events, and case linkage.
+- [ ] Implement idempotent, authorized evidence-only offline replay for open
+      cases, including safe attachment validation.
+- [ ] Verify RLS, replay idempotency, sample quantity conservation,
+      concurrency, and recovery behavior against real PostgreSQL.
 
 ## Superseding amendment — pallet-only handling identity (2026-12-17)
 

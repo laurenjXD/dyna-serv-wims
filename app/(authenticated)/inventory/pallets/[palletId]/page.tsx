@@ -8,6 +8,7 @@ import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { getPalletMonitoringDetail, listPalletBoxGroups, listPalletEvents } from "@/lib/db/queries/pallet-monitoring";
+import { PalletDigitalCartons } from "../../_components/PalletDigitalCartons";
 
 type PageProps = { params: Promise<{ palletId: string }> };
 
@@ -70,7 +71,7 @@ export default async function PalletDetailPage({ params }: PageProps) {
       {pallet.handlingUnitType === "pallet" && (
         <section className="mt-5 rounded-xl border border-outline-variant/40 bg-surface-white p-4 sm:p-6" aria-labelledby="pallet-distribution-title">
           <h2 id="pallet-distribution-title" className="font-heading text-headline-sm font-bold text-on-surface">Current location distribution</h2>
-          <p className="mt-1 font-body text-body-sm text-text-grey">Each row shows recorded base-unit quantity and carton count by location, item, and lot. This pallet view does not assign individual carton IDs.</p>
+          <p className="mt-1 font-body text-body-sm text-text-grey">Each row shows remaining carton quantity by location, item, and lot. Digital carton details load when expanded; cartons have no physical QR label.</p>
           {groups.length === 0 ? <p className="mt-4 font-body text-body-sm text-text-grey">There are no remaining contents linked to this pallet.</p> : (
             <div className="mt-4 space-y-3">
               {groups.map((group) => (
@@ -80,13 +81,9 @@ export default async function PalletDetailPage({ params }: PageProps) {
                       <p className="font-label text-label font-semibold text-on-surface"><Link href={`/master-data/locations/${group.locationId}`} className="text-brand-navy underline">{group.locationLabel ?? "Unlabeled location"}</Link> · {group.itemCode} · Lot {group.lotNumber}</p>
                       <p className="mt-1 font-body text-body-sm text-text-grey">{group.handlingUnitCode ? `Current handling unit: ${group.handlingUnitCode}` : "No separate physical handling unit; tracked by location and original pallet"}</p>
                     </div>
-                    <p className="font-mono text-body-sm font-semibold text-on-surface">{group.onHand} {group.uom} recorded · {group.cartonCount} cartons</p>
+                    <p className="font-mono text-body-sm font-semibold text-on-surface">{group.onHand} on hand · {group.available} available · {group.reserved} reserved</p>
                   </div>
-                  <div className="mt-3 border-t border-outline-variant/30 pt-3" aria-label={`${group.cartonCount} cartons represented at this location`}>
-                    <p className="font-label text-label font-semibold text-on-surface">Carton count · {group.cartonCount}</p>
-                    <div className="mt-2 flex flex-wrap gap-2" aria-hidden="true">{Array.from({ length: Math.min(group.cartonCount, 36) }, (_, index) => <span key={index} className="grid size-8 place-items-center rounded border border-brand-navy/50 bg-surface-light-grey"><span className="size-4 rounded-sm border border-brand-navy/70" /></span>)}</div>
-                    {group.cartonCount > 36 && <p className="mt-2 font-body text-body-sm text-text-grey">Plus {group.cartonCount - 36} cartons</p>}
-                  </div>
+                  <div aria-label={`${group.cartonCount} cartons represented at this location`}><p className="mt-2 font-body text-body-xs text-text-grey">{group.cartonCount} digital cartons</p><PalletDigitalCartons palletId={pallet.palletId} locationId={group.locationId} /></div>
                 </article>
               ))}
             </div>

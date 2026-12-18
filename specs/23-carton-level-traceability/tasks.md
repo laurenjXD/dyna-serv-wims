@@ -13,6 +13,16 @@ Updated: 2026-12-18 — implementation status reconciled
 - [x] Keep location-route order advisory and permit checklist completion in any
       order.
 - [x] Retain pick reservations during pause and revalidate on resume.
+- [x] Keep physical handling identity pallet-only; internal digital carton
+      records may support traceability but do not create carton labels/scans.
+- [x] After pick damage, create a linked Inspection case, keep demand open, and
+      require supervisor approval for an eligible FIFO/FEFO alternate.
+- [x] Inspection sampling is a quantity split; create a child Pallet ID only
+      when the sample is physically moved onto a separate pallet.
+- [x] Offline Inspection is evidence-only; scans, quantity changes, and case
+      resolution are online-only.
+- [x] Cancel after picking only after physical recount and supervisor-approved
+      reconciliation; retain reservations until then.
 - [x] Record current Apple HIG Accessibility, Layout, Feedback, Alerts, and
       Design Principles guidance as accessible web patterns.
 
@@ -38,10 +48,9 @@ Updated: 2026-12-18 — implementation status reconciled
       keep dispatch blocked until physically removed contents are recounted as
       zero/good. This is count correction only; it does not approve a quantity
       override or change confirmed picks.
-- [ ] Validate migration chain 0131–0138, RLS, ordering, concurrency,
+- [ ] Validate migration chain 0131–0142, RLS, ordering, concurrency,
       idempotency, and quantity conservation against real PostgreSQL before
-      applying it. Resolve the duplicate 0134 prefix and production migration
-      history discrepancy first.
+      applying it. Reconcile the production migration history first.
 - [ ] Verify the complete receive → pick → outbound pallet → dispatch path on
       mobile with scanner fallback, accessibility review, and user acceptance.
 

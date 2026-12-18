@@ -3,6 +3,20 @@
 Status: Approved
 Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
 
+## Approved recovery and cancellation decisions — 2026-12-18
+
+- [x] A damaged pick creates a linked Inspection case, leaves customer demand
+      open, and requires supervisor approval of an eligible FIFO/FEFO alternate.
+- [x] Inspection sampling records an item/lot quantity split. Create a child
+      Pallet ID only when the sample is physically placed on a separate pallet;
+      link it to its source pallet and Inspection location/case.
+- [x] Offline work is limited to evidence capture (photo, note, measurement)
+      for an open Inspection case. Pallet scans, quantity changes, and case
+      resolution require an online connection.
+- [x] If a pick list is cancelled after physical picking starts, keep it open
+      until a physical recount and supervisor-approved reconciliation completes;
+      release remaining reservations only after reconciliation.
+
 ## Approved operating contract
 
 - [x] Customer Part Number is the primary visible demand identity; Item Code
@@ -41,10 +55,9 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
       FIFO/FEFO lot/location/source Pallet ID.
 - [x] Keep pending/rejected alternate requests open and block outbound pallet
       creation and dispatch until approved replacement quantities are picked.
-- [ ] Add an authorized damage disposition for damaged source picks. Current
-      behavior records the condition and blocks alternate recovery/dispatch;
-      define the hold, replacement-demand, and audit contract before enabling
-      a supervisor resolution action.
+- [ ] Implement damaged-pick Inspection linkage, open-demand replacement,
+      supervisor-approved eligible FIFO/FEFO recovery, and append-only quantity,
+      actor, reason, and source allocation history.
 - [x] Complete state-aware pick-list CRUD: editable drafts, atomic revisions of
       allocated work before picking, cancellation/release, and immutable posted
       history after dispatch.
@@ -55,13 +68,11 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
       demand quantity change and cannot approve quantity overrides.
 - [ ] Validate every manifest scan/count loop and 2 × 2 inch print output on
       supported warehouse phones and printers.
-- [ ] Validate the complete pallet-pick and short-recovery migration chain
-      (0131–0138) for ordering, syntax, constraints, RLS, concurrency,
-      idempotency, and quantity conservation against real PostgreSQL before
-      deployment. Production currently reports migration 0130 as its latest
-      valid project migration and contains one malformed migration-history
-      entry; reconcile the history and duplicate local 0134 filename prefix
-      before applying this chain.
+- [ ] Validate migrations 0131–0142 for ordering, syntax, constraints, RLS,
+      concurrency, idempotency, and quantity conservation against real
+      PostgreSQL before deployment. Production previously reported migration
+      0130 as its latest valid project migration and contains one malformed
+      history entry; reconcile that history before applying the chain.
 - [ ] Complete accessibility review at 375/430 px and tablet widths, including
       keyboard-only use, screen-reader announcements, focus recovery, contrast,
       and camera/manual scan fallback.
@@ -72,3 +83,5 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
 
 - Product Owner: User, explicit approval in conversation, 2026-12-17.
 - Second sign-off: System standing approval convention, 2026-12-17.
+- Product Owner recovery/cancellation decisions: User, 2026-12-18.
+- Second sign-off: System standing approval convention, 2026-12-18.

@@ -377,8 +377,10 @@ export async function commitReceivingPalletDraft(
       const pallet = (await runRows(tx, `INSERT INTO public.pallets (pallet_id,item_id,lot_number,lot_id,wrr_item_id,carton_count,external_reference,location_id)
         VALUES ($1,NULL,NULL,NULL,NULL,$2,$3,$4) RETURNING id`, [draft.pallet_id,totalCartons,draft.external_reference,allocationLocations.length === 1 ? allocationLocations[0].location_id : null]))[0];
       if (!pallet) throw new Error("pallet_insert_failed");
-      const units = planned.reduce((sum, entry) => sum + Number(entry.qty), 0);
+      let units = 0;
       let transactionSequence = 0;
+      let palletPosition = 0;
+      const nextUnitIndexByLine = new Map<string, number>();
       const contentIds = new Map<string, string>();
       for (const entry of planned) {
         const c = entry.c;
@@ -397,8 +399,25 @@ export async function commitReceivingPalletDraft(
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, [entry.allocationId,input.draftId,pallet.id,palletContentId,lineId,c.item_id,c.code,entry.lotId,c.lot_number,entry.locationId,entry.cartonCount,qty,c.spq_snapshot,entry.unitCbm,session.userId]);
         await runRows(tx, `INSERT INTO public.lot_location_balances (lot_id,location_id,qty_received,qty_remaining,qty_committed)
           VALUES ($1,$2,$3,$3,0) ON CONFLICT (lot_id,location_id) DO UPDATE SET qty_received=public.lot_location_balances.qty_received+EXCLUDED.qty_received, qty_remaining=public.lot_location_balances.qty_remaining+EXCLUDED.qty_remaining, version=public.lot_location_balances.version+1, updated_at=now()`, [entry.lotId,entry.locationId,qty]);
+        transactionSequence++;
         await runRows(tx, `INSERT INTO public.inventory_transactions (transaction_number,lot_id,item_id,movement_type,to_location_id,qty,flow_type,commercial_invoice_no,wrr_id,performed_by_user_id)
-          VALUES ($1,$2,$3,'receiving',$4,$5,$6,$7,$8,$9)`, [`RCV-${String(pallet.id).replaceAll("-","").slice(0,24)}-${units}`,entry.lotId,c.item_id,entry.locationId,qty,draft.flow_type,draft.commercial_invoice_no,draft.wrr_id,session.userId]);
+          VALUES ($1,$2,$3,'receiving',$4,$5,$6,$7,$8,$9)`, [`RCV-${String(pallet.id).replaceAll("-","").slice(0,24)}-${transactionSequence}`,entry.lotId,c.item_id,entry.locationId,qty,draft.flow_type,draft.commercial_invoice_no,draft.wrr_id,session.userId]);
+        let nextUnitIndex = nextUnitIndexByLine.get(lineId);
+        if (nextUnitIndex === undefined) {
+          const indexRow = (await runRows(tx, "SELECT public.next_receiving_unit_index($1) AS first_index", [lineId]))[0];
+          nextUnitIndex = Number(indexRow?.first_index);
+          if (!Number.isSafeInteger(nextUnitIndex) || nextUnitIndex < 1) throw new Error("receiving_unit_index_unavailable");
+        }
+        for (let cartonOffset = 0; cartonOffset < Number(entry.cartonCount); cartonOffset++) {
+          const index = nextUnitIndex++;
+          nextUnitIndexByLine.set(lineId, nextUnitIndex);
+          const unitId = stableUuid(`${draft.id}|${lineId}|${index}`);
+          palletPosition++;
+          const cartonId = `${String(draft.pallet_id)}-${String(palletPosition).padStart(3,"0")}`;
+          await runRows(tx, `INSERT INTO public.inventory_units (unit_id,carton_id,unit_index,wrr_item_id,pallet_ref,pallet_position,lot_id,location_id,status)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [unitId,cartonId,index,lineId,pallet.id,palletPosition,entry.lotId,entry.locationId,"available"]);
+          units++;
+        }
         await runRows(tx, `INSERT INTO public.wrr_item_putaway_allocations (wrr_item_id,location_id,qty,created_by_user_id) VALUES ($1,$2,$3,$4) ON CONFLICT (wrr_item_id,location_id) DO UPDATE SET qty=public.wrr_item_putaway_allocations.qty+EXCLUDED.qty,updated_at=now()`, [lineId,entry.locationId,entry.cartonCount,session.userId]);
       }
       await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,{ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons },session.userId]);
