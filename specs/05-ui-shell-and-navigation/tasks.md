@@ -213,3 +213,22 @@ Testing: Playwright at 375px and 430px for each listed surface; design-system-au
 ### Sign-off — screen fixes amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10
 - [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)
+
+## Compact list, filter, and dashboard amendment — 2026-12-18
+
+The Product Owner approved the PDF fix request in conversation. This amendment
+applies the shared list contract without changing feature-owned data, actions,
+permissions, or desktop table behavior.
+
+- [x] Product Owner approval — User, 2026-12-18, explicit request to implement all PDF fixes.
+- [x] Second approver — User / System, 2026-12-18, per the standing auto-sign-off convention.
+- [x] Record responsive filter and disclosure requirements in R10 and design §8.2.
+- [x] Use a labeled filter icon and accessible mobile sheet; retain per-column controls and authorized filter behavior.
+- [x] Keep primary record identity and row actions visible in compact cards; progressively disclose remaining fields.
+- [x] Keep floor dashboard quick actions and shift overview first; allow the priority queue to expand on phones without removing it or altering larger layouts.
+- [x] Add regression coverage for compact card disclosure, mobile filter sheet, dashboard queue disclosure, and scroll-aware floor navigation.
+- [ ] Manual viewport review at 375px, 430px, 768px, and 1280px, including long identifiers, actions, focus, and bottom safe-area clearance.
+
+HIG reviewed 2026-12-18: Layout, Popovers, Tab bars, and Accessibility.
+Guidance is applied as accessible web patterns within the WIMS visual system;
+Apple-platform conformance is not claimed.

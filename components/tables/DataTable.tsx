@@ -28,10 +28,10 @@ import {
   Layers,
   RotateCcw,
   Database,
-  Filter,
   SlidersHorizontal,
 } from "@/components/ui/icons";
 import { ColumnFilter } from "./ColumnFilter";
+import { Modal, ModalBody } from "@/components/ui/Modal";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
@@ -170,6 +170,7 @@ export function DataTable<TData>({
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState<string>("");
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState<Set<string>>(() => new Set());
   const [grouping, setGrouping] = useState<GroupingState>(initialGrouping);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -249,13 +250,14 @@ export function DataTable<TData>({
   };
 
   const hasActiveFilters = columnFilters.length > 0 || Boolean(!onSearchValueChange && visibleGlobalFilter);
+  const preFilteredRows = table.getPreFilteredRowModel().rows;
+  const searchableColumns = table.getVisibleLeafColumns().filter((column) => column.getCanGlobalFilter());
   const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
     const query = visibleGlobalFilter.trim().toLocaleLowerCase();
-    const searchableColumns = table.getVisibleLeafColumns().filter((column) => column.getCanGlobalFilter());
     const suggestions: SearchSuggestion[] = [];
     const seen = new Set<string>();
 
-    for (const row of table.getPreFilteredRowModel().rows) {
+    for (const row of preFilteredRows) {
       const values = searchableColumns
         .map((column) => row.getValue(column.id))
         .filter((value): value is string | number => typeof value === "string" || typeof value === "number")
@@ -346,10 +348,13 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
-                className="md:hidden inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 shadow-xs"
+                aria-label={columnFilters.length ? `Open filters, ${columnFilters.length} active` : "Open filters"}
+                aria-haspopup="dialog"
+                aria-expanded={mobileFilterDrawerOpen}
+                className="relative md:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white text-slate-800 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue"
               >
-                <SlidersHorizontal size={13} />
-                Filters {columnFilters.length > 0 && `(${columnFilters.length})`}
+                <SlidersHorizontal size={18} aria-hidden="true" />
+                {columnFilters.length > 0 && <span aria-hidden="true" className="absolute -mt-8 ml-8 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-navy px-1 text-[10px] font-bold text-white">{columnFilters.length}</span>}
               </button>
             )}
 
@@ -385,33 +390,28 @@ export function DataTable<TData>({
           </div>
         </div>
 
-        {/* Mobile Filter Drawer Dropdown (when toggled on mobile screens) */}
-        {mobileFilterDrawerOpen && filterableHeaders && (
-          <div className="md:hidden rounded-xl border border-slate-200 bg-white p-3 space-y-3 shadow-inner">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <span className="text-xs font-bold text-brand-navy flex items-center gap-1.5">
-                <Filter size={13} /> Column Filters
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileFilterDrawerOpen(false)}
-                className="text-[11px] font-bold text-brand-navy hover:underline"
-              >
-                Done
-              </button>
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              {filterableHeaders.map((header) => {
-                const colHeader = header.column.columnDef.header;
-                const headerText = typeof colHeader === "string" ? colHeader : header.column.id;
-                return (
-                  <div key={header.id} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/60 p-2">
-                    <span className="text-sm font-semibold text-slate-800">{headerText}</span>
-                    <ColumnFilter column={header.column} table={table} />
-                  </div>
-                );
-              })}
-            </div>
+        {/* Compact screens use a sheet so filter choices do not push the ledger
+            down or get clipped by its scrolling/table containers. */}
+        {filterableHeaders && filterableHeaders.length > 0 && (
+          <div className="md:hidden">
+            <Modal isOpen={mobileFilterDrawerOpen} onClose={() => setMobileFilterDrawerOpen(false)} title="Filter records" description="Choose a field to narrow the records." surface="office" size="full" className="!top-auto !bottom-0 !h-[min(88dvh,48rem)] !max-h-[88dvh] !w-full !translate-y-0 !rounded-b-none">
+              <ModalBody className="space-y-2 !p-4">
+                {filterableHeaders.map((header) => {
+                  const colHeader = header.column.columnDef.header;
+                  const headerText = typeof colHeader === "string" ? colHeader : header.column.id;
+                  return (
+                    <div key={header.id} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border bg-surface-white px-3">
+                      <span className="min-w-0 break-words text-sm font-semibold text-text-primary">{headerText}</span>
+                      <ColumnFilter column={header.column} table={table} />
+                    </div>
+                  );
+                })}
+              </ModalBody>
+              <div className="flex items-center justify-between gap-3 border-t border-border/70 bg-slate-50 p-4">
+                {hasActiveFilters ? <button type="button" onClick={clearAllFilters} className="min-h-11 px-3 font-label text-label font-semibold text-brand-navy underline">Clear filters</button> : <span className="text-sm text-text-secondary">No active filters</span>}
+                <button type="button" onClick={() => setMobileFilterDrawerOpen(false)} className="min-h-11 rounded-lg bg-brand-navy px-5 font-label text-label font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue">Done</button>
+              </div>
+            </Modal>
           </div>
         )}
 
@@ -645,6 +645,8 @@ export function DataTable<TData>({
             const detailCells = cells.filter(
               (c) => c.column.id !== primaryCell?.column.id && c.column.id !== "actions"
             );
+            const detailsOpen = mobileDetailsOpen.has(row.id);
+            const mobileDetailsId = `mobile-row-details-${row.id}`;
 
             return (
               <div
@@ -680,30 +682,46 @@ export function DataTable<TData>({
                   )}
                 </div>
 
-                {/* Mobile Card Grid Details */}
-                <div className="grid grid-cols-2 gap-2.5 text-sm">
-                  {detailCells.map((cell) => {
-                    const colHeader = cell.column.columnDef.header;
-                    const label = typeof colHeader === "string" ? colHeader : cell.column.id;
-                    return (
-                      <div key={cell.id} className="min-w-0">
-                        <div className="flex items-center gap-1 text-xs text-text-grey font-medium">
-                          <span>{label}</span>
-                          {cell.column.columnDef.meta?.helpContent && (
-                            <BusinessTermHelp
-                              compact
-                              term={cell.column.columnDef.meta.helpTerm ?? label}
-                              content={cell.column.columnDef.meta.helpContent}
-                            />
-                          )}
-                        </div>
-                        <div className="break-words font-semibold text-on-surface">
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </div>
+                {detailCells.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-expanded={detailsOpen}
+                      aria-controls={mobileDetailsId}
+                      onClick={() => setMobileDetailsOpen((current) => {
+                        const next = new Set(current);
+                        if (next.has(row.id)) next.delete(row.id);
+                        else next.add(row.id);
+                        return next;
+                      })}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-label text-label font-semibold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue"
+                    >
+                      {detailsOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                      {detailsOpen ? "Hide details" : `View ${detailCells.length} details`}
+                    </button>
+                    {detailsOpen && (
+                      <div id={mobileDetailsId} className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
+                        {detailCells.map((cell) => {
+                          const colHeader = cell.column.columnDef.header;
+                          const label = typeof colHeader === "string" ? colHeader : cell.column.id;
+                          return (
+                            <div key={cell.id} className="min-w-0">
+                              <div className="flex items-center gap-1 text-xs text-text-grey font-medium">
+                                <span>{label}</span>
+                                {cell.column.columnDef.meta?.helpContent && (
+                                  <BusinessTermHelp compact term={cell.column.columnDef.meta.helpTerm ?? label} content={cell.column.columnDef.meta.helpContent} />
+                                )}
+                              </div>
+                              <div className="break-words font-semibold text-on-surface">
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+                    )}
+                  </>
+                )}
 
                 {/* Optional Expandable Details */}
                 {(row.getIsExpanded() || isRowExpanded?.(row)) && renderRowSubComponent && (

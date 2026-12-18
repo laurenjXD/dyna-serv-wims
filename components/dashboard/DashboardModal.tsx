@@ -88,7 +88,7 @@ export function Modal({
               {showCloseButton && activeSurface !== "floor" && (
                 <Tooltip content="Close modal">
                 <Dialog.Close asChild>
-                  <button type="button" className={`flex shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-slate-100 hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${activeSurface === "floor" ? "min-h-14 min-w-14" : "min-h-11 min-w-11"}`} aria-label="Close modal">
+                  <button type="button" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-slate-100 hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" aria-label="Close modal">
                     <X className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </Dialog.Close>

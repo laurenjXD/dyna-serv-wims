@@ -247,3 +247,49 @@ describe("DataTable contextual column help", () => {
     expect(helpButton.parentElement).toHaveClass("business-term-help");
   });
 });
+
+describe("DataTable compact mobile records", () => {
+  it("keeps the primary identifier visible and discloses secondary fields on demand", () => {
+    const { container } = render(
+      <DataTable
+        title="Receiving ledger"
+        columns={[
+          { accessorKey: "itemCode", header: "Item Code" },
+          { accessorKey: "lotNumber", header: "Lot" },
+          { accessorKey: "organization", header: "Organization" },
+          { accessorKey: "actions", header: "Actions", enableSorting: false, cell: () => <button type="button">Open record</button> },
+        ]}
+        data={[{ itemCode: "ITEM-42", lotNumber: "LOT-7", organization: "Example Organization" }]}
+        enableGlobalSearch={false}
+        enablePagination={false}
+      />,
+    );
+
+    const card = container.querySelector<HTMLElement>("[data-stacked-row]");
+    expect(card).not.toBeNull();
+    if (!card) throw new Error("Expected a mobile record card");
+    expect(within(card).getByText("ITEM-42")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Open record" })).toBeInTheDocument();
+    expect(within(card).queryByText("Example Organization")).not.toBeInTheDocument();
+
+    fireEvent.click(within(card).getByRole("button", { name: "View 2 details" }));
+    expect(within(card).getByText("Example Organization")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Hide details" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the compact filter sheet from an icon-only mobile control", () => {
+    render(
+      <DataTable
+        title="Receiving ledger"
+        columns={[{ accessorKey: "itemCode", header: "Item Code", meta: { filterVariant: "text", filterLabel: "Item Code" } }]}
+        data={[{ itemCode: "ITEM-42" }]}
+        enableGlobalSearch={false}
+        enablePagination={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Open filters" }));
+    expect(screen.getByRole("dialog", { name: "Filter records" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filter by Item Code" })).toBeInTheDocument();
+  });
+});
