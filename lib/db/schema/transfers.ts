@@ -174,6 +174,9 @@ export const inspectionEvidence = pgTable(
     capturedAt: timestamp("captured_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    offlineOperationId: uuid("offline_operation_id"),
+    clientCapturedAt: timestamp("client_captured_at", { withTimezone: true }),
+    clientSequenceId: integer("client_sequence_id"),
   },
   (table) => ({
     evidenceTypeValid: check(

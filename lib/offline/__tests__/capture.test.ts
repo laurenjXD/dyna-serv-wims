@@ -9,23 +9,22 @@ vi.mock("../storage", () => ({ enqueueOfflineEntry }));
 import { queueOfflineObservation } from "../capture";
 
 describe("offline capture", () => {
-  it("creates a versioned user-owned receiving envelope and persists it", async () => {
+  it("creates a versioned user-owned inspection evidence envelope and persists it", async () => {
     const entry = await queueOfflineObservation({
-      capturedByUserId: "user-1",
-      actionType: "receiving_scan_observation",
+      capturedByUserId: "11111111-1111-4111-8111-111111111111",
+      actionType: "inspection_observation",
       payload: {
-        wrrId: "wrr-1",
-        wrrItemId: "wrr-item-1",
-        scannedBarcode: "BARCODE-1",
-        scannedQty: 1,
+        inspectionCaseId: "22222222-2222-4222-8222-222222222222",
+        evidenceType: "note",
+        payload: "seal is intact",
       },
     });
 
-    expect(entry.actionType).toBe("receiving_scan_observation");
-    expect(entry.capturedByUserId).toBe("user-1");
+    expect(entry.actionType).toBe("inspection_observation");
+    expect(entry.capturedByUserId).toBe("11111111-1111-4111-8111-111111111111");
     expect(entry.status).toBe("pending");
-    expect(entry.payload.idempotencyKey).toContain("receiving_scan_observation:");
-    expect(enqueueOfflineEntry).toHaveBeenCalledWith(entry, "wrr-item-1");
+    expect(entry.payload.idempotencyKey).toContain("inspection_observation:");
+    expect(enqueueOfflineEntry).toHaveBeenCalledWith(entry, "22222222-2222-4222-8222-222222222222");
   });
 
   it("fails closed for an unapproved operation", async () => {

@@ -19,6 +19,12 @@ open, validate the evidence and attachment, and apply idempotently. Offline
 replay cannot scan or relocate pallets, alter inventory quantity, or resolve a
 case. These operations require an online authoritative command.
 
+For the evidence capture interface, reviewed Apple HIG Accessibility, Feedback,
+and Layout; use labeled controls, accessible status feedback, 44 px minimum
+control targets (64 px primary floor action), and a mobile single-column form.
+Follow Impeccable Operate-mode craft/harden/adapt guidance and the canonical
+message guide; queue states must never be presented as server-confirmed saves.
+
 - Product Owner: User, explicit approval in conversation, 2026-12-18.
 - Second approver: System standing approval convention, 2026-12-18.
 

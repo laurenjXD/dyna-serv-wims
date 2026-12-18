@@ -1,10 +1,11 @@
 import type { OfflineQueueEnvelope } from "./index";
 
 const DATABASE_NAME = "dyna-serv-wims-offline";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const OUTBOX_STORE = "outbox";
 const CACHE_STORE = "offline_cache";
 const SYNC_LOG_STORE = "sync_log";
+const INSPECTION_PHOTO_STORE = "inspection_photos";
 
 export type OfflineStorageErrorCode = "offline_storage_unavailable" | "offline_storage_failed";
 
@@ -25,13 +26,16 @@ function openDatabase(): Promise<IDBDatabase> {
     }
     request.onupgradeneeded = () => {
       const database = request.result;
-      const outbox = database.createObjectStore(OUTBOX_STORE, { keyPath: "id" });
-      outbox.createIndex("status", "status", { unique: false });
-      outbox.createIndex("createdAt", "createdAt", { unique: false });
-      outbox.createIndex("orderingKey", "orderingKey", { unique: false });
-      outbox.createIndex("capturedByUserId", "capturedByUserId", { unique: false });
-      database.createObjectStore(CACHE_STORE, { keyPath: "key" });
-      database.createObjectStore(SYNC_LOG_STORE, { keyPath: "id" });
+      if (!database.objectStoreNames.contains(OUTBOX_STORE)) {
+        const outbox = database.createObjectStore(OUTBOX_STORE, { keyPath: "id" });
+        outbox.createIndex("status", "status", { unique: false });
+        outbox.createIndex("createdAt", "createdAt", { unique: false });
+        outbox.createIndex("orderingKey", "orderingKey", { unique: false });
+        outbox.createIndex("capturedByUserId", "capturedByUserId", { unique: false });
+      }
+      if (!database.objectStoreNames.contains(CACHE_STORE)) database.createObjectStore(CACHE_STORE, { keyPath: "key" });
+      if (!database.objectStoreNames.contains(SYNC_LOG_STORE)) database.createObjectStore(SYNC_LOG_STORE, { keyPath: "id" });
+      if (!database.objectStoreNames.contains(INSPECTION_PHOTO_STORE)) database.createObjectStore(INSPECTION_PHOTO_STORE, { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(new Error("offline_storage_failed"));
@@ -75,6 +79,25 @@ export async function updateOfflineEntry(entry: OfflineQueueEnvelope): Promise<v
 
 export async function deleteOfflineEntry(id: string): Promise<void> {
   await transact(OUTBOX_STORE, "readwrite", (store) => store.delete(id));
+  await transact(INSPECTION_PHOTO_STORE, "readwrite", (store) => store.delete(id));
+}
+
+export type EncryptedInspectionPhoto = { id: string; caseId: string; mimeType: string; size: number; createdAt: number; status: "pending";
+  key: CryptoKey; iv: ArrayBuffer; ciphertext: ArrayBuffer };
+
+export async function putEncryptedInspectionPhoto(record: EncryptedInspectionPhoto): Promise<void> {
+  await transact(INSPECTION_PHOTO_STORE, "readwrite", (store) => store.add(record));
+}
+
+export async function decryptInspectionPhoto(id: string): Promise<{ blob: Blob; caseId: string } | null> {
+  const row = await transact<EncryptedInspectionPhoto | undefined>(INSPECTION_PHOTO_STORE, "readonly", (store) => store.get(id));
+  if (!row) return null;
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: row.iv }, row.key, row.ciphertext);
+  return { blob: new Blob([plaintext], { type: row.mimeType }), caseId: row.caseId };
+}
+
+export async function discardEncryptedInspectionPhoto(id: string): Promise<void> {
+  await transact(INSPECTION_PHOTO_STORE, "readwrite", (store) => store.delete(id));
 }
 
 export async function putOfflineCache(key: string, value: unknown, ttlSeconds: number): Promise<void> {
@@ -91,10 +114,11 @@ export async function getOfflineCache<T>(key: string): Promise<{ value: T; stale
 export async function clearExpiredOfflineData(now = Date.now()): Promise<void> {
   const database = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction([OUTBOX_STORE, CACHE_STORE], "readwrite");
+    const transaction = database.transaction([OUTBOX_STORE, CACHE_STORE, INSPECTION_PHOTO_STORE], "readwrite");
     const outbox = transaction.objectStore(OUTBOX_STORE);
     const cache = transaction.objectStore(CACHE_STORE);
-    for (const store of [outbox, cache]) {
+    const photos = transaction.objectStore(INSPECTION_PHOTO_STORE);
+    for (const store of [outbox, cache, photos]) {
       const request = store.openCursor();
       request.onsuccess = () => {
         const cursor = request.result;

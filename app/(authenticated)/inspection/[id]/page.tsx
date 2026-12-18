@@ -27,6 +27,7 @@ import { db } from "@/lib/db/client";
 import { getInspectionCase } from "@/lib/db/queries/transfers";
 import { resolveInspectionCase } from "@/lib/actions/transfers";
 import { InspectionResolutionForm } from "./_components/InspectionResolutionForm";
+import { InspectionEvidenceCapture } from "./_components/InspectionEvidenceCapture";
 import { locations } from "@/lib/db/schema/locations";
 import { and, asc, eq } from "drizzle-orm";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
@@ -343,6 +344,8 @@ export default async function InspectionDetailPage({
           </div>
         </div>
       </section>
+
+      {isOpen && <InspectionEvidenceCapture inspectionCaseId={id} />}
 
       {/* ── Inspection Resolution Form ─────────────────────────────────── */}
       {isOpen && !canResolve && (

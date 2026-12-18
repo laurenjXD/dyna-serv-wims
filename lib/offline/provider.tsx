@@ -18,22 +18,25 @@ import {
   type OfflineOperationType,
   type OfflineStatus,
 } from "./index";
-import { queueOfflineObservation } from "./capture";
+import { queueInspectionPhotoEvidence, queueOfflineObservation } from "./capture";
 import { clearExpiredOfflineData } from "./storage";
 import { getOfflineQueueCounts, releaseSyncLock, replayStoredOfflineEntriesOnce, syncLockAvailable } from "./sync";
 import { submitOfflineEntry } from "./client";
+import type { StoredReplayResult } from "./sync";
 
 type OfflineContextValue = OfflineStatus & {
   currentUserId: string | null;
-  queueObservation: (actionType: OfflineOperationType, payload: Record<string, unknown>) => Promise<void>;
-  retrySync: () => Promise<void>;
+  queueObservation: (actionType: OfflineOperationType, payload: Record<string, unknown>) => Promise<string>;
+  queueInspectionPhoto: (inspectionCaseId: string, file: File) => Promise<string>;
+  retrySync: () => Promise<StoredReplayResult[]>;
 };
 
 const OfflineContext = createContext<OfflineContextValue>({
   ...EMPTY_OFFLINE_STATUS,
   currentUserId: null,
   queueObservation: async () => { throw new Error("offline_user_unavailable"); },
-  retrySync: async () => {},
+  queueInspectionPhoto: async () => { throw new Error("offline_user_unavailable"); },
+  retrySync: async () => [],
 });
 
 export function useOfflineStatus(): OfflineContextValue {
@@ -94,13 +97,13 @@ export function OfflineRuntime({
   }, [refreshCounts, setStatus]);
 
   const retrySync = useCallback(async () => {
-    if (!currentUserId) return;
+    if (!currentUserId) return [];
     const reachable = await probe();
-    if (!reachable || actorRef.current !== currentUserId || !syncLockAvailable()) return;
+    if (!reachable || actorRef.current !== currentUserId || !syncLockAvailable()) return [];
     setStatus((current) => nextOfflineStatus(current, "sync_start"));
     try {
       const results = await replayStoredOfflineEntriesOnce(currentUserId, submitOfflineEntry, () => actorRef.current === currentUserId);
-      if (actorRef.current !== currentUserId) return;
+      if (actorRef.current !== currentUserId) return [];
       const attention = results.some((result) => result.outcome === "rejected" || result.outcome === "conflict");
       setStatus((current) => ({
         ...nextOfflineStatus(current, attention ? "sync_attention" : "sync_success"),
@@ -108,6 +111,7 @@ export function OfflineRuntime({
       }));
       await refreshCounts();
       if (results.some((result) => result.outcome === "applied" || result.outcome === "duplicate")) router.refresh();
+      return results;
     } finally {
       releaseSyncLock();
     }
@@ -146,8 +150,15 @@ export function OfflineRuntime({
     currentUserId,
     queueObservation: async (actionType, payload) => {
       if (!currentUserId || actorRef.current !== currentUserId) throw new Error("offline_user_unavailable");
-      await queueOfflineObservation({ capturedByUserId: currentUserId, actionType, payload });
+      const entry = await queueOfflineObservation({ capturedByUserId: currentUserId, actionType, payload });
       await refreshCounts();
+      return entry.id;
+    },
+    queueInspectionPhoto: async (inspectionCaseId, file) => {
+      if (!currentUserId || actorRef.current !== currentUserId) throw new Error("offline_user_unavailable");
+      const entry = await queueInspectionPhotoEvidence({ capturedByUserId: currentUserId, inspectionCaseId, file });
+      await refreshCounts();
+      return entry.id;
     },
     retrySync,
   }), [currentUserId, refreshCounts, retrySync, status]);
