@@ -3701,6 +3701,17 @@ Pending, Approved, and Expired summary cards are informational; the status
 filter appears once inside the Approval Requests card alongside search,
 reason, and Request Override.
 
+## 2026-12-18 — Document archive filters reflow inside the card
+
+The Product Owner requested the Warehouse Receiving Reports filter layout be
+corrected after its date controls were clipped at desktop width. Keep document
+archive search and filters in the primary cream card, in a full-width region
+below the title when needed. Use responsive grid tracks that shrink and wrap
+without clipping controls. Apply the same layout across document archive tabs.
+Reviewed Apple HIG Layout and Accessibility guidance for adaptable layout,
+clear grouping, control spacing, and operable inputs; applied as web guidance
+without claiming Apple-platform conformance.
+
 ## 2026-12-18 — Flat active tab indicator
 
 The Product Owner decided that active tabs across the application use a flat,
