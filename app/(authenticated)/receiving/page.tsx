@@ -26,6 +26,7 @@ import { QuickJumpScanner } from "./_components/QuickJumpScanner";
 import { WrrFilterableTable } from "./_components/WrrFilterableTable";
 import { WrrLedgerFilterableTable } from "./_components/WrrLedgerFilterableTable";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
 import { cancelWrr } from "@/lib/actions/receiving";
@@ -465,12 +466,8 @@ async function LedgerTab({ filters, page }: { filters: IncomingLedgerFilters; pa
         <label className="grid gap-1 text-sm font-medium text-on-surface">Search item, WRR, CIPL, lot, or organization
           <input name="q" defaultValue={filters.q} maxLength={100} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
         </label>
-        <label className="grid gap-1 text-sm font-medium text-on-surface">From
-          <input type="date" name="from" defaultValue={filters.from} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
-        </label>
-        <label className="grid gap-1 text-sm font-medium text-on-surface">To
-          <input type="date" name="to" defaultValue={filters.to} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
-        </label>
+        <FilterDateInput label="From" name="from" defaultValue={filters.from} />
+        <FilterDateInput label="To" name="to" defaultValue={filters.to} />
         <label className="grid gap-1 text-sm font-medium text-on-surface">Inventory model
           <select name="flow" defaultValue={filters.flow ?? ""} className="h-11 rounded-lg border border-outline-variant/50 bg-surface-white px-3">
             <option value="">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option>

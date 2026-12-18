@@ -141,8 +141,9 @@ describe("CustomizableDashboard", () => {
     expect(screen.queryByRole("heading", { name: "Operations Dashboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Dashboard" })).not.toBeInTheDocument();
     expect(screen.getByText("Low stock")).toBeInTheDocument();
-    expect(screen.getByTestId("weekly-outgoing-chart")).toBeInTheDocument();
-    expect(screen.getByText("5,420")).toBeInTheDocument();
+    expect(screen.getByTestId("flow-chart")).toBeInTheDocument();
+    expect(screen.getByTestId("delivery-chart")).toHaveAttribute("data-title", "Receipt Conformance");
+    expect(screen.queryByTestId("weekly-outgoing-chart")).not.toBeInTheDocument();
   });
 
   it("opens edit mode and exposes capability-filtered widget controls", async () => {
@@ -155,7 +156,7 @@ describe("CustomizableDashboard", () => {
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeInTheDocument();
     expect(screen.queryByLabelText(/format$/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/title$/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settings for Movement Trend" })).toBeInTheDocument();
   });
 
   it("changes a chart widget's rendered format when the user selects a new format", async () => {
@@ -163,8 +164,8 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
-    fireEvent.change(screen.getByLabelText("Monthly Flow Movement format"), { target: { value: "line" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Movement Trend" }));
+    fireEvent.change(screen.getByLabelText("Movement Trend format"), { target: { value: "line" } });
 
     expect(screen.getByTestId("flow-chart")).toHaveAttribute("data-format", "line");
   });
@@ -187,8 +188,8 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
-    fireEvent.change(screen.getByLabelText("Monthly Flow Movement title"), { target: { value: "Outbound and Inbound" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Movement Trend" }));
+    fireEvent.change(screen.getByLabelText("Movement Trend title"), { target: { value: "Outbound and Inbound" } });
 
     expect(screen.getByTestId("flow-chart")).toHaveAttribute("data-title", "Outbound and Inbound");
   });
@@ -198,8 +199,8 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    await user.click(screen.getByRole("button", { name: "Settings for Delivery Conformance" }));
-    fireEvent.change(screen.getByLabelText("Delivery Conformance title"), { target: { value: "Delivery Service" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Receipt Conformance" }));
+    fireEvent.change(screen.getByLabelText("Receipt Conformance title"), { target: { value: "Delivery Service" } });
 
     expect(screen.getByTestId("delivery-chart")).toHaveAttribute("data-title", "Delivery Service");
   });
@@ -214,8 +215,8 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
-    fireEvent.change(screen.getByLabelText("Monthly Flow Movement Date range"), { target: { value: "90d" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Movement Trend" }));
+    fireEvent.change(screen.getByLabelText("Movement Trend Date range"), { target: { value: "90d" } });
     await user.click(screen.getByRole("button", { name: "Done" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 

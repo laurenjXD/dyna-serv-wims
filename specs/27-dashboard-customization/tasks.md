@@ -106,3 +106,25 @@ does not change widget data sources, role/capability gates, the financial-data
 exclusion on `/`, or the separate `/reports` surface. RGL is presentation-only;
 server authorization remains authoritative. Runtime compatibility and
 accessibility validation remain release work.
+
+## Visualization and consistency amendment (2026-12-18)
+
+Status: Approved. Product Owner approval: User, explicit instruction to
+implement, 2026-12-18. Technical/design sign-off: System, after reconciling
+requirements, design, source data, agent review, and HIG, 2026-12-18.
+
+- [ ] Simplify only the default office dashboard layout to remove duplicated
+  movement/outgoing views and order it by the approved operational hierarchy;
+  preserve existing saved layouts, floor presentation, data, permissions, and
+  customization behavior.
+- [ ] Apply the shared chart frame, labels, units, accessible values, reduced
+  motion, and data states to dashboard charts; preserve Recharts and existing
+  queries.
+- [ ] Keep unsupported or misleading measures out of defaults and correct
+  legacy delivery-conformance labels that imply OTIF/on-time data.
+- [ ] Review the rendered dashboard at 375px, 768px, and 1280px and hand off
+  to `design-system-auditor`.
+
+Testing: visual/source review; no query or business-logic changes. Existing
+tests remain untouched unless a behavior regression is found and explicitly
+requested for verification.

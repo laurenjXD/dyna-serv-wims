@@ -9,6 +9,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { getLocation } from "@/lib/db/queries/locations";
 import { LocationForm } from "../../_components/location-form";
 import { updateLocationAction } from "../../_actions";
+import { MASTER_DATA_FORM_PANEL } from "../../../_components/presentation";
 
 interface PageProps {
   params: Promise<{ locationId: string }>;
@@ -52,7 +53,7 @@ export default async function EditLocationPage({ params }: PageProps) {
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className={MASTER_DATA_FORM_PANEL}>
         <LocationForm
           action={updateLocationAction}
           location={location}

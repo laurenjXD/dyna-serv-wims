@@ -3658,3 +3658,27 @@ event, expiry acknowledgement, and idempotency result. A second full rollback
 replay passed, including deferred constraints. No inventory was posted and the
 staged pallet remains available for the operator to retry. See the approved
 Receiving/Inventory refinement amendment for the verification record.
+
+## 2026-12-18 — Dashboard, reporting, and shared UI unification
+
+The Product Owner approved implementation of the unified UI amendment on a
+branch based on fetched `origin/v1`. The office dashboard default now follows
+an operational attention-first hierarchy with duplicate trend widgets
+removed; `/reports` retains the authorized analytics and financial sections
+with chart choice and benchmark semantics tied to valid sources. Shared charts,
+date controls, dialogs, feedback, office list states, and compatible PDF
+metadata/output rules are being unified across these surfaces. Recharts,
+TanStack Table, React Aria, existing data queries and permissions, renderer
+adapters, and physical labels are retained. Reviewed Apple HIG Charts,
+Charting Data, Layout, Accessibility, Feedback, Pickers, Buttons, Text Fields,
+and Design Principles as web guidance. No Apple-platform conformance is
+claimed. Runtime/UI/PDF verification is tracked separately from spec approval.
+
+## UI unification scope extension (2026-12-18)
+
+Extend the approved [UI unification amendment](ui-unification-amendment-2026-12-18.md)
+to the existing Documents archive and Master Data CRUD screens. This is a
+presentation-layer migration that preserves feature-owned validation, field
+ordering, server queries, authorization, data mutations, document content,
+retention, and physical floor behaviors. Related requirements and tasks are
+approved in specs `05`, `06`, `10`, `16`, and `27`.

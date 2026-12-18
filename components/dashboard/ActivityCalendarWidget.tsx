@@ -227,12 +227,12 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
             })}
           </div>
           <section aria-labelledby={`${id}-selected-day`} className="mt-4 rounded-lg bg-surface-light-grey px-3 py-3">
-            <h3 id={`${id}-selected-day`} className="font-body text-[14px] font-semibold leading-5 text-on-surface">{dayLabel(selectedDate)}</h3>
+            <h3 id={`${id}-selected-day`} className="font-body text-base font-semibold leading-6 text-on-surface">{dayLabel(selectedDate)}</h3>
             <p aria-live="polite" className="mt-1 font-body text-[14px] leading-5 text-text-grey">
               {effectiveState === "empty" ? "No recorded inventory movements were found for this month." : selectedCount === 0 ? "No recorded inventory movements on this date." : `${selectedCount ?? 0} recorded inventory ${selectedCount === 1 ? "movement" : "movements"}.`}
             </p>
             {effectiveState !== "empty" && (selectedActivity?.categories.length ?? 0) > 0 && <div className="mt-3 border-t border-border pt-3">
-              <h4 className="font-body text-[14px] font-semibold leading-5 text-on-surface">Activity by movement type</h4>
+              <h4 className="font-body text-base font-semibold leading-6 text-on-surface">Activity by movement type</h4>
               <ul className="mt-1 divide-y divide-border" aria-label={`Activity for ${dayLabel(selectedDate)}`}>
                 {selectedActivity?.categories.map(({ category, count }) => <li key={category} className="flex min-h-11 items-center justify-between gap-3 py-2 font-body text-[14px] leading-5 text-on-surface"><span>{categoryLabel(category)}</span><span className="shrink-0 tabular-nums font-semibold">{count}</span></li>)}
               </ul>
