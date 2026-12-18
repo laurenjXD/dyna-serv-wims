@@ -26,7 +26,6 @@ import { QuickJumpScanner } from "./_components/QuickJumpScanner";
 import { WrrFilterableTable } from "./_components/WrrFilterableTable";
 import { WrrLedgerFilterableTable } from "./_components/WrrLedgerFilterableTable";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
-import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
 import { cancelWrr } from "@/lib/actions/receiving";
@@ -461,21 +460,7 @@ async function LedgerTab({ filters, page }: { filters: IncomingLedgerFilters; pa
 
   return (
     <div className="mt-6">
-      <form action="/receiving" method="get" className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-outline-variant/30 bg-surface-white p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <input type="hidden" name="tab" value="ledger" />
-        <label className="grid gap-1 text-sm font-medium text-on-surface">Search item, WRR, CIPL, lot, or organization
-          <input name="q" defaultValue={filters.q} maxLength={100} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
-        </label>
-        <FilterDateInput label="From" name="from" defaultValue={filters.from} />
-        <FilterDateInput label="To" name="to" defaultValue={filters.to} />
-        <label className="grid gap-1 text-sm font-medium text-on-surface">Inventory model
-          <select name="flow" defaultValue={filters.flow ?? ""} className="h-11 rounded-lg border border-outline-variant/50 bg-surface-white px-3">
-            <option value="">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option>
-          </select>
-        </label>
-        <button type="submit" className="h-11 self-end rounded-lg bg-brand-navy px-4 font-semibold text-surface-white">Filter ledger</button>
-      </form>
-      <WrrLedgerFilterableTable rows={result.rows} total={result.total} />
+      <WrrLedgerFilterableTable rows={result.rows} total={result.total} filters={filters} />
       {result.total > 100 && <nav aria-label="Incoming ledger pages" className="mt-4 flex items-center justify-between">
         <span className="text-sm text-text-grey">Page {requestedPage} of {Math.max(1, Math.ceil(result.total / 100))}</span>
         <div className="flex gap-2">

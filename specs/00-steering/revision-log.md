@@ -3682,3 +3682,12 @@ presentation-layer migration that preserves feature-owned validation, field
 ordering, server queries, authorization, data mutations, document content,
 retention, and physical floor behaviors. Related requirements and tasks are
 approved in specs `05`, `06`, `10`, `16`, and `27`.
+
+## 2026-12-18 — Incoming Ledger filter placement
+
+The Product Owner decided that Incoming Ledger search and filters must remain
+visible together inside the Incoming Transaction Ledger card. Remove the
+separate filter panel and avoid a duplicate search or generic Filter action.
+Search, date range, and inventory-model controls stay in the card, update the
+server-backed query as they change, and preserve their values in the URL for
+refresh, sharing, and pagination.
