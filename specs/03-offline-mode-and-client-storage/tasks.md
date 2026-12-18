@@ -8,8 +8,13 @@ Status: Approved
 - [x] Second approval — System standing approval convention, 2026-12-17.
 - [x] Reject retired receiving and pick scan observations at offline queue admission; preserve previously recorded receipts for audit.
 - [x] Keep receiving Pallet ID placement, picking, and dispatch online-only; offline capture cannot commit inventory.
-- [ ] Implement and verify server replay for separately approved non-inventory `inspection_observation`; until then, queued evidence sync is explicitly rejected as not configured.
+- [x] Product Owner approved offline Inspection evidence capture for an open case; pallet scans, quantity changes, and case resolution remain online-only.
+- [x] Queue new offline photos as AES-GCM encrypted IndexedDB blobs (5 MB each), upload to private case-scoped Storage on reconnect, and delete local ciphertext only after upload and evidence persistence succeed.
+- [ ] Implement and verify idempotent server replay for `inspection_observation`; until verified, queued evidence sync remains explicitly rejected as not configured.
 Updated: 2026-12-18 — pallet-only scan replay reconciliation
+
+Approved Product Owner decision: User, explicit approval in conversation,
+2026-12-18. Second approver: System standing approval convention, 2026-12-18.
 
 ## Implementation gate
 
@@ -153,6 +158,9 @@ Testing: Type-check/build contracts; E2E smoke flows for representative floor an
 - [ ] Defer physical scanner, dead-zone, and fully closed-app backgrounding QA to the project-wide pre-launch hardware pass unless a feature-specific risk requires earlier validation.
 
 ## Sign-off
+
+- [x] Product Owner evidence-only offline decision and encrypted-photo upload behavior approved — User, 2026-12-18.
+- [x] Second sign-off — System standing approval convention, 2026-12-18.
 
 - [x] Tier 1 allowlist and Tier 2 denylist are approved by owning feature/spec owners — `07`/`08` are Approved, and `03`'s design matches their approved online-only authoritative-command boundaries.
 - [x] Requirements and design are complete and internally consistent — confirmed by two `offline-sync-reviewer` passes (terminology + Tier boundary) and two `rbac-rls-reviewer` passes (replay authorization) on 2026-08-05.

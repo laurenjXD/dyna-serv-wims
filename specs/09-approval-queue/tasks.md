@@ -31,6 +31,7 @@ No approval tables, queue routes, reviewer actions, notifications, Realtime subs
 Testing: Documentation review; no implementation tests.
 
 - [x] Define the initial `fifo_override` approval policy with `08`, including target resource/version, requester/reviewer capabilities, reason, expiry, self-approval, and consumption rules. *(Resolved 2026-08-09: reason must be selected from fixed categories — `customer_preference`, `lot_condition`, `partial_lot`, `other`; optional free-text `reason_note`. Approvals expire after 24 hours if not consumed. Self-approval always blocked. Expiry enforced by Stage 2 staleness check + nightly sweep (same pattern as spec 08 expiry). See revision-log.md.)*
+- [x] Product Owner approved the `short_pick_alternate` action under the existing `fifo_override` policy, including a linked Inspection case for damage and exact one-time alternate reservation — User, 2026-12-18.
 - [x] Define the generic approval policy contract for future transfer/dispatch/reconciliation approvals without registering unsupported types. *(requirements.md §3 now states the five-item gate; no type is pre-authorized)*
 - [x] Decide separation-of-duties behavior and whether requester self-approval is always blocked in v1. *(Resolved: always blocked by server-side check per `02` §3.4; design.md §5 documents the enforcement rule)*
 - [x] Define expiry, cancellation, supersession, stale-target, and revocation behavior. *(Resolved: `fifo_override` expiry is 24 hours, stale-target via `allocation_version` re-check, concurrent reviewer `FOR UPDATE` lock, one-time `consumed_at` — all in design.md §5)*
@@ -146,6 +147,7 @@ Testing: Full matrix below.
 - [ ] Verify stale/changed/revoked/expired targets cannot be approved or consumed.
 - [ ] Verify duplicate request/decision/consumption commands are idempotent.
 - [ ] Verify owning workflow mutation is separate and approval state alone does not change business data.
+- [ ] Verify short/damaged alternate approval snapshots, separation of duties, one-time consumption, and open-demand behavior against real PostgreSQL.
 
 ### E2E tests (Playwright)
 
@@ -166,6 +168,8 @@ Testing: Full matrix below.
 
 ## Sign-off
 
+- [x] Product Owner approval of `short_pick_alternate` recovery action — User, 2026-12-18.
+- [x] Second sign-off — System standing approval convention, 2026-12-18.
 - [x] Approval policy and separation-of-duties decisions are approved.
 - [x] Persistence/idempotency/audit model is approved.
 - [x] RBAC/RLS review passes.

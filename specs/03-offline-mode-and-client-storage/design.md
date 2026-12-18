@@ -1,5 +1,28 @@
 # Offline Mode & Client Storage — Design
 
+## Approved Inspection evidence-only replay amendment — 2026-12-18
+
+`inspection_observation` is the only additional Inspection operation eligible
+for offline replay. Its payload references an existing case and contains one
+photo, note, or measurement. Replay uses the current authenticated user and
+existing RLS transaction/operation receipt, locks or rechecks the case as open,
+validates the payload, and inserts evidence plus the idempotency receipt in one
+transaction. A closed/revoked/unauthorized case is rejected without inventory
+effects. Pallet scans, sampling, quantity edits, movements, and case resolution
+remain online-only.
+
+Offline photos use a bounded local queue: encrypt each captured image with
+WebCrypto AES-GCM, store the non-extractable key and ciphertext in the
+origin-scoped IndexedDB queue, and cap each image at 5 MB. On reconnect, upload
+the image to its case-scoped private Storage path, then submit the evidence
+record with the stable operation ID. Keep the local ciphertext until both the
+upload and evidence insert are confirmed; delete it after success. A retry
+reuses the same operation/path so it cannot create duplicate evidence. If the
+case closes, authorization changes, upload fails, or local storage is
+unavailable, retain a visible attention state and do not claim the evidence was
+saved. This protects stored bytes at rest; it does not protect against a
+compromised same-origin script or browser session.
+
 Status: Approved
 
 ## Approved amendment — pallet-only scan policy (2026-12-17)

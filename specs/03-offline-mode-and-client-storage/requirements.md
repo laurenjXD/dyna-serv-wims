@@ -2,6 +2,15 @@
 
 Status: Approved
 
+## Approved Inspection evidence-only offline amendment — 2026-12-18
+
+An authorized floor user may capture a photo, note, or measurement for an
+already-open Inspection case while offline. Replay must authenticate and
+reauthorize the same actor, verify the case is still open, validate evidence and
+attachments, and persist idempotently. Offline replay cannot create/resolve a
+case, scan or move a pallet, change a quantity, reserve/release stock, or post
+inventory. Those commands require an online authoritative transaction.
+
 ## Approved amendment — pallet-only scan policy (2026-12-17)
 
 Warehouse Pallet ID scans, receiving placement, picking, dispatch, and inventory mutations are online-only. No physical-unit scan or quantity observation for these workflows may be queued or replayed offline. Existing non-inventory inspection observations remain subject to their separately approved contract.

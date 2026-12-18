@@ -5,6 +5,27 @@
 Status: Approved
 Updated: 2026-11-04 (DRA import runtime contract; approval unchanged)
 
+## Approved exception recovery amendment — 2026-12-18
+
+Record planned/reserved, good picked, damaged, and missing quantities as
+separate facts per source allocation. A damaged count atomically opens or links
+an outbound Inspection case and creates a hold; it never satisfies good demand.
+The missing demand remains open. A supervisor decision binds to one exact
+alternate FIFO/FEFO candidate and quantity, is consumed once, and only permits a
+new pick allocation; the alternate must still pass the normal online physical
+pick action before the line becomes complete.
+
+Cancellation after any physical pick is a separate reconciliation workflow.
+Freeze ordinary pick/dispatch mutation while reconciling. Count each affected
+source Pallet ID/location/item/lot, record operator and supervisor, reason,
+time, and before/after quantities, then atomically apply an allowed disposition
+and release only the remaining reservation. Until all quantities reconcile,
+keep the pick list open and reservations held. Approval decisions and count
+events are append-only; no physical carton identity is introduced.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-18.
+- Second approver: System standing approval convention, 2026-12-18.
+
 ## Approved pallet-based handling-unit amendment — 2026-12-15
 
 The current amended allocation, physical pick, staging, and dispatch contract is Pallet ID only. Keep existing commercial lines, pricing, FIFO/FEFO, commitment rows, quantity authority, and final dispatch transaction. Add source-pallet quantity allocations and outbound Pallet ID manifest verification to that same authority. Dispatch scans the Pallet ID and attests item/lot quantities against its frozen manifest. No physical carton QR or legacy carton scan path is available to current operators.

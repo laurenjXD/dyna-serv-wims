@@ -3769,6 +3769,12 @@ Product Owner approved these operating rules:
 - Offline Inspection permits evidence capture only (photo, note, measurement)
   against an open case. Pallet scans, quantity changes, stock movement, and case
   resolution remain online-only.
+- Newly captured offline photos are queued as AES-GCM ciphertext in
+  origin-scoped IndexedDB, capped at 5 MB each, uploaded to private case-scoped
+  Storage on reconnect, and removed locally only after the evidence insert is
+  confirmed. The same operation ID/path is reused on retry. This protects
+  stored bytes at rest but does not claim protection from a compromised
+  same-origin script or browser session.
 - Cancellation after picking starts requires physical recount and
   supervisor-approved reconciliation. Keep the pick list open and reservations
   held until reconciliation succeeds.

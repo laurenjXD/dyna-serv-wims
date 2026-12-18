@@ -3,6 +3,23 @@
 
 
 Status: Approved
+
+## Approved damaged-pick and post-pick cancellation amendment — 2026-12-18
+
+- A damaged source pick creates an Inspection case linked to the exact pick
+  list, item, lot, source allocation/Pallet ID, quantity, actor, and time. It
+  does not count toward good picked demand. Customer demand remains open.
+- Any missing/damaged quantity that requires alternate stock stays open until
+  a supervisor approves an exact eligible FIFO/FEFO item/lot/location/source
+  Pallet ID/carton quantity. Approval does not itself fulfill demand; the
+  approved alternate must still be physically picked and recorded as good.
+- Damaged quantity remains held for Inspection disposition and cannot be
+  picked, assigned to an outbound manifest, or dispatched as good stock.
+- If cancellation is requested after picking begins, the pick list and all
+  unresolved reservations remain open. Require a physical recount tied to the
+  exact source pallet/location/item/lot and a supervisor-approved reconciliation
+  before releasing remaining reservations or completing cancellation. Preserve
+  recounts and decisions as append-only audit history.
 Updated: 2026-11-04 (DRA import implementation contract; approval unchanged)
 
 ## Approved pallet-based picking and dispatch amendment — 2026-12-15

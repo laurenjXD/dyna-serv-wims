@@ -27,8 +27,10 @@ Across all user-facing approval screens, tables, headers, and UI feedback:
 
 ## 3. Approval type scope — v1
 
-**v1 supports exactly one approval type: `fifo_override`.**
-- `fifo_override` — permits `08` to revalidate and commit an out-of-order FIFO/FEFO allocation when an authorized reviewer approves the specific request. 24-hour expiry. Self-approval blocked.
+**v1 approval policy type is `fifo_override`, with workflow-specific actions.**
+- `fifo_override_allocation` — permits `08` to revalidate and commit an out-of-order FIFO/FEFO allocation when an authorized reviewer approves the exact request.
+- `short_pick_alternate` — permits `08` to reserve one exact eligible FIFO/FEFO alternate for open short/damaged demand. Approval does not fulfill demand; the alternate must be physically picked as good. Snapshot includes the affected source allocation and, for damage, its linked open Inspection case.
+Both actions expire after 24 hours and block self-approval. Unknown actions fail closed.
 
 ## 4. Actors and surfaces
 

@@ -116,6 +116,20 @@ The initial `fifo_override` policy:
 - is reviewed and decided by an actor holding `fifo_override.approve` (`global`, granted to `supervisor` only per `02` §3.2); the actor who submitted the request cannot be the reviewer regardless of their capabilities (`02` §3.4);
 - is consumed only by the `08` commitment command after rechecking current availability, `allocation_version`, and the actor's current authorization state.
 
+### Approved `short_pick_alternate` action — 2026-12-18
+
+The existing `fifo_override` policy type also carries the `short_pick_alternate`
+action owned by Spec 08. Its immutable snapshot binds the pick list, source
+allocation, open customer demand, good/damaged/missing observation, linked
+Inspection case when damaged, exact alternate item/lot/location/source Pallet
+ID/quantity, balance version, requester, reason, and expiry. A reviewer with
+`fifo_override.approve` may approve or reject; self-approval is blocked. The
+owning pick workflow rechecks the entire snapshot and current availability,
+consumes the decision once, and reserves the alternate atomically. Approval
+alone never changes inventory, resolves an Inspection case, or marks demand
+fulfilled. The picker must record the alternate as good through the online
+source-pick command.
+
 ## 5. State machine and concurrency
 
 ```text
