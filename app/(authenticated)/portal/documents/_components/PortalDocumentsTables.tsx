@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Download, CheckCircle2, Package } from "lucide-react";
+import { Download, CheckCircle2, Package } from "@/components/ui/icons";
 import { TablePagination } from "@/components/ui/TablePagination";
 
 export type DocStatus = "pending" | "generating" | "ready" | "failed" | "voided";
@@ -56,13 +56,13 @@ export function PickListsTab({ docs }: { docs: DocRow[] }) {
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Doc #
               </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Date
               </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Status
               </th>
               <th className="sr-only px-4 py-3">Actions</th>
@@ -79,7 +79,7 @@ export function PickListsTab({ docs }: { docs: DocRow[] }) {
                 </td>
                 <td className="px-4 py-3">
                   <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${DOC_STATUS_CLASSES[doc.status]}`}
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${DOC_STATUS_CLASSES[doc.status]}`}
                   >
                     {DOC_STATUS_LABELS[doc.status]}
                   </span>
@@ -88,7 +88,7 @@ export function PickListsTab({ docs }: { docs: DocRow[] }) {
                   <button
                     type="button"
                     disabled={doc.status !== "ready"}
-                    className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Download size={16} aria-hidden="true" />
                     Download PDF
@@ -162,13 +162,13 @@ export function AcknowledgementReceiptsTab({ docs }: { docs: DocRow[] }) {
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Doc #
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Date
                 </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                   Status
                 </th>
                 <th className="sr-only px-4 py-3">Actions</th>
@@ -185,7 +185,7 @@ export function AcknowledgementReceiptsTab({ docs }: { docs: DocRow[] }) {
                   </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${DOC_STATUS_CLASSES[doc.status]}`}
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${DOC_STATUS_CLASSES[doc.status]}`}
                     >
                       {DOC_STATUS_LABELS[doc.status]}
                     </span>
@@ -194,7 +194,7 @@ export function AcknowledgementReceiptsTab({ docs }: { docs: DocRow[] }) {
                     <button
                       type="button"
                       disabled={doc.status !== "ready"}
-                      className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-11 items-center gap-2 rounded border border-outline-variant/30 px-4 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Download size={16} aria-hidden="true" />
                       Download PDF

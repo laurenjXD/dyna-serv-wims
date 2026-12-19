@@ -1,18 +1,22 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import {
-  Search,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  X,
   Printer,
   Package,
   CheckCircle2,
-} from "lucide-react";
+  Search,
+  X,
+} from "@/components/ui/icons";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { FilterSelect } from "@/components/ui/FilterSelect";
+import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 type FlowType = "VMI" | "Trading" | "Supplies";
 type PickListStatus = "committed" | "dispatched" | "cancelled";
@@ -72,8 +76,8 @@ type SortDirection = "asc" | "desc";
 
 // ─── Filterable Pick Lists Table ──────────────────────────────────────────────
 
-export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: MockPickListDoc[]; initialSearch?: string }) {
-  const [searchQuery, setSearchQuery] = useState(initialSearch);
+export function FilterablePickListsTable({ rows }: { rows: MockPickListDoc[] }) {
+  const { searchValue: searchQuery, onSearchValueChange: setSearchQuery } = useDocumentsArchiveSearch();
   const [selectedFlow, setSelectedFlow] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [sortField, setSortField] = useState<keyof MockPickListDoc>("createdAt");
@@ -129,7 +133,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative flex-1 min-w-[280px]">
+        <div className="relative min-w-0 flex-1">
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-grey" aria-hidden="true" />
           <input
             type="text"
@@ -139,7 +143,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
               setPageIndex(0);
             }}
             placeholder="Search by pick list #, organization, flow…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
+            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
           {searchQuery && (
             <button
@@ -157,39 +161,35 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 py-1.5">
-            <span className="font-label text-label-xs uppercase text-text-grey">Model:</span>
-            <select
-              value={selectedFlow}
-              onChange={(e) => {
-                setSelectedFlow(e.target.value);
-                setPageIndex(0);
-              }}
-              className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Models</option>
-              <option value="VMI">VMI</option>
-              <option value="Trading">Trading</option>
-              <option value="Supplies">Supplies</option>
-            </select>
-          </div>
+          <FilterSelect
+            label="Model"
+            value={selectedFlow}
+            onChange={(value) => {
+              setSelectedFlow(value);
+              setPageIndex(0);
+            }}
+            options={[
+              { value: "all", label: "All Models" },
+              { value: "VMI", label: "VMI" },
+              { value: "Trading", label: "Trading" },
+              { value: "Supplies", label: "Supplies" },
+            ]}
+          />
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 py-1.5">
-            <span className="font-label text-label-xs uppercase text-text-grey">Status:</span>
-            <select
-              value={selectedStatus}
-              onChange={(e) => {
-                setSelectedStatus(e.target.value);
-                setPageIndex(0);
-              }}
-              className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Statuses</option>
-              <option value="committed">Committed</option>
-              <option value="dispatched">Dispatched</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </div>
+          <FilterSelect
+            label="Status"
+            value={selectedStatus}
+            onChange={(value) => {
+              setSelectedStatus(value);
+              setPageIndex(0);
+            }}
+            options={[
+              { value: "all", label: "All Statuses" },
+              { value: "committed", label: "Committed" },
+              { value: "dispatched", label: "Dispatched" },
+              { value: "cancelled", label: "Cancelled" },
+            ]}
+          />
 
           {(searchQuery || selectedFlow !== "all" || selectedStatus !== "all") && (
             <button
@@ -215,7 +215,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
       <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
         {filteredAndSorted.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-10 text-center">
-            <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy shadow-2xs">
+            <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
               <Package size={24} aria-hidden="true" />
             </div>
             <h3 className="font-heading text-title-sm font-bold text-on-surface">No Matching Pick Lists</h3>
@@ -229,7 +229,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("number")}
@@ -239,7 +239,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("number")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("party")}
@@ -249,7 +249,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("party")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("itemsCount")}
@@ -259,7 +259,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("itemsCount")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("flow")}
@@ -269,7 +269,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("flow")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("status")}
@@ -279,7 +279,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                         {renderSortIcon("status")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("createdAt")}
@@ -306,14 +306,14 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${FLOW_CLASSES[pl.flow]}`}
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${FLOW_CLASSES[pl.flow]}`}
                         >
                           {pl.flow}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${PICK_STATUS_CLASSES[pl.status]}`}
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${PICK_STATUS_CLASSES[pl.status]}`}
                         >
                           {PICK_STATUS_LABELS[pl.status]}
                         </span>
@@ -367,8 +367,8 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
 
 // ─── Filterable Acknowledgement Receipts Table ────────────────────────────────
 
-export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDoc[]; initialSearch?: string }) {
-  const [searchQuery, setSearchQuery] = useState(initialSearch);
+export function FilterableARTable({ rows }: { rows: MockARDoc[] }) {
+  const { searchValue: searchQuery, onSearchValueChange: setSearchQuery } = useDocumentsArchiveSearch();
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [sortField, setSortField] = useState<keyof MockARDoc>("date");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
@@ -422,49 +422,22 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative flex-1 min-w-[280px]">
-          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-grey" aria-hidden="true" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPageIndex(0);
-            }}
-            placeholder="Search by AR #, organization, pick list #…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy/20"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setPageIndex(0);
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-              aria-label="Clear search"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 py-1.5">
             <span className="font-label text-label-xs uppercase text-text-grey">Status:</span>
-            <select
+            <SearchableSelect
               value={selectedStatus}
               onChange={(e) => {
                 setSelectedStatus(e.target.value);
                 setPageIndex(0);
               }}
-              className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-none cursor-pointer"
+              className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-hidden cursor-pointer"
             >
               <option value="all">All Statuses</option>
               <option value="signed">Signed</option>
               <option value="pending_signature">Pending Signature</option>
               <option value="disputed">Disputed</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           {(searchQuery || selectedStatus !== "all") && (
@@ -490,7 +463,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
       <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
         {filteredAndSorted.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-10 text-center">
-            <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy shadow-2xs">
+            <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
               <CheckCircle2 size={24} aria-hidden="true" />
             </div>
             <h3 className="font-heading text-title-sm font-bold text-on-surface">No Matching Acknowledgement Receipts</h3>
@@ -504,7 +477,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("number")}
@@ -514,7 +487,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("number")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("party")}
@@ -524,7 +497,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("party")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("pickListNumber")}
@@ -534,7 +507,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("pickListNumber")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("itemsCount")}
@@ -544,7 +517,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("itemsCount")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("status")}
@@ -554,7 +527,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                         {renderSortIcon("status")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+                    <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                       <button
                         type="button"
                         onClick={() => handleSort("date")}
@@ -584,7 +557,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${AR_STATUS_CLASSES[ar.status]}`}
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${AR_STATUS_CLASSES[ar.status]}`}
                         >
                           {AR_STATUS_LABELS[ar.status]}
                         </span>

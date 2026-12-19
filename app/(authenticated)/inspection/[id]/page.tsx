@@ -4,7 +4,7 @@
 //   specs/11-transfer-and-inspection/design.md §6.1 (inspection contexts),
 //     §6.2 (context isolation), §6.3 (disposition table with balance effects)
 //   specs/11-transfer-and-inspection/requirements.md R3, R3.1–R3.4
-//   specs/00-steering/brand-design-system.md
+//   specs/00-steering/ui-ux-design-plan.md
 
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -20,7 +20,7 @@ import {
   Building2,
   FileCheck,
   ShieldAlert,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -29,6 +29,7 @@ import { resolveInspectionCase } from "@/lib/actions/transfers";
 import { InspectionResolutionForm } from "./_components/InspectionResolutionForm";
 import { locations } from "@/lib/db/schema/locations";
 import { and, asc, eq } from "drizzle-orm";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 // ─── Disposition options — design.md §6.3 ────────────────────────────────────
 
@@ -68,7 +69,7 @@ const DISPOSITION_OPTIONS: DispositionOption[] = [
     description: "Item meets quality standards. Move to standard storage racks for active picking and issuance.",
     icon: CheckCircle2,
     accentColor: "text-emerald-600 bg-emerald-50 border-emerald-200",
-    selectedClasses: "border-emerald-600 bg-emerald-50/50 shadow-sm ring-2 ring-emerald-600/20",
+    selectedClasses: "border-emerald-600 bg-emerald-50/50 shadow-xs ring-2 ring-emerald-600/20",
   },
   {
     value: "inspect_further",
@@ -77,7 +78,7 @@ const DISPOSITION_OPTIONS: DispositionOption[] = [
     description: "Hold for in-depth lab testing or secondary verification. Item remains stored in inspection bay.",
     icon: Clock,
     accentColor: "text-amber-600 bg-amber-50 border-amber-200",
-    selectedClasses: "border-amber-600 bg-amber-50/50 shadow-sm ring-2 ring-amber-600/20",
+    selectedClasses: "border-amber-600 bg-amber-50/50 shadow-xs ring-2 ring-amber-600/20",
   },
   {
     value: "flag_for_review",
@@ -86,7 +87,7 @@ const DISPOSITION_OPTIONS: DispositionOption[] = [
     description: "Defect or damage detected. Escalate to supervisor and vendor for disposition or RMA return.",
     icon: AlertTriangle,
     accentColor: "text-rose-600 bg-rose-50 border-rose-200",
-    selectedClasses: "border-rose-600 bg-rose-50/50 shadow-sm ring-2 ring-rose-600/20",
+    selectedClasses: "border-rose-600 bg-rose-50/50 shadow-xs ring-2 ring-rose-600/20",
   },
 ];
 
@@ -182,21 +183,20 @@ export default async function InspectionDetailPage({
     }
   }
 
-  const showSuccess = result === "submitted";
+  const showSuccess = result === "submitted" && (inspection.status === "passed" || inspection.status === "failed");
   const showError = result === "error";
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-12">
       {/* ── Breadcrumb & Top Navigation ─────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/inventory?tab=inspection"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-text-secondary shadow-sm transition-all hover:border-primary/30 hover:bg-primary/[0.04] hover:text-primary active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            title="Back to Inspection Queue"
-          >
-            <ArrowLeft size={18} />
-          </Link>
+        <div>
+          <PageBreadcrumb
+            backHref="/inventory?tab=inspection"
+            backLabel="Inspection Queue"
+            currentLabel="Quality Review"
+            className="mb-2"
+          />
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs font-semibold uppercase tracking-wider text-text-secondary">
@@ -236,12 +236,12 @@ export default async function InspectionDetailPage({
       {showSuccess && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 shadow-sm backdrop-blur-sm"
+          className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 shadow-xs backdrop-blur-xs"
         >
           <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-600" />
           <div className="min-w-0">
             <p className="font-heading text-body-md font-bold text-emerald-950">
-              Inspection Disposition Recorded Successfully
+              Inspection disposition recorded
             </p>
             <p className="mt-0.5 font-body text-body-sm text-emerald-800">
               The disposition has been committed to inventory ledgers. You may now return to the queue.
@@ -249,7 +249,7 @@ export default async function InspectionDetailPage({
             <div className="mt-3">
               <Link
                 href="/inventory?tab=inspection"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 font-label text-xs font-bold text-white shadow-sm hover:bg-emerald-700 active:scale-95 transition-all"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 font-label text-xs font-bold text-white shadow-xs hover:bg-emerald-700 active:scale-95 transition-all"
               >
                 <ArrowLeft size={14} /> Return to Queue
               </Link>
@@ -261,7 +261,7 @@ export default async function InspectionDetailPage({
       {showError && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 shadow-sm backdrop-blur-sm"
+          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 shadow-xs backdrop-blur-xs"
         >
           <ShieldAlert size={20} className="mt-0.5 shrink-0 text-rose-600" />
           <div>
@@ -287,7 +287,7 @@ export default async function InspectionDetailPage({
                 {inspection.itemName}
               </h2>
             </div>
-            <span className="rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-1 font-mono text-xs font-bold text-primary">
+            <span className="rounded-xl border border-primary/20 bg-primary/6 px-3 py-1 font-mono text-xs font-bold text-primary">
               {inspection.itemCode}
             </span>
           </div>
@@ -382,7 +382,7 @@ export default async function InspectionDetailPage({
           <div className="mt-6 flex justify-center">
             <Link
               href="/inventory?tab=inspection"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 font-label text-body-md font-bold text-white shadow-sm hover:bg-primary-hover active:scale-95 transition-all"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 font-label text-body-md font-bold text-white shadow-xs hover:bg-primary-hover active:scale-95 transition-all"
             >
               <ArrowLeft size={16} />
               Back to Queue

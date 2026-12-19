@@ -3,6 +3,86 @@
 Status: Approved
 Updated: 2026-08-23 (Sidebar interaction and visual-hierarchy amendment)
 
+## Approved desktop Control Center visual amendment (2026-12-19)
+
+For the office desktop shell only, the Product Owner's approved Logistics
+Control Center direction supersedes the earlier white desktop sidebar surface
+criteria. Use a full-height brand-navy gradient sidebar with a soft right edge,
+264px expanded and 78px collapsed widths, the unchanged company logo, semantic
+icon colors, accessible labels/tooltips, and a connected active-route surface
+that exactly matches the main content background. Do not show a chevron on the
+active row. Floor navigation, route visibility, badges, authorization,
+navigation state, and persisted preferences retain their existing behavior.
+The expanded and collapsed desktop states must remain keyboard accessible and
+work without hover; motion respects reduced-motion settings.
+
+Apple HIG topics reviewed for this amendment: Layout, Sidebars, Typography,
+and Accessibility. Apply their hierarchy, responsive-adaptation, legibility,
+and navigation principles through accessible web patterns; this does not claim
+Apple-platform conformance. Also apply `.claude/skills/ui-ux-pro-max/SKILL.md`
+priority guidance for contrast, responsive layout, touch/keyboard feedback,
+and reduced motion. Existing Dyna-Serv fonts and brand tokens remain canonical.
+
+### R14 sidebar highlight and logo badge amendment (2026-12-19)
+
+The Product Owner's final sidebar polish supersedes R13 item 3's connected
+active-route surface. Keep the full-height navy Control Center panel, but render
+the selected route as a fully contained rounded pill with a subtle blue outline
+and a slightly lighter navy/blue fill from the existing palette. Do not use
+curve shadows, masks, pseudo-elements, negative margins, or other extensions
+for this active state. The pill follows the current route in expanded and
+collapsed modes; the active-row chevron remains hidden.
+
+Place the unchanged original logo inside a 1:1 pure-white circle with internal
+padding, `object-fit: contain`, and a subtle border or shadow. The badge alone
+has a white background; the surrounding header remains navy. Keep the same
+badge dimensions in both sidebar states, aligned to the brand text when
+expanded and centered when collapsed. Keep the viewport-attached left edge
+square and retain the approved right-side panel curves.
+
+Apple HIG Sidebars, Layout, and Accessibility guidance was reviewed for this
+amendment. Apply adaptable layout, clear selection, and perceivable focus using
+accessible web patterns; this does not claim Apple-platform conformance.
+
+### R15 collapsed icon and alignment amendment (2026-12-19)
+
+The office desktop navigation uses white 2.5px icon strokes consistently in
+expanded and collapsed states. The selected pill uses a 2px outline in both
+states. Widen the collapsed rail from 78px to 88px and keep its 44px icon
+targets centered; synchronize the header and main-content offsets to the new
+rail width. The expanded width and all navigation behavior remain unchanged.
+
+Apple HIG Sidebars, Layout, and Accessibility were reviewed for icon legibility,
+consistent hierarchy, responsive layout, and perceivable selected state. Apply
+these principles through accessible web patterns; this does not claim
+Apple-platform conformance.
+
+### R16 D-shaped desktop sidebar edge amendment (2026-12-19)
+
+Following the Product Owner's reference, the office sidebar keeps a straight,
+viewport-attached left edge and rounds both exposed right corners equally. The
+Midnight Navy surface fills the complete shape. This supersedes the earlier
+square top-right treatment; rail widths and all navigation behavior remain
+unchanged.
+
+Apple HIG Sidebars and Layout guidance reviewed for consistent shape, clear
+navigation boundaries, and responsive placement. Apply these principles with
+the established web layout and Dyna-Serv visual tokens; this does not claim
+Apple-platform conformance.
+
+### R17 desktop sidebar navigation scrolling amendment (2026-12-19)
+
+The navigation list is an explicit vertical scroll region constrained to the
+space between the fixed brand header and account footer. Contain overscroll in
+that region and make it keyboard-focusable with the shared visible focus style.
+The header, footer, selection, and navigation destinations do not move or
+change while the list scrolls.
+
+Apple HIG Sidebars and Accessibility guidance reviewed for navigation
+continuity, clear focus, and content that remains reachable at shorter viewport
+heights. Apply these principles to the web sidebar without claiming
+Apple-platform conformance.
+
 ## 1. Design intent
 
 The shell is a thin, shared frame that makes feature routes discoverable and safe without owning feature business logic. It provides one authenticated route boundary, a typed navigation registry, responsive shell variants, and shared page-state conventions.
@@ -56,7 +136,7 @@ app/
     reports/                   # feature-owned route (16)
     documents/                 # feature-owned route (10)
     portal/                    # feature-owned route (22 - Organization Portal)
-  layout.tsx                   # document metadata, fonts (DM Sans + Glacial Indifference), providers
+  layout.tsx                   # document metadata, fonts (Inter + Inter), providers
 ```
 
 The authenticated layout resolves the server session and passes a typed, minimal shell context to client components. It must not pass raw access tokens or trust client-provided role/Organization/capability values.
@@ -74,9 +154,15 @@ The table below lists every authenticated route planned at launch. Each route na
 | `/settings` | office | `users.read` | `21-user-profile-and-settings` | Launch |
 | `/receiving` | floor | `receiving.view` | `07-incoming-receiving` | Launch |
 | `/receiving/[wrr_id]` | floor | `receiving.view` | `07-incoming-receiving` | Launch |
+| `/receiving/new` | office | `receiving.confirm` | `07-incoming-receiving` | Launch |
+| `/receiving/[wrr_id]/edit` | office | `receiving.confirm` | `07-incoming-receiving` | Launch |
+| `/receiving/[wrr_id]/receive` | floor | `receiving.scan` (placement commit also requires `receiving.confirm`) | `07-incoming-receiving` | Launch |
+| `/receiving/[wrr_id]/print` | office | `receiving.view` | `07-incoming-receiving`, `10-pick-list-and-acknowledgement-receipt` | Launch |
 | `/inventory` | office | `pick_list.read` | `08-outgoing-withdrawal-and-two-stage-commitment` | Launch |
+| `/inventory/pallets/[pallet_id]` | shared | `pick_list.read` | `01-core-data-model`, `08-outgoing-withdrawal-and-two-stage-commitment`, `11-transfer-and-inspection` | Planned (path proposed; see revision log 2026-12-10, gap G2) |
 | `/pick-lists/[pickListId]/pick` | floor | `pick_list.execute` | `08-outgoing-withdrawal-and-two-stage-commitment` | Launch |
 | `/pick-lists/[pickListId]/dispatch` | floor | `dispatch.execute` | `08-outgoing-withdrawal-and-two-stage-commitment` | Launch |
+| `/pick-lists/[pickListId]/print` | office | `pick_list.read` | `10-pick-list-and-acknowledgement-receipt` | Launch |
 | `/inspection` | shared | `inspection.perform` | `07-incoming-receiving`, `08`, `11-transfer-and-inspection` | Launch |
 | `/inspection/[inspection_id]` | floor | `inspection.perform` | `07-incoming-receiving`, `08`, `11-transfer-and-inspection` | Launch |
 | `/outgoing` | office | `dispatch.read` | `08-outgoing-withdrawal-and-two-stage-commitment` | Launch |
@@ -118,6 +204,9 @@ The table below lists every authenticated route planned at launch. Each route na
 | --- | --- | --- | --- | --- |
 | `/` | | | ✓ (floor presentation for floor; office presentation for office & Organization Portal) | |
 | `/receiving`, `/receiving/[wrr_id]` | ✓ | | | |
+| `/receiving/[wrr_id]/receive` | ✓ | | | |
+| `/receiving/new`, `/receiving/[wrr_id]/edit`, `/receiving/[wrr_id]/print`, `/pick-lists/[pickListId]/print` | | ✓ | | |
+| `/inventory/pallets/[pallet_id]` | | | ✓ (floor-first layout) | |
 | `/inventory` | | ✓ | | |
 | `/pick-lists/[pickListId]/pick`, `/pick-lists/[pickListId]/dispatch` | ✓ | | | |
 | `/inspection`, `/inspection/[inspection_id]` | | | ✓ (floor-first layout) | |
@@ -133,12 +222,22 @@ The table below lists every authenticated route planned at launch. Each route na
 
 **Shell adaptation by surface:**
 
-- **Floor routes**: Single-column layout targeting 375–430px portrait. Persistent sidebar is omitted. During active scan flows, navigation is completely hidden and replaced by a feature-owned flow header. Bottom tabs appear only between scan steps. Floor primary CTA is Vibrant Blue (`#2563EB`), full-width, minimum 64px height, positioned in the bottom third thumb zone.
-- **Office routes**: Desktop sidebar rendered on `md`/`lg` viewports. Sidebar features a Solid White background, Deep Navy (`#0F172A`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#2563EB`) active rail and icon tile, Glacial Indifference Bold labels, 44px minimum rows, restrained hover motion/shadow, clear group dividers, and the real letter-mark logo asset. A bounded signed-in identity summary anchors the bottom. The desktop sidebar is viewport-fixed and uses no independent vertical scroll region. It collapses to a left-side mobile drawer on narrow viewports using the same active/hover semantics.
+- **Floor routes**: Single-column layout targeting 375–430px portrait. Persistent sidebar is omitted. During active scan flows, navigation is completely hidden and replaced by a feature-owned flow header. Bottom tabs appear only between scan steps. Floor primary CTA is Vibrant Blue (`#0A2FAE`), full-width, minimum 64px height, positioned in the bottom third thumb zone.
+- **Office routes**: Desktop sidebar rendered on `md`/`lg` viewports. Sidebar features a Solid White background, Deep Navy (`#33414F`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#0A2FAE`) active rail and icon tile, Inter Bold labels, 44px minimum rows, restrained hover motion/shadow, clear group dividers, and the real letter-mark logo asset. A bounded signed-in identity summary anchors the bottom. The desktop sidebar is viewport-fixed and uses no independent vertical scroll region. It collapses to a left-side mobile drawer on narrow viewports using the same active/hover semantics.
 - **Shared routes**: Default to floor-first layout and touch targets. Enhance to desktop sidebar only on `lg` viewports where explicitly specified.
 - **Organization Portal routes (`"party"`)**: Consume office-tier composition (`AuthenticatedLayout`, `DesktopSidebar`, mobile drawer) with dedicated Organization Portal navigation entries and explicit "your organization" framing.
 
 ### 3.4 Application state catalog
+
+#### Scroll-aware floor tab bar (2026-11-04)
+
+Retain the rounded, solid floating bar with 16px outer spacing and device safe-area clearance. Listen passively to window scrolling; after 10px of directional movement, hide on downward scroll and reveal on upward scroll. Keep it visible within 16px of the top, after route changes, while More is open, or while a tab has keyboard focus. Ignore nested list scrolling. Hidden tabs are inert and excluded from accessibility navigation; Tab reveals the bar again. Animate translation/opacity over 200ms and disable transitions for reduced motion. Reserve bottom content padding for the bar, outer gap, and safe area.
+
+#### Mobile navigation sheet handle (2026-11-03)
+
+The existing bottom-sheet presentation shared by the floor More menu and narrow office navigation gains an interactive top handle. Use local presentation state only: initial 85dvh, settled heights 55/85/95dvh, and live pixel height during a gesture. Capture the primary pointer on the handle; isolate `touch-action: none` to that handle so the navigation list retains native vertical scrolling. Ignore secondary pointers and non-primary mouse buttons. On release, close below 35% viewport height, otherwise select the nearest settled height. Pointer cancellation or lost capture restores the pre-gesture settled height without closing. Disable height transitions during dragging; settled transitions respect reduced motion. Preserve list `min-height: 0`, contained vertical scrolling, and safe-area bottom spacing.
+
+Expose the handle as a focusable vertical slider with an accessible name, current height, and 55–95 range. Arrow Up/Down selects the adjacent settled height (bounded at each end); Home selects 55 and End selects 95. Existing Escape, close-button, backdrop, and navigate-then-close behavior remains. The drag target is at least 56px high and uses the shared blue focus token. No business data, capabilities, or persistence changes are involved.
 
 The shell owns the global application state catalog. All error states MUST follow the mandatory 3-component structure: **What happened**, **Why it failed**, and **Next Action / Solution**.
 
@@ -169,8 +268,8 @@ AuthenticatedLayout
 ├── SessionBoundary (server)
 ├── ShellProvider (minimal client state)
 ├── DesktopSidebar (office / organization portal enhancement)
-│   ├── Brand Logo (real letter-mark logo, DM Sans heading style, no diagonal cut)
-│   ├── NavigationItems (Glacial Indifference Bold 14px, Deep Navy active, Slate inactive)
+│   ├── Brand Logo (real letter-mark logo, Inter heading style, no diagonal cut)
+│   ├── NavigationItems (Inter Bold 14px, Deep Navy active, Slate inactive)
 │   └── OrganizationScopeIndicator (Organization Portal surface)
 ├── MobileFloorNavigation (floor mode: bottom tabs between steps; hidden during active scan loops)
 ├── AppHeader
@@ -178,7 +277,7 @@ AuthenticatedLayout
 │   ├── ConnectivityIndicator (optional, read-only: online/offline/checking)
 │   └── AccountControl (displayName, email, Organization scope, Sign Out)
 ├── StatusRegion (storage / synchronization attention alerts)
-└── MainContent slot (Level 0 Cool Blue-Gray #F3F6FC background, Level 1 Solid White #FFFFFF cards)
+└── MainContent slot (Level 0 Cool Blue-Gray #F3F6FE background, Level 1 Solid White #FFFFFF cards)
 ```
 
 ## 5. Navigation registry contract
@@ -232,20 +331,20 @@ Entries with missing capabilities are hidden from navigation presentation (not g
 
 | Color Role | Color Name | Hex Code | Recommended Usage |
 | --- | --- | --- | --- |
-| **Primary** | 🔵 Vibrant Blue | `#2563EB` | Primary buttons, links, active controls, focus rings |
+| **Primary** | 🔵 Vibrant Blue | `#0A2FAE` | Primary buttons, links, active controls, focus rings |
 | **Primary Hover** | 🔵 Deep Blue | `#1E3A8A` | Button hover and pressed states |
 | **Secondary** | 🟣 Violet | `#7C3AED` | Secondary accents, selected highlights |
 | **Neutral** | ◻️ Cool Gray | `#94A3B8` | Disabled states, secondary icons |
-| **Background** | Cool Blue-Gray | `#F3F6FC` | Main application background (Level 0) |
+| **Background** | Cool Blue-Gray | `#F3F6FE` | Main application background (Level 0) |
 | **Surface** | ⬜ Solid White | `#FFFFFF` | Cards, tables, modals, sidebar (Level 1) |
-| **Text Primary** | 🌑 Deep Navy | `#0F172A` | Headings, labels, body text, active nav text |
+| **Text Primary** | 🌑 Deep Navy | `#33414F` | Headings, labels, body text, active nav text |
 | **Text Secondary** | 🩶 Slate | `#64748B` | Subtitles, helper text, inactive nav text |
 | **Border** | ◽ Light Blue-Gray | `#E2E8F0` | Card, input, and table borders |
 | **Success** | 🟢 Emerald | `#10B981` | Received, available, approved, completed |
 | **Warning** | 🟠 Amber | `#F59E0B` | Low stock, partial, pending attention |
 | **Error** | 🔴 Red | `#EF4444` | Failed, rejected, out of stock, destructive actions |
 
-**Text-Color Rule**: Headings, body copy, and labels use Text Primary (`#0F172A`) or Text Secondary (`#64748B`), NEVER Primary or Secondary brand colors. Brand colors are strictly reserved for backgrounds, icons, borders, active-state fills, and chart marks.
+**Text-Color Rule**: Headings, body copy, and labels use Text Primary (`#33414F`) or Text Secondary (`#64748B`), NEVER Primary or Secondary brand colors. Brand colors are strictly reserved for backgrounds, icons, borders, active-state fills, and chart marks.
 
 ### 6.2 Typography System
 
@@ -253,33 +352,34 @@ Only two type families establish the entire application hierarchy:
 
 | Family Role | Font Family | Weights | Usage |
 | --- | --- | --- | --- |
-| **Primary Heading** | DM Sans | 700 (Bold), 600 (SemiBold) | Page titles, hero displays, large KPI numbers |
-| **Secondary UI & Body** | Glacial Indifference | 700 (Bold), 400 (Regular) | Body copy, navigation, labels, badges, buttons, table headers, data entry |
+| **Primary Heading** | Inter | 700 (Bold), 600 (SemiBold) | Page titles, hero displays, large KPI numbers |
+| **Secondary UI & Body** | Inter | 700 (Bold), 400 (Regular) | Body copy, navigation, labels, badges, buttons, table headers, data entry |
 
 #### Type Scale
-- `headline-xl`: DM Sans Bold, 40px (line-height 48px)
-- `headline-lg`: DM Sans Bold, 32px (line-height 40px)
-- `headline-md`: DM Sans SemiBold, 24px (line-height 32px)
-- `data-display`: DM Sans SemiBold, 20px (line-height 24px)
-- `body-lg`: Glacial Indifference Regular, 18px (line-height 28px)
-- `body-md`: Glacial Indifference Regular, 16px (line-height 24px)
-- `body-sm`: Glacial Indifference Regular, 14px (line-height 20px - Office only)
-- `label`: Glacial Indifference Bold, 14px (line-height 16px - Office only)
+- `headline-xl`: Inter Bold, 40px (line-height 48px)
+- `headline-lg`: Inter Bold, 32px (line-height 40px)
+- `headline-md`: Inter SemiBold, 24px (line-height 32px)
+- `data-display`: Inter SemiBold, 20px (line-height 24px)
+- `body-lg`: Inter Regular, 18px (line-height 28px)
+- `body-md`: Inter Regular, 16px (line-height 24px)
+- `body-sm`: Inter Regular, 14px (line-height 20px - Office only)
+- `label`: Inter Bold, 14px (line-height 16px - Office only)
 
-*Floor screens NEVER use text below 16px (`body-md` minimum). Legacy and monospaced fonts (Epilogue, Inter, JetBrains Mono) are completely retired.*
+*Floor screens NEVER use text below 16px (`body-md` minimum). Font roles (decision D1, 2026-12-10): Inter for headings, body and labels; JetBrains Mono only for codes and identifiers.*
 
 ### 6.3 Shape and Radii Tokens
-- `radius-sm` (4px): Small pills, tags
-- `radius-default` (8px): Standard cards, buttons, inputs
+- `radius-sm` (4px): Inner table cells and compact details
+- `radius-default` (8px): Standard cards
 - `radius-md` (12px): Larger cards and modals
 - `radius-lg` (16px): Hero cards, feature panels
-- `radius-full` (9999px): Status badges, avatar circles
+- `radius-control` (12px): Buttons, fields, dropdown triggers, search/filter controls, navigation actions, and text badges
+- `radius-full` (9999px): Circular indicators and avatars
 
-*Primary buttons use standard rounded corners. The retired diagonal-cut motif must NOT be reintroduced.*
+*Interactive controls and text badges use the shared fixed 12px `radius-control` rounded-rectangle token. Primary buttons are not capsules. Circular indicators and avatars retain `radius-full`. The retired diagonal-cut motif must NOT be reintroduced.*
 
 ### 6.4 Surfaces and Elevation
 Glassmorphism and backdrop blur are completely retired across the application.
-- **Level 0 Background**: Cool Blue-Gray (`#F3F6FC`), shadow `none` — Base application container.
+- **Level 0 Background**: Cool Blue-Gray (`#F3F6FE`), shadow `none` — Base application container.
 - **Level 1 Surface**: Solid White (`#FFFFFF`), shadow `0 1px 2px rgba(15, 23, 42, 0.08)` — Cards, modals, panels, sidebar.
 
 ## 7. Authentication and authorization boundary
@@ -313,6 +413,20 @@ All feature tables consume this shared contract:
 - **Shared Filter Bar**: Standard fields: Date range (`from`, `to`), Organization, Inventory Model, and item/entity search.
 - **Flow-Based Item Code Display**: `vmi` → `supplier_item_code`; `trading`/`supplies` → `dsgc_item_number`. The forbidden label `dsgc part number` is prohibited.
 
+### 8.1 Search, autosuggest, and selectable-option contract
+
+The Product Owner's 2026-12-16 request applies autosuggest to every user-facing search field and searchable suggestions to every value-selection dropdown. This extends the shared interaction contract; it does not authorize broader data visibility or change feature workflow ownership.
+
+- Search suggestions come from the active, authorized search scope. Table searches may suggest only server-authorized matches; entity searches may use the current authorized option set or an authorized asynchronous query. Selecting a suggestion applies that exact result or its search term without silently changing unrelated filters.
+- Search fields expose a visible label or accessible name, scope-revealing placeholder/helper text, an explicit clear action, and a suggestion surface with a concise result identity. Search updates as the user types where the underlying data source permits it. Suggestions are not stored as history by default.
+- Every value-selection dropdown exposes a query field when opened, narrows its existing options as text is entered, and presents the filtered options as suggestions. It preserves existing value IDs, form names, single/multi-select semantics, dependent-option behavior, and authorization checks. Multi-select filters remain checkable multi-select lists.
+- Use accessible web semantics for editable comboboxes: `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-autocomplete`, listbox/option semantics, stable option IDs, and active-descendant state where applicable. Support Arrow Up/Down, Enter, Escape, Tab, pointer, and touch without trapping focus. Announce result count and empty/loading/unavailable states.
+- Searchable option controls must support long content and small screens without clipping the active option or covering the field's recovery action. Office targets remain at least 44×44px; floor controls follow the 56px default and 64px primary-action rule.
+- Keep exact scanner/QR/barcode validation fields scan-ready and exact-match. They are operational inputs, not predictive record searches. Dedicated date/time pickers and command/action menus keep their distinct selection semantics.
+- Preserve server-side query authorization and RLS. Suggestions may not expose records merely because their names match. Do not introduce recent-search persistence without an approved privacy decision.
+
+Apple Human Interface Guidelines reviewed 2026-12-16: Search Fields (clear affordance, scope, immediate search, contextual suggestions); Searching (suggestions, corrections, privacy of history); Text Fields (labels and combo boxes when text pairs with choices); Pickers (selection presentation depends on choice list and use). Apply these as accessible web patterns alongside the approved Dyna-Serv workflow and visual system; this is not a claim of Apple-platform conformance.
+
 ## 9. Shared state boundaries
 
 | State | Owner | Shell Responsibility |
@@ -327,7 +441,7 @@ All feature tables consume this shared contract:
 ## 10. Accessibility and failure design
 
 - Use semantic landmarks (`nav`, `header`, `main`).
-- Visible 2px Vibrant Blue (`#2563EB`) focus ring on all interactive elements.
+- Visible 2px Vibrant Blue (`#0A2FAE`) focus ring on all interactive elements.
 - Never communicate status by color alone.
 - Error states explicitly display 3 components (What happened, Why it failed, Next Action / Solution).
 - Respect `prefers-reduced-motion`.
@@ -344,7 +458,7 @@ Feature specs `06`–`22` consume this shell design for:
 ## 12. Design verification before approval
 
 - [x] Reconcile route inventory with approved feature specs and Gantt mapping.
-- [x] Integrate unified visual design system (DM Sans + Glacial Indifference, Vibrant Blue `#2563EB`, Solid White surfaces, 3-component error feedback).
+- [x] Integrate unified visual design system (Inter + Inter, Vibrant Blue `#0A2FAE`, Solid White surfaces, 3-component error feedback).
 - [x] Enforce approved terminology (Organization, Inventory Model, Organization Portal, Inspection).
 - [x] Ground RBAC capability context in approved `02-rbac-roles` catalog.
 - [x] Confirm Auth session integration against `04-services-and-infrastructure`.

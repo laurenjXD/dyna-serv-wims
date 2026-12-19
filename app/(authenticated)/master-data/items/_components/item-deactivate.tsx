@@ -18,8 +18,8 @@ export function DeactivateItemSection({ itemId }: { itemId: string }) {
 
   if (state.ok) {
     return (
-      <p className="font-body text-body-md text-status-available">
-        Item has been deactivated. Reload the page to see the updated status.
+      <p role="status" className="font-body text-body-md text-status-available">
+        Item deactivated. Refresh this page to see the updated status.
       </p>
     );
   }
@@ -30,7 +30,7 @@ export function DeactivateItemSection({ itemId }: { itemId: string }) {
         <button
           type="button"
           onClick={() => setConfirmed(true)}
-          className="flex h-11 items-center justify-center rounded border border-status-held px-4 font-label text-label text-status-held hover:bg-status-held/5 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-status-held"
+          className="flex h-11 items-center justify-center rounded border border-status-held px-4 font-label text-label text-status-held hover:bg-status-held/5 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-status-held"
         >
           Deactivate Item
         </button>
@@ -44,14 +44,14 @@ export function DeactivateItemSection({ itemId }: { itemId: string }) {
           <button
             type="button"
             onClick={() => setConfirmed(false)}
-            className="flex h-11 items-center px-2 font-label text-label text-text-grey underline focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center px-2 font-label text-label text-text-grey underline focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isPending}
-            className="flex h-11 items-center justify-center rounded-lg bg-primary px-5 font-label text-label font-semibold tracking-wide text-surface-white shadow-sm transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+            className="flex h-11 items-center justify-center rounded-lg bg-primary px-5 font-label text-label font-semibold tracking-wide text-surface-white shadow-xs transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-hidden focus:ring-2 focus:ring-primary focus:ring-offset-2"
           >
             {isPending ? "Deactivating…" : "Confirm Deactivate"}
           </button>

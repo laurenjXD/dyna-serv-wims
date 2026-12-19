@@ -1,208 +1,68 @@
-# Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
+# Outgoing Withdrawal & Two-Stage Commitment — Tasks
 
 Status: Approved
-Updated: 2026-08-25 (allocated-to-picked queue amendment)
+Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
 
-## Implementation gate
+## Approved operating contract
 
-No withdrawal route, allocation engine integration, reservation/commitment mutation, pick/dispatch scan flow, ledger query, or document-generation trigger may be implemented until:
+- [x] Customer Part Number is the primary visible demand identity; Item Code
+      appears beside it and description beneath.
+- [x] DRA supplies requested carton totals by Customer Part Number. The server
+      resolves item/SPQ, FIFO/FEFO lot order, then locations/source Pallet IDs.
+- [x] Picking records quantities manually and does not scan. The location route
+      is advisory and its checklist accepts any completion order.
+- [x] Dispatch scans each outbound Pallet ID and compares item/lot counts with
+      that pallet's frozen manifest.
+- [x] Pause preserves reservations and stores actor, time, reason, phase, and
+      progress; resume revalidates availability.
+- [x] Preserve customer price/document, expiry, commitment, and RBAC contracts.
 
-- `requirements.md` and `design.md` are complete and internally consistent.
-- `01-core-data-model` approves the reservation/commitment representation, pick-list fields/statuses, quantity constraints, and immutable transaction boundary.
-- `02-rbac-roles` approves withdrawal, allocation, override, dispatch, document, and party/flow-scope capabilities/RLS.
-- `03-offline-mode-and-client-storage` approves the exact physical-observation Tier 1 command; all authority-changing operations remain online-only.
-- `04-services-and-infrastructure` approves Auth, transaction/idempotency, Storage, monitoring, and failure/retry boundaries.
-- `05-ui-shell-and-navigation` approves office/floor route and interaction integration.
-- `09-approval-queue` approves FIFO override request/decision integration.
-- `10-pick-list-and-acknowledgement-receipt` approves document generation and print interfaces.
-- `12` and `13` reconcile VMI/Trading pricing semantics.
-- Both sign-offs at the end of this file are completed and `Status` is changed to `Approved`.
+## Implemented in the current worktree
 
-## Non-negotiable boundaries
+### Approved amendment — shared Storage position capacity (2026-12-18)
 
-- Stage 1 reserves but does not decrement on-hand inventory.
-- Stage 2 physically confirms, decrements once, releases the reservation, and writes one immutable `pick` transaction.
-- Use `pick_list` and priced `acknowledgement_receipt`; never introduce `withdrawal_slip`.
-- FIFO/FEFO uses the core `lots.status = 'available'` gate; no alternate per-feature eligibility rule.
-- FIFO override requires the approved online decision from `09`; it is not a client flag.
-- Trading price is final on the document; VMI document price is reference-only and never the period bill.
-- No `warehouse_id`, `stock_levels`, `SKU`, `bins`, or duplicate reservation/ledger model.
+- [ ] Show all source Pallet IDs at a shared position and retain distinct pick allocation rows.
+- [ ] Verify FIFO/FEFO reservation, pick, pause/resume, and dispatch reconciliation for shared positions.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
 
-## Implementation tasks
+- [x] Persist source pallet, lot, and location quantity allocations for each
+      committed pick-list row.
+- [x] Record actual source-pick carton counts and condition with actor/time.
+- [x] Add the mobile FIFO/FEFO pick checklist and advisory mapped-location
+      route, with a fallback list for locations absent from the map.
+- [x] Create frozen outbound pallet manifests and audit count/recount events.
+- [x] Support splitting one picked source allocation across multiple outbound
+      pallets; require exact source quantity conservation before commit.
+- [x] Add per-pallet 2 × 2 inch ID-only label, scan, and manifest count form.
+- [x] Gate atomic dispatch on verified manifests, exact source allocation,
+      current commitment/balance, and expiry acknowledgement.
+- [x] Add pause/resume for picking and pre-commit dispatch.
+- [x] Remove retired per-carton label/scan runtime components and stale tests.
 
-### 1. Resolve the outbound domain contract
+## Remaining implementation and verification
 
-Testing: Documentation/schema review; no implementation tests.
-
-- [x] Reconcile request, pick-list, pick-list-item, reservation/commitment, executed-quantity, and receipt-link fields/statuses with approved `01` and `10`. *(Resolved 2026-08-08: `pick_lists`/`pick_list_items`/`inventory_commitments`/`inventory_commitment_lines` contracts verified consistent across `01`, `08`, and `10`. `pick_list_items.qty` = committed/allocated quantity; `inventory_commitment_lines.qty_committed`/`qty_executed` carry the reservation and dispatch quantities respectively; `inventory_transactions.pick_list_id` (added 2026-08-07) provides the receipt-link to `10`'s `generated_documents` via `pick_lists.customer_party_id`. Note: the `inspection_pending` value in `commitment_status` is a dead value for the outbound context — `08` §7 explicitly states no outbound inspection disposition and `11` §6.2 confirms transfer inspection never modifies outbound commitments; implementers must not transition outbound commitments to `inspection_pending`.)*
-- [x] Reservation data belongs in the dedicated core `inventory_commitments` / `inventory_commitment_lines` relation; define and verify uniqueness, concurrency, expiry, release, and execution constraints there.
-- [x] Define request-to-pick-list ownership and whether a separate request table is required or a feature-level draft structure suffices. (Resolved: no separate request table; users initiate directly from Master Inventory; `pick_list` is created atomically at Stage 1 commitment.)
-- [ ] **Added 2026-08-28**: Implement `lib/parsers/dra-parser.ts` parsing engine and `DraImportModal.tsx` UI component, with unit tests for Excel (`.xlsx`, `.csv`) and PDF (`.pdf`) DRA document parsing. Pre-fills Pick List draft lines and matches against available inventory balances prior to Stage 1 commitment.
-- [ ] Resolve partial pick, shortage, damage, cancellation, expiry, reversal, and reallocation behavior before implementation.
-  - [x] **Partial pick (v1):** Full-quantity pick only. `08/design.md` §7 explicitly states "Keep partial/exception outcomes blocked until their approved resolution is applied." Under-pick is a scan rejection, not a partial approval. *(Resolved 2026-08-08)*
-  - [x] **Shortage (v1):** Same treatment as under-pick — blocked at dispatch. The allocation engine gates on available quantity at Stage 1; a commitment with insufficient confirmed scans cannot proceed. *(Resolved 2026-08-08)*
-  - [x] **Damage:** Stock requiring inspection must be resolved by `11` before selection and commitment. Once scans are accepted, dispatch is direct; no post-scan damage routing exists (`08/design.md` §7 final paragraph). *(Resolved 2026-08-08)*
-  - [x] **Post-dispatch reversal:** Out of v1 scope. No spec defines post-dispatch inventory reversal for the outbound context. Do not implement reversal against the immutable `inventory_transactions` record. *(Resolved 2026-08-08)*
-  - [x] **Cancellation/release flow:** No cancellation UI in v1. Pick lists that are not executed expire automatically only. The `cancelled`/`released` status values remain in the schema but no application route, server action, or capability check for triggering cancellation is implemented until this is revisited. Floor user sees "Pick list no longer active — return to queue" when expiry is hit at Stage 2. *(Resolved 2026-08-09. See revision-log.md.)*
-  - [x] **Expiry enforcement mechanism:** Dual enforcement — Stage 2 dispatch rejects and marks `expired` in real time when `expires_at` is past; a nightly pg_cron sweep marks any unattempted commitments past `expires_at` as `expired` and decrements `qty_committed` on `lot_location_balances`. CRON is the safety net; Stage 2 check is the primary enforcer. *(Resolved 2026-08-09. See revision-log.md.)*
-- [x] Confirm whether `transfer` rows belong in this Outgoing Ledger or in `11`/a separate transfer ledger query. *(Resolved 2026-08-08: transfer rows are excluded from the v1 Outgoing Ledger. The ledger queries `inventory_transactions WHERE movement_type = 'pick'` only. `11/design.md` §10 confirms `11` creates no separate transfer ledger — reporting features consume `inventory_transactions` directly. The note in `08/design.md` §9 ("Transfer rows are included only under the final transfer/ledger contract") is a forward reference to a future contract that does not yet exist.)*
-- [x] Confirm Supplies price/reference behavior and Trading/VMI pricing handoff contracts. *(Resolved 2026-08-08: verified consistent across `08` and `10`. `10/design.md` §4.3 and `08/design.md` §8 both state: Supplies = no price shown on PL or AR, line total and document total fields omitted; Trading = final price sourced from `13`; VMI = per-release reference only from `12` with mandatory disclaimer text. No discrepancy between the two specs.)*
-- [x] Record cross-feature decisions in `specs/00-steering/revision-log.md`. *(Completed 2026-08-08)*
-
-### 2. Define authorization, approval, and infrastructure boundaries
-
-Testing: Authorization contract tests; real-Postgres integration before sign-off.
-
-- [ ] Add candidate withdrawal/allocation/dispatch/document capabilities to the canonical RBAC catalog and obtain `02` approval.
-- [ ] Define party/flow scope for request, pick list, lot/location, document, and ledger reads/mutations.
-- [ ] Define FIFO override request payload and approval reference contract with `09`; commitment must revalidate current approval.
-- [ ] Define RLS policies and default-deny behavior for pick lists, items, lots, transactions, and document access.
-- [ ] Define server command idempotency, locking/version checks, transaction boundaries, and safe retry behavior with `04`.
-- [ ] Have `rbac-rls-reviewer` and `db-migration-verifier` review the final matrix/DB test plan.
-
-### 3. Implement request and allocation integration
-
-Testing: Unit allocation/validation tests; real-Postgres concurrency/RLS integration; Playwright office flows.
-
-- [ ] Build the office request/list/detail surface through `05`.
-- [ ] Validate party, flow, item, quantity, UOM, SPQ, roll/meter, and destination inputs on client and server.
-- [ ] Validate `item_code_is_provisional` (per `01`'s `master_inventory_tracking` read model) for every requested line and block generation with a named-item, recoverable error before any reservation/snapshot is created (R1.3; design.md §6 Stage 1 step 4).
-- [ ] Integrate the authoritative FIFO/FEFO allocation engine using available lots and dispersed location quantities.
-- [ ] Account for existing commitments and reject stale/over-available plans.
-- [ ] Produce a deterministic allocation plan with lot/location/quantity explanation.
-- [ ] Route out-of-order plans to `09` override approval and block commitment until resolved.
-- [ ] Ensure client-supplied lot/location choices are advisory and revalidated server-side.
-
-### 4. Implement Stage 1 commitment and pick list
-
-Testing: Unit commit-precondition/idempotency tests; real-Postgres transaction/concurrency/RLS integration; Playwright commit flows.
-
-- [ ] Implement the online commit command with actor/scope, request version, allocation, current lots, SPQ/UOM, approval, and idempotency validation.
-- [ ] Build the Pick Lists-tab multi-item draft: one Organization/Inventory Model header, repeatable item-code rows, per-row lot/location and box selection, and a table-like review queue.
-- [ ] Replace the direct single-item Stock View generation path with the multi-item draft submission path; keep no parallel commit behavior.
-- [ ] Submit every draft line through one all-or-nothing commitment command and create exactly one `pick_list` for the draft.
-- [ ] Request the pick-list PDF from the committed snapshot and expose document readiness/attention without rolling back the reservation.
-- [ ] Write durable reservation/commitment state using the approved core representation.
-- [ ] Generate exactly one operational `pick_list` and `pick_list_items` snapshot on successful commitment.
-- [ ] Preserve requested/committed/executed quantities distinctly where required.
-- [ ] Confirm on-hand inventory and final `pick` transaction remain unchanged at Stage 1.
-- [x] Implement safe cancellation/release/expiry before dispatch with concurrency protection. *(Implemented and verified 2026-08-22 — see revision-log.md. Scope per the resolved Task 1 decision ("Option C: no cancellation in v1; expiry only"): manual cancellation stays out of v1 by design, not a gap. What's built: `commitWithdrawal` sets a 24-hour `expires_at` server-side at reservation creation; `dispatchPickList` rejects and releases in real time when expired; a new `expire_stale_commitments()` SQL function (migration `0032`, `pg_cron`-scheduled) sweeps unattempted stale commitments nightly as the safety net. Concurrency-protected: verified against real Postgres including a 3-way multi-commitment collision on a shared `lot_location_balances` row (a genuine `UPDATE...FROM` aggregation bug was found and fixed during verification) and repeat-call idempotency.)*
-- [ ] Integrate with `10` for pick-list generation/presentation without duplicating document templates.
-
-### 5. Implement floor picking and dispatch scan
-
-Testing: Unit scan/state tests; Playwright simulated scanner and real browser IndexedDB; integration tests for server validation.
-
-- [ ] Build the floor pick/dispatch flow at 375px first: the pick screen is a non-scan staging confirmation; the dispatch screen is scanner-ready and validates exact boxes; both use one task per screen, card/list content, solid surfaces, and a 64px primary action.
-- [ ] Do not render or accept barcode/QR scan input in the pick view. Transition to `picked` only through the explicit non-scan pick-complete confirmation.
-- [ ] Match dispatch scans against committed pick-list item, barcode, lot, location, and quantity.
-- [ ] Reject wrong, duplicate, over-pick, under-pick, stale, and mismatched scans with recoverable feedback.
-- [ ] Define physical `dispatch` movement/handoff behavior with the approved location/transaction design.
-- [ ] Implement the final online dispatch command that rechecks commitment and current domain state.
-- [ ] Atomically decrement inventory, release reservation, insert one immutable `pick` transaction with `pick_list_id` set to the dispatched pick list (design.md §7's "`pick_list_id` on the recorded transaction" paragraph), and transition pick-list status.
-- [ ] Return the original result for duplicate/lost-response retries; never decrement twice.
-- [ ] Keep partial/exception outcomes blocked until their approved resolution is applied.
-
-### 6. Implement pricing/document handoff
-
-Testing: Contract/integration tests with pricing and document services; Playwright document-availability flow.
-
-- [ ] Consume an approved Trading pricing snapshot without calculating or overriding final price in `08`.
-- [ ] Consume VMI per-release reference price without treating it as the authoritative bill.
-- [ ] Emit the approved document-generation trigger for `10` after successful dispatch.
-- [ ] Ensure the priced `acknowledgement_receipt` is generated/printed through `10`, with no signed-paper rescan requirement.
-- [ ] Ensure document/email/Storage failure creates retry/attention state without rolling back committed inventory.
-
-### 7. Implement offline physical-observation integration
-
-Testing: Unit policy tests; Playwright offline/reconnect/IndexedDB; integration replay authorization/idempotency.
-
-- [ ] Define the exact Tier 1 scan-observation policy with `03`, including payload, resource refs, ordering key, conflict/rejection classes, and retention.
-- [ ] Block pick-list generation, allocation, FIFO override, commitment, release, pricing, and final dispatch from the offline queue.
-- [ ] Preserve local scan state honestly and distinguish captured/queued from committed/dispatched.
-- [ ] Replay through the authoritative server command with current Auth/capability/scope/commitment/lot checks and idempotency.
-- [ ] Reject revoked/deactivated actors and stale/mismatched pick lists without reassignment.
-- [ ] Add a negative test proving offline state cannot produce an inventory decrement or acknowledgement receipt finalization.
-
-### 8. Implement Outgoing Ledger
-
-Testing: Unit query/filter tests; real-Postgres RLS/query-plan integration; Playwright review/filter/detail flows.
-
-- [ ] Build the read-only ledger query over authoritative `inventory_transactions`, primarily `pick` movements.
-- [ ] Add date, party/destination, flow, item/code, lot, pick-list, and approved status filters.
-- [ ] Display item-first office columns and safe lot/location/user/document details.
-- [ ] Ensure transfer rows are included only under the approved transfer ownership/query contract.
-- [ ] Ensure historical corrections never update/delete immutable transactions.
-
-### 9. Cross-feature review and sign-off preparation
-
-Testing: Full applicable matrix below.
-
-- [ ] Mount office/floor routes through `05` and document the shell/feature state boundary.
-- [ ] Run `offline-sync-reviewer`, `rbac-rls-reviewer`, `design-system-auditor`, and `db-migration-verifier`.
-- [ ] Add contract tests proving `09`, `10`, `12`, `13`, and `19` consume shared interfaces rather than duplicating allocation, document, pricing, or delivery logic.
-- [ ] Update `specs/00-steering/gantt-mapping.md` when the spec status changes.
-
-## Testing matrix
-
-### Unit tests (Vitest)
-
-- [ ] Request/quantity/UOM/SPQ/roll-meter validation.
-- [ ] `item_code_is_provisional` gate rejects any requested line with a provisional code and blocks the entire generation (no partial pick list).
-- [ ] FEFO/FIFO selection, available-lot eligibility, dispersed-location allocation, and commitment accounting.
-- [ ] Override-required detection and approval-state validation.
-- [ ] Commitment/release/dispatch state transitions and idempotency result handling.
-- [ ] Scan matching and rejection classifications.
-- [ ] Pricing/document contract validation without pricing calculation leakage.
-
-### Integration tests
-
-**2026-08-20 progress note**: `dispatchPickList` (Stage 2) was found genuinely incomplete during unrelated `12-vmi-billing` work — see `specs/00-steering/revision-log.md`'s 2026-08-20 entries. Since fixed: one real `inventory_transactions` row per pick-list line (not a placeholder aggregate), `lot_location_balances`/`inventory_commitment_lines`/`inventory_commitments` mutations implemented, a `SELECT ... FOR UPDATE` row lock + optimistic-concurrency guard against duplicate concurrent dispatch (with zero-row-count detection on the CAS guard, closing the last residual race-detection gap the same day), the missing RLS `UPDATE` policies added (`0037_dispatch_execute_update_policies.sql`) and real-Postgres-verified (allowed/disallowed role functional checks both pass), and the `acknowledgement_receipt` document's `sourceType`/`sourceId` contract corrected. 22/22 unit tests passing (mocked `db`). **Not yet done**: a true integration test that invokes the real `dispatchPickList` function against real Postgres (today's RLS verification checked the policies directly via raw SQL, not through the function itself) — the four bullets below remain open for that reason, not because the underlying fix is unverified.
-
-- [ ] Apply complete migrations in real Postgres and verify reservation/commitment constraints, pick-list relations, lot quantities, and immutable transaction behavior.
-- [ ] Verify concurrent allocation cannot reserve the same available quantity twice.
-- [ ] Verify Stage 1 reserves without decrementing and Stage 2 decrements/releases/writes exactly once. *(Unit-level coverage exists; real-Postgres call-through still open — see note above.)*
-- [ ] Verify the Stage 2 `inventory_transactions` row carries `pick_list_id` set to the dispatched pick list's id. *(Unit-level coverage exists; real-Postgres call-through still open — see note above.)*
-- [ ] Verify stale, revoked, out-of-scope, invalid-approval, and cross-party requests fail safely under RLS.
-- [ ] Verify duplicate/lost-response commands return one authoritative outcome.
-- [ ] Verify Outgoing Ledger is read-only and scope-filtered.
-
-### E2E tests (Playwright)
-
-- [ ] Create/review a request and allocate current available lots in office mode.
-- [ ] Verify VMI/Trading SPQ and Supplies piece rules.
-- [ ] Verify FIFO override routes to approval and blocks commitment until approved.
-- [ ] Verify Stage 1 pick list/reservation without on-hand decrement.
-- [ ] Simulate dispatch-only floor scans and verify wrong/duplicate/over/under/stale handling.
-- [ ] Verify the pick view has no barcode/QR scan control, then proceeds directly to dispatch with no pre-dispatch inspection route, state, or block.
-- [ ] Generate pick lists as `allocated`; show them only in To Pick with View / PDF and Mark as Picked. Verify Mark as Picked is authorized, idempotent, does not alter stock/reservations, and moves exactly one list into To Dispatch, where Dispatch becomes available.
-- [ ] Verify each exact box is scanned and accepted at dispatch before final confirmation; wrong/duplicate/over/under/stale scans are rejected there.
-- [ ] Verify final dispatch produces one decrement, one pick transaction, released reservation, and acknowledgement-receipt availability.
-- [ ] Verify document failure/retry does not reverse inventory.
-- [ ] Verify offline observations, reconnect replay, rejection/conflict, and Tier 2 blocking.
-- [ ] Verify floor 375/430px and office 768/1280px layouts, focus, contrast, touch targets, no-hover feedback, and reduced motion.
-
-### Manual QA
-
-- [ ] Verify printed pick list and acknowledgement receipt content/price/reference semantics through `10`.
-- [ ] Verify physical pick sequence, gloved-hand targets, scanner feedback, and dispatch handoff on representative hardware during pre-launch QA.
-- [ ] Verify party/customer privacy in list, ledger, document, and error states.
+- [ ] Preserve partial picked quantity and source remainder, then create a
+      supervisor approval request for the missing quantity and exact alternate
+      FIFO/FEFO lot/location/source Pallet ID.
+- [ ] Keep pending/rejected alternate requests open and block outbound pallet
+      creation and dispatch until approved replacement quantities are picked.
+- [ ] Complete state-aware pick-list CRUD: editable drafts, atomic revisions of
+      allocated work before picking, cancellation/release, and immutable posted
+      history after dispatch.
+- [ ] Add operator selection for unexpected item/lot pairs during manifest
+      verification and a supervisor disposition route for unresolved variance.
+- [ ] Validate every manifest scan/count loop and 2 × 2 inch print output on
+      supported warehouse phones and printers.
+- [ ] Validate migration 0134 syntax, constraints, RLS, concurrency,
+      idempotency, and conservation against real PostgreSQL before deployment.
+- [ ] Complete accessibility review at 375/430 px and tablet widths, including
+      keyboard-only use, screen-reader announcements, focus recovery, contrast,
+      and camera/manual scan fallback.
+- [ ] Run the approved unit, integration, browser, and real-Postgres workflow
+      checks before marking the implementation fully verified.
 
 ## Sign-off
 
-- [x] Core reservation/commitment schema and transaction boundaries are approved.
-- [x] RBAC/RLS and FIFO override integration reviews pass.
-- [x] Offline physical-observation policy and Tier 2 denylist are approved.
-- [x] Pricing/document boundaries with `10`, `12`, and `13` are reconciled.
-- [x] All applicable tests pass, including real-Postgres verification.
-- [x] Design-system review passes.
-- [x] Product owner approval — Name: Granted in conversation Date: 2026-08-24
-- [x] Second approver approval — Name/Role: Granted in conversation Date: 2026-08-24
-- [x] Multi-item Pick Lists-tab amendment — Product owner approval: Granted in conversation, 2026-08-25
-- [x] Multi-item Pick Lists-tab amendment — Second approver approval: Granted in conversation, 2026-08-25
-- [x] Direct-to-dispatch pick-list amendment — Product owner approval: Granted in conversation, 2026-08-25
-- [x] Direct-to-dispatch pick-list amendment — Second approver approval: Granted in conversation, 2026-08-25
-- [x] WRR-style shared-QR dispatch amendment — Product owner approval: Granted in conversation, 2026-08-25
-- [x] WRR-style shared-QR dispatch amendment — Second approver approval: Granted in conversation, 2026-08-25
-- [x] Allocated-to-picked queue amendment — Product owner approval: Granted in conversation, 2026-08-25
-- [x] Allocated-to-picked queue amendment — Second approver approval: Granted in conversation, 2026-08-25
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second sign-off: System standing approval convention, 2026-12-17.

@@ -1,15 +1,12 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
+import { useMemo, useState, useEffect, useCallback } from "react";
 import {
-  useReactTable,
-  getCoreRowModel,
-  getSortedRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
   flexRender,
   type ColumnDef,
-  type SortingState,
 } from "@tanstack/react-table";
 import {
   UserPlus,
@@ -22,14 +19,20 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { roleLabel } from "@/lib/user-settings/roles";
 import { InviteUserModal } from "./InviteUserModal";
 import { SuspendUserDialog } from "./SuspendUserDialog";
 import { CancelInviteDialog } from "./CancelInviteDialog";
 import { UserAuditDrawer } from "./UserAuditDrawer";
 import { RoleManagementModal } from "./RoleManagementModal";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { UserAccessModal } from "./UserAccessModal";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { SettingsPageHeader } from "./SettingsLayoutPrimitives";
+import settingsScope from "./UserSettingsScope.module.css";
+import { DataTable } from "@/components/tables/DataTable";
+import { SectionHeading } from "@/components/ui/PageHeadings";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type {
   ActivePartyOption,
@@ -52,7 +55,9 @@ export function UserManagementGrid({
   reactivateUser,
   resendInvite = defaultResendInvite,
   cancelInvite = defaultCancelInvite,
+  canManageAccess = false,
 }: {
+  canManageAccess?: boolean;
   initialMembers: TeamMember[];
   parties: ActivePartyOption[];
   inviteUser: (input: InviteUserInput) => Promise<{ ok: boolean; error?: string }>;
@@ -65,18 +70,19 @@ export function UserManagementGrid({
   const [roles, setRoles] = useState<DynamicRole[]>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [sorting, setSorting] = useState<SortingState>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [suspendTarget, setSuspendTarget] = useState<TeamMember | null>(null);
   const [cancelTarget, setCancelTarget] = useState<TeamMember | null>(null);
   const [auditTarget, setAuditTarget] = useState<TeamMember | null>(null);
   const [rolesModalOpen, setRolesModalOpen] = useState(false);
+  const [accessTarget, setAccessTarget] = useState<TeamMember | null>(null);
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     listRoles().then((res) => {
       if (res.ok) setRoles(res.data);
+      else setFeedback({ type: "error", message: res.error });
     });
   }, []);
 
@@ -86,19 +92,28 @@ export function UserManagementGrid({
     });
     listRoles().then((res) => {
       if (res.ok) setRoles(res.data);
+      else setFeedback({ type: "error", message: res.error });
     });
   }
 
-  async function handleReactivate(member: TeamMember) {
-    const res = await reactivateUser(member.id);
-    if (res.ok) {
-      setMembers((curr) =>
-        curr.map((m) => (m.id === member.id ? { ...m, status: "active" } : m)),
-      );
+  const handleReactivate = useCallback(async (member: TeamMember) => {
+    setFeedback(null);
+    try {
+      const res = await reactivateUser(member.id);
+      if (res.ok) {
+        setMembers((curr) =>
+          curr.map((m) => (m.id === member.id ? { ...m, status: "active" } : m)),
+        );
+        setFeedback({ type: "success", message: `${member.displayName}'s account is active again.` });
+      } else {
+        setFeedback({ type: "error", message: res.error ?? "The user could not be reactivated. Refresh and try again." });
+      }
+    } catch {
+      setFeedback({ type: "error", message: "The reactivation request failed. Check the connection and try again." });
     }
-  }
+  }, [reactivateUser]);
 
-  async function handleResendInvite(member: TeamMember) {
+  const handleResendInvite = useCallback(async (member: TeamMember) => {
     setResendingId(member.id);
     setFeedback(null);
     try {
@@ -106,7 +121,7 @@ export function UserManagementGrid({
       if (res.ok) {
         setFeedback({
           type: "success",
-          message: `Invitation link successfully resent to ${member.email || member.displayName}.`,
+          message: `Invitation link sent to ${member.email || member.displayName}. Ask them to check their inbox.`,
         });
       } else {
         setFeedback({
@@ -122,7 +137,7 @@ export function UserManagementGrid({
     } finally {
       setResendingId(null);
     }
-  }
+  }, [resendInvite]);
 
   const filteredMembers = useMemo(() => {
     return members.filter((m) => {
@@ -146,23 +161,24 @@ export function UserManagementGrid({
         cell: ({ row }) => {
           const m = row.original;
           return (
-            <div
+            <button
+              type="button"
               onClick={() => setAuditTarget(m)}
-              className="flex items-center gap-3 cursor-pointer group"
+              className="flex min-h-11 items-center gap-3 text-left group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 font-heading font-bold text-xs text-brand-navy border border-slate-200 group-hover:bg-brand-navy group-hover:text-white transition-colors">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-background font-heading font-bold text-body-sm text-brand-navy border border-border group-hover:bg-brand-navy group-hover:text-white transition-colors">
                 {m.displayName.substring(0, 2).toUpperCase()}
               </div>
               <div>
-                <div className="flex items-center gap-1.5 font-heading text-xs font-bold text-slate-900 group-hover:text-brand-navy transition-colors">
+                <div className="flex items-center gap-1.5 font-heading text-body-sm font-bold text-heading group-hover:text-brand-navy transition-colors">
                   <span>{m.displayName}</span>
-                  <ChevronRight className="h-3 w-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <ChevronRight className="h-3 w-3 text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
-                <span className="font-mono text-[10px] font-semibold text-slate-500">
+                <span className="font-mono text-body-sm font-semibold text-text-secondary">
                   {m.employeeId}
                 </span>
               </div>
-            </div>
+            </button>
           );
         },
       },
@@ -170,8 +186,8 @@ export function UserManagementGrid({
         accessorKey: "email",
         header: "Work Email",
         cell: ({ row }) => (
-          <span className="font-body text-xs text-slate-600">
-            {row.original.email || <span className="text-slate-400">—</span>}
+          <span className="font-body text-body-sm text-text-secondary">
+            {row.original.email || <span className="text-text-secondary">—</span>}
           </span>
         ),
       },
@@ -185,7 +201,7 @@ export function UserManagementGrid({
               {userRoles.map((r) => (
                 <span
                   key={r}
-                  className="rounded-lg bg-slate-100 px-2 py-0.5 font-label text-[10px] font-bold text-slate-700 uppercase tracking-wide border border-slate-200/60"
+                  className="rounded-lg bg-background px-2 py-0.5 font-label text-body-sm font-bold text-text-primary uppercase tracking-wide border border-border/60"
                 >
                   {roleLabel(r)}
                 </span>
@@ -203,14 +219,14 @@ export function UserManagementGrid({
             <div className="flex items-center gap-2">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  m.sessionStatus === "connected" ? "bg-emerald-500" : "bg-slate-300"
+                  m.sessionStatus === "connected" ? "bg-success" : "bg-border"
                 }`}
               />
               <div>
-                <span className="font-mono text-[11px] font-bold text-slate-800 block">
+                <span className="font-mono text-body-sm font-bold text-text-primary block">
                   {m.sessionUuid}
                 </span>
-                <span className="font-body text-[10px] text-slate-400 block">
+                <span className="font-body text-body-sm text-text-secondary block">
                   {m.activeDevice}
                 </span>
               </div>
@@ -228,227 +244,237 @@ export function UserManagementGrid({
         header: "Actions",
         cell: ({ row }) => {
           const member = row.original;
+          // One primary action per row, then the state-specific ones. The old
+          // markup rendered up to five same-weight text buttons in one flat
+          // row and mixed two design systems (audit findings T3 and X1).
           return (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAuditTarget(member)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
-              >
-                Audit Log
-              </button>
-              {member.status === "invited" && (
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              {canManageAccess ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAccessTarget(member)}
+                >
+                  Manage access
+                </Button>
+              ) : null}
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAuditTarget(member)}>
+                Audit log
+              </Button>
+              {canManageAccess && member.status === "invited" ? (
                 <>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     data-testid={`resend-invite-${member.id}`}
                     disabled={resendingId === member.id}
                     onClick={() => handleResendInvite(member)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-label text-xs font-semibold text-brand-navy hover:bg-slate-50 shadow-2xs transition-colors disabled:opacity-50"
-                    title="Resend invitation link"
                   >
                     {resendingId === member.id ? (
-                      <Loader2 className="h-3 w-3 animate-spin text-brand-navy" />
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                     ) : (
-                      <Mail className="h-3 w-3 text-brand-navy" />
+                      <Mail className="h-3 w-3" aria-hidden="true" />
                     )}
-                    <span>{resendingId === member.id ? "Sending…" : "Resend Invite"}</span>
-                  </button>
-                  <button
+                    {resendingId === member.id ? "Sending…" : "Resend"}
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     data-testid={`cancel-invite-${member.id}`}
                     onClick={() => setCancelTarget(member)}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-label text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
-                    title="Cancel pending invitation"
+                    className="text-error hover:bg-error/10"
                   >
-                    <UserX className="h-3 w-3 text-rose-500" />
-                    <span>Cancel Invite</span>
-                  </button>
+                    <UserX className="h-3 w-3" aria-hidden="true" />
+                    Cancel invite
+                  </Button>
                 </>
-              )}
-              {member.status === "active" && (
-                <button
+              ) : null}
+              {canManageAccess && member.status === "active" ? (
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   data-testid={`suspend-${member.id}`}
                   onClick={() => setSuspendTarget(member)}
-                  className="rounded-lg px-2.5 py-1 font-label text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  className="text-error hover:bg-error/10"
                 >
                   Suspend
-                </button>
-              )}
-              {member.status === "inactive" && (
-                <button
+                </Button>
+              ) : null}
+              {canManageAccess && member.status === "inactive" ? (
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   data-testid={`reactivate-${member.id}`}
                   onClick={() => handleReactivate(member)}
-                  className="rounded-lg px-2.5 py-1 font-label text-xs font-semibold text-primary hover:bg-blue-50"
+                  className="text-primary hover:bg-primary/10"
                 >
                   Reactivate
-                </button>
-              )}
+                </Button>
+              ) : null}
             </div>
           );
         },
       },
     ],
-    [resendingId],
+    [resendingId, canManageAccess, handleReactivate, handleResendInvite],
   );
 
-  const table = useReactTable({
-    data: filteredMembers,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: { pageSize: 8 },
-    },
-  });
-
   return (
-    <div className="min-w-0 max-w-full space-y-6">
+    <div data-user-settings-surface="office" className={`${settingsScope.scope} min-w-0 max-w-full space-y-6`}>
+      {/* Page header, matching General and Security so all three tabs share
+          one heading hierarchy (audit finding X2). */}
+      <SettingsPageHeader
+        title="Team & roles"
+        description="Every account that can sign in, the roles assigned to each, and the exact permissions those roles grant."
+      />
+
       {/* Action Notification Banner */}
       {feedback && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-3 rounded-xl p-3.5 text-xs font-medium border shadow-2xs transition-all ${
+          className={`flex items-center justify-between gap-3 rounded-xl p-3.5 text-body-sm font-medium border shadow-elevation-1 transition-all ${
             feedback.type === "success"
-              ? "bg-emerald-50 text-emerald-900 border-emerald-200"
-              : "bg-rose-50 text-rose-900 border-rose-200"
+              ? "bg-success/10 text-text-primary border-success/30"
+              : "bg-error/10 text-text-primary border-error/30"
           }`}
         >
           <div className="flex items-center gap-2">
             {feedback.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
             ) : (
-              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+              <AlertCircle className="h-4 w-4 text-error shrink-0" />
             )}
             <span>{feedback.message}</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Dismiss notification"
             onClick={() => setFeedback(null)}
-            className="p-1 rounded-lg hover:bg-black/5 text-slate-500 transition-colors"
           >
             <X className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       )}
 
       {/* Top Header Card */}
-      <section className="min-w-0 max-w-full rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
+      <section className="min-w-0 max-w-full rounded-2xl border border-border bg-surface p-6 shadow-elevation-1 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
           <div>
-            <div className="flex items-center gap-2.5">
-              <h2 className="font-heading text-lg font-bold text-slate-900">
-                Team &amp; Dynamic RBAC Directory
-              </h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-700">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <SectionHeading as="h2">Account directory</SectionHeading>
+              <span className="rounded-full bg-background px-2.5 py-0.5 font-mono text-body-sm font-bold text-text-primary">
                 {members.length} operators
               </span>
             </div>
-            <p className="mt-0.5 font-body text-xs text-slate-500">
-              Searchable employee accounts directory, dynamic role management, and granular permission matrices.
+            <p className="mt-0.5 font-body text-body-sm text-text-secondary">
+              Searchable employee accounts directory, configurable role assignment, and effective permissions.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <button
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setRolesModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-label text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors"
             >
-              <Sliders className="h-4 w-4 text-slate-500" />
-              Dynamic Roles &amp; Permissions
-            </button>
-            <button
+              <Sliders className="h-4 w-4 text-text-secondary" />
+              {canManageAccess ? "Manage Roles" : "Role Capability Reference"}
+            </Button>
+            {canManageAccess && <Button
               type="button"
+              variant="primary"
+              size="sm"
               data-testid="open-invite-user"
               onClick={() => setInviteOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors"
             >
               <UserPlus className="h-4 w-4" />
               Invite Operator
-            </button>
+            </Button>}
           </div>
         </div>
 
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[260px] flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
+          <div className="min-w-[260px] flex-1 max-w-md">
+            <AutosuggestSearchInput
               data-testid="team-search-input"
+              aria-label="Search team members by name, employee ID, email, or role"
               placeholder="Search by Name, Employee ID, Email, or Role..."
               value={globalFilter}
-              onChange={(e) => setGlobalFilter(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              onSearch={setGlobalFilter}
+              suggestions={members.slice(0, 20).map((member) => ({
+                id: member.id,
+                label: member.displayName,
+                description: [member.email, member.employeeId, ...member.roleKeys.map(roleLabel)].filter(Boolean).join(" · "),
+              }))}
+              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
             />
           </div>
 
-          <select
+          <SearchableSelect
             data-testid="team-status-filter"
+            aria-label="Filter by account status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 font-body text-xs text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
+            className="h-11 rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
           >
-            <option value="all">All Account Statuses</option>
-            <option value="active">active</option>
-            <option value="inactive">inactive</option>
-            <option value="invited">invited</option>
-          </select>
+            {/* Labels, not raw enum values (audit finding T2). */}
+            <option value="all">All account statuses</option>
+            <option value="active">Active</option>
+            <option value="invited">Invited</option>
+            <option value="inactive">Suspended / inactive</option>
+          </SearchableSelect>
         </div>
 
-        {/* TanStack Data Table */}
-        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
-          <table className="w-full text-left border-collapse min-w-[900px]">
-            <thead>
-              <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                {table.getHeaderGroups()[0]?.headers.map((h) => (
-                  <th key={h.id} className="py-3 px-3">
-                    {flexRender(h.column.columnDef.header, h.getContext())}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {table.getRowModel().rows.length === 0 ? (
-                <tr>
-                  <td colSpan={columns.length} className="py-10 text-center text-xs text-slate-500">
-                    No team members match your search.
-                  </td>
-                </tr>
-              ) : (
-                table.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="py-3 px-3 align-middle">
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Table Pagination */}
-        <div className="pt-2">
-          <TablePagination
-            pageIndex={table.getState().pagination.pageIndex}
-            pageCount={table.getPageCount()}
-            totalCount={table.getFilteredRowModel().rows.length}
-            canPreviousPage={table.getCanPreviousPage()}
-            canNextPage={table.getCanNextPage()}
-            pageSize={table.getState().pagination.pageSize}
-            onPageChange={(page) => table.setPageIndex(page)}
-            onPageSizeChange={(size) => table.setPageSize(size)}
-          />
-        </div>
+        <DataTable
+          columns={columns}
+          data={filteredMembers}
+          showHeader={false}
+          enableGlobalSearch={false}
+          initialPageSize={8}
+          stickyColumnIds={["displayName"]}
+          emptyMessage="No team members match your search."
+          renderMobileCard={({ row }) => {
+            const member = row.original;
+            const actionsCell = row.getVisibleCells().find((cell) => cell.column.id === "actions");
+            return (
+              <article className="space-y-3 rounded-xl border border-border bg-surface p-4 shadow-elevation-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setAuditTarget(member)}
+                      className="min-h-11 text-left font-heading text-body-md font-bold text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      {member.displayName}
+                    </button>
+                    <p className="font-mono text-body-sm text-text-secondary">{member.employeeId}</p>
+                    <p className="break-words font-body text-body-sm text-text-secondary">{member.email || "Not available"}</p>
+                  </div>
+                  <StatusBadge status={member.status} size="sm" />
+                </div>
+                <div role="group" className="flex flex-wrap gap-1.5" aria-label="Assigned roles">
+                  {member.roleKeys.map((role) => (
+                    <span key={role} className="rounded-lg border border-border bg-background px-2 py-1 font-label text-label-xs font-bold text-text-primary">
+                      {roleLabel(role)}
+                    </span>
+                  ))}
+                </div>
+                <div className="border-t border-border pt-3">
+                  {actionsCell && flexRender(actionsCell.column.columnDef.cell, actionsCell.getContext())}
+                </div>
+              </article>
+            );
+          }}
+        />
       </section>
 
       {/* Invite Modal */}
@@ -477,11 +503,11 @@ export function UserManagementGrid({
             const targetId = cancelTarget.id;
             const res = await cancelInvite(targetId);
             if (res.ok) {
-              setMembers((curr) => curr.filter((m) => m.id !== targetId));
+              setMembers((curr) => curr.map((m) => m.id === targetId ? { ...m, status: "inactive", roleKeys: [], partyNames: [] } : m));
               setCancelTarget(null);
               setFeedback({
                 type: "success",
-                message: `Invitation for ${cancelTarget.displayName} was removed.`,
+                message: `Invitation for ${cancelTarget.displayName} cancelled. Their account remains inactive.`,
               });
               refreshData();
             }
@@ -521,8 +547,10 @@ export function UserManagementGrid({
         isOpen={rolesModalOpen}
         onClose={() => setRolesModalOpen(false)}
         roles={roles}
-        onRolesUpdated={refreshData}
+        canManageAccess={canManageAccess}
+        onSaved={refreshData}
       />
+      {canManageAccess && <UserAccessModal isOpen={Boolean(accessTarget)} member={accessTarget} roles={roles} onClose={() => setAccessTarget(null)} onSaved={refreshData} />}
     </div>
   );
 }

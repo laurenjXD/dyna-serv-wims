@@ -95,7 +95,7 @@ Across all user-facing billing screens, forms, headers, and statement previews:
 ### FR-10: Authorization & Visual Design
 
 1. Gated by `reporting.financial_read` for Supervisor and Administrator; period close and payment recording additionally require an Administrator-only capability (final identifier owned by `02-rbac-roles`).
-2. UI matches the visual system already live throughout this app (not the separate Etna/Glacial-Indifference token set referenced in the prior draft of this document — see `revision-log.md`).
+2. UI matches the visual system already live throughout this app (not the superseded token set referenced in earlier drafts of this document — see `revision-log.md`).
 3. All error boundaries display 3-component error feedback (**What happened**, **Why it failed**, **Next Action / Solution**).
 
 ## 5. Acceptance criteria

@@ -27,14 +27,14 @@ import {
   ArrowDown,
   Layers,
   RotateCcw,
-  Search,
-  X,
   Database,
   Filter,
   SlidersHorizontal,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { ColumnFilter } from "./ColumnFilter";
+import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 
 // ── Built-in Standard TanStack Filter Functions ───────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -75,8 +75,9 @@ export const customFilterFns: Record<string, FilterFn<any>> = {
   // Multi-Select / Dependent Multi-Select
   multiSelect: (row, columnId, filterValues: string[]) => {
     if (!filterValues || filterValues.length === 0) return true;
-    const cellValue = String(row.getValue(columnId) || "");
-    return filterValues.includes(cellValue);
+    const rawValue = row.getValue(columnId);
+    const cellValues = Array.isArray(rawValue) ? rawValue : [rawValue];
+    return cellValues.some((value) => filterValues.includes(String(value)));
   },
 
   // Status Pill
@@ -107,14 +108,32 @@ export interface DataTableProps<TData> {
   initialGrouping?: GroupingState;
   initialSorting?: SortingState;
   enableGlobalSearch?: boolean;
+  searchLabel?: string;
+  searchPlaceholder?: string;
+  /** Controlled search state for server-backed tables. */
+  searchValue?: string;
+  onSearchValueChange?: (value: string) => void;
   enablePagination?: boolean;
   initialPageSize?: number;
+  /** Total matching server records when the supplied data contains only a loaded page. */
+  sourceTotalCount?: number;
   pageSizeOptions?: number[];
   renderRowSubComponent?: (props: { row: Row<TData> }) => ReactNode;
   isRowExpanded?: (row: Row<TData>) => boolean;
   renderMobileCard?: (props: { row: Row<TData> }) => ReactNode;
+  /** Custom summary/footer rows, kept inside the semantic desktop table. */
+  renderFooter?: ReactNode;
+  /** Equivalent summary content for the stacked layout, if the table needs it. */
+  renderMobileFooter?: ReactNode;
   actions?: ReactNode;
   emptyMessage?: string;
+  /** True when the authoritative read failed; never present this as no data. */
+  unavailable?: boolean;
+  unavailableMessage?: string;
+  /** Width at which this table switches from stacked records to a full table. */
+  tableBreakpoint?: "md" | "lg";
+  /** Column IDs to keep visible while the semantic table scrolls horizontally. */
+  stickyColumnIds?: string[];
   className?: string;
 }
 
@@ -129,20 +148,32 @@ export function DataTable<TData>({
   initialGrouping = [],
   initialSorting = [],
   enableGlobalSearch = true,
+  searchLabel = "Search records",
+  searchPlaceholder = "Quick search records…",
+  searchValue,
+  onSearchValueChange,
   enablePagination = true,
   initialPageSize = 10,
+  sourceTotalCount,
   pageSizeOptions = [5, 10, 20, 50],
   renderRowSubComponent,
   isRowExpanded,
   renderMobileCard,
+  renderFooter,
+  renderMobileFooter,
   actions,
   emptyMessage = "No records found matching current criteria.",
+  unavailable = false,
+  unavailableMessage = "This data is unavailable right now. Try again or contact a supervisor.",
+  tableBreakpoint = "lg",
+  stickyColumnIds = [],
   className = "",
 }: DataTableProps<TData>) {
   // Table State
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState<string>("");
+  const visibleGlobalFilter = searchValue ?? globalFilter;
   const [grouping, setGrouping] = useState<GroupingState>(initialGrouping);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -187,14 +218,14 @@ export function DataTable<TData>({
     state: {
       sorting,
       columnFilters,
-      globalFilter,
+      globalFilter: onSearchValueChange ? undefined : globalFilter,
       grouping,
       expanded,
       pagination: enablePagination ? pagination : undefined,
     },
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
-    onGlobalFilterChange: setGlobalFilter,
+    onGlobalFilterChange: onSearchValueChange ? undefined : setGlobalFilter,
     onGroupingChange: setGrouping,
     onExpandedChange: setExpanded,
     onPaginationChange: enablePagination ? setPagination : undefined,
@@ -221,11 +252,48 @@ export function DataTable<TData>({
     }
   };
 
-  const hasActiveFilters = columnFilters.length > 0 || Boolean(globalFilter);
+  const hasActiveFilters = columnFilters.length > 0 || Boolean(!onSearchValueChange && visibleGlobalFilter);
+  const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
+    const query = visibleGlobalFilter.trim().toLocaleLowerCase();
+    const searchableColumns = table.getVisibleLeafColumns().filter((column) => column.getCanGlobalFilter());
+    const suggestions: SearchSuggestion[] = [];
+    const seen = new Set<string>();
+
+    for (const row of table.getPreFilteredRowModel().rows) {
+      const values = searchableColumns
+        .map((column) => row.getValue(column.id))
+        .filter((value): value is string | number => typeof value === "string" || typeof value === "number")
+        .map((value) => String(value).trim())
+        .filter(Boolean);
+      const match = values.find((value) => !query || value.toLocaleLowerCase().includes(query));
+      if (!match || seen.has(match.toLocaleLowerCase())) continue;
+      seen.add(match.toLocaleLowerCase());
+      suggestions.push({
+        id: `${row.id}-${suggestions.length}`,
+        label: match,
+        description: values.find((value) => value !== match),
+      });
+      if (suggestions.length === 6) break;
+    }
+    return suggestions;
+  }, [data, table, visibleGlobalFilter]);
+  const handleGlobalSearchChange = (value: string) => {
+    if (onSearchValueChange) onSearchValueChange(value);
+    else setGlobalFilter(value);
+  };
+  const rows = unavailable ? [] : table.getRowModel().rows;
+  const emptyReason = unavailable ? "unavailable" : data.length === 0 ? "no-data" : "no-match";
+  const visibleEmptyMessage = unavailable
+    ? unavailableMessage
+    : emptyReason === "no-match"
+      ? "No records match the current filters."
+      : emptyMessage;
+  const emptyStateRole = unavailable ? "alert" : "status";
 
   const clearAllFilters = () => {
     setColumnFilters([]);
-    setGlobalFilter("");
+    if (onSearchValueChange) onSearchValueChange("");
+    else setGlobalFilter("");
   };
 
   const filterableHeaders = table
@@ -233,53 +301,49 @@ export function DataTable<TData>({
     ?.headers.filter((header) => header.column.getCanFilter());
 
   const shouldRenderHeader = showHeader ?? Boolean(title || subtitle || actions || filterableHeaders?.length || enableGrouping || hasActiveFilters);
+  const desktopVisibility = tableBreakpoint === "md" ? "md:block" : "lg:block";
+  const stackedVisibility = tableBreakpoint === "md" ? "md:hidden" : "lg:hidden";
+  const isStickyColumn = (columnId: string) => stickyColumnIds.includes(columnId);
 
   return (
-    <div className={`space-y-3 ${className}`}>
+    <div className={`min-w-0 w-full space-y-3 ${className}`}>
       {/* ── Bento-Box Header Toolbar (Soft Cream Theme + Glassmorphism) ── */}
       {shouldRenderHeader && (
-        <div className="rounded-2xl border border-slate-200/80 bg-[#F9F9F6] p-3.5 shadow-sm space-y-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-[#F9F9F6] p-3.5 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Title & Metadata */}
             <div className="flex items-center gap-3">
               {icon ? (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs shrink-0">
                   {icon}
                 </div>
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-sm shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs shrink-0">
                   <Database size={16} />
                 </div>
               )}
               <div>
-                {title && <h2 className="font-heading text-sm font-bold text-brand-navy leading-tight">{title}</h2>}
+                {title && <h2 className="font-heading text-subgroup-title text-brand-navy">{title}</h2>}
                 {subtitle && <p className="font-body text-[11px] text-text-grey mt-0.5">{subtitle}</p>}
               </div>
             </div>
 
           {/* Action Toolbar */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
             {/* Global Omni-Search */}
             {enableGlobalSearch && (
-              <div className="relative min-w-[180px] sm:min-w-[220px] grow sm:grow-0">
-                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey" />
-                <input
-                  type="text"
-                  value={globalFilter ?? ""}
-                  onChange={(e) => setGlobalFilter(e.target.value)}
-                  placeholder="Quick search records…"
-                  className="h-8 w-full rounded-xl border border-slate-200 bg-surface-white pl-8 pr-7 text-xs text-on-surface placeholder:text-text-grey shadow-sm focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
-                />
-                {globalFilter && (
-                  <button
-                    type="button"
-                    onClick={() => setGlobalFilter("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
+              <AutosuggestSearchInput
+                value={visibleGlobalFilter}
+                onSearch={handleGlobalSearchChange}
+                onClear={() => handleGlobalSearchChange("")}
+                suggestions={searchSuggestions}
+                aria-label={searchLabel}
+                placeholder={searchPlaceholder}
+                suggestionsLabel={`${title ?? "Table"} search suggestions`}
+                emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
+                containerClassName="min-w-[180px] grow sm:min-w-[220px] sm:grow-0"
+                inputClassName="h-11 w-full rounded-xl border border-slate-200 bg-surface-white pl-10 pr-10 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+              />
             )}
 
             {/* Mobile Filter Sheet Trigger (Visible only on Mobile) */}
@@ -287,7 +351,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
-                className="md:hidden inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-2.5 text-xs font-bold text-slate-800 shadow-sm"
+                className="md:hidden inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 shadow-xs"
               >
                 <SlidersHorizontal size={13} />
                 Filters {columnFilters.length > 0 && `(${columnFilters.length})`}
@@ -299,7 +363,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={toggleGrouping}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-all shadow-sm ${
+                className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all shadow-xs ${
                   isGrouped
                     ? "bg-brand-navy border-brand-navy text-surface-white"
                     : "bg-surface-white border-slate-200 text-slate-800 hover:bg-slate-50"
@@ -318,9 +382,9 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="inline-flex h-8 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-sm"
+                className="inline-flex h-11 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
               >
-                <RotateCcw size={11} /> Reset ({columnFilters.length + (globalFilter ? 1 : 0)})
+                <RotateCcw size={11} /> Reset ({columnFilters.length + (!onSearchValueChange && visibleGlobalFilter ? 1 : 0)})
               </button>
             )}
           </div>
@@ -361,7 +425,10 @@ export function DataTable<TData>({
           <div className="flex items-center gap-2">
             <span>
               Showing <strong className="font-bold text-on-surface">{table.getRowModel().rows.length}</strong> of{" "}
-              <strong className="font-bold text-on-surface">{data.length}</strong> records
+              <strong className="font-bold text-on-surface">{table.getFilteredRowModel().rows.length}</strong> loaded records
+              {sourceTotalCount !== undefined && sourceTotalCount !== data.length && (
+                <span> · {sourceTotalCount} total</span>
+              )}
             </span>
             {hasActiveFilters && (
               <span className="rounded-full bg-blue-100/80 px-2.5 py-0.5 text-xs font-bold text-brand-navy uppercase tracking-wider">
@@ -374,13 +441,28 @@ export function DataTable<TData>({
     )}
 
       {/* ── Desktop Data-Dense Table (lg:block) ────────────────────────── */}
-      <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-surface-white shadow-sm">
-        <div className="overflow-x-auto rounded-2xl">
-          <table className="w-full border-collapse text-left text-sm">
+      <div className={`hidden ${desktopVisibility} rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs`}>
+        <div
+          className="overflow-x-auto rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue"
+          role="region"
+          aria-label={title ? `${title} table` : "Data table"}
+          tabIndex={0}
+        >
+          {/* `bui-table` carries the shared table appearance — row rhythm,
+            * header treatment, separators, numeric alignment. It is defined
+            * once in app/globals.css (BoardUI slice 4) and styles plain
+            * table elements, so this stays native semantic HTML, which is
+            * what data-table-design-proposal-2026-12-03.md §1 and §6 ask
+            * for. Per-cell padding/type/colour classes were removed with it;
+            * what remains below is behaviour, not appearance. */}
+          <table
+            className={`bui-table ${stickyColumnIds.length > 0 ? "bui-table--sticky" : ""}`}
+            aria-label={title ?? "Data table records"}
+          >
             {/* Header with Sorting & Google Sheets-Style Filter Popovers */}
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="border-b border-slate-200 bg-[#F4F6FB] select-none">
+                <tr key={headerGroup.id} className="select-none">
                   {headerGroup.headers.map((header) => {
                     const isSorted = header.column.getIsSorted();
                     const align = header.column.columnDef.meta?.align || "left";
@@ -389,9 +471,11 @@ export function DataTable<TData>({
                     return (
                       <th
                         key={header.id}
-                        className={`px-3 py-3 font-heading text-xs font-bold uppercase tracking-wider text-slate-700 whitespace-nowrap ${
-                          align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
-                        }`}
+                        scope="col"
+                        aria-sort={isSorted === "asc" ? "ascending" : isSorted === "desc" ? "descending" : "none"}
+                        data-sticky={isStickyColumn(header.column.id) ? "start" : undefined}
+                        data-align={align === "left" ? undefined : align}
+                        data-numeric={align === "right" ? "" : undefined}
                       >
                         {header.isPlaceholder ? null : (
                           <div
@@ -404,18 +488,29 @@ export function DataTable<TData>({
                             }`}
                           >
                             {/* Sortable Header Label */}
-                            <div
-                              onClick={header.column.getToggleSortingHandler()}
-                              className="flex items-center gap-1 cursor-pointer hover:text-brand-navy transition-colors"
-                            >
-                              <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
-                              {isSorted === "asc" ? (
-                                <ArrowUp size={14} className="text-brand-navy font-bold shrink-0" />
-                              ) : isSorted === "desc" ? (
-                                <ArrowDown size={14} className="text-brand-navy font-bold shrink-0" />
-                              ) : header.column.getCanSort() ? (
-                                <ArrowUpDown size={13} className="opacity-30 shrink-0" />
-                              ) : null}
+                            <div className="inline-flex min-w-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={header.column.getToggleSortingHandler()}
+                                disabled={!header.column.getCanSort()}
+                                className="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue disabled:cursor-default"
+                              >
+                                <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                                {isSorted === "asc" ? (
+                                  <ArrowUp size={14} className="text-brand-navy font-bold shrink-0" />
+                                ) : isSorted === "desc" ? (
+                                  <ArrowDown size={14} className="text-brand-navy font-bold shrink-0" />
+                                ) : header.column.getCanSort() ? (
+                                  <ArrowUpDown size={13} aria-hidden="true" className="opacity-60 shrink-0" />
+                                ) : null}
+                              </button>
+                              {header.column.columnDef.meta?.helpContent && (
+                                <BusinessTermHelp
+                                  compact
+                                  term={header.column.columnDef.meta.helpTerm ?? String(header.column.columnDef.header ?? header.column.id)}
+                                  content={header.column.columnDef.meta.helpContent}
+                                />
+                              )}
                             </div>
 
                             {/* Google Sheets-Style Filter Icon & Popover */}
@@ -432,14 +527,28 @@ export function DataTable<TData>({
             </thead>
 
             {/* Table Body */}
-            <tbody className="divide-y divide-slate-100 font-body text-sm">
-              {table.getRowModel().rows.length === 0 ? (
+            <tbody>
+              {rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="px-4 py-12 text-center text-sm text-text-grey italic"
+                    className="px-4 py-12 text-center text-text-grey"
                   >
-                    {emptyMessage}
+                    <div
+                      data-testid="data-table-empty-state"
+                      data-empty-reason={emptyReason}
+                      role={emptyStateRole}
+                      className="mx-auto max-w-md space-y-1"
+                    >
+                      <p className="font-heading text-body-md font-semibold text-on-surface">
+                        {visibleEmptyMessage}
+                      </p>
+                      {emptyReason === "no-match" && (
+                        <p className="font-body text-body-sm text-text-grey">
+                          Clear a filter or search for a different value to see more records.
+                        </p>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -477,19 +586,16 @@ export function DataTable<TData>({
 
                   return (
                     <React.Fragment key={row.id}>
-                      <tr className="hover:bg-slate-50/80 transition-colors group">
+                      <tr className="hover:bg-background group">
                         {row.getVisibleCells().map((cell) => {
                           const align = cell.column.columnDef.meta?.align || "left";
                           return (
                             <td
                               key={cell.id}
-                              className={`px-3 py-3 whitespace-nowrap text-sm text-slate-800 ${
-                                align === "right"
-                                  ? "text-right"
-                                  : align === "center"
-                                  ? "text-center"
-                                  : "text-left"
-                              }`}
+                              data-sticky={isStickyColumn(cell.column.id) ? "start" : undefined}
+                              data-align={align === "left" ? undefined : align}
+                              data-numeric={align === "right" ? "" : undefined}
+                              className="whitespace-nowrap"
                             >
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
                             </td>
@@ -508,15 +614,28 @@ export function DataTable<TData>({
                 })
               )}
             </tbody>
+            {renderFooter && <tfoot>{renderFooter}</tfoot>}
           </table>
         </div>
       </div>
 
       {/* ── Mobile Bento-Cards (Stacked Rows for Handhelds / Screens < 1024px) ── */}
-      <div className="space-y-3 block lg:hidden">
-        {table.getRowModel().rows.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-surface-white p-8 text-center text-sm text-text-grey italic">
-            {emptyMessage}
+      <div className={`space-y-3 block ${stackedVisibility}`}>
+        {rows.length === 0 ? (
+          <div
+            data-testid="data-table-empty-state"
+            data-empty-reason={emptyReason}
+            role={emptyStateRole}
+            className="rounded-2xl border border-slate-200 bg-surface-white p-8 text-center"
+          >
+            <p className="font-heading text-body-md font-semibold text-on-surface">
+              {visibleEmptyMessage}
+            </p>
+            {emptyReason === "no-match" && (
+              <p className="mt-1 font-body text-body-sm text-text-grey">
+                Clear a filter or search for a different value to see more records.
+              </p>
+            )}
           </div>
         ) : (
           table.getRowModel().rows.map((row) => {
@@ -535,20 +654,32 @@ export function DataTable<TData>({
             return (
               <div
                 key={row.id}
-                className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
+                data-stacked-row
+                /* min-h-stacked-row is data-table-design-proposal §3's 72px
+                 * narrow-screen minimum. The content already exceeds it; the
+                 * class keeps that true for a one-column table too. A caller
+                 * passing `renderMobileCard` owns its own geometry. */
+                className="min-h-stacked-row rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
               >
                 {/* Mobile Card Header */}
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                   <div className="min-w-0">
-                    <span className="text-xs uppercase font-bold text-text-grey block">
-                      {String(primaryCell?.column.columnDef.header || "Item")}
-                    </span>
-                    <div className="text-sm font-bold text-brand-navy truncate">
+                    <div className="flex items-center gap-1 text-xs uppercase font-bold text-text-grey">
+                      <span>{String(primaryCell?.column.columnDef.header || "Item")}</span>
+                      {primaryCell?.column.columnDef.meta?.helpContent && (
+                        <BusinessTermHelp
+                          compact
+                          term={primaryCell.column.columnDef.meta.helpTerm ?? String(primaryCell.column.columnDef.header ?? primaryCell.column.id)}
+                          content={primaryCell.column.columnDef.meta.helpContent}
+                        />
+                      )}
+                    </div>
+                    <div className="break-words text-sm font-bold text-brand-navy">
                       {primaryCell && flexRender(primaryCell.column.columnDef.cell, primaryCell.getContext())}
                     </div>
                   </div>
                   {actionCell && (
-                    <div className="shrink-0">
+                    <div className="min-w-0 max-w-full">
                       {flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
                     </div>
                   )}
@@ -561,10 +692,17 @@ export function DataTable<TData>({
                     const label = typeof colHeader === "string" ? colHeader : cell.column.id;
                     return (
                       <div key={cell.id} className="min-w-0">
-                        <span className="text-xs text-text-grey font-medium block truncate">
-                          {label}
-                        </span>
-                        <div className="font-semibold text-on-surface truncate">
+                        <div className="flex items-center gap-1 text-xs text-text-grey font-medium">
+                          <span>{label}</span>
+                          {cell.column.columnDef.meta?.helpContent && (
+                            <BusinessTermHelp
+                              compact
+                              term={cell.column.columnDef.meta.helpTerm ?? label}
+                              content={cell.column.columnDef.meta.helpContent}
+                            />
+                          )}
+                        </div>
+                        <div className="break-words font-semibold text-on-surface">
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </div>
                       </div>
@@ -581,6 +719,11 @@ export function DataTable<TData>({
               </div>
             );
           })
+        )}
+        {renderMobileFooter && (
+          <div className="rounded-xl border border-outline-variant/30 bg-surface-white p-3 shadow-elevation-1">
+            {renderMobileFooter}
+          </div>
         )}
       </div>
 

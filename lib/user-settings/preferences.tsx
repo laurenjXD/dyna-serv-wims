@@ -19,7 +19,7 @@
 // cross-device persistence needs a real preferences table/column added to
 // `01`/`02`'s schema before it can be wired server-side. Dark-mode's actual
 // visual effect (a `dark:` Tailwind variant applied app-wide) is also not
-// wired beyond toggling this state — brand-design-system.md defines no dark
+// wired beyond toggling this state — ui-ux-design-plan.md defines no dark
 // palette today, so no `dark:` styles exist yet to apply.
 
 "use client";

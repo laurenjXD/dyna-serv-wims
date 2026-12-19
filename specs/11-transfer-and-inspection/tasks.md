@@ -1,8 +1,25 @@
 # Transfer & Inspection — Implementation Plan
 
 Status: Approved
+
+## Superseding amendment — pallet-only handling identity (2026-12-17)
+
+- [x] Product Owner approved pallet-only physical identity; no new carton QR — User, 2026-12-17.
+- [x] Second approval — System standing approval convention, 2026-12-17.
+- [ ] Replace legacy carton-label sampling tasks with quantity-based breakout, pallet lineage, and existing inspection hold/disposition controls.
+- [ ] Verify mixed-lot pallet sampling and quantity conservation without carton identity records.
 Implementation: Complete (2026-08-08)
 Updated: 2026-08-08
+
+## Approved pallet handling-unit transfer amendment — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Approval authorizes integration into the existing transfer/inspection workflows.
+
+- [ ] Add full-pallet and partial handling-unit movement through the existing approved transfer transaction.
+- [ ] Enforce location occupancy/capacity and preserve quantities/original provenance in real PostgreSQL.
+- [ ] Verify inspection sampling and holds retain existing handling-unit and source-lineage rules.
+- [x] Product Owner approval — User, 2026-12-15 (attached workflow request, “both parties approved”).
+- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
 
 ## Implementation gate
 
@@ -88,6 +105,14 @@ Testing: Unit scan/commit tests; Playwright simulated scanner/real IndexedDB; re
 - [ ] Ensure duplicate/lost-response completion returns one result and never moves stock twice.
 - [ ] Implement explicit failure/reversal path; never edit/delete the original transaction.
 
+Safety status (2026-12-14): the generic status action is fail-closed for
+`in_progress → completed`; the floor screen no longer exposes a status-only
+completion control. Migration 0117 also blocks direct authenticated table updates
+from setting `completed`; disposable Postgres verifies the RLS rejection. The
+atomic scan, balance movement, capacity, ledger,
+idempotency, and reversal workflow above remains unimplemented and required
+before transfers can be completed in the application.
+
 ### 6. Implement transfer history and review
 
 Testing: Unit query/filter tests; real-Postgres RLS/query-plan integration; Playwright detail/history flows.
@@ -141,7 +166,7 @@ Testing: Full matrix below.
 - [ ] Execute source/destination scans and verify mismatch feedback.
 - [ ] Complete a conformant transfer and verify transaction/history state.
 - [ ] Verify failed inspection blocks completion and resolution unblocks only when authorized.
-- [ ] Verify Daily Inspection lot-number aging initiated from the Master Inventory dashboard, duration/reasons/remarks, and exact split return/reject accounting.
+- [ ] Verify aging Inspection lot-number aging initiated from the Master Inventory dashboard, duration/reasons/remarks, and exact split return/reject accounting.
 - [ ] Verify offline scan observation, reconnect replay, rejection/conflict, and online-only completion.
 - [ ] Verify office mobile/desktop and floor 375/430px layouts, focus, contrast, touch targets, no-hover feedback, and reduced motion.
 
@@ -161,3 +186,25 @@ Testing: Full matrix below.
 - [x] Design-system and physical workflow review pass.
 - [x] Product owner approval — Name: Lauren Date: 2026-08-05
 - [x] Second approver approval — Name/Role: Lauren Date: 2026-08-05
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+- [ ] Preserve held/rejected/quarantined exclusions; record return, reject, hold, or authorized write-off without silently deleting physically present stock or bypassing reservations.
+- [x] Incorporate the approved amendment requirements/design/tasks and canonical storage/security choices.
+- [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
+- [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
+- [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Reconciled tasks — inspection cases and sampling (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Phase 6: inspection case per lot group, real-Postgres verified.
+- [ ] Phase 6: sampling records item/lot quantity, source Pallet ID, location, actor, and inspection disposition. If the sample is physically formed into a new pallet, issue a child Pallet ID; no separate physical unit label is part of sampling.
+- [ ] Phase 6: whole-pallet hold to an Inspection position.
+- [ ] Phase 6: pass, fail, and hold outcomes with rejects and return-to-vendor linkage.
+- [ ] Phase 6: quarantined stock blocked from picks and moves until a pass.

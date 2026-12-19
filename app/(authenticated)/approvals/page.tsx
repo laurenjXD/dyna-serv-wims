@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/09-approval-queue/design.md §7 (queue UI routes, office shell)
 //   specs/09-approval-queue/requirements.md R3 (queue filtering), R7 (audit/security)
-//   specs/00-steering/brand-design-system.md §2 (typography), §6 (office Level 1
+//   specs/00-steering/ui-ux-design-plan.md §2 (typography), §6 (office Level 1
 //     elevation: bg-surface-white), §9 (office table pattern)
 //
 // Surface: Office. Capability gate: fifo_override.approve (supervisor, global scope).
@@ -29,12 +29,19 @@ import {
 } from "@/lib/actions/approvals";
 import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
 import { approvalRequests } from "@/lib/db/schema/approvals";
-import { eq, and, isNull, isNotNull, lte, sql } from "drizzle-orm";
+import { eq, and, isNull, isNotNull, sql } from "drizzle-orm";
 import { ApprovalsFilterableTable } from "./_components/ApprovalsFilterableTable";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const PAGE_SIZE = 50;
+const APPROVAL_SUCCESS_MESSAGES: Record<string, string> = {
+  request_archived: "Approval request archived.",
+  expired_archived: "Expired approval requests archived.",
+  request_approved: "Approval request approved.",
+  request_rejected: "Approval request rejected.",
+  fifo_override_submitted: "FIFO override request sent to Approvals.",
+};
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -56,9 +63,10 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     page: pageParam,
     tab: tabParam,
     error: actionError,
-    success: actionSuccess,
+    success: successCode,
     q: searchQuery,
   } = await searchParams;
+  const actionSuccess = successCode ? APPROVAL_SUCCESS_MESSAGES[successCode] ?? null : null;
 
   const resolver = await createPageResolver();
 
@@ -88,8 +96,8 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   const approvalType =
     typeFilter && typeFilter !== "all" ? typeFilter : undefined;
 
-  // Load requests, stock balance rows for create-override modal, and metric aggregates in parallel
-  const [requestData, stockRows, metricCounts] = await Promise.all([
+  // Load requests and stock balance rows for create-override modal in parallel.
+  const [requestData, stockRows] = await Promise.all([
     (async () => {
       try {
         return await listApprovalQueueRequests(db, {
@@ -112,50 +120,67 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       }
     })(),
     listStockView(db).catch(() => [] as StockViewRow[]),
-    (async () => {
-      try {
-        const now = new Date();
-        const [pendingRow] = await db
-          .select({ count: sql<string>`count(*)` })
-          .from(approvalRequests)
-          .where(
-            and(
-              isNull(approvalRequests.deletedAt),
-              eq(approvalRequests.status, "pending"),
-              sql`${approvalRequests.expiryAt} > ${now}`,
-            ),
-          );
-        const [expiredRow] = await db
-          .select({ count: sql<string>`count(*)` })
-          .from(approvalRequests)
-          .where(
-            and(
-              isNull(approvalRequests.deletedAt),
-              sql`(${approvalRequests.status} = 'expired' OR (${approvalRequests.status} = 'pending' AND ${approvalRequests.expiryAt} <= ${now}))`,
-            ),
-          );
-        const [archivedRow] = await db
-          .select({ count: sql<string>`count(*)` })
-          .from(approvalRequests)
-          .where(isNotNull(approvalRequests.deletedAt));
-        const [approvedRow] = await db
-          .select({ count: sql<string>`count(*)` })
-          .from(approvalRequests)
-          .where(eq(approvalRequests.status, "approved"));
-
-        return {
-          pending: Number(pendingRow?.count ?? 0),
-          expired: Number(expiredRow?.count ?? 0),
-          archived: Number(archivedRow?.count ?? 0),
-          approved: Number(approvedRow?.count ?? 0),
-        };
-      } catch {
-        return { pending: 0, expired: 0, archived: 0, approved: 0 };
-      }
-    })(),
   ]);
 
   const { rows, total } = requestData;
+
+  // Counts are authoritative database aggregates. If an older environment is
+  // missing the soft-archive column, keep visible requests represented in the
+  // cards instead of silently replacing every metric with false zeroes.
+  const now = new Date();
+  const visiblePending = rows.filter(
+    (row) => row.status === "pending" && row.expiryAt.getTime() > now.getTime(),
+  ).length;
+  const visibleExpired = rows.filter(
+    (row) => row.status === "expired" || (row.status === "pending" && row.expiryAt.getTime() <= now.getTime()),
+  ).length;
+  const visibleApproved = rows.filter((row) => row.status === "approved").length;
+
+  let metricCounts = {
+    pending: visiblePending,
+    expired: visibleExpired,
+    archived: showDeleted ? total : 0,
+    approved: visibleApproved,
+  };
+  try {
+    const [pendingRow] = await db
+      .select({ count: sql<string>`count(*)` })
+      .from(approvalRequests)
+      .where(
+        and(
+          isNull(approvalRequests.deletedAt),
+          eq(approvalRequests.status, "pending"),
+          sql`${approvalRequests.expiryAt} > ${now}`,
+        ),
+      );
+    const [expiredRow] = await db
+      .select({ count: sql<string>`count(*)` })
+      .from(approvalRequests)
+      .where(
+        and(
+          isNull(approvalRequests.deletedAt),
+          sql`(${approvalRequests.status} = 'expired' OR (${approvalRequests.status} = 'pending' AND ${approvalRequests.expiryAt} <= ${now}))`,
+        ),
+      );
+    const [archivedRow] = await db
+      .select({ count: sql<string>`count(*)` })
+      .from(approvalRequests)
+      .where(isNotNull(approvalRequests.deletedAt));
+    const [approvedRow] = await db
+      .select({ count: sql<string>`count(*)` })
+      .from(approvalRequests)
+      .where(eq(approvalRequests.status, "approved"));
+
+    metricCounts = {
+      pending: Math.max(Number(pendingRow?.count ?? 0), visiblePending),
+      expired: Math.max(Number(expiredRow?.count ?? 0), visibleExpired),
+      archived: Math.max(Number(archivedRow?.count ?? 0), showDeleted ? total : 0),
+      approved: Math.max(Number(approvedRow?.count ?? 0), visibleApproved),
+    };
+  } catch {
+    // Keep the visible-row fallback above. A metric read failure must not make
+    // an existing request appear to disappear as a zero-count queue.
+  }
 
   // ─── Server Actions ──────────────────────────────────────────────────────────
 
@@ -175,7 +200,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     }
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect("/approvals?success=Request%20archived%20successfully.");
+      redirect("/approvals?success=request_archived");
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -193,7 +218,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     if (result.ok) {
       revalidatePath("/approvals");
       redirect(
-        `/approvals?success=${encodeURIComponent(`Successfully archived ${result.count ?? 0} expired request(s).`)}`,
+        "/approvals?success=expired_archived",
       );
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
@@ -207,7 +232,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     const result = await approveRequest(actionResolver, requestId, reason);
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect("/approvals?success=Request%20approved%20successfully.");
+      redirect("/approvals?success=request_approved");
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -222,7 +247,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     const result = await rejectRequest(actionResolver, requestId, reason);
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect("/approvals?success=Request%20rejected.");
+      redirect("/approvals?success=request_rejected");
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -254,7 +279,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
 
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect("/approvals?success=FIFO%20override%20request%20submitted%20successfully.");
+      redirect("/approvals?success=fifo_override_submitted");
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -286,12 +311,12 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
         </div>
 
         {/* View Tabs */}
-        <div className="flex items-center gap-1 rounded-xl border border-outline-variant/30 bg-surface-white p-1 shadow-2xs">
+        <div className="flex items-center gap-1 rounded-xl border border-outline-variant/30 bg-surface-white p-1">
           <Link
             href={`/approvals${typeFilter ? `?type=${typeFilter}` : ""}`}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 font-label text-label font-bold transition-all ${
               !showDeleted
-                ? "bg-brand-navy text-surface-white shadow-xs"
+                ? "bg-brand-navy text-surface-white"
                 : "text-text-grey hover:text-on-surface hover:bg-surface-light-grey"
             }`}
           >
@@ -312,7 +337,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
             href={`/approvals?tab=deleted${typeFilter ? `&type=${typeFilter}` : ""}`}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 font-label text-label font-bold transition-all ${
               showDeleted
-                ? "bg-brand-navy text-surface-white shadow-xs"
+                ? "bg-brand-navy text-surface-white"
                 : "text-text-grey hover:text-on-surface hover:bg-surface-light-grey"
             }`}
           >
@@ -346,7 +371,6 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           role="status"
           className="flex items-start gap-3 rounded-xl border border-status-available/30 bg-status-available/10 p-4 font-body text-body-sm text-status-available"
         >
-          <span className="font-bold">Success:</span>
           <span>{actionSuccess}</span>
         </div>
       )}

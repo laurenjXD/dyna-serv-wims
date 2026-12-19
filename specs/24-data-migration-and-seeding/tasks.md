@@ -1,6 +1,16 @@
 # One-Time Data Migration and Simulation Seeding - Tasks
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Superseding amendment — pallet-only turnover identity (2026-12-17)
+
+- [x] Product Owner approved import-then-palletize turnover with no generated carton QR — User, 2026-12-17.
+- [x] Second approval — System standing approval convention, 2026-12-17.
+- [x] Remove aggregate-derived carton identity generation from migration tooling and success screens; preserve imported source metadata.
+- [x] Implement the separate post-import palletization preview and atomic commit: mixed Pallet ID per storage position, item/lot/source-row manifest, no duplicate inventory movement, staged-until-confirmed lot state.
+- [ ] Validate migration 0135 against real PostgreSQL, RLS, concurrency, retry/idempotency, and the occupied-location/quantity-conservation edge cases before applying it.
 
 No migration schema, importer, route, server action, or application code may be
 implemented until `requirements.md`, `design.md`, and this file are Approved
@@ -104,3 +114,30 @@ simulation-seeding capability, not a live legacy synchronization service.
 - [ ] A repeated import cannot duplicate canonical stock.
 - [ ] Blocking errors are visible and explain how they must be resolved.
 - [ ] Required reviewer and verifier checks pass.
+
+## Approved AI-assisted review amendment
+
+The Product/Operations and Technical leads approved
+[amendment-ai-assisted-review.md](amendment-ai-assisted-review.md) on
+2026-12-16. AI assists review but never changes the human approval or
+deterministic commit contract.
+
+- [x] Add a server-only suggestion service for UBoT mapping/exception review,
+  bounded to deterministic stage output and server-produced candidate lists.
+- [x] Add suggestion review UI that identifies AI-originated suggestions and
+  requires an explicit human accept/reject choice.
+- [x] Revalidate accepted choices server-side; prevent model access to resolve,
+  approve, override, or commit actions.
+- [ ] Add prompt-injection, candidate-scope, provider-error, quota, and
+  AI-disabled/manual-fallback coverage.
+- [x] Extend the same suggestion-only pattern to CIPL, DRA, and bulk item
+  enrollment under their owning specs and capabilities.
+- [x] Remove the separate Opening Stock import path; route opening balances
+      through UBoT migration only, per the Product Owner decision on 2026-12-16.
+- [ ] Verify source-row provenance, human decision audit, RLS, and
+  provider-approved data minimization for every supported import surface.
+
+Approval amendment sign-off:
+
+- Technical Lead: User/System — approved in conversation, 2026-12-16
+- Product/Operations Lead: User/System — approved in conversation, 2026-12-16

@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import {
-  Calendar,
   RefreshCw,
   FileDown,
-} from "lucide-react";
+  Settings2,
+  AlertTriangle,
+} from "@/components/ui/icons";
 
 export type DateHorizon = "Today" | "7D" | "30D MTD" | "90D QTD" | "Custom";
 
@@ -14,6 +15,11 @@ interface DashboardHeaderProps {
   onDateHorizonChange: (horizon: DateHorizon) => void;
   onRefresh?: () => Promise<void> | void;
   onGenerateReport?: () => Promise<void> | void;
+  canCustomize?: boolean;
+  onEdit?: () => void;
+  showDateHorizon?: boolean;
+  compact?: boolean;
+  dataUnavailable?: boolean;
 }
 
 export function DashboardHeader({
@@ -21,6 +27,11 @@ export function DashboardHeader({
   onDateHorizonChange,
   onRefresh,
   onGenerateReport,
+  canCustomize = false,
+  onEdit,
+  showDateHorizon = true,
+  compact = false,
+  dataUnavailable = false,
 }: DashboardHeaderProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -50,65 +61,78 @@ export function DashboardHeader({
   };
 
   return (
-    <header className="mb-6 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-card">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        {/* Title & Subtitle */}
-        <div>
-          <h1 className="font-heading text-title-lg sm:text-headline-md font-extrabold text-brand-navy tracking-tight">
-            Operations Dashboard
-          </h1>
-          <p className="mt-0.5 font-body text-body-xs sm:text-body-sm text-text-grey">
-            Real-time warehouse telemetry, location occupancy, and stock positions
-          </p>
-        </div>
-
+    <header className={compact ? "min-w-0" : "min-w-0 rounded-xl border border-border bg-surface p-3"}>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         {/* Global Toolbar Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className={compact ? "flex min-w-0 flex-wrap items-center gap-2" : "flex w-full min-w-0 flex-wrap items-center gap-2"}>
           {/* Date Horizon Switcher */}
-          <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-xl bg-surface-light-grey p-1 font-label text-[11px] font-bold sm:w-auto sm:text-label-xs">
+          {showDateHorizon && <div className="flex min-h-11 min-w-0 w-full items-center gap-1 overflow-x-auto rounded-lg bg-surface-light-grey p-1 font-label text-[14px] leading-5 font-semibold sm:w-auto">
             {presets.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => onDateHorizonChange(preset)}
-                className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 transition-all sm:px-3 ${
+                aria-pressed={dateHorizon === preset}
+                className={`flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 transition-all ${
                   dateHorizon === preset
-                    ? "bg-brand-navy text-white shadow-sm font-extrabold"
+                    ? "bg-brand-navy text-white shadow-xs font-semibold"
                     : "text-text-grey hover:text-on-surface hover:bg-surface/60"
                 }`}
               >
                 {preset}
               </button>
             ))}
-          </div>
+          </div>}
 
           {/* Refresh Button */}
           <button
             type="button"
             onClick={handleManualSync}
             disabled={isSyncing}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label-xs font-bold text-text-grey hover:text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-none"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-3 font-label text-[14px] leading-5 font-semibold text-text-grey transition-colors hover:bg-surface-light-grey hover:text-on-surface focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             title="Refresh dashboard data"
           >
-            <RefreshCw size={13} className={isSyncing ? "animate-spin text-brand-navy" : ""} />
+            <RefreshCw size={16} className={isSyncing ? "animate-spin text-brand-navy" : ""} />
             <span>Refresh</span>
           </button>
+
+          {dataUnavailable && <details className="min-w-0 max-w-full">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-status-pending/40 bg-status-pending/10 px-3 font-label text-[14px] font-semibold leading-5 text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy [&::-webkit-details-marker]:hidden">
+              <AlertTriangle size={16} className="shrink-0 text-status-pending" aria-hidden="true" />
+              <span>Data unavailable</span>
+            </summary>
+            <p className="mt-2 max-w-sm rounded-lg border border-border bg-surface-white p-3 font-body text-[14px] leading-5 text-on-surface">
+              Some live dashboard data is unavailable. Affected values are withheld until the data source responds. Refresh the dashboard to try again.
+            </p>
+            <span className="sr-only" role="status">Some live dashboard data is unavailable.</span>
+          </details>}
+
+          {canCustomize && onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-brand-navy bg-surface px-3.5 font-label text-[14px] leading-5 font-semibold text-brand-navy transition-colors hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+            >
+              <Settings2 size={16} aria-hidden="true" />
+              <span>Edit Dashboard</span>
+            </button>
+          )}
 
           {/* Primary Action: Export / Generate Report */}
           <button
             type="button"
             onClick={handleReportClick}
             disabled={isGeneratingPdf}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 active:scale-98 focus:outline-none transition-all cursor-pointer"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-brand-navy px-3.5 font-label text-[14px] leading-5 font-semibold text-white shadow-xs transition-all hover:bg-brand-navy/90 active:scale-98 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy cursor-pointer"
           >
             {isGeneratingPdf ? (
               <>
-                <RefreshCw size={13} className="animate-spin" />
+                <RefreshCw size={16} className="animate-spin" />
                 <span>Generating...</span>
               </>
             ) : (
               <>
-                <FileDown size={13} />
+                <FileDown size={16} />
                 <span>Export Report (PDF)</span>
               </>
             )}

@@ -460,6 +460,8 @@ export async function freezeTradingPrice(
         actorUserId: userId,
         actorRole,
         action: "trading_price_override",
+        auditModule: "financial_billing",
+        auditSeverity: "warning",
         entityType: "trading_invoice_lines",
         entityId: lineId,
         beforeData: { formulaSellPrice: policy.sellPrice },

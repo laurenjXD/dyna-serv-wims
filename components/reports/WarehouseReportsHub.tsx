@@ -1,17 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  DollarSign,
-  Activity,
-  Archive,
-  CheckCircle2,
-  AlertCircle,
-  Flame,
-} from "lucide-react";
+import React, { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
 import type {
-  DateHorizon,
-  FacilityZone,
   VmiBillingRow,
   ReportArchiveItem,
   PreBuiltTemplate,
@@ -21,7 +12,9 @@ import type {
   TradingCategoryPerformance,
   MovementThroughputDatum,
   DeliverySlaDatum,
+  CustomReportPreviewRow,
 } from "./types";
+import type { HeatmapCellDatum } from "@/components/dashboard/types";
 import { ReportsHeader } from "./ReportsHeader";
 import { ReportKpis, type ReportKpisProps } from "./ReportKpis";
 import { VmiBillingTable } from "./VmiBillingTable";
@@ -31,11 +24,13 @@ import { DeliveryPerformanceReport } from "./DeliveryPerformanceReport";
 import { MonthlyHeatmap } from "@/components/dashboard/MonthlyHeatmap";
 import { TemplateCardGrid } from "./TemplateCardGrid";
 import { ReportArchiveTable } from "./ReportArchiveTable";
-import { PdfPreviewModal } from "./PdfPreviewModal";
 import { CustomReportBuilderModal } from "./CustomReportBuilderModal";
 import { VmiAuditModal } from "./VmiAuditModal";
+import { toast, Toaster } from "@/components/ui/boardui/Toast";
 import { exportRawTransactionsCsvAction, generateCustomReportAction } from "@/lib/actions/reports";
 import type { DocumentTemplate } from "@/lib/documents/document-template";
+import { ReportWorkspace } from "./ReportWorkspace";
+import { reportRangeFromParams, type ReportRange } from "@/lib/reports/filters";
 
 export interface WarehouseReportsHubProps {
   kpis?: ReportKpisProps["kpis"];
@@ -47,8 +42,12 @@ export interface WarehouseReportsHubProps {
   throughput?: MovementThroughputDatum[];
   deliverySla?: DeliverySlaDatum[];
   archiveItems?: ReportArchiveItem[];
-  availableZones?: string[];
+  heatmap?: HeatmapCellDatum[][];
+  heatmapMonth?: { year: number; month: number };
   canReadFinancial?: boolean;
+  canExport?: boolean;
+  accountId?: string;
+  reportRange?: ReportRange;
   documentTemplate?: DocumentTemplate;
 }
 
@@ -59,135 +58,62 @@ export function WarehouseReportsHub({
   throughput,
   deliverySla,
   archiveItems,
-  availableZones,
-  canReadFinancial = true,
-  documentTemplate,
+  heatmap,
+  heatmapMonth,
+  canReadFinancial = false,
+  canExport = false,
+  accountId = "",
+  reportRange = reportRangeFromParams({}),
 }: WarehouseReportsHubProps) {
-  const [facility, setFacility] = useState<FacilityZone>("all");
-  const [horizon, setHorizon] = useState<DateHorizon>("30D");
-  const [startDate, setStartDate] = useState("2026-08-14");
-  const [endDate, setEndDate] = useState("2026-09-12");
-  const [activeSection, setActiveSection] = useState<"all" | "financial" | "operations" | "heatmap" | "archive">("all");
-  const [isSectionPending, startSectionTransition] = React.useTransition();
+  const router = useRouter();
+  const applyRange = useCallback((range: ReportRange) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("from", range.from);
+    url.searchParams.set("to", range.to);
+    url.searchParams.set("interval", range.interval);
+    url.searchParams.set("flow", range.flow);
+    router.replace(`${url.pathname}?${url.searchParams.toString()}`, { scroll: false });
+  }, [router]);
+  const activeKpis = kpis;
+  const activeThroughput = throughput;
+  const activeTradingMargin = tradingMargin;
+  const activeDeliverySla = deliverySla;
 
-  // Report sections contain charts, tables, and responsive layout measurements.
-  // Keep the navigation click itself responsive while React swaps that heavier
-  // subtree in the background.
-  const handleSectionChange = (section: "all" | "financial" | "operations" | "heatmap" | "archive") => {
-    startSectionTransition(() => setActiveSection(section));
-  };
-
-  const handleHorizonChange = (h: DateHorizon) => {
-    setHorizon(h);
-    if (h === "7D") {
-      setStartDate("2026-09-05");
-      setEndDate("2026-09-12");
-    } else if (h === "30D") {
-      setStartDate("2026-08-14");
-      setEndDate("2026-09-12");
-    } else if (h === "90D") {
-      setStartDate("2026-06-14");
-      setEndDate("2026-09-12");
-    }
-  };
-
-  // ── Reactive Filtering based on Horizon & Warehouse 1 Storage Zones ─────
-  const activeKpis = React.useMemo(() => {
-    if (!kpis) return undefined;
-    const factor = horizon === "7D" ? 0.23 : horizon === "90D" ? 2.85 : 1.0;
-    return {
-      ...kpis,
-      vmiAccruedStorage: Math.round(kpis.vmiAccruedStorage * factor),
-      tradingGrossRevenue: Math.round(kpis.tradingGrossRevenue * factor),
-      tradingCogs: Math.round(kpis.tradingCogs * factor),
-    };
-  }, [kpis, horizon]);
-
-  const activeThroughput = React.useMemo(() => {
-    if (!throughput || throughput.length === 0) return throughput;
-    if (horizon === "7D") {
-      return throughput.slice(-7);
-    } else if (horizon === "90D") {
-      return [
-        { label: "Jun 2026", inboundQty: 4850, outboundQty: 4210, vmiQty: 2900, tradingQty: 1950 },
-        { label: "Jul 2026", inboundQty: 5200, outboundQty: 4980, vmiQty: 3100, tradingQty: 2100 },
-        { label: "Aug/Sep 2026", inboundQty: 5640, outboundQty: 5120, vmiQty: 3400, tradingQty: 2240 },
-      ];
-    }
-    return throughput;
-  }, [throughput, horizon]);
-
-  const activeTradingMargin = React.useMemo(() => {
-    if (!tradingMargin) return undefined;
-    if (horizon === "7D") {
-      return {
-        ...tradingMargin,
-        marginHistory: tradingMargin.marginHistory.slice(-2),
-      };
-    }
-    return tradingMargin;
-  }, [tradingMargin, horizon]);
-
-  const activeDeliverySla = React.useMemo(() => {
-    if (!deliverySla || deliverySla.length === 0) return deliverySla;
-    if (horizon === "7D") {
-      return deliverySla.slice(-7);
-    }
-    return deliverySla;
-  }, [deliverySla, horizon]);
-
-  const activeVmiBillingRows = React.useMemo(() => {
-    if (!vmiBillingRows) return undefined;
-    if (facility === "cold-chain") {
-      return vmiBillingRows.filter((r) => r.clientCode.includes("UPI") || r.clientCode.includes("SCH"));
-    }
-    return vmiBillingRows;
-  }, [vmiBillingRows, facility]);
+  const activeVmiBillingRows = vmiBillingRows;
+  const customReportPreviewData = React.useMemo<Record<string, CustomReportPreviewRow[]>>(
+    () => ({
+      "Consignor / Vendor Organization": (activeVmiBillingRows ?? []).map((row) => ({
+        name: row.clientName,
+        flow: "VMI",
+        cbm: row.occupiedCbm,
+        valuation: null,
+        marginPct: null,
+        volumeQty: null,
+        otifPct: null,
+        dwellDays: row.unbilledDays,
+        accrualUsd: row.mtdAccruedStorage,
+      })),
+    }),
+    [activeVmiBillingRows]
+  );
 
   // Modal States
-  const [isPdfPreviewOpen, setIsPdfPreviewOpen] = useState(false);
-  const [pdfModalTitle, setPdfModalTitle] = useState("Master Stock Position & Financial Valuation Summary");
-  const [pdfModalSubtitle, setPdfModalSubtitle] = useState("Official Consolidated WMS Balance Sheet & CBM Space Reconciliation");
-  const [pdfModalRef, setPdfModalRef] = useState("DS-RPT-2026-0831-VAL");
-
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [auditRow, setAuditRow] = useState<VmiBillingRow | null>(null);
 
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const isReportOverlayOpen = isPdfPreviewOpen || isBuilderOpen || isAuditModalOpen;
+  const isReportOverlayOpen = isBuilderOpen || isAuditModalOpen;
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setErrorMessage(null);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 4500);
-  };
-
-  const showError = (msg: string) => {
-    setErrorMessage(msg);
-    setToastMessage(null);
-    setTimeout(() => {
-      setErrorMessage(null);
-    }, 4500);
-  };
+  // BoardUI slice 9: these used to be two pieces of local state plus inline
+  // banner markup, with a copy of the same markup in OperationsDashboard that
+  // had already drifted. They are the shared toast region now; this screen is
+  // an office surface, which is the only kind that raises a toast.
+  const showToast = (msg: string) => toast.success(msg);
+  const showError = (msg: string) => toast.error(msg);
 
   // Quick PDF Generator
   const handleQuickGeneratePdf = () => {
-    setPdfModalTitle("Consolidated Warehouse Valuation & Inventory Position");
-    setPdfModalSubtitle("Executive overview of all active lots across VMI and Trading accounts");
-    setPdfModalRef("DS-RPT-VAL-MTD");
-    setIsPdfPreviewOpen(true);
-  };
-
-  // VMI Billing Row PDF
-  const handleGenerateInvoicePdf = (row: VmiBillingRow) => {
-    setPdfModalTitle(`Statement of Account — ${row.clientName}`);
-    setPdfModalSubtitle(`CBM Storage & Consignment Handling for Period (${row.unbilledDays} Unbilled Days)`);
-    setPdfModalRef(`SOA-${row.clientCode}-202608`);
-    setIsPdfPreviewOpen(true);
+    window.open("/api/dashboard/inventory-pdf", "_blank", "noopener,noreferrer");
   };
 
   const handleAuditDwellTime = (row: VmiBillingRow) => {
@@ -196,42 +122,66 @@ export function WarehouseReportsHub({
   };
 
   const handleRunTemplate = (template: PreBuiltTemplate, format: ReportFormat) => {
-    if (format === "PDF") {
-      setPdfModalTitle(template.title);
-      setPdfModalSubtitle(template.description);
-      setPdfModalRef(`DS-TPL-${template.id.toUpperCase()}`);
-      setIsPdfPreviewOpen(true);
+    if (template.id === "tpl-01" && format === "PDF" && canReadFinancial && canExport) {
+      handleQuickGeneratePdf();
     } else {
-      showToast(`Generating ${template.title} (.${format})... Export prepared.`);
+      showError(`${format} export for this template is unavailable. Use the transaction export or an available report panel.`);
     }
   };
 
   const handleScheduleTemplate = (template: PreBuiltTemplate) => {
-    showToast(`Automated schedule confirmed for "${template.title}": ${template.scheduleFrequency}.`);
+    showError(`Scheduling for "${template.title}" is not available until the report job contract is connected.`);
   };
 
   const handleDownloadReport = (item: ReportArchiveItem) => {
-    showToast(`Downloading archived report: ${item.reportName}`);
+    if (!item.downloadUrl) {
+      showError(`The archived artifact for ${item.reportName} is not available.`);
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = item.downloadUrl;
+    link.download = item.reportName;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // Started, not finished: the guide's pending row, not its success row.
+    toast.info(`Download started for ${item.reportName}. It will finish in your browser.`);
   };
 
-  const handleShareReport = (item: ReportArchiveItem) => {
-    showToast(`Shareable secure link generated for ${item.reportName}. Copied to clipboard.`);
+  const handleShareReport = async (item: ReportArchiveItem) => {
+    if (!item.downloadUrl) {
+      showError(`The archived artifact for ${item.reportName} is not available to share.`);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(new URL(item.downloadUrl, window.location.origin).toString());
+    showToast(`Secure link for ${item.reportName} copied. Paste it where you need it.`);
+    } catch {
+      showError("The secure link could not be copied. Please use Download instead.");
+    }
   };
 
   const handlePreviewReport = (item: ReportArchiveItem) => {
-    setPdfModalTitle(item.reportName.replace(".pdf", ""));
-    setPdfModalSubtitle(`Archived ${item.category} Report · Generated by ${item.generatedBy.name}`);
-    setPdfModalRef(`ARC-${item.id.toUpperCase()}`);
-    setIsPdfPreviewOpen(true);
+    if (!item.downloadUrl) {
+      showError(`The archived artifact for ${item.reportName} is not available.`);
+      return;
+    }
+    window.open(item.downloadUrl, "_blank", "noopener,noreferrer");
   };
 
   // Live Raw Ledger Export Action
   const handleExportRawData = async (format: "csv" | "xlsx") => {
     try {
       const res = await exportRawTransactionsCsvAction(format);
-      if (res.success && res.csvContent) {
-        // Trigger client download of genuine database transactions
-        const blob = new Blob([res.csvContent], { type: "text/csv;charset=utf-8;" });
+      if (res.success && (res.csvContent || res.fileContentBase64)) {
+        const fileContentBase64 = res.fileContentBase64;
+        const blob = fileContentBase64
+          ? new Blob([
+              Uint8Array.from(atob(fileContentBase64), (character) => character.charCodeAt(0)),
+            ], { type: res.mimeType })
+          : new Blob([res.csvContent ?? ""], { type: res.mimeType || "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.setAttribute("href", url);
@@ -260,12 +210,6 @@ export function WarehouseReportsHub({
       const res = await generateCustomReportAction(config);
       if (res.success) {
         showToast(res.message);
-        if (config.format === "PDF") {
-          setPdfModalTitle(config.title);
-          setPdfModalSubtitle(`Custom ${config.category} Query · ${config.dimensions.join(", ")}`);
-          setPdfModalRef(`DS-CUST-${Date.now().toString().slice(-6)}`);
-          setIsPdfPreviewOpen(true);
-        }
       } else {
         showError(res.message);
       }
@@ -279,201 +223,44 @@ export function WarehouseReportsHub({
     <div className="space-y-5">
       {/* ── 1. Global Header & Control Toolbar ────────────────────────────── */}
       <ReportsHeader
-        facility={facility}
-        horizon={horizon}
-        startDate={startDate}
-        endDate={endDate}
-        availableZones={availableZones}
-        onFacilityChange={setFacility}
-        onHorizonChange={handleHorizonChange}
-        onStartDateChange={setStartDate}
-        onEndDateChange={setEndDate}
+        key={`${reportRange.from}-${reportRange.to}-${reportRange.interval}-${reportRange.flow}`}
+        range={reportRange}
+        accountId={accountId}
+        onApplyRange={applyRange}
+        canExport={canExport}
+        canReadFinancial={canReadFinancial}
         onOpenReportBuilder={() => setIsBuilderOpen(true)}
         onQuickGeneratePdf={handleQuickGeneratePdf}
         onExportRawData={handleExportRawData}
       />
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-sm animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-mono text-[11px] underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      <Toaster />
 
-      {/* Error Toast */}
-      {errorMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 shadow-sm animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="text-rose-600 shrink-0" />
-            <span>{errorMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setErrorMessage(null)}
-            className="text-rose-700 hover:text-rose-950 font-mono text-[11px] underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* ── 2. Executive Reporting & Settlement KPIs (Bento Row) ───────────── */}
-      {!isReportOverlayOpen && <>
-      <ReportKpis kpis={activeKpis} />
-
-      {/* ── Section Quick Navigation Filter Bar ───────────────────────────── */}
-      <div
-        className="overflow-x-auto border-b border-slate-200/80 pb-2"
-        aria-busy={isSectionPending}
-      >
-        <div className="flex min-w-max items-center gap-1.5 font-label text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => handleSectionChange("all")}
-            className={`rounded-xl px-3.5 py-1.5 transition-all ${
-              activeSection === "all"
-                ? "bg-brand-navy text-white font-bold shadow-2xs"
-                : "text-slate-600 hover:text-slate-900 bg-slate-100"
-            }`}
-          >
-            All Reports &amp; Analytics
-          </button>
-
-          {canReadFinancial && (
-            <button
-              type="button"
-              onClick={() => handleSectionChange("financial")}
-              className={`rounded-xl px-3.5 py-1.5 transition-all flex items-center gap-1.5 ${
-                activeSection === "financial"
-                  ? "bg-brand-navy text-white font-bold shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900 bg-slate-100"
-              }`}
-            >
-              <DollarSign size={13} />
-              <span>Financial Settlement &amp; Margins</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => handleSectionChange("operations")}
-            className={`rounded-xl px-3.5 py-1.5 transition-all flex items-center gap-1.5 ${
-              activeSection === "operations"
-                ? "bg-brand-navy text-white font-bold shadow-2xs"
-                : "text-slate-600 hover:text-slate-900 bg-slate-100"
-            }`}
-          >
-            <Activity size={13} />
-            <span>Throughput &amp; OTIF SLA</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSectionChange("heatmap")}
-            className={`rounded-xl px-3.5 py-1.5 transition-all flex items-center gap-1.5 ${
-              activeSection === "heatmap"
-                ? "bg-brand-navy text-white font-bold shadow-2xs"
-                : "text-slate-600 hover:text-slate-900 bg-slate-100"
-            }`}
-          >
-            <Flame size={13} />
-            <span>Location Heatmap</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSectionChange("archive")}
-            className={`rounded-xl px-3.5 py-1.5 transition-all flex items-center gap-1.5 ${
-              activeSection === "archive"
-                ? "bg-brand-navy text-white font-bold shadow-2xs"
-                : "text-slate-600 hover:text-slate-900 bg-slate-100"
-            }`}
-          >
-            <Archive size={13} />
-            <span>Report Archive &amp; Templates</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── 3. Dedicated Financial Settlement & Margin Reports ─────────────── */}
-      {canReadFinancial && (activeSection === "all" || activeSection === "financial") && (
-        <section className="space-y-5">
-          {/* A. VMI Client Storage & CBM Billing Reconciliation */}
-          <VmiBillingTable
-            initialData={activeVmiBillingRows}
-            onGenerateInvoicePdf={handleGenerateInvoicePdf}
-            onAuditDwellTime={handleAuditDwellTime}
-          />
-
-          {/* B & C. Trading Revenue, COGS, Margin Realization & Product Line Margin Table */}
-          <TradingMarginSection initialData={activeTradingMargin} />
-        </section>
-      )}
-
-      {/* ── 4. Throughput, Delivery & Storage Reports ──────────────────────── */}
-      {(activeSection === "all" || activeSection === "operations") && (
-        <section className="space-y-5">
-          {/* A & C. Movement Volume Throughput & Location Occupancy */}
-          <ThroughputSection initialData={activeThroughput} />
-
-          {/* B. Delivery SLA & OTIF Fulfillment Report */}
-          <DeliveryPerformanceReport initialData={activeDeliverySla} />
-        </section>
-      )}
-
-      {/* ── 5. Monthly Location Intelligence Heatmap (31-Day View) ────────── */}
-      {(activeSection === "all" || activeSection === "heatmap") && (
-        <section>
-          <MonthlyHeatmap />
-        </section>
-      )}
-
-      {/* ── 6 & 7. Templates Grid & Reports Archive Log ───────────────────── */}
-      {(activeSection === "all" || activeSection === "archive") && (
-        <section className="space-y-5">
-          {/* Pre-built Templates Grid */}
-          <TemplateCardGrid
-            onRunTemplate={handleRunTemplate}
-            onScheduleTemplate={handleScheduleTemplate}
-          />
-
-          {/* Generated Reports Archive */}
-          <ReportArchiveTable
-            initialData={archiveItems}
-            onDownloadReport={handleDownloadReport}
-            onShareReport={handleShareReport}
-            onPreviewReport={handlePreviewReport}
-          />
-        </section>
-      )}
-
-      {/* ── 8. Live In-Browser PDF Preview Dialog ─────────────────────────── */}
-      </>}
-
-      <PdfPreviewModal
-        isOpen={isPdfPreviewOpen}
-        onClose={() => setIsPdfPreviewOpen(false)}
-        reportTitle={pdfModalTitle}
-        reportSubtitle={pdfModalSubtitle}
-        reportRefNumber={pdfModalRef}
-        documentTemplate={documentTemplate}
-      />
+      {!isReportOverlayOpen && <ReportWorkspace
+        accountId={accountId}
+        canReadFinancial={canReadFinancial}
+        panels={{
+          overview: <ReportKpis kpis={activeKpis} canReadFinancial={canReadFinancial} />,
+          throughput: <ThroughputSection initialData={activeThroughput} />,
+          conformance: <DeliveryPerformanceReport initialData={activeDeliverySla} />,
+          heatmap: <MonthlyHeatmap initialGrid={heatmap} selectedMonth={heatmapMonth} />,
+          ...(canReadFinancial ? {
+            vmi: <VmiBillingTable initialData={activeVmiBillingRows} onAuditDwellTime={handleAuditDwellTime} />,
+            trading: <TradingMarginSection initialData={activeTradingMargin} />,
+          } : {}),
+          archive: <section className="space-y-4">
+            <TemplateCardGrid canReadFinancial={canReadFinancial} onRunTemplate={handleRunTemplate} onScheduleTemplate={handleScheduleTemplate} />
+            {archiveItems === undefined ? <p role="status" className="rounded-xl border border-border bg-surface-white p-4 text-[14px] text-text-grey">The report archive is unavailable. Refresh the page to try again.</p> : <ReportArchiveTable initialData={archiveItems} onDownloadReport={handleDownloadReport} onShareReport={handleShareReport} onPreviewReport={handlePreviewReport} />}
+          </section>,
+        }}
+      />}
 
       {/* ── 9. Interactive Custom Report Builder Modal ────────────────────── */}
       <CustomReportBuilderModal
         isOpen={isBuilderOpen}
         onClose={() => setIsBuilderOpen(false)}
         onBuildComplete={handleCustomBuildComplete}
+        previewData={customReportPreviewData}
       />
 
       {/* ── 10. VMI Daily CBM & Dwell Time Audit Modal ────────────────────── */}

@@ -1,7 +1,9 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useActionState, useState, useEffect } from "react";
-import { X, Save, AlertCircle } from "lucide-react";
+import { X, Save, AlertCircle } from "@/components/ui/icons";
 import { createVmiContractTermsAction } from "../_actions";
 
 type Option = { id: string; name: string; code: string };
@@ -27,7 +29,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-xs">
       <div className="w-full max-w-lg rounded-xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-3 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-outline-variant/30 pb-4">
           <div>
@@ -59,11 +61,11 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
             <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">
               VMI Organization <span className="text-brand-red">*</span>
             </label>
-            <select
+            <SearchableSelect
               id="partyId"
               name="partyId"
               required
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-none"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden"
             >
               <option value="">Select VMI Organization...</option>
               {parties.map((p) => (
@@ -71,7 +73,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
                   {p.code} - {p.name}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -93,7 +95,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
               <label htmlFor="billingCurrency" className="block font-label text-label font-bold text-on-surface">
                 Billing Currency
               </label>
-              <select
+              <SearchableSelect
                 id="billingCurrency"
                 name="billingCurrency"
                 defaultValue="USD"
@@ -101,7 +103,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
               >
                 <option value="USD">USD ($)</option>
                 <option value="PHP">PHP (₱)</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 
@@ -155,7 +157,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
               <label htmlFor="billingTiming" className="block font-label text-label font-bold text-on-surface">
                 Billing Timing
               </label>
-              <select
+              <SearchableSelect
                 id="billingTiming"
                 name="billingTiming"
                 defaultValue="beginning_of_day"
@@ -163,7 +165,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
               >
                 <option value="beginning_of_day">Beginning of Day</option>
                 <option value="end_of_day">End of Day</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 

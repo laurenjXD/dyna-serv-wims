@@ -1,7 +1,22 @@
 # RBAC & Roles — Design
 
+## Arbitrary custom roles amendment (2026-10-27)
+
+Custom roles use the existing `roles`, `permissions`, `role_permissions`, and
+`user_roles` tables. A custom role may grant any supported canonical resource,
+action, and scope-kind combination across modules. Saving a role replaces its
+grants transactionally: stale `role_permissions` rows are removed and the
+submitted canonical grants are inserted. System roles remain immutable through
+the runtime administration surface. Effective access is the additive union of
+active assigned roles, with no explicit deny grants.
+
+Role and assignment mutations require administrator authorization, validate
+permission identifiers server-side, and append an audit event. UI permission
+labels are not authorization identifiers; server actions and RLS remain
+authoritative.
+
 Status: Approved
-Updated: 2026-08-06 (financial reporting capability amendment approved)
+Updated: 2026-10-22 — Organization / Inventory Model authorization amendment approved
 
 Depends on:
 
@@ -743,3 +758,240 @@ Migrations must be rerunnable only where explicitly designed, must not renumber 
 - Complete downstream capability identifiers and role grants as specs `07` through `19` define their operations.
 - Set production audit retention, rate-limit thresholds, session-revocation behavior, and bootstrap procedure in spec `04`.
 - Complete the RLS matrix per protected core table before implementation approval; the examples in section 7.4 are patterns, not a signed-off policy inventory.
+
+## 16. Pending reapproval — Organization / Inventory Model compatibility design (2026-10-22)
+
+### 16.1 Scope vocabulary
+
+New authorization-context fields, query projections, and administrative UI use
+`organizationId` and `inventoryModel`. Existing `party_id`/`flow_type`
+columns, functions, and RLS policies remain a compatibility implementation
+detail until the `01` expand → migrate → contract sequence completes. The
+compatibility adapter must preserve current RLS semantics exactly and must not
+turn a null legacy flow scope into Supplies access.
+
+### 16.2 Organization relationship gate
+
+For a scoped resource, authorization evaluates:
+
+1. the caller's capability;
+2. the active Organization assignment;
+3. the actual resource Organization;
+4. the actual Inventory Model; and
+5. the explicit Organization relationship valid for that Inventory Model.
+
+The only role relationships are Trading Supplier, Trading Customer, VMI
+Customer, VMI End Customer, and Internal Supplies for Supplies. No check may infer one from another or use
+stock owner/source/destination as a substitute role. Supplier-only operations
+require Trading Supplier; customer document/inventory access requires the
+matching Trading or VMI Customer relationship; VMI final-recipient operations
+require VMI End Customer; Supplies-internal operations require Internal
+Supplies under global operational permissions. No `party_flow_relationships`
+value is introduced for Internal Supplies, and `assigned_party` scope remains
+unable to access Supplies.
+
+### 16.3 Required verification additions
+
+Real-Postgres tests must prove deny-by-default for every cross-model and
+cross-relationship combination, including a multi-role Organization, a revoked
+relationship, a stale browser request, direct Server Action invocation, signed
+document URL access, and offline replay. Tests must also prove legacy field
+adapters cannot expand scope.
+
+## Dynamic RBAC implementation approval â€” 2026-11-03
+
+Status: Approved. Supersedes conflicting v1 read-only/custom-role deferral text
+for this amendment only. The Product Owner approved implementation of the
+2026-11-03 dynamic RBAC audit recommendation in this session.
+
+- [x] Product Owner sign-off: Lauren ("okay implement that i sign and approve"), 2026-11-03.
+- [x] Second sign-off: System standing approval convention, 2026-11-03.
+
+Approved implementation contract (also appended to requirements/design):
+configurable custom roles; exact canonical permission IDs with explicit global
+or assigned_party scopes; additive multi-role assignment to existing accounts;
+no direct per-user grants or explicit denies. Built-in roles remain immutable.
+Only a current active built-in administrator with access_assignments.grant and
+access_assignments.revoke may manage roles/assignments. Database-controlled
+functions independently enforce that rule using auth.uid(), validate complete
+payloads, serialize administrative mutations, preserve the last active built-in
+administrator, and append before/after audit events in the mutation transaction.
+Role deletion is soft deactivation to preserve history. No scope may silently
+broaden. Only canonical permission/scope pairs seeded by migrations are allowed.
+Organization scope assignment remains a separate existing data boundary;
+assigning a scoped role requires valid Organization scope. Existing invitation
+remains compatible with its built-in single-role contract; custom/multiple roles
+can be assigned afterward through the account access editor. Role/catalog
+readouts must use live data and fail explicitly. The editor shows exact grants,
+resulting effective access, confirmation, and a required reason. Permission changes
+apply to the next protected request; already-rendered pages refresh on navigation.
+Supabase Auth session revocation remains separate from database authorization.
+
+Implementation tasks:
+- [ ] Add migration 0071 for canonical scope catalog and controlled admin functions.
+- [ ] Replace unsafe role mutations/readouts; add atomic existing-user role replacement.
+- [ ] Add custom role editor and existing-account multi-role/effective-grants editor.
+- [ ] Add last-admin-safe account suspension and honest directory state.
+- [ ] Convert the seven audit expected failures to normal regression tests.
+- [ ] Run unit/component/type/lint/build checks and independent RBAC/RLS review.
+- [ ] Verify actual migration/function/RLS behavior in disposable Postgres.
+- [ ] Exercise browser E2E with independent account sessions.
+
+Runtime/database/E2E verification remains unchecked until actually executed;
+this approval authorizes implementation and does not certify test results.
+
+
+### Implementation clarifications — 2026-11-03
+
+Organization-scoped and warehouse-wide role bundles cannot be mixed. A custom
+scoped role requires an active Organization/Inventory Model scope before account
+assignment; a scoped account cannot receive global grants. This is enforced again
+when editing a role already assigned to accounts. Custom reporting roles select
+office presentation and custom scoped roles select Organization presentation;
+operational receiving/picking roles retain floor presentation. The shell consumes
+fresh server authorization on navigation rather than retaining its initial grants.
+Cancellation retains an inactive profile and revoked assignments/scopes with audit
+history; acceptance uses an invited-only compare-and-set and cannot override a
+concurrent suspension/cancellation. Session-only Auth revocation is explicitly
+unavailable; account suspension blocks the next protected request instead.
+
+## Material expiry policy amendment (2026-11-04)
+
+### Approved expiry authority and evidence boundary
+
+No new capability vocabulary is introduced. Policy edits require active `items.manage`; workflow acknowledgements require the owning command authority (`receiving.confirm`, `pick_list.generate`, or `dispatch.execute` respectively), current active actor, and current source Organization/Inventory Model scope. Acknowledgement is an operational recorded decision, not a FIFO approval or external customer consent. Policy management is separate from warehouse execution; floor acknowledgement cannot change policy.
+
+`expiry_acknowledgements` SELECT requires the current source read capability/scope (`receiving.view` for the WRR-line source; `pick_list.read`/`dispatch.read` for the pick-list source); history/audit projections may be read through existing scoped audit/reporting authority. Parent RLS cannot be bypassed by fabricated stage/source IDs. INSERT requires stage-specific capability, a live readable/writable owning source, actor equal to the current authenticated user, server Manila business date, non-empty reason and exact server-validated lines/fingerprint. A guarded trigger/function enforces source identity and actor; no anonymous access, broad SECURITY DEFINER table bypass or service-role authorization substitution. Evidence INSERT is used only inside the owning server transaction; UPDATE/DELETE are denied for all application roles. Every scoped parent relationship is rechecked at insertion, not trusted from JSON.
+
+Policy change revision/audit is enforced in the database trigger with transaction-local `app.expiry_policy_reason`; omitted reason, stale revision, unauthorized direct mutation, actor spoofing and direct evidence tampering are negative integration tests. Actual capability and scope are session-resolved, never client-supplied.
+
+Expiry recovery requires current `pick_list.generate` plus the owning pick-list scope and can cancel/release only a currently active expiry-blocked allocation. It does not grant general cancellation. Normal inspection hold/reject/return/return-to-stock retains `inspection.resolve` and its existing separation-of-duties rules. A physical write-off requires both `inspection.resolve` and Administrator role, a separate explicit confirmation and reason within the same current-state transaction; a prior inspection pass/acknowledgement cannot authorize it. Organization users never receive policy-edit, acknowledgement-write, recovery or disposition authority from read access.
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Bind policy edits to items.manage and acknowledgements to the existing authorized receiving/pick-list/dispatch command; retain Organization/Inventory Model scope and independent inspection/write-off authorization.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Amendment — a settings capability; `users.read` must stop authorizing configuration writes (2026-12-12)
+
+Status: **Approved 2026-12-12** (both sign-offs recorded below). The `settings.manage` / `settings.security_manage` split and the `settings.read` key are confirmed as proposed in §C, and §D's deferral of the `system_settings_select` predicate to its own change is confirmed. Approval authorizes implementation; the §G testing contract, `rbac-rls-reviewer`, and `db-migration-verifier` remain mandatory before completion. Raised by `00-steering/settings-page-audit-2026-12-11.md` §5.5, and blocking `04-services-and-infrastructure/design.md` §10.5.5, which is explicitly waiting on the key confirmed here.
+Depends on: this design's §3.2 capability catalog, §7.1 default-deny baseline, §7.2 helpers, §7.3/§7.4 policy map, §12 migration and seed strategy, `00-steering/testing.md`, `00-steering/error-message-writing-guide.md`.
+Amends: §3.2 (one new resource, two new actions) and §7.4's default-deny map (`system_settings` is not covered there today). No table, helper, scope kind, or role is redefined.
+
+### A. The defect being closed
+
+A **read** capability authorizes **writes** to system configuration, at both the application layer and the database enforcement layer.
+
+| Fact | Where |
+|---|---|
+| `saveGeneralSettings` gates on `requirePermission(resolver, "users.read")`. | `app/(authenticated)/settings/general/actions.ts:64-66` |
+| `saveSecuritySettings` gates on the same capability, as does the whole `/settings` area via `RouteGuard(capability: "users.read")`. | `app/(authenticated)/settings/security/actions.ts`, `app/(authenticated)/settings/layout.tsx` |
+| `system_settings` has `ENABLE` + `FORCE ROW LEVEL SECURITY` and **two** policies: `system_settings_select` (`FOR SELECT`) and `system_settings_write` (**`FOR ALL`**) — *both* gated on `rbac_internal.has_permission('users', 'read', 'global')` — followed by `GRANT SELECT, INSERT, UPDATE, DELETE ON public.system_settings TO authenticated`. | `supabase/migrations/0050_system_settings.sql:11-20` |
+| The capability is seeded as `('users', 'read', 'View user profiles and their status.')` and granted to `administrator` only. | `supabase/migrations/0005_rbac_constraints_and_seed.sql:68`, `:130` |
+| Sibling write capabilities `users.invite`, `users.activate`, `users.deactivate` already exist. | `0005_rbac_constraints_and_seed.sql:69-71` |
+
+So the catalog already separates reading users from mutating them. The gap is narrower and worse than a missing split: **settings has no capability of its own at all** and borrowed the nearest one. Anyone holding `users.read` can rewrite facility identity, timezone, date and clock formats, scanner configuration, alert thresholds and the subscription email, print-template content, and every policy on the Security tab — password rules, MFA policy, session idle timeouts, and the Wi-Fi/IP enforcement ranges that gate floor actions.
+
+This is also a gap in *this document*: `system_settings` appears nowhere in §7.3's RBAC-table policy table or §7.4's default-deny map, so `0050` wrote an enforcement boundary that no section of `02` describes. The amendment closes that too.
+
+### B. Why this is latent rather than theoretical
+
+In the static seed only `administrator` holds `users.read`, so today's practical blast radius is small. That is the whole of the mitigation, and it is not durable.
+
+`supabase/migrations/0071_dynamic_rbac_administration.sql` — the dynamic RBAC work approved 2026-11-03 and recorded above in this document — added runtime role creation and editing against the live capability catalog. An administrator can now define a role by picking capabilities from a list in which `users.read` reads as **"View user profiles and their status."** That is exactly the innocuous-sounding grant a person would include when building an HR-viewer, team-lead, or auditor role, and granting it would silently hand that role write access to security policy, including the network ranges that gate floor actions. Nothing in the capability's name, its description, or the role editor warns them.
+
+The system's own role-building feature is therefore the mechanism that triggers the defect, and the person triggering it has no way to see it coming. That is the argument for fixing the **catalog**, not only the server action: tightening `saveGeneralSettings` alone would leave `system_settings_write` — the actual enforcement boundary — still gated on a read capability, and would leave the misleading description in the role editor untouched.
+
+### C. Naming convention check, and the proposed capability
+
+The existing §3.2 catalog was read before proposing a key. Two observations, both of which constrain the proposal:
+
+1. **Resource keys are domain nouns, not table names, and are inconsistently singular/plural** — `users`, `access_assignments`, `party_scopes`, `security_events`, `receiving`, `inspection`, `inventory`, `locations`, `pick_list` (singular, while the table is `pick_lists`), `fifo_override`, `dispatch`, `transfers`, `documents`, `parties`, `items`, `forex_rates`, `notifications`, `shipment_labels`, `reporting`, `audit_log`. There is no rule to follow on plurality; the rule that *is* enforced is that the string in a policy must exactly match the seeded `permissions.resource` string. §7.4 and §13's pass-2 finding record what happens when it does not: `'pick_lists'` instead of `'pick_list'` silently denied every party read. The same trap applies here — the table is `system_settings` and the proposed resource key is `settings`, so **every policy body and `requirePermission` call must use `settings`, never `system_settings`**. That mismatch is called out deliberately rather than left to be rediscovered.
+2. **No action named `write` exists anywhere in the catalog.** The canonical write verb for configuration and master data is `manage` (`inventory.manage`, `locations.manage`, `parties.manage`, `items.manage`, `forex_rates.manage`, `notifications.manage_rules`), and qualified compound actions already exist in the `{qualifier}_{verb}` shape (`reporting.financial_read`, `notifications.manage_preferences`, `notifications.read_diagnostics`, `notifications.update_state`).
+
+**Recommended, and the split is recommended over a single key:**
+
+| Resource | Actions | Scope kind | Proposed default role(s) |
+|---|---|---|---|
+| `settings` | `manage` | `global` | `administrator` |
+| `settings` | `security_manage` | `global` | `administrator` |
+
+`settings.manage` governs the General tab: facility identity, timezone, date/clock format, scanner configuration, alert thresholds and subscription email, and print-template content including the logo. `settings.security_manage` governs the Security tab: password rules, MFA policy, session idle timeouts, and the Wi-Fi/IP enforcement ranges.
+
+**Why the split rather than one key.** A print template and a network-enforcement range are not the same blast radius. Changing a logo produces a differently-branded document; changing the Wi-Fi/IP range changes which devices may perform floor actions at all, and changing session idle timeout or MFA policy changes the authentication posture for every user. The split is what makes it possible to delegate the harmless half — an office administrator who maintains facility details, document branding and alert recipients — without that delegation carrying the security policy with it. If the two are one key, the only safe grant is no grant, and the system is back to "administrator does everything," which `0071` exists specifically to move away from. The split also costs nothing to build: it is one extra seeded row and one extra policy predicate, decided now, whereas splitting later means a second migration plus re-auditing every role created in between.
+
+Both are `global` scope kind. Neither is ever `assigned_party`: system configuration is not party-partitioned data, and no `party_user` role receives either capability at any scope.
+
+**Variant recorded, not recommended:** `settings.write` / `settings.security_write`. It reads more plainly for a write-versus-read distinction, and it is the phrasing the audit note used. It is not recommended because `write` appears nowhere else in the catalog and `manage` is the established verb for exactly this kind of resource; introducing a second verb for the same meaning makes the catalog harder to read in the role editor, which is the surface where §B's mistake actually gets made. **The verb is the Product Owner's confirmation**, together with the split. If `write` is chosen, the pair is `settings.write` / `settings.security_write` and every reference below substitutes accordingly — the rest of this amendment is unchanged by that choice.
+
+### D. Read access — deliberately not assumed symmetric
+
+Reading settings is a **separate decision from writing them, and it is not resolved here.**
+
+The write path is self-contained: `saveGeneralSettings`, `saveSecuritySettings`, and `system_settings_write` are the only writers, and tightening them affects only the Settings area. The read path is not. `system_settings_select` is the policy that `lib/user-settings/shell-settings.ts` reads through on **every navigation**, app-wide, for both the `general` and `security` keys. A change there can degrade or break every authenticated page, not one screen.
+
+**Recommendation: seed `settings.read` (`global`), but do not change `system_settings_select` in the same migration as the write change.** Reasoning:
+
+- A `settings.read` capability is needed regardless, so the `/settings` `RouteGuard` can gate the area on something other than `users.read`. Reaching the Settings area to *view* configuration is a genuine read of configuration, not a read of user profiles.
+- But the shell read is a different consumer with different needs. This was raised in drafting as an open question and has since been **resolved by reading the connection configuration**: `shell-settings.ts:17` imports the plain `db` client from `lib/db/client.ts`, which connects on `DATABASE_URL_RUNTIME`/`DATABASE_URL` as the owning role, and it does **not** use `withRlsTransaction`. Only `lib/db/rls-transaction.ts` switches the `role` GUC to `authenticated` so RLS evaluates (§6.3). The shell read therefore runs outside RLS, `system_settings_select` does not gate it, and the feared silent-default degradation **is not occurring**. Tightening the select policy later is correspondingly harmless to the shell.
+
+- That resolution sharpens the write finding rather than softening it. If the application's own reads and writes both run on the owner connection outside RLS, then `system_settings_write` is not the gate protecting the Settings screens — the application-layer `requirePermission` is. What the policy actually governs is **direct PostgREST access** under the `authenticated` role, the surface Supabase exposes to any signed-in client independent of this application. So a `FOR ALL` policy gated on `users.read`, backed by `GRANT SELECT, INSERT, UPDATE, DELETE`, is reachable by any user holding `users.read` with a Supabase client and no involvement from the app at all. The incoherence is not merely untidy: it is the enforcement boundary for the one access path the application cannot mediate.
+- Whatever that investigation finds, the shell's legitimate need is narrow — `facility`, `scanner`, `sessionConfig` — and is better served by an explicitly scoped read path than by widening a capability. Deciding that belongs with `21-user-profile-and-settings`/`05-ui-shell-and-navigation`, not inside this capability amendment.
+
+**Therefore: `settings.read` is proposed and seeded; the `system_settings_select` predicate change is explicitly deferred to its own change with its own verification.** The write fix does not depend on it and must not be held behind it.
+
+### E. Call sites that must change — checklist
+
+Every item below is a description of required work. None of it is performed by this amendment.
+
+- [ ] **New migration, superseding `0050`'s policies** (not an edit to `0050`; §12 forbids renumbering or rewriting applied migrations). `DROP POLICY system_settings_write` and recreate it gated on the confirmed write capability — `rbac_internal.has_permission('settings', 'manage', 'global')` for the `general` key and `rbac_internal.has_permission('settings', 'security_manage', 'global')` for the `security` key. Because `0050` defines one `FOR ALL` policy over a key-discriminated table, the replacement is **two key-scoped policies**, each with both `USING` and `WITH CHECK` naming its key, so neither capability can write the other's row. Any future key with no policy is denied by §7.1's default-deny baseline, which is the correct outcome.
+- [ ] **`system_settings_select`** — per §D, unchanged in this migration. Its continued use of `users.read` is recorded as a known, deliberate residue with a named follow-up, not an oversight.
+- [ ] **`GRANT SELECT, INSERT, UPDATE, DELETE ON public.system_settings TO authenticated`** (`0050:20`) — reviewed in the same change. Per §7.1 the grant must be no broader than the policies require; it is retained only to the extent the two policies need it.
+- [ ] **`saveGeneralSettings`** (`app/(authenticated)/settings/general/actions.ts:64-66`) — `requirePermission(resolver, "settings.manage")`.
+- [ ] **`saveSecuritySettings`** (`app/(authenticated)/settings/security/actions.ts`) — `requirePermission(resolver, "settings.security_manage")`.
+- [ ] **`/settings` `RouteGuard`** (`app/(authenticated)/settings/layout.tsx`) — `settings.read`, not `users.read`. The area is reachable for viewing; the tabs' save paths are gated individually by their own capability, and the Security tab is not rendered as an editable surface to a caller without `settings.security_manage`. UI hiding is presentation only (§1); the server actions and the policies remain the boundary.
+- [ ] **The failure message at `app/(authenticated)/settings/general/actions.ts:68`**, currently "Access restricted to administrators." It is inaccurate in two directions: it names a role rather than the capability actually checked, and it misdescribes who is admitted — the check admits anyone holding `users.read`, which after `0071` need not be an administrator. Per `00-steering/error-message-writing-guide.md` it must describe the permission actually required and must not name a role. The equivalent string on the security action is corrected in the same pass.
+- [ ] **`04-services-and-infrastructure/design.md` §10.5.5** — the `branding-assets` bucket's `storage.objects` insert/update/delete policies are explicitly waiting on this decision and must use the confirmed key (the logo is part of the General tab's print template, so `settings.manage`). §10.5.5's own rule applies: the action and the policy gate on the **same** capability.
+
+**The policy and the application gate must change together, in one migration-plus-code change.** If the policy tightens first, every save in the Settings area fails for callers the application still admits, and the page breaks for everyone including administrators until the code catches up. If the action tightens first, the database still admits the looser rule, so the enforcement boundary — the thing that actually matters — is unchanged and the fix is cosmetic. Neither half is independently shippable.
+
+### F. Seeding and migration order
+
+A capability string that is not seeded is not a deny-by-default safety net; it is a **silent total denial**. `rbac_internal.has_permission` resolves its arguments against `permissions.resource`/`permissions.action`, and an unmatched string returns false for everyone, administrators included — exactly the failure `0008_rls_policies.sql` warns about at length in its own comments, and the same class of failure §13's pass-2 finding recorded for `'pick_lists'` versus `'pick_list'`. A policy referencing `settings.manage` before that row exists locks every user out of settings with no error that explains why.
+
+Required order, each step independently verifiable:
+
+1. **Seed** `settings.read`, `settings.manage`, and `settings.security_manage` into `permissions`, with descriptions that state the effect plainly — the General-tab and Security-tab descriptions must make the §B mistake impossible to make in the role editor (for example, `settings.security_manage` naming password rules, MFA policy, session timeouts and network enforcement ranges explicitly).
+2. **Grant** all three to every role that holds `users.read` at migration time — `administrator` in the static seed, **plus any custom role created through `0071` that holds `users.read`**, discovered by query at migration time rather than assumed to be none. This is what makes the change non-regressive: nobody loses access they had. It is also the step that is easy to forget, because the static seed makes it look like `administrator` is the whole population, and after `0071` that is a runtime question, not a seed-file question.
+3. **Switch the policies** — the new key-scoped `system_settings_write` policies, in a later statement or later migration than the seed, never the same statement.
+4. **Tighten the application gates and the message strings** in the same deployment as step 3.
+5. **Separately, later:** revisit `system_settings_select` per §D, and revisit whether any role granted `settings.*` in step 2 should actually keep it — step 2 deliberately preserves the status quo rather than making an access decision, so the question of whether a given custom role *should* hold settings-write is a review, not a migration.
+
+Nothing in steps 1–2 changes anyone's effective access; the behavioural change happens entirely at steps 3–4. That is deliberate: it makes the seed independently deployable and reviewable before anything can break.
+
+### G. Testing contract
+
+Per `00-steering/testing.md`, with the real-Postgres discipline of §13 (separate authenticated identities, grants and policies verified independently, each rejection isolated to the gate that caused it rather than "it failed somewhere"):
+
+- **Integration against real Postgres** —
+  1. A role holding **only** `users.read` (and not the new capabilities) can no longer `INSERT`/`UPDATE`/`DELETE` `system_settings` for either key after the change, and the rejection is isolated to the new policy predicate rather than to a missing grant.
+  2. That same role can still read everything it is entitled to — `user_profiles` per §7.3, and `system_settings` to whatever extent §D leaves the select policy — so the change is proved to have removed write authority only.
+  3. A role holding `settings.manage` can write the `general` row and **cannot** write the `security` row; a role holding `settings.security_manage` can write `security` and not `general`. This is the test that proves the split is real rather than two names for one grant.
+  4. **No role loses settings access it legitimately had at migration time**: a fixture that creates a `0071`-style custom role holding `users.read` *before* the migration runs, then asserts that after the migration it holds the new capabilities and can still perform every settings operation it could before. A migration that only grants to the seeded `administrator` fails this test, which is the point of it.
+  5. A settings key with no matching policy is denied to everyone, confirming §7.1's default-deny baseline survives the move from one `FOR ALL` policy to key-scoped policies.
+  6. The capability strings resolve: a direct `has_permission('settings', 'manage', 'global')` returns true for a granted role, guarding against the `settings`/`system_settings` resource-name trap named in §C.
+- **Unit (Vitest)** — `requirePermission` is called with the new keys in each of the three call sites; the `:68` message matches the wording rule in `00-steering/error-message-writing-guide.md` and names no role.
+- **E2E (Playwright)** — an account holding `users.read` but not `settings.manage` reaches no editable settings save path and sees the corrected message rather than a generic failure; an account holding `settings.manage` but not `settings.security_manage` can save General and cannot save Security.
+- **Reviews** — `rbac-rls-reviewer` on the policy pair and the three call sites, and `db-migration-verifier` on the migration, per §13's standing requirement. Neither is satisfied by application-layer evidence.
+
+### H. Scope
+
+This amendment **describes** the change. It performs none of it. No migration file is written, no policy is created or dropped, no server action or `RouteGuard` is edited, no message string is changed, and `02/tasks.md` Status is unchanged. The two items that required Product Owner confirmation — the verb and the split in §C, and the read-path treatment in §D — were both confirmed as drafted on 2026-12-12, and the sign-off lines below are filled. Implementation is authorized and follows the order in §F; nothing in this amendment has been implemented yet.
+
+### Amendment sign-off
+
+- [x] Technical Lead: Andj ("we both approve"), 2026-12-12.
+- [x] Product/Operations Lead: Lauren ("we both approve"), 2026-12-12.

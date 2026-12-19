@@ -1,18 +1,12 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import {
-  useReactTable,
-  getCoreRowModel,
-  getSortedRowModel,
-  flexRender,
-  type ColumnDef,
-  type SortingState,
-} from "@tanstack/react-table";
-import { TrendingUp, PackageX, DollarSign, Activity } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { TrendingUp, PackageX, DollarSign, Activity } from "@/components/ui/icons";
 import { WaterfallChart, type WaterfallDatum } from "@/components/analytics/WaterfallChart";
 import { ScatterPlot, type ScatterPlotDatum } from "@/components/analytics/ScatterPlot";
 import type { GmroiSummary, AgingInventoryBucketRow } from "@/lib/analytics/queries/trading";
+import { DataTable } from "@/components/tables/DataTable";
 
 export type TradingCapitalSectionProps = {
   gmroi: GmroiSummary;
@@ -26,15 +20,6 @@ export function TradingCapitalSection({
   starsAndDogs,
 }: TradingCapitalSectionProps) {
   const [agingFilter, setAgingFilter] = useState<"all" | "90plus">("all");
-  const [sorting, setSorting] = useState<SortingState>([]);
-
-  const sampleWaterfallData: WaterfallDatum[] = [
-    { label: "Purchase Price", value: 12500, type: "base" },
-    { label: "Freight & Customs", value: 1800, type: "addition" },
-    { label: "Inbound Handling", value: 650, type: "addition" },
-    { label: "Storage Accrual", value: 950, type: "addition" },
-    { label: "Total Landed Cost", value: 0, type: "total" },
-  ];
 
   const filteredAging = useMemo(() => {
     return agingFilter === "90plus"
@@ -110,15 +95,6 @@ export function TradingCapitalSection({
     ],
     []
   );
-
-  const table = useReactTable({
-    data: filteredAging,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-  });
 
   return (
     <div className="space-y-5">
@@ -205,7 +181,9 @@ export function TradingCapitalSection({
             </p>
           </div>
           <div className="h-72 w-full">
-            <WaterfallChart data={sampleWaterfallData} currency="₱" height={280} />
+            <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 text-center font-body text-sm text-text-grey">
+              No landed-cost ledger data is available for this period.
+            </div>
           </div>
         </div>
 
@@ -267,56 +245,14 @@ export function TradingCapitalSection({
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="border-b border-slate-200 bg-[#F4F6FB]">
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      className="px-4 py-3 font-heading text-xs font-bold uppercase tracking-wider text-slate-700 select-none cursor-pointer"
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                        {{
-                          asc: " ↑",
-                          desc: " ↓",
-                        }[header.column.getIsSorted() as string] ?? null}
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-body text-sm">
-              {table.getRowModel().rows.length === 0 ? (
-                <tr>
-                  <td colSpan={columns.length} className="py-6 text-center text-text-grey italic">
-                    No stagnant inventory detected in this bracket.
-                  </td>
-                </tr>
-              ) : (
-                table.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50 transition-colors">
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-4 py-3 align-middle">
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={filteredAging}
+          enableGlobalSearch={false}
+          enablePagination={false}
+          emptyMessage="No stagnant inventory detected in this bracket."
+          stickyColumnIds={["itemCode"]}
+        />
       </div>
     </div>
   );

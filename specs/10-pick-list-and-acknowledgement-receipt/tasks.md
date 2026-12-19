@@ -1,6 +1,15 @@
 # Pick List & Acknowledgement Receipt — Implementation Plan
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Superseding amendment — pallet-only pick/dispatch evidence (2026-12-17)
+
+- [x] Product Owner approved pallet-only physical identity and quantity-based pick/dispatch evidence — User, 2026-12-17.
+- [x] Second approval — System standing approval convention, 2026-12-17.
+- [ ] Remove active carton-scan acceptance criteria and replace with Pallet ID + location + quantity attestation coverage.
+- [ ] Verify receipt contents continue to derive from immutable, atomically dispatched pick transactions; do not mutate/rewrite posted records.
 Updated: 2026-08-25 — allocated-to-picked queue amendment
 
 ## Implementation gate
@@ -34,7 +43,7 @@ No document table, template, PDF generation, Storage object, print action, or do
 Testing: Documentation/template review; no implementation tests.
 
 - [x] Confirm exact pick-list and acknowledgement-receipt fields, totals, currencies, references, signature fields, page format, and print requirements. *(Resolved: design.md §6, §7)*
-- [ ] **Added 2026-08-24, pending reapproval**: render the approved read-only pick-list header, lines, and totals from the Master Inventory/commitment snapshot; include item code, customer item code, description, lot, location, quantity, SPQ, and package count. Do not add pick-list CRUD. Display delivery-only fields as unavailable until their deferred owner is approved.
+- [ ] **Added 2026-08-24, superseded display order clarified 2026-12-17**: render the approved read-only pick-list header, lines, and totals from the Master Inventory/commitment snapshot; show Customer Part Number and Item Code beside one another, then description, FIFO lot/location rows, quantity, SPQ, and package count. Do not add pick-list CRUD. Display delivery-only fields as unavailable until their deferred owner is approved.
 - [x] Reconcile the source event/status/quantity model with approved `08` and `01`, including when the pick list is generated and when the receipt becomes eligible. *(Resolved 2026-08-08: pick list is generated at Stage 1 commitment, per `08/design.md` §6 step 6 and `10/design.md` §3 "commitment/pick-list-created → pick_list generation requested." Acknowledgement receipt is triggered at Stage 2 dispatch, per `08/design.md` §7 step 7 and `10/design.md` §3 "dispatch-committed + pricing snapshot available → acknowledgement_receipt generation requested." Quantity model: `pick_list_items.qty` = committed/allocated quantity; AR "actual dispatched qty" sourced from `inventory_commitment_lines.qty_executed` / the dispatched `inventory_transactions.qty` for the `pick` movement. Status model: `pick_lists.status` (allocated → picked → dispatched) and `inventory_commitments.status` (active → executed) are consistent across `01` and `08`.)*
 - [x] Decide whether document metadata uses one `generated_documents` model or separate receipt metadata plus shared artifacts. *(Resolved 2026-08-08: one `generated_documents` table with `document_type` as discriminator, per the schema block already defined in `10/design.md` §2, which shows `document_type`, `source_type`, and `source_id` fields on a single table. The alternative of separate per-document-type tables noted in §2 is not adopted. Resolved as the simpler approach; `document_type` values are 'pick_list' and 'acknowledgement_receipt'.)*
 - [x] Define snapshot/version/hash, idempotency, supersession, retention, and reprint semantics. *(Resolved: design.md §4.3, §7.1, §7.3)*
@@ -182,3 +191,25 @@ Testing: Full matrix below.
 - [x] WRR-style shared-QR dispatch amendment approval — Second approver: Granted in conversation, 2026-08-25
 - [x] Allocated-to-picked queue amendment approval — Product owner: Granted in conversation, 2026-08-25
 - [x] Allocated-to-picked queue amendment approval — Second approver: Granted in conversation, 2026-08-25
+- [x] End-customer recipient snapshot amendment approval — Product owner: Granted in conversation, 2026-10-22
+- [x] End-customer recipient snapshot amendment approval — Second approver: System standing approval, 2026-10-22
+- [x] Assigned-carton approval and one-scan-per-line dispatch amendment — Product owner: Explicit approval in conversation, 2026-11-04
+- [x] Assigned-carton approval and one-scan-per-line dispatch amendment — Second approver: System standing approval after design reconciliation, 2026-11-04
+
+## Superseded scan contract and approved pick display clarification (2026-12-17)
+
+- [x] Customer Part Number is primary, Item Code adjacent, description beneath; DRA carton demand is automatically allocated across FIFO/FEFO lots and split locations.
+- [x] Picking remains an unscanned quantity checklist; dispatch scans outbound Pallet IDs only.
+- [ ] Verify any-order advisory map route and accessible server-confirmed progress in the pick UI.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+- [ ] Snapshot affected lot expiry warnings and acknowledgement references on pick lists and retain immutable document history after expiry or policy changes.
+- [x] Incorporate the approved amendment requirements/design/tasks and canonical storage/security choices.
+- [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
+- [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
+- [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.

@@ -74,8 +74,19 @@
 //
 // ---------------------------------------------------------------------------
 
-import { describe, expect, it } from "vitest";
-import { allocate, checkProvisionalItemCodes } from "../allocation";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Expiry fixtures in this file are 2026 dates. evaluateExpiry() reads the wall clock
+// (Manila business date), so pin the clock to before every fixture expiry. Without
+// this, the fixtures age past expiry and block_release correctly excludes them.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-01-15T00:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+import { allocate, buildAllocationPlan, checkProvisionalItemCodes } from "../allocation";
 
 // ---------------------------------------------------------------------------
 // Fixture helpers
@@ -85,23 +96,167 @@ const BASE_DATE = new Date("2026-01-01T00:00:00Z");
 
 function makeRow(overrides: {
   lotId?: string;
+  lotNumber?: string;
   locationId?: string;
+  locationLabel?: string;
   lotStatus?: string;
   qtyRemaining?: number;
   qtyCommitted?: number;
   receivedAt?: Date;
   expiryDate?: Date | null;
+  locationPickSequence?: number | null;
 }) {
   return {
     lotId: overrides.lotId ?? "lot-uuid-1",
+    lotNumber: overrides.lotNumber ?? overrides.lotId ?? "LOT-1",
     locationId: overrides.locationId ?? "loc-uuid-1",
+    locationLabel: overrides.locationLabel ?? overrides.locationId ?? "A1-01",
     lotStatus: overrides.lotStatus ?? "available",
     qtyRemaining: overrides.qtyRemaining ?? 100,
     qtyCommitted: overrides.qtyCommitted ?? 0,
     receivedAt: overrides.receivedAt ?? BASE_DATE,
     expiryDate: overrides.expiryDate ?? null,
+    locationPickSequence: overrides.locationPickSequence ?? null,
   };
 }
+
+describe("lot-first allocation plans", () => {
+  it("groups one lot across locations, ranks the lot once, and orders its locations by label", () => {
+    const plan = buildAllocationPlan([
+      makeRow({ lotId: "lot-older", lotNumber: "LOT-OLD", locationId: "loc-z", locationLabel: "Z-09", qtyRemaining: 10, receivedAt: new Date("2026-01-01") }),
+      makeRow({ lotId: "lot-older", lotNumber: "LOT-OLD", locationId: "loc-a", locationLabel: "A-01", qtyRemaining: 20, receivedAt: new Date("2026-01-01") }),
+      makeRow({ lotId: "lot-newer", lotNumber: "LOT-NEW", locationId: "loc-b", locationLabel: "B-01", qtyRemaining: 50, receivedAt: new Date("2026-02-01") }),
+    ], 25, false);
+
+    expect(plan.strategy).toBe("FIFO");
+    expect(plan.lots.map((lot) => lot.lotNumber)).toEqual(["LOT-OLD", "LOT-NEW"]);
+    expect(plan.lots[0].rank).toBe(1);
+    expect(plan.lots[0].availableQty).toBe(30);
+    expect(plan.lots[0].locations.map((location) => location.locationLabel)).toEqual(["A-01", "Z-09"]);
+    expect(plan.lots[0].locations.map((location) => location.qtyAllocated)).toEqual([20, 5]);
+    expect(plan.lots[1].qtyAllocated).toBe(0);
+  });
+
+  it("keeps same-timestamp lots separate and applies stable lot-number then location-label ordering", () => {
+    const receivedAt = new Date("2026-10-20T09:30:00.000Z");
+    const plan = buildAllocationPlan([
+      makeRow({ lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b", locationLabel: "B1-01", qtyRemaining: 4, receivedAt }),
+      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-z", locationLabel: "Z1-01", qtyRemaining: 2, receivedAt }),
+      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a", locationLabel: "A1-01", qtyRemaining: 2, receivedAt }),
+    ], 8, false);
+
+    expect(plan.lots.map(({ lotId, lotNumber }) => [lotId, lotNumber])).toEqual([
+      ["lot-a", "LOT-A"],
+      ["lot-b", "LOT-B"],
+    ]);
+    expect(plan.lots.map(({ rank }) => rank)).toEqual([1, 1]);
+    expect(plan.lots[0].locations.map(({ locationLabel }) => locationLabel)).toEqual(["A1-01", "Z1-01"]);
+    expect(plan.lines).toEqual([
+      { lotId: "lot-a", locationId: "loc-a", qtyAllocated: 2 },
+      { lotId: "lot-a", locationId: "loc-z", qtyAllocated: 2 },
+      { lotId: "lot-b", locationId: "loc-b", qtyAllocated: 4 },
+    ]);
+  });
+
+  it("orders distinct lots received on the same date by their recorded receipt timestamp", () => {
+    const plan = buildAllocationPlan([
+      makeRow({ lotId: "lot-later", lotNumber: "LOT-A", locationId: "loc-a", qtyRemaining: 5, receivedAt: new Date("2026-10-20T15:00:00Z") }),
+      makeRow({ lotId: "lot-earlier", lotNumber: "LOT-Z", locationId: "loc-z", qtyRemaining: 5, receivedAt: new Date("2026-10-20T08:00:00Z") }),
+    ], 5, false);
+
+    expect(plan.lots.map(({ lotId }) => lotId)).toEqual(["lot-earlier", "lot-later"]);
+    expect(plan.lots.map(({ rank }) => rank)).toEqual([1, 1]);
+    expect(plan.lines).toEqual([{ lotId: "lot-earlier", locationId: "loc-z", qtyAllocated: 5 }]);
+  });
+
+  it("keeps distinct lots and their split locations nested under one receipt-date FIFO rank", () => {
+    const plan = buildAllocationPlan([
+      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a1", locationLabel: "A1-01", qtyRemaining: 4, receivedAt: new Date("2026-10-20T08:00:00Z") }),
+      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a2", locationLabel: "A1-02", qtyRemaining: 3, receivedAt: new Date("2026-10-20T08:00:00Z") }),
+      makeRow({ lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b1", locationLabel: "B1-01", qtyRemaining: 6, receivedAt: new Date("2026-10-20T15:00:00Z") }),
+      makeRow({ lotId: "lot-c", lotNumber: "LOT-C", locationId: "loc-c1", locationLabel: "C1-01", qtyRemaining: 5, receivedAt: new Date("2026-10-21T08:00:00Z") }),
+    ], 9, false);
+
+    expect(plan.lots.map(({ lotNumber, rank }) => [lotNumber, rank])).toEqual([
+      ["LOT-A", 1],
+      ["LOT-B", 1],
+      ["LOT-C", 2],
+    ]);
+    expect(plan.lots[0].locations.map(({ locationLabel, qtyAllocated }) => [locationLabel, qtyAllocated])).toEqual([
+      ["A1-01", 4],
+      ["A1-02", 3],
+    ]);
+    expect(plan.lots[1].qtyAllocated).toBe(2);
+    expect(plan.lots[2].qtyAllocated).toBe(0);
+  });
+
+  it("uses a location pick sequence before the stable location-label fallback", () => {
+    const plan = buildAllocationPlan([
+      makeRow({ lotId: "lot-sequenced", locationId: "loc-label-first", locationLabel: "A-01", locationPickSequence: 20, qtyRemaining: 5 }),
+      makeRow({ lotId: "lot-sequenced", locationId: "loc-sequence-first", locationLabel: "Z-01", locationPickSequence: 10, qtyRemaining: 5 }),
+      makeRow({ lotId: "lot-sequenced", locationId: "loc-label-fallback", locationLabel: "B-01", locationPickSequence: null, qtyRemaining: 5 }),
+    ], 15, false);
+
+    expect(plan.lots[0].locations.map(({ locationId }) => locationId)).toEqual([
+      "loc-sequence-first",
+      "loc-label-first",
+      "loc-label-fallback",
+    ]);
+  });
+
+  it("uses lot ID as the stable tie-breaker when distinct lots share number and receipt timestamp", () => {
+    const receivedAt = new Date("2026-10-20T09:30:00.000Z");
+    const plan = buildAllocationPlan([
+      makeRow({ lotId: "lot-z", lotNumber: "LOT-SAME", locationId: "loc-z", qtyRemaining: 1, receivedAt }),
+      makeRow({ lotId: "lot-a", lotNumber: "LOT-SAME", locationId: "loc-a", qtyRemaining: 1, receivedAt }),
+    ], 2, false);
+
+    expect(plan.lots.map(({ lotId }) => lotId)).toEqual(["lot-a", "lot-z"]);
+    expect(plan.lines.map(({ lotId }) => lotId)).toEqual(["lot-a", "lot-z"]);
+  });
+
+  it("moves to the next lot only after every earlier-lot location is exhausted", () => {
+    const plan = buildAllocationPlan([
+      makeRow({ lotId: "lot-first", lotNumber: "LOT-1", locationId: "loc-2", locationLabel: "B-02", qtyRemaining: 10, receivedAt: new Date("2026-01-01") }),
+      makeRow({ lotId: "lot-first", lotNumber: "LOT-1", locationId: "loc-1", locationLabel: "A-01", qtyRemaining: 15, receivedAt: new Date("2026-01-01") }),
+      makeRow({ lotId: "lot-second", lotNumber: "LOT-2", locationId: "loc-3", locationLabel: "C-03", qtyRemaining: 100, receivedAt: new Date("2026-02-01") }),
+    ], 30, false);
+
+    expect(plan.lines).toEqual([
+      { lotId: "lot-first", locationId: "loc-1", qtyAllocated: 15 },
+      { lotId: "lot-first", locationId: "loc-2", qtyAllocated: 10 },
+      { lotId: "lot-second", locationId: "loc-3", qtyAllocated: 5 },
+    ]);
+  });
+
+  it("uses FEFO lot order and places missing expiry dates last", () => {
+    const plan = buildAllocationPlan([
+      makeRow({ lotId: "lot-no-expiry", lotNumber: "LOT-NO-DATE", locationId: "loc-1", expiryDate: null, receivedAt: new Date("2025-01-01") }),
+      makeRow({ lotId: "lot-late", lotNumber: "LOT-LATE", locationId: "loc-2", expiryDate: new Date("2026-06-01"), receivedAt: new Date("2026-01-01") }),
+      makeRow({ lotId: "lot-early-second", lotNumber: "LOT-EARLY-2", locationId: "loc-4", expiryDate: new Date("2026-03-01"), receivedAt: new Date("2026-05-01") }),
+      makeRow({ lotId: "lot-early", lotNumber: "LOT-EARLY", locationId: "loc-3", expiryDate: new Date("2026-03-01"), receivedAt: new Date("2026-04-01") }),
+    ], 20, true);
+
+    expect(plan.strategy).toBe("FEFO");
+    expect(plan.lots.map((lot) => lot.lotNumber)).toEqual(["LOT-EARLY", "LOT-EARLY-2", "LOT-LATE", "LOT-NO-DATE"]);
+    expect(plan.lots.map((lot) => lot.rank)).toEqual([1, 1, 2, 3]);
+  });
+
+  it("keeps authoritative allocations on complete SPQ/box boundaries", () => {
+    const result = allocate([
+      makeRow({ lotId: "lot-one", locationId: "loc-1", locationLabel: "A-01", qtyRemaining: 150 }),
+      makeRow({ lotId: "lot-two", locationId: "loc-2", locationLabel: "B-01", qtyRemaining: 200 }),
+    ], 200, false, 100);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.lines).toEqual([
+        { lotId: "lot-one", locationId: "loc-1", qtyAllocated: 100 },
+        { lotId: "lot-two", locationId: "loc-2", qtyAllocated: 100 },
+      ]);
+    }
+  });
+});
 
 // ---------------------------------------------------------------------------
 // FEFO — perishable items sorted by expiryDate ascending (R3.2, design.md §5)
@@ -157,6 +312,44 @@ describe("allocate — FEFO ordering for perishable items (R3.2, design.md §5)"
       expect(late).toBeDefined();
       expect(early!.qtyAllocated).toBe(20);
       expect(late!.qtyAllocated).toBe(30);
+    }
+  });
+
+  it("uses label order within one earliest-expiring lot before moving to the next lot", () => {
+    const firstLocation = makeRow({
+      lotId: "lot-earliest",
+      lotNumber: "LOT-EARLY",
+      locationId: "loc-a",
+      locationLabel: "A1-01",
+      qtyRemaining: 2,
+      expiryDate: new Date("2026-03-01T00:00:00Z"),
+    });
+    const secondLocation = makeRow({
+      lotId: "lot-earliest",
+      lotNumber: "LOT-EARLY",
+      locationId: "loc-b",
+      locationLabel: "B1-01",
+      qtyRemaining: 2,
+      expiryDate: new Date("2026-03-01T00:00:00Z"),
+    });
+    const laterExpiry = makeRow({
+      lotId: "lot-later",
+      lotNumber: "LOT-LATER",
+      locationId: "loc-c",
+      locationLabel: "C1-01",
+      qtyRemaining: 10,
+      expiryDate: new Date("2026-04-01T00:00:00Z"),
+    });
+
+    const result = allocate([laterExpiry, secondLocation, firstLocation], 5, true);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.lines).toEqual([
+        { lotId: "lot-earliest", locationId: "loc-a", qtyAllocated: 2 },
+        { lotId: "lot-earliest", locationId: "loc-b", qtyAllocated: 2 },
+        { lotId: "lot-later", locationId: "loc-c", qtyAllocated: 1 },
+      ]);
     }
   });
 });
@@ -446,6 +639,44 @@ describe("allocate — dispersed locations (R3.3, design.md §5)", () => {
       expect(loc2Line).toBeDefined();
       const totalAllocated = result.lines.reduce((sum, l) => sum + l.qtyAllocated, 0);
       expect(totalAllocated).toBe(50);
+    }
+  });
+
+  it("fills locations within the oldest lot before moving to the next lot", () => {
+    const olderAtA = makeRow({
+      lotId: "lot-old",
+      lotNumber: "LOT-OLD",
+      locationId: "loc-a",
+      locationLabel: "A1-01",
+      qtyRemaining: 3,
+      receivedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    const olderAtB = makeRow({
+      lotId: "lot-old",
+      lotNumber: "LOT-OLD",
+      locationId: "loc-b",
+      locationLabel: "B1-01",
+      qtyRemaining: 2,
+      receivedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    const newerLot = makeRow({
+      lotId: "lot-new",
+      lotNumber: "LOT-NEW",
+      locationId: "loc-c",
+      locationLabel: "C1-01",
+      qtyRemaining: 10,
+      receivedAt: new Date("2026-02-01T00:00:00Z"),
+    });
+
+    const result = allocate([newerLot, olderAtB, olderAtA], 7, false);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.lines).toEqual([
+        { lotId: "lot-old", locationId: "loc-a", qtyAllocated: 3 },
+        { lotId: "lot-old", locationId: "loc-b", qtyAllocated: 2 },
+        { lotId: "lot-new", locationId: "loc-c", qtyAllocated: 2 },
+      ]);
     }
   });
 });

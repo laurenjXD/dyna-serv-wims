@@ -16,8 +16,12 @@
 
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
+import { EnrollmentResultToast } from "@/components/ui/EnrollmentResultToast";
+import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { BulkGenerateFormState } from "../_actions";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { DataTable } from "@/components/tables/DataTable";
+import type { ColumnDef } from "@tanstack/react-table";
 
 const LOCATION_TYPES = [
   { value: "receiving_bay", label: "Receiving Bay" },
@@ -94,13 +98,14 @@ export function BulkLocationGeneratorForm({
       state.fieldErrors?.[name]
         ? "border-brand-red"
         : "border-outline-variant/30"
-    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy`;
+    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy`;
 
   if (state.result) {
     const { created, skippedDuplicates } = state.result;
     return (
       <div>
-        <div className="rounded border border-status-available/30 bg-status-available/5 px-4 py-3">
+        <EnrollmentResultToast message={created.length ? `${created.length} location${created.length === 1 ? "" : "s"} created.` : undefined} />
+        <div role="status" className="rounded border border-status-available/30 bg-status-available/5 px-4 py-3">
           <p className="font-body text-body-md text-on-surface">
             <strong>{created.length}</strong> location
             {created.length === 1 ? "" : "s"} created.
@@ -132,7 +137,7 @@ export function BulkLocationGeneratorForm({
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Link
             href={cancelHref}
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+            className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
           >
             Back to Locations
           </Link>
@@ -142,15 +147,8 @@ export function BulkLocationGeneratorForm({
   }
 
   return (
-    <form action={formAction} noValidate>
-      {state.error && (
-        <div
-          role="alert"
-          className="mb-6 rounded border border-brand-red/30 bg-brand-red/5 px-4 py-3 font-body text-body-md text-brand-red"
-        >
-          {state.error}
-        </div>
-      )}
+    <form action={formAction} noValidate onReset={(event) => event.preventDefault()}>
+      <EnrollmentFormFeedback error={state.error} fieldErrors={state.fieldErrors} pending={isPending} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
@@ -158,15 +156,15 @@ export function BulkLocationGeneratorForm({
             Zone{" "}
             <span aria-hidden="true" className="text-brand-red">*</span>
           </label>
-          <input
+          <SearchableSelect
             id="zone"
             name="zone"
-            type="text"
             required
-            maxLength={50}
-            placeholder="e.g. A"
+            defaultValue="storage"
             className={inputClass("zone")}
-          />
+          >
+            <option value="storage">Storage</option>
+          </SearchableSelect>
           {fieldError("zone")}
         </div>
 
@@ -175,18 +173,18 @@ export function BulkLocationGeneratorForm({
             Location Type{" "}
             <span aria-hidden="true" className="text-brand-red">*</span>
           </label>
-          <select
+          <SearchableSelect
             id="locationType"
             name="locationType"
             defaultValue="storage"
-            className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             {LOCATION_TYPES.map(({ value, label }) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
           {fieldError("locationType")}
         </div>
 
@@ -206,6 +204,9 @@ export function BulkLocationGeneratorForm({
             className={inputClass("racks")}
           />
           {fieldError("racks")}
+          <p className="mt-1 font-body text-body-sm text-text-grey">
+            Bulk generation is for Storage rack cells only. Racks use levels 1–4; Rack A supports positions 1–30 and racks B–I support positions 1–15.
+          </p>
         </div>
 
         <div>
@@ -344,14 +345,14 @@ export function BulkLocationGeneratorForm({
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
         >
           {isPending ? "Generating…" : "Generate Locations"}
         </button>
@@ -361,53 +362,27 @@ export function BulkLocationGeneratorForm({
 }
 
 function CreatedLocationsTable({ created }: { created: Array<{ id: string; label: string }> }) {
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
-
-  const totalCount = created.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = useMemo(() => {
-    return created.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [created, pageIndex, pageSize]);
+  const columns = useMemo<ColumnDef<{ id: string; label: string }>[]>(() => [
+    {
+      accessorKey: "label",
+      header: "Label",
+      enableSorting: false,
+      enableColumnFilter: false,
+      cell: ({ getValue }) => <span className="font-mono text-mono-md text-on-surface">{getValue<string>()}</span>,
+    },
+  ], []);
 
   return (
-    <div className="mt-4 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                Label
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-outline-variant/30">
-            {pagedRows.map((row) => (
-              <tr key={row.id}>
-                <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                  {row.label}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="p-4 border-t border-outline-variant/30">
-        <TablePagination
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          totalCount={totalCount}
-          pageCount={pageCount}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < pageCount - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-          onPageSizeChange={(newPageSize) => {
-            setPageSize(newPageSize);
-            setPageIndex(0);
-          }}
-          pageSizeOptions={[10, 20, 50, 100]}
-        />
-      </div>
-    </div>
+    <DataTable
+      title="Created locations"
+      className="mt-4"
+      columns={columns}
+      data={created}
+      enableGlobalSearch={false}
+      initialPageSize={10}
+      pageSizeOptions={[10, 20, 50, 100]}
+      stickyColumnIds={["label"]}
+      emptyMessage="No locations were created."
+    />
   );
 }

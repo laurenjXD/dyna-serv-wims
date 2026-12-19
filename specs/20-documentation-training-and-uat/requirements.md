@@ -53,7 +53,7 @@ The primary target users for training and documentation are:
 1. The system SHALL provide a dedicated, isolated UAT environment running on staging infrastructure.
 2. The UAT database SHALL be pre-populated with synthetic seed data representing realistic warehouse operations:
    - Physical warehouse layout (zones, aisles, racks, shelves, bins using `locations`).
-   - Active parties (VMI clients, Trading suppliers, internal warehouse entity).
+   - Active parties (VMI clients, Trading suppliers, internal Supplies entity).
    - Item master records with barcode/QR values and classification parameters.
    - Initial stock balances across VMI, Trading, and Supplies ownership models.
 3. The UAT environment SHALL simulate real handheld barcode scanners, thermal label printers, and offline network disconnects.

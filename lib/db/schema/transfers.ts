@@ -135,6 +135,9 @@ export const inspectionCases = pgTable(
       .notNull(),
     resolvedBy: uuid("resolved_by"),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    // 0082: receiving_lot_groups.id (0077; not modelled in Drizzle, FK ON DELETE RESTRICT in SQL).
+    // Unique per group while status <> 'cancelled'; NULL for legacy/transfer cases.
+    lotGroupId: uuid("lot_group_id"),
   },
   (table) => ({
     statusValid: check(

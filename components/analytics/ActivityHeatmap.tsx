@@ -81,7 +81,7 @@ export function ActivityHeatmap({ data, flowFilter, onFilterChange, title }: {
               aria-label={`${item.date}: ${item.count} transactions`}
               onFocus={() => setActiveDate(item.date)} onBlur={() => setActiveDate(null)}
               onClick={() => setActiveDate((current) => (current === item.date ? null : item.date))}
-              className={`relative flex aspect-square min-h-10 w-full items-center justify-center rounded-lg font-mono text-mono-sm font-semibold ${levelClasses[level]} ${levelTextClasses[level]} transition-transform duration-150 hover:scale-105 focus:z-10 focus:outline-none focus:ring-2 focus:ring-brand-navy`}>
+              className={`relative flex aspect-square min-h-10 w-full items-center justify-center rounded-lg font-mono text-mono-sm font-semibold ${levelClasses[level]} ${levelTextClasses[level]} transition-transform duration-150 hover:scale-105 focus:z-10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy`}>
               {item.dayOfMonth}
               {activeDate === item.date && <span role="status"
                 className="absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-on-surface px-2 py-1 font-body text-body-sm text-surface-white shadow-elevation-2">

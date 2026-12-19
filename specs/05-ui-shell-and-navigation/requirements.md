@@ -24,7 +24,7 @@ Across all user-facing shell navigation elements, headers, labels, and documenta
 The shell supports three presentation surfaces:
 
 - **Floor surface** — warehouse staff operating portrait handheld scanners. Mobile-first at approximately 375–430px portrait, touch-first, high-contrast, scan-ready, using Level 1 Solid White (`#FFFFFF`) surfaces, and optimized for one obvious next action in the bottom-third thumb zone.
-- **Office surface** — supervisors, administrators, and office users on larger screens (`md`/`lg` breakpoints). Employs a Solid White sidebar with Deep Navy (`#0F172A`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#2563EB`) active indicators, wider containers, tables, and hover affordances, while remaining usable on mobile.
+- **Office surface** — supervisors, administrators, and office users on larger screens (`md`/`lg` breakpoints). Employs a Solid White sidebar with Deep Navy (`#33414F`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#0A2FAE`) active indicators, wider containers, tables, and hover affordances, while remaining usable on mobile.
 - **Organization Portal surface** — external customer and partner users. Uses identical office-tier composition (`AuthenticatedLayout`, `DesktopSidebar`, mobile drawer) with dedicated "your organization" navigation and framing.
 
 A feature declares its surface when registering a route. The shell must not infer floor behavior from a mutable client role string.
@@ -59,7 +59,9 @@ A feature declares its surface when registering a route. The shell must not infe
 
 ### R4. Responsive navigation
 
-1. Office screens SHALL provide the approved desktop sidebar using a Solid White background, Deep Navy (`#0F172A`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#2563EB`) active indicator, and real letter-mark logo asset (no diagonal-cut motif).
+Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounded floating floor tab bar. Hide on downward page scroll and reveal on upward scroll or at the top. Keep it visible while More is open or a tab has keyboard focus; Tab reveals hidden navigation. Respect reduced motion, reserve safe-area content clearance, and continue hiding navigation entirely in active scan loops.
+
+1. Office screens SHALL provide the approved desktop sidebar using a Solid White background, Deep Navy (`#33414F`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#0A2FAE`) active indicator, and real letter-mark logo asset (no diagonal-cut motif).
 1.1. The active destination SHALL combine a persistent blue indicator rail, selected icon treatment, stronger text weight, `aria-current="page"`, and a cool blue-gray selected surface. Desktop pointer hover SHALL provide a restrained background, icon, shadow, and horizontal-motion affordance while keyboard focus remains a distinct 2px blue ring.
 1.2. Navigation groups SHALL have clear visual separation, office rows SHALL be at least 44px high, and the desktop sidebar SHALL include a bounded signed-in identity summary without duplicating account authorization logic.
 1.3. At desktop breakpoints, the sidebar SHALL remain fixed to the viewport and SHALL NOT expose an independent vertical scrollbar; its brand, navigation, and identity regions SHALL use compact, deliberate spacing within the available shell height.
@@ -67,12 +69,13 @@ A feature declares its surface when registering a route. The shell must not infe
 3. During an active scan-driven floor flow, navigation SHALL be completely hidden and replaced by a feature-owned flow header with only an exit/cancel action. Bottom tabs appear only between scan steps.
 4. Floor navigation SHALL remain fully functional in portrait at the 375–430px base breakpoint without horizontal scrolling.
 5. Office navigation SHALL remain usable at narrow mobile widths via a collapsible drawer for supervisor/administrator access.
+6. The mobile navigation sheet SHALL expose a draggable top handle for touch, mouse, and pen. It opens at 85% of the dynamic viewport height, follows vertical handle movement, snaps to 55%, 85%, or 95% on release, and closes when released below 35%. Cancelled gestures restore the previous height. The list scrolls independently. The handle SHALL provide a 56px minimum touch target and keyboard resizing (Arrow Up/Down, Home/End); Escape, the close button, and backdrop dismissal remain available. Motion SHALL respect reduced-motion preferences.
 
 ### R5. Layout and page context
 
 1. Authenticated feature routes SHALL render inside a shared shell layout unless the approved design explicitly declares a standalone surface.
-2. The shell layout SHALL enforce solid surfaces: Level 0 Cool Blue-Gray (`#F3F6FC`) base application background and Level 1 Solid White (`#FFFFFF`) cards/modals/panels with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Glassmorphism and backdrop blur are strictly prohibited.
-3. Shapes SHALL strictly use defined corner radii: `radius-sm` (4px), `radius-default` (8px), `radius-md` (12px), `radius-lg` (16px), and `radius-full` (9999px). Primary buttons use standard rounded corners.
+2. The shell layout SHALL enforce solid surfaces: Level 0 Cool Blue-Gray (`#F3F6FE`) base application background and Level 1 Solid White (`#FFFFFF`) cards/modals/panels with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Glassmorphism and backdrop blur are strictly prohibited.
+3. Buttons, text inputs, selects, textareas, search/filter controls, navigation actions, and text badges SHALL use a consistent fixed 12px rounded-rectangle radius. Circular indicators and avatars may use `radius-full`; cards retain their separately defined radii. Primary buttons SHALL not use capsule-shaped corners.
 4. The shell SHALL provide a page-header contract supporting title, optional context, optional breadcrumb/back action, and optional feature-owned primary action.
 5. The shell SHALL preserve the feature's content hierarchy and SHALL not impose a second competing primary action.
 6. Feature specifications SHALL be able to declare floor or office treatment without duplicating global shell markup.
@@ -93,11 +96,11 @@ A feature declares its surface when registering a route. The shell must not infe
 ### R7. Floor interaction and accessibility
 
 1. Floor styles SHALL be mobile-first, target 375–430px portrait viewports, and eliminate hover dependencies.
-2. Floor primary actions SHALL use Vibrant Blue (`#2563EB`), White text, Glacial Indifference Bold typography, minimum 64px height, and full-width placement in the bottom-third thumb zone.
+2. Floor primary actions SHALL use Vibrant Blue (`#0A2FAE`), White text, Inter Bold typography, minimum 64px height, and full-width placement in the bottom-third thumb zone.
 3. Floor default controls SHALL use at least 56×56px touch targets; office controls SHALL use at least 44×44px touch targets.
 4. Floor screens SHALL use no text below 16px (`body-md` minimum) and SHALL meet contrast requirements, including WCAG AAA contrast for time-critical floor content.
-5. Typography SHALL strictly follow font family roles: **DM Sans** (Bold/SemiBold) for primary headings and displays; **Glacial Indifference** (Bold/Regular) for body, UI controls, navigation, labels, badges, and buttons. Legacy/monospaced fonts (Epilogue, Inter, JetBrains Mono) are retired.
-6. Every interactive element SHALL expose a 2px visible Vibrant Blue focus ring (`#2563EB`).
+5. Typography SHALL follow the approved font roles (decision D1, 2026-12-10): **Inter** (Bold/SemiBold for headings and displays; Regular/Bold for body, UI controls, navigation, labels and badges); **JetBrains Mono** only for codes and identifiers.
+6. Every interactive element SHALL expose a 2px visible Vibrant Blue focus ring (`#0A2FAE`).
 7. Status, active, error, and connectivity states SHALL NOT rely on color alone; iconography and clear wording are required.
 8. Reduced-motion preferences (`prefers-reduced-motion`) SHALL be respected; no essential shell state may depend on animation.
 
@@ -124,6 +127,11 @@ A feature declares its surface when registering a route. The shell must not infe
 3. The standard filter bar SHALL support exact `16-reporting-and-analytics` fields: date range (`from`, `to`), Organization, Inventory Model, and item/entity. Cross-entity search SHALL preserve RLS boundaries.
 4. Filtered and searched results SHALL be produced by authorized server queries; client-side filtering SHALL NOT replace canonical server access predicates.
 5. Shared item lists SHALL display `supplier_item_code` for `vmi` and `dsgc_item_number` for `trading` or `supplies`; `dsgc part number` is strictly prohibited.
+6. User-facing search fields SHALL provide contextual autosuggestions from the same authorized scope as the resulting search. Suggestions SHALL be keyboard and touch selectable, clearly identify their search scope, and retain a visible clear action.
+7. Every value-selection dropdown SHALL allow users to search/filter its available choices and present matching suggestions while preserving its single- or multi-selection contract. Action menus and dedicated date/time pickers are not value-selection dropdowns.
+8. Suggestions SHALL use only already-authorized rows or a server query that applies the existing capability and RLS scope. Client-side filtering SHALL NOT widen access or replace server authorization.
+9. Search suggestions SHALL communicate loading, no-match, unavailable, and offline states distinctly. Search terms and selected IDs/values SHALL not be persisted as search history without a separately approved privacy decision.
+10. Exact barcode/QR scanner inputs and scan-confirmation lookups SHALL retain their exact-match, scan-first workflow and SHALL NOT offer predictive record substitution.
 
 ### R11. General operational landing page (`/`)
 
@@ -137,9 +145,52 @@ A feature declares its surface when registering a route. The shell must not infe
 ### R12. Visual Design System & Brand Identity Compliance
 
 1. All shell surfaces, layouts, components, and downstream screens SHALL strictly consume approved design tokens from `specs/00-steering/design.md` and `ui-ux-design-plan.md`.
-2. Color roles SHALL strictly enforce: Primary Vibrant Blue (`#2563EB`), Primary Hover Deep Blue (`#1E3A8A`), Secondary Violet (`#7C3AED`), Neutral Cool Gray (`#94A3B8`), Background Cool Blue-Gray (`#F3F6FC`), Surface Solid White (`#FFFFFF`), Text Primary Deep Navy (`#0F172A`), Text Secondary Slate (`#64748B`), Border Light Blue-Gray (`#E2E8F0`), Success Emerald (`#10B981`), Warning Amber (`#F59E0B`), and Error Red (`#EF4444`).
-3. Text copy (headings, body, labels) SHALL use Text Primary (`#0F172A`) or Text Secondary (`#64748B`), NEVER Primary or Secondary brand colors.
+2. Color roles SHALL strictly enforce: Primary Vibrant Blue (`#0A2FAE`), Primary Hover Deep Blue (`#1E3A8A`), Secondary Violet (`#7C3AED`), Neutral Cool Gray (`#94A3B8`), Background Cool Blue-Gray (`#F3F6FE`), Surface Solid White (`#FFFFFF`), Text Primary Deep Navy (`#33414F`), Text Secondary Slate (`#64748B`), Border Light Blue-Gray (`#E2E8F0`), Success Emerald (`#10B981`), Warning Amber (`#F59E0B`), and Error Red (`#EF4444`).
+3. Text copy (headings, body, labels) SHALL use Text Primary (`#33414F`) or Text Secondary (`#64748B`), NEVER Primary or Secondary brand colors.
 4. Design tokens SHALL be defined in `tailwind.config.ts`. No arbitrary or undocumented hex colors are permitted in markup.
+
+### R13. Office desktop Control Center visual amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL use the approved brand-navy treatment with a subtle existing-palette gradient, soft right-edge shadow, and curved right boundary; it SHALL remain attached to the viewport edge.
+2. The expanded and collapsed widths SHALL be approximately 264px and 78px. The original Dyna-Serv logo, route labels, navigation groups, badges, accessible tooltip labels, and profile area SHALL remain available as appropriate to each state.
+3. The current-route highlight SHALL use the exact main-content background token and visually connect to the content edge with a curved transition. It SHALL follow the active route and SHALL NOT show an active-row chevron.
+4. Desktop navigation icons SHALL use the existing semantic brand/status colors directly on the navy surface, without decorative icon tiles.
+5. The amendment is office-desktop-only. Floor navigation, route and permission behavior, navigation state, and persisted sidebar preferences SHALL remain unchanged.
+6. The visual changes SHALL preserve keyboard operation, visible focus, readable contrast, and reduced-motion support.
+
+### R14. Office desktop sidebar highlight and logo badge amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL retain its Midnight Navy background. The original red-and-blue Dyna-Serv logo SHALL remain unchanged and appear inside a small pure-white circular badge, using a 1:1 aspect ratio, internal padding, contained image sizing, and a subtle border or shadow. The badge SHALL be white only within its circle.
+2. The expanded header SHALL align the circular logo with the “Dyna-Serv WIMS” branding. The collapsed header SHALL center the same badge horizontally and hide the branding text. Badge sizing SHALL remain consistent across both states.
+3. The active desktop navigation item SHALL use the contained rounded-pill highlight with a subtle blue outline and a slightly lighter existing-palette navy/blue fill. The highlight SHALL remain entirely within the sidebar in expanded and collapsed modes.
+4. The active highlight SHALL NOT use masks, curves, pseudo-element extensions, negative-margin extensions, or other decorative shapes that connect it to the page. It SHALL follow the active route and remain distinguishable without relying on color alone.
+5. The sidebar SHALL retain its Midnight Navy background through both outer right corners. The top-left and bottom-left edges SHALL remain square and attached to the viewport. No light background or overlay may extend beyond the circular logo badge.
+6. Navigation structure, routes, permissions, counters, collapse behavior, profile behavior, fonts, and established palette SHALL remain unchanged.
+
+### R15. Collapsed sidebar icon and alignment amendment (2026-12-19)
+
+1. Office desktop navigation icons SHALL use white strokes with a consistent 2.5px stroke width in expanded and collapsed states.
+2. The active pill SHALL have a consistent, more prominent 2px outline in expanded and collapsed states.
+3. The collapsed sidebar SHALL be 88px wide, with navigation icons centered horizontally in the rail. The header and main-content offsets SHALL match the rail width.
+4. Navigation destinations, order, labels, active state, permissions, counters, profile behavior, and expanded width SHALL remain unchanged.
+
+### R16. D-shaped desktop sidebar edge amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL keep its left edge straight and attached to the viewport.
+2. The exposed top-right and bottom-right corners SHALL both use the same rounded radius, forming a D-shaped sidebar silhouette.
+3. The navy background SHALL fill the sidebar through both rounded corners without light gaps or overlays.
+4. The sidebar width, icon alignment, header/page offsets, navigation behavior, and floor navigation SHALL remain unchanged.
+
+### R17. Desktop sidebar navigation scrolling amendment (2026-12-19)
+
+1. The desktop sidebar navigation list SHALL scroll vertically when its content exceeds the available space.
+2. The brand header and account footer SHALL remain stationary while the navigation list scrolls.
+3. Scroll boundaries SHALL be contained within the navigation list, and the scroll area SHALL be keyboard-focusable with a visible focus indicator.
+4. Scrolling SHALL work with wheel, touchpad, touch, and keyboard input without changing navigation destinations or selection behavior.
+
+This approved visual amendment supersedes the earlier white desktop sidebar
+appearance criterion in R12 acceptance while retaining the established
+typography, semantic color palette, and token-only styling rules.
 
 ## 4. Acceptance criteria
 
@@ -149,8 +200,8 @@ A feature declares its surface when registering a route. The shell must not infe
 - [ ] Desktop sidebar, narrow office drawer, and floor navigation are usable at 1280px, 768px, 430px, and 375px representative widths.
 - [ ] Sidebar uses Solid White background, Deep Navy text, Slate inactive text, Vibrant Blue active rail/icon, restrained hover feedback, 44px minimum office rows, and the real letter-mark logo asset.
 - [ ] Floor shell controls satisfy touch-target (64px primary CTA, 56px default), contrast (AAA time-critical), font-size (16px minimum), focus (2px Vibrant Blue ring), portrait orientation, and no-hover rules.
-- [ ] Layout strictly enforces Level 0 Cool Blue-Gray (`#F3F6FC`) base background and Level 1 Solid White (`#FFFFFF`) surfaces. Backdrop blur and glassmorphism are absent.
-- [ ] All typography uses DM Sans (Headings) and Glacial Indifference (Body/UI/Nav/Badges/Buttons). Legacy fonts (Epilogue, Inter, JetBrains Mono) are absent.
+- [ ] Layout strictly enforces Level 0 Cool Blue-Gray (`#F3F6FE`) base background and Level 1 Solid White (`#FFFFFF`) surfaces. Backdrop blur and glassmorphism are absent.
+- [ ] All typography uses Inter; JetBrains Mono appears only for codes and identifiers. Legacy families are absent.
 - [ ] Error states explicitly display the 3-component structure (What happened, Why it failed, Next Action / Solution).
 - [ ] Expired/revoked/inactive sessions cannot continue viewing protected content.
 - [ ] Loading, error, not-found, forbidden, sign-out, storage attention, and connectivity states are safe and recoverable.

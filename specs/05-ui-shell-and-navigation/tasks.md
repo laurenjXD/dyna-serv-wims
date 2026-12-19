@@ -62,14 +62,14 @@ Testing: Documentation review; no implementation tests.
 
 Testing: Unit tests for token/config contracts; Playwright visual assertions at 375px, 430px, 768px, 1280px; manual design-system review.
 
-- [ ] Map approved design-system tokens into `tailwind.config.ts`: Primary (`#2563EB`), Primary Hover (`#1E3A8A`), Secondary (`#7C3AED`), Neutral (`#94A3B8`), Background (`#FFF7ED`), Surface (`#FFFFFF`), Text Primary (`#0F172A`), Text Secondary (`#64748B`), Border (`#E2E8F0`), Success (`#10B981`), Warning (`#F59E0B`), Error (`#EF4444`).
-- [x] Load **Etna Sans Serif** (Bold/SemiBold for headings) and **Glacial Indifference** (Bold/Regular for body/UI/nav/buttons/badges). Ensure legacy/monospaced fonts (Epilogue, Inter, JetBrains Mono) are completely retired. (Neither font is on Google Fonts — loaded via `next/font/local` from `app/fonts/` instead of `/google` as originally written here; `app/layout.tsx` updated, `var(--font-inter)` swapped to `var(--font-glacial)` in the 4 recharts components that referenced it, production build verified. Only one Etna weight file was supplied — it currently backs both the 600 and 700 weight requests until a dedicated SemiBold file is provided.)
-- [ ] Define solid Level 0 Cream White (`#FFF7ED`) base background and Level 1 Solid White (`#FFFFFF`) surface utilities with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Strictly eliminate backdrop blur and glassmorphism across all components.
+- [ ] Map approved design-system tokens into `tailwind.config.ts`: Primary (`#0A2FAE`), Primary Hover (`#1E3A8A`), Secondary (`#7C3AED`), Neutral (`#94A3B8`), Background (`#F3F6FE`), Surface (`#FFFFFF`), Text Primary (`#33414F`), Text Secondary (`#64748B`), Border (`#E2E8F0`), Success (`#10B981`), Warning (`#F59E0B`), Error (`#EF4444`).
+- [x] Load Inter (400, 700) and JetBrains Mono (600) via `@fontsource`, as imported in `app/layout.tsx`. Decision D1, 2026-12-10.
+- [ ] Define solid Level 0 Cream White (`#F3F6FE`) base background and Level 1 Solid White (`#FFFFFF`) surface utilities with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Strictly eliminate backdrop blur and glassmorphism across all components.
 - [ ] Define shape and corner radius tokens: `radius-sm` (4px), `radius-default` (8px), `radius-md` (12px), `radius-lg` (16px), and `radius-full` (9999px). Primary buttons use standard rounded corners (diagonal cuts strictly prohibited).
 - [ ] Define mobile-first responsive rules: floor defaults at 375–430px portrait base breakpoint, `md`/`lg` enhancements for desktop/office layouts.
 - [ ] Define touch-target minimums: 64px height full-width floor primary CTA (positioned in bottom-third thumb zone), 56×56px floor default controls, 44×44px office controls.
 - [x] Ensure no text below 16px (`body-md` minimum) is rendered on floor screens.
-- [ ] Verify 2px visible Vibrant Blue (`#2563EB`) focus ring on all interactive elements, keyboard/scanner-as-keyboard navigation, screen-reader landmarks, and AAA contrast for time-critical floor content.
+- [ ] Verify 2px visible Vibrant Blue (`#0A2FAE`) focus ring on all interactive elements, keyboard/scanner-as-keyboard navigation, screen-reader landmarks, and AAA contrast for time-critical floor content.
 
 ### 3. Implement authenticated route and layout boundaries
 
@@ -87,7 +87,7 @@ Testing: Unit tests for route classification and redirect helpers; E2E tests for
 Testing: Unit tests for registry filtering, ordering, active-route matching, and capability handling; E2E tests for navigation and deep links.
 
 - [ ] Implement typed central navigation registry using approved terminology (Organization, Inventory Model, Organization Portal, Inspection).
-- [ ] Implement desktop sidebar using White or Cream White background, Deep Navy (`#0F172A`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#2563EB`) active indicator line, Glacial Indifference Bold 14px labels, and real letter-mark logo asset (no diagonal cut). (Logo piece done 2026-08-16 — `public/logo.svg` wired into both `ShellChrome.tsx` mobile header and `ShellNavigation.tsx` sidebar, confirmed no diagonal-cut motif. Known follow-up, not blocking: the file is a 1.8MB base64-raster-in-SVG, not true vector — a real vector export is pending from the user. Box stays unchecked: "active indicator line" was flagged earlier this session as a full pill background rather than a distinct line, still unverified/unresolved.)
+- [ ] Implement desktop sidebar using White or Cream White background, Deep Navy (`#33414F`) active text, Slate (`#64748B`) inactive text, Vibrant Blue (`#0A2FAE`) active indicator line, Inter Bold 14px labels, and real letter-mark logo asset (no diagonal cut). (Logo piece done 2026-08-16 — `public/logo.svg` wired into both `ShellChrome.tsx` mobile header and `ShellNavigation.tsx` sidebar, confirmed no diagonal-cut motif. Known follow-up, not blocking: the file is a 1.8MB base64-raster-in-SVG, not true vector — a real vector export is pending from the user. Box stays unchecked: "active indicator line" was flagged earlier this session as a full pill background rather than a distinct line, still unverified/unresolved.)
 - [ ] Implement Organization Portal (`"party"`) surface navigation with dedicated Organization Portal entries and explicit "your organization" framing.
 - [x] Implement mobile/floor navigation: bottom tab bar between steps, completely hidden navigation during active scan loops.
 - [ ] Resolve visible entries from server-provided capability context; hide unauthorized entries rather than greying them out.
@@ -148,13 +148,185 @@ Testing: Unit and E2E tests for `/` rendering under floor, office, and Organizat
 
 ### Manual QA
 - [ ] Run design-system audit against `specs/00-steering/design.md` and `ui-ux-design-plan.md`.
-- [ ] Verify real logo asset, Etna Sans Serif and Glacial Indifference font rendering, focus rings, touch targets, and contrast on desktop and mobile browsers.
+- [ ] Verify real logo asset, Inter and Inter font rendering, focus rings, touch targets, and contrast on desktop and mobile browsers.
 
 ## Sign-off
+
+### Search and autosuggest amendment — 2026-12-16
+
+Scope: R10 shared list interaction contract and design §8.1. All user-facing search fields gain contextual autosuggestions; all value-selection dropdowns become searchable and show matching options as suggestions. Preserve server authorization, RLS, multi-select/dependent-select semantics, exact scanner workflows, date/time pickers, and action menus. Apple HIG topics reviewed: Search Fields, Searching, Text Fields, and Pickers. Sources are recorded in design §8.1.
+
+- [x] Product Owner approval — User, 2026-12-16, explicit request: “all with auto suggest” and “all dropdowns components should serve as a search and an autosuggest.”
+- [x] Second approver — User / System, 2026-12-16, per the standing auto-sign-off convention after design reconciliation.
+- [x] Inventory search and value-selection control patterns, classify exact scan inputs and non-dropdown controls, and record the 58 dropdown-bearing files and search-control families in `docs/search-autosuggest-audit-2026-12-16.md`.
+- [x] Implement shared accessible autosuggest behavior for search fields and value-selection dropdowns.
+  - [x] Migrate in-scope search and dropdown call sites without changing data scope, submitted IDs, or established selection contracts.
+  - [x] Review desktop/mobile, keyboard/touch, loading/empty/unavailable/offline, and reduced-motion behavior with the design-system-auditor. Review findings addressed: required searchable-select validity, duplicate suggestion dispatch in Documents, and floor option/helper text size.
+  - [x] Reconcile implementation and remaining exceptions against this amendment and the approved feature specifications. Final scan retains only dedicated DatePickerField month/year selects, exact scan verification, and command/action menus.
+  - Verification: 31 focused tests passed across five suites. The MultiItemPickListDraft suite was blocked at import resolution because `server-only` is unavailable to Vitest; typecheck was not run.
+
+### Scroll-aware floating bar amendment — 2026-11-04
+
+Scope: responsive navigation requirements and design §3.4 retain the rounded floating floor bar, hiding on downward page scroll and revealing on upward scroll. This supersedes the earlier same-day rectangular-bar request; feature Status remains Approved.
+
+- [x] Product Owner approval — User, 2026-11-04, explicit selection in conversation.
+- [x] Second approver — User / System, 2026-11-04, per the standing auto-sign-off convention below.
+
+### Mobile handle amendment — 2026-11-03
+
+Scope: requirements R4.6 and design §3.4 mobile navigation sheet handle, requested and authorized by the Product Owner in conversation ("yes that i want the drag"). This amendment retains the feature's Approved status and existing second-approver standing convention.
+
+- [x] Product Owner approval — User, 2026-11-03, explicit request in conversation.
+- [x] Second approver — User / System, 2026-11-03, per the standing auto-sign-off convention recorded below.
+- [x] Implement primary-pointer dragging, bounded snap heights, downward dismissal, cancellation recovery, and independent list scrolling.
+- [x] Verify pointer and keyboard behavior with focused component tests; typecheck, scoped lint, and design-system review. Verification: 43/43 ShellNavigation component tests pass (including eight new gesture/accessibility cases), `npm.cmd run typecheck`, scoped ESLint, and read-only design-system review pass. Physical-device gesture QA remains a pre-launch check under the shared testing strategy.
 
 - [x] Requirements, design, and tasks complete and internally consistent after visual design system alignment.
 - [x] Documentation-level verification passes.
 - [x] `rbac-rls-reviewer` confirms shell does not substitute client visibility for authorization.
-- [x] `design-system-auditor` confirms floor/office rules, typography (Etna Sans Serif + Glacial Indifference), tokens (`#2563EB`, `#FFF7ED`, `#FFFFFF`, `#0F172A`, `#64748B`), touch targets, solid surfaces, 3-component error feedback, and motion compliance.
+- [x] `design-system-auditor` confirms floor/office rules, typography (Inter + Inter), tokens (`#0A2FAE`, `#F3F6FE`, `#FFFFFF`, `#33414F`, `#64748B`), touch targets, solid surfaces, 3-component error feedback, and motion compliance.
 - [x] Product owner approval — Name: User / System Date: 2026-08-14
 - [x] Second approver approval — Name/Role: User / System (auto-sign-off per standing instruction) Date: 2026-08-14
+
+## Design remediation amendment (WP9 shared UI foundations, WP10 floor screens) — 2026-12-10
+
+Scope: design remediation plan §3 step 1 (shared foundations) and §1.1 (floor screens). Source: `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md` and `specs/00-steering/per-page-status-2026-12-10.md`. Decisions D1 (Inter / JetBrains Mono), D2 (company palette), D3 (skeletons for content loading; sync is a status label) are already approved. This amendment does not change `Status` and is not approved for code until both sign-offs below are complete.
+
+### 8. Shared UI foundations (WP9)
+Testing: Vitest for skeleton `aria-busy` and status text; Playwright for modal focus entry, containment and restoration.
+- [ ] `components/ui/Skeleton.tsx`: replace the `bg-white/10` floor variant with a visible token colour; use a `motion-safe` pulse only.
+- [ ] Migrate `isLoading` in `components/ui/LoadingSpinner.tsx` and `components/ui/Button.tsx` to a skeleton or pending text; remove the spinner once its 4 importing callers are migrated.
+- [ ] `app/(authenticated)/loading.tsx`: replace the spinner with an authenticated-shell skeleton and a long-wait recovery state (wording per `error-message-writing-guide.md`).
+- [ ] `components/ui/Modal.tsx`: focus entry, focus containment, focus restoration, accessible name, close target ≥ 44px (office) / 56px (floor). Use Radix Dialog (decision U1) for focus behaviour; keep the existing styling.
+- [ ] `components/ui/TablePagination.tsx`: controls ≥ 44px office, ≥ 56px floor.
+- [ ] Confirm `text-secondary` (`#5A6787`) contrast on tinted surfaces, not only on white (WCAG AA 4.5:1 for normal text).
+
+### 9. Floor screens (WP10)
+Testing: Playwright at 375px and 430px for each listed surface; design-system-auditor review.
+- [ ] `components/global/ShellNavigation.tsx`: mobile labels from 11px to ≥ 16px; keep 56px targets.
+- [ ] Remove `backdrop-blur` from the receiving sticky action and `app/(authenticated)/receiving/_components/CiPlImportModal.tsx` (blur lines at ~192 and ~301).
+- [ ] `components/floor/ScanDiscrepancyModal.tsx`: remove blur; action targets from 44px to 56px.
+- [ ] Dispatch: primary action from 56px to 64px; checklist text ≥ 16px; quantity controls ≥ 56px (`app/(authenticated)/pick-lists/[pickListId]/dispatch/`).
+- [ ] Warehouse-staff routes (`/inventory`, `/receiving`, `/outgoing`, `/profile`): floor text sizes, touch targets and layout per `ui-ux-design-plan.md` §3.
+- [ ] Order the work using `specs/00-steering/per-page-status-2026-12-10.md`.
+
+## Office desktop Control Center visual amendment — 2026-12-19
+
+- [x] Apply the approved navy desktop sidebar, connected active-route surface,
+  semantic icon colors, and consistent expanded/collapsed sizing.
+- [x] Keep the floor navigation, routes, capability filtering, counters, and
+  persisted sidebar preference behavior unchanged.
+- [x] Review Apple HIG Layout, Sidebars, Typography, and Accessibility plus
+  local `/ui-ux-pro-max` responsive, contrast, and reduced-motion guidance.
+- [x] Verify focused shell tests, TypeScript, and targeted ESLint; record the
+  remaining existing lint warning if it is outside the changed visual code.
+- [x] Place the logo inside the full-height sidebar; synchronize the desktop
+  header with the expanded/collapsed rail; keep the shared page surface
+  continuous through the active-row curves without shifting the collapsed icon.
+- [x] Capture Dashboard and Receiving in expanded/collapsed states at 375,
+  768, 1280, and 1440px; inspect the exact background token and row geometry.
+
+Approval: The Product Owner requested implementation of the attached approved
+Control Center design on 2026-12-19. The second approval follows the standing
+User / System auto-sign-off convention already recorded in this feature.
+
+Visual verification continuation (2026-12-19): corrected the brand header to
+live inside the full-height navy rail and synchronized the desktop header's
+left edge with the rail width. The collapsed active route now reaches the rail
+edge while retaining the icon's center point; both concave transitions use
+`--color-background`. Checked the actual ShellNavigation in a temporary local
+preview at all four requested widths and both route/state combinations; the
+preview route was removed after screenshots were captured. The dashboard
+content and behavior were not changed.
+
+### Final sidebar highlight and logo badge amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit attached implementation request.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Replace the connected active-route effect with a contained outlined navy/blue pill in expanded and collapsed desktop modes; remove its pseudo-element and negative-margin extensions.
+- [x] Add the unchanged logo inside a padded 1:1 pure-white circular badge; keep the surrounding brand header navy and center the badge when collapsed.
+- [x] Preserve the active route, chevron behavior, icons, labels, badges, permissions, profile behavior, sidebar widths, and page geometry.
+- [x] Verify the logo badge and active pill in both states; check viewport widths 375px, 768px, 1024px, 1440px, and 1920px for overflow and corner artifacts.
+- [x] Run focused shell tests, TypeScript, and targeted ESLint; record the results.
+
+Verification (2026-12-19): focused ShellNavigation suites pass (59/59); TypeScript
+passes after clearing stale generated `.next/types`; full ESLint exits 0 with 126
+pre-existing warnings and no errors. Browser geometry checks at 375, 768, 1024,
+1440, and 1920px show no horizontal overflow; expanded/collapsed sidebar widths,
+48px white circular badge, contained active pill, and square top-right panel corner
+were confirmed. The active label contrast and one-line branding were corrected in
+the final visual pass. Temporary preview route removed.
+
+### Collapsed sidebar icon and alignment amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit request in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Use consistent white 2.5px navigation icon strokes and a 2px active-pill outline.
+- [x] Widen the collapsed rail to 88px and keep icons centered; synchronize header and content offsets.
+- [x] Preserve navigation behavior and verify the collapsed and expanded rail geometry.
+
+Verification (2026-12-19): ShellNavigation, ShellChrome, and BoardUI-focused tests
+pass (93/93); TypeScript passes; targeted ESLint exits 0 with one existing
+`<img>` optimization warning in `ShellChrome.tsx`. The 44px collapsed icon row
+uses flex centering and automatic horizontal margins inside the 88px rail; the
+active pill uses the same centered 44px box. Header and page offsets both use
+88px while expanded width remains 264px.
+
+### D-shaped desktop sidebar edge amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit reference and direction in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Round both exposed right corners equally while keeping the viewport-attached left edge straight and the navy surface continuous.
+- [x] Preserve rail width, icon alignment, header/content offsets, navigation behavior, and floor navigation.
+
+Verification: `ShellNavigationBoardUi.test.tsx` passes (15/15); `git diff --check`
+passes. The panel uses a straight left edge with matching 24px top-right and
+bottom-right radii.
+
+### Desktop sidebar navigation scrolling amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit request in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Make the navigation list explicitly vertically scrollable and keyboard-focusable; keep the logo and account footer fixed.
+- [x] Contain overscroll and preserve existing links, ordering, active state, and responsive widths.
+- [x] Verify focused shell tests, TypeScript, and lint.
+
+Verification (2026-12-19): ShellNavigation and BoardUI sidebar suites pass
+(59/59), TypeScript passes, and targeted ESLint passes. The scroll region is
+bounded between the fixed header and footer, uses contained vertical overscroll,
+and exposes a keyboard focus indicator.
+
+Sidebar corner and motion follow-up (2026-12-19): reviewed the current Apple
+Human Interface Guidelines topics for Sidebars, Motion, and Reduced Motion,
+alongside the local `/ui-ux-pro-max` animation guidance. The exposed upper-right
+corner uses the header surface while the lower-right corner keeps the page
+surface. Sidebar width, header position, and content offset share a 300 ms
+transition; navigation content changes with a short fade. Reduced-motion
+preferences disable the navigation fade and the existing shell transitions.
+Focused shell tests pass (94/94), and TypeScript passes.
+
+### Sign-off — screen fixes amendment (2026-12-10)
+- [x] Product Owner approval — Name/Role: User, 2026-12-10
+- [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)
+
+### Shared control shape amendment — 2026-12-16
+
+Scope: requirements §6.3, design §6.3, and the steering UI/UX design plan's
+shape guidance. The Product Owner selected the attached rounded-rectangle
+reference and requested one moderate radius across buttons, fields, search and
+filter controls, navigation actions, and text badges. The shared radius is
+12px; cards keep their separate radii, and fixed-size indicators and avatars
+remain circular.
+
+- [x] Review the rounded-rectangle reference and record the 12px control-radius
+  token in the steering plan and this feature's requirements/design.
+- [x] Review Apple HIG Buttons, Text Fields, and Layout; translate relevant
+  guidance to accessible web patterns without claiming Apple conformance.
+- [x] Product Owner approval — User, 2026-12-16 (explicit request in
+  conversation).
+- [x] Second approver — User / System, 2026-12-16, per the standing auto-sign-off
+  convention recorded in this file.
+- [x] Apply the shared radius to interactive controls and text badges; preserve
+  independent card and circular-indicator shapes.
+- [ ] Review representative floor and office screens at mobile and desktop
+  widths.

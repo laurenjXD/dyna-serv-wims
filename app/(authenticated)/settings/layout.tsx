@@ -27,8 +27,10 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   const resolver = await createPageResolver();
 
   return (
-    <RouteGuard resolver={resolver} capability="users.read" existenceSafeToDisclose={true}>
-      <div className="flex min-w-0 max-w-full min-h-[calc(100vh-3.5rem)] flex-col">
+    <RouteGuard resolver={resolver} capability="settings.read" existenceSafeToDisclose={true}>
+      {/* Left rail on md+ per 21/design.md §1.2; stacked above the content on
+          narrow screens, where a rail would take width the forms need. */}
+      <div className="flex min-h-[calc(100vh-3.5rem)] min-w-0 max-w-full flex-col md:flex-row">
         <SettingsNav />
         <div className="min-w-0 max-w-full flex-1 overflow-x-hidden p-4 md:p-office-margin">{children}</div>
       </div>

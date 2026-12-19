@@ -1,9 +1,9 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, X, Calendar, Filter } from "lucide-react";
+import { X } from "@/components/ui/icons";
 import { useCallback, useTransition } from "react";
-import { FilterSelect } from "@/components/ui/FilterSelect";
+import { FilterDateInput, FilterSearchInput, FilterSelect } from "@/components/ui";
 
 export interface FilterPartyOption {
   id: string;
@@ -11,25 +11,43 @@ export interface FilterPartyOption {
   code: string;
 }
 
+export function useDocumentsArchiveSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
+  const searchValue = searchParams.get("q") ?? "";
+  const onSearchValueChange = useCallback((value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value.trim()) params.set("q", value);
+    else params.delete("q");
+    params.delete("page");
+    startTransition(() => router.replace(`${pathname}?${params.toString()}`));
+  }, [pathname, router, searchParams]);
+
+  return { searchValue, onSearchValueChange };
+}
+
 interface DocumentsFilterBarProps {
   organizations: FilterPartyOption[];
-  statusOptions: { label: string; value: string }[];
   activeTab: string;
+  showOrganizationFilter: boolean;
+  showSearch?: boolean;
 }
 
 export function DocumentsFilterBar({
   organizations,
-  statusOptions,
   activeTab,
+  showOrganizationFilter,
+  showSearch = false,
 }: DocumentsFilterBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
+  const { searchValue: currentSearch, onSearchValueChange: updateSearch } = useDocumentsArchiveSearch();
 
-  const currentSearch = searchParams.get("q") ?? "";
   const currentParty = searchParams.get("partyId") ?? "";
-  const currentStatus = searchParams.get("status") ?? "";
   const currentFrom = searchParams.get("from") ?? "";
   const currentTo = searchParams.get("to") ?? "";
 
@@ -57,132 +75,73 @@ export function DocumentsFilterBar({
     });
   }, [activeTab, pathname, router]);
 
-  const hasActiveFilters = Boolean(
-    currentSearch || currentParty || currentStatus || currentFrom || currentTo,
-  );
+  // When records are present, DataTable owns the quick-search reset action.
+  // Keep a reset here for the empty-result toolbar where DataTable is not rendered.
+  const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
+  const desktopGrid = showOrganizationFilter
+    ? "xl:grid-cols-[minmax(260px,1fr)_minmax(320px,1.25fr)_minmax(230px,.9fr)_minmax(230px,.9fr)_auto]"
+    : "xl:grid-cols-[minmax(320px,1.3fr)_minmax(230px,.9fr)_minmax(230px,.9fr)_auto]";
 
   return (
-    <div className="mb-4 space-y-2.5 rounded-xl border border-slate-200/80 bg-surface-white p-3 shadow-2xs">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Search input */}
-        <div className="relative min-w-[200px] flex-1">
-          <Search
-            size={15}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            placeholder="Search document #, reference, lot, organization..."
+    <div className={`grid w-full min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-2 ${desktopGrid}`}>
+      {showSearch && (
+        <div className="min-w-0 sm:col-span-2 xl:col-span-1">
+          <FilterSearchInput
+            aria-label="Search documents, references, lots, or organizations"
+            placeholder="Search documents, references, lots, or organizations"
             value={currentSearch}
-            onChange={(e) => updateParam("q", e.target.value)}
-            className="h-10 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-7 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+            onChange={(event) => updateSearch(event.target.value)}
+            onClear={() => updateSearch("")}
+            suggestions={organizations.slice(0, 20).map((organization) => ({
+              id: organization.id,
+              label: organization.name,
+              description: organization.code,
+            }))}
           />
-          {currentSearch && (
-            <button
-              type="button"
-              onClick={() => updateParam("q", null)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-              aria-label="Clear search"
-            >
-              <X size={13} />
-            </button>
-          )}
         </div>
-
-        {/* Organization dropdown */}
-        <FilterSelect
-          label="Organization"
-          value={currentParty}
-          onChange={(value) => updateParam("partyId", value)}
-          options={[
-            { value: "", label: "All Organizations" },
-            ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
-          ]}
-          className="sm:w-[320px]"
-        />
-
-        {/* Date Range Inputs */}
-        <div className="flex min-w-0 max-w-full items-center gap-1.5">
-          <div className="relative min-w-0 flex-1 sm:w-[130px] sm:flex-none">
-            <Calendar
-              size={13}
-              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-text-grey"
-              aria-hidden="true"
-            />
-            <input
-              type="date"
-              value={currentFrom}
-              onChange={(e) => updateParam("from", e.target.value)}
-              className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-surface-white px-2 pl-6 font-body !text-sm !leading-5 text-on-surface focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
-              aria-label="Filter from date"
-            />
-          </div>
-          <span className="text-xs text-text-grey font-mono">-</span>
-          <div className="relative min-w-0 flex-1 sm:w-[130px] sm:flex-none">
-            <Calendar
-              size={13}
-              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-text-grey"
-              aria-hidden="true"
-            />
-            <input
-              type="date"
-              value={currentTo}
-              onChange={(e) => updateParam("to", e.target.value)}
-              className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-surface-white px-2 pl-6 font-body !text-sm !leading-5 text-on-surface focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
-              aria-label="Filter to date"
-            />
-          </div>
+      )}
+      {/* Organization dropdown — only where the active document type has
+          a meaningful organization relationship and the user is not
+          already restricted to one organization by RBAC. */}
+      {showOrganizationFilter && (
+        <div className="min-w-0">
+          <FilterSelect
+            label="Organization"
+            value={currentParty}
+            onChange={(value) => updateParam("partyId", value)}
+            options={[
+              { value: "", label: "All Organizations" },
+              ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
+            ]}
+            className="w-full sm:min-w-0"
+          />
         </div>
+      )}
 
-        {/* Clear Filters CTA */}
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={clearAllFilters}
-            className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-none focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
-          >
-            <X size={13} />
-            Reset
-          </button>
-        )}
-      </div>
-
-      {/* Status filter pills */}
-      {statusOptions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
-          <span className="mr-1 inline-flex items-center gap-1 font-body text-sm font-bold uppercase text-text-grey">
-            <Filter size={11} /> STATUS:
-          </span>
-          <button
-            type="button"
-            onClick={() => updateParam("status", null)}
-            className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-              !currentStatus
-                ? "bg-slate-900 text-surface-white font-bold"
-                : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-            }`}
-          >
-            All
-          </button>
-          {statusOptions.map((opt) => {
-            const isSelected = currentStatus === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => updateParam("status", isSelected ? null : opt.value)}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                  isSelected
-                    ? "bg-brand-navy text-surface-white font-bold"
-                    : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+      <FilterDateInput
+        label="From"
+        value={currentFrom}
+        onChange={(e) => updateParam("from", e.target.value)}
+        aria-label="Filter from date"
+        className="w-full sm:w-full sm:min-w-0"
+      />
+      <FilterDateInput
+        label="To"
+        value={currentTo}
+        onChange={(e) => updateParam("to", e.target.value)}
+        aria-label="Filter to date"
+        className="w-full sm:w-full sm:min-w-0"
+      />
+      {hasActiveFilters && (
+        <button
+          type="button"
+          onClick={clearAllFilters}
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-body text-sm font-semibold text-text-secondary hover:border-primary hover:text-text-primary transition-colors cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:col-span-2 xl:col-span-1"
+          title="Reset all filters"
+        >
+          <X size={14} />
+          <span>Reset</span>
+        </button>
       )}
     </div>
   );

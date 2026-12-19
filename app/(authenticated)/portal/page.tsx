@@ -6,7 +6,7 @@
 //     (session-only party/flow selection, no persisted preference).
 //   specs/22-parties-portal/requirements.md R1 (party user session scope),
 //     R5 (self-party read), R8 (shell integration via "party" ShellSurface).
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation —
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation —
 //     party sessions use office presentation per design.md §3.3), §2
 //     (typography), §9 (office buttons h-11, hover states).
 //   specs/05-ui-shell-and-navigation/design.md §3.2 ("party" ShellSurface).
@@ -25,16 +25,17 @@
 // scope resolution and fails safe (renders nothing) when no scope exists.
 
 import Link from "next/link";
-import { Package, ListChecks, FileText, Receipt } from "lucide-react";
+import { Package, ListChecks, FileText, Receipt } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { partyScopeMatchesFlow } from "@/lib/rbac/session";
 import { resolveActivePartyScope } from "@/lib/portal/resolve-party-scope";
 import { db } from "@/lib/db/client";
 import { getPartyWithRoles } from "@/lib/db/queries/parties";
+import { listRecentNotifications } from "@/lib/db/queries/notifications";
 
 // ─── Nav card ─────────────────────────────────────────────────────────────────
 // 2×2 grid cards: bg-surface-white, h-44, rounded-2xl.
-// brand-design-system.md §6: Level 1 elevation for office/party surfaces.
+// ui-ux-design-plan.md §6: Level 1 elevation for office/party surfaces.
 // 44×44px effective touch target on hover-states (office default, §3).
 
 interface NavCardProps {
@@ -51,7 +52,7 @@ function NavCard({ href, icon, label, description, locked }: NavCardProps) {
       <div className="flex h-44 flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-6 opacity-60 shadow-elevation-1">
         <div className="text-text-grey">{icon}</div>
         <div>
-          <p className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+          <p className="font-label text-label uppercase tracking-wider text-text-grey">
             {label}
           </p>
           <p className="mt-1 font-body text-body-sm text-text-grey">
@@ -65,11 +66,11 @@ function NavCard({ href, icon, label, description, locked }: NavCardProps) {
   return (
     <Link
       href={href}
-      className="flex h-44 flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-1 motion-safe:transition-shadow motion-safe:duration-150 hover:shadow-elevation-2 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+      className="flex h-44 flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-1 motion-safe:transition-shadow motion-safe:duration-150 hover:shadow-elevation-2 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
     >
       <div className="text-brand-navy">{icon}</div>
       <div>
-        <p className="font-label text-label uppercase tracking-[0.05em] text-brand-navy">
+        <p className="font-label text-label uppercase tracking-wider text-brand-navy">
           {label}
         </p>
         <p className="mt-1 font-body text-body-sm text-text-grey">
@@ -112,6 +113,7 @@ export default async function PortalPage() {
 
   const party = await getPartyWithRoles(db, partyScope.partyId);
   const partyName = party?.name ?? "Your Account";
+  const recentNotifications = await listRecentNotifications(context.userId, 3).catch(() => []);
   const partyFlowType =
     partyScope.flowType === "vmi"
       ? "VMI"
@@ -190,7 +192,17 @@ export default async function PortalPage() {
       </div>
       <aside className="rounded-xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
         <div className="flex items-center justify-between"><h2 className="font-heading text-body-lg font-bold text-on-surface">Recent Alerts</h2><Link href="/portal/notifications" className="font-label text-label font-bold text-on-surface underline">View All</Link></div>
-        <div className="mt-5 space-y-4 font-body text-body-sm text-text-grey"><p><span className="mr-2 text-status-held">●</span><strong className="text-on-surface">Low Stock Alert: ITM-4092</strong><br />Inventory for Industrial Bearings has fallen below minimum threshold.</p><p><span className="mr-2 text-on-surface">●</span><strong className="text-on-surface">Pick List #PL-8824 Approved</strong><br />Pick list verified and approved.</p><p><span className="mr-2 text-status-neutral">●</span><strong className="text-on-surface">System Maintenance</strong><br />Scheduled later this week.</p></div>
+        <div className="mt-5 space-y-4 font-body text-body-sm text-text-grey">
+          {recentNotifications.length === 0 ? (
+            <p>No recent alerts.</p>
+          ) : recentNotifications.map((notification) => (
+            <p key={notification.id}>
+              <span className={`mr-2 ${notification.readAt ? "text-status-neutral" : "text-status-held"}`}>●</span>
+              <strong className="text-on-surface">{notification.title}</strong>
+              {notification.body ? <><br />{notification.body}</> : null}
+            </p>
+          ))}
+        </div>
       </aside>
       </div>
 

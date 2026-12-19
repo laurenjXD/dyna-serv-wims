@@ -37,7 +37,10 @@ describe("Card component", () => {
       </Card>
     );
 
-    expect(container.firstChild).toHaveClass("bg-white/10");
-    expect(container.firstChild).toHaveClass("text-white");
+    expect(container.firstChild).toHaveClass("bg-surface");
+    expect(container.firstChild).toHaveClass("border-2");
+    expect(container.firstChild).toHaveClass("border-text-secondary");
+    expect(container.firstChild).toHaveClass("text-text-primary");
+    expect((container.firstChild as HTMLElement).className).not.toMatch(/\/\d+/);
   });
 });

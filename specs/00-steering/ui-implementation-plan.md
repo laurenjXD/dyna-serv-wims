@@ -158,11 +158,11 @@ exist but are unused by a top-level route — wire them. **New**: a combined
 each item's own capability gate (`transfer.view`, `inspection.perform`)
 independently — a user missing one capability still sees the other type's
 rows, not an all-or-nothing tab.
-**Frontend:** Stock View — expandable item→lot→location, lot history/aging,
-Excel export (export path already in `lib/analytics/queries/export.ts`).
-Pick Lists — **build the missing `app/(authenticated)/pick-lists/page.tsx`
-index route**, FIFO/FEFO allocation preview (backend already in
-`lib/withdrawal/allocation.ts`). Inspection tab — rebuild as the merged
+**Frontend:** Stock View — expandable item→lot→location and Excel export are
+present on `v1`; lot history/aging remains separately scoped. Pick Lists — the
+`app/(authenticated)/pick-lists/page.tsx` index route is present and focused-
+verified, with FIFO/FEFO allocation preview still owned by the existing
+`lib/withdrawal/allocation.ts` path. Inspection tab — rebuild as the merged
 queue described above; rename tab label "Daily Inspection" → "Inspection"
 (this also happens to match CLAUDE.md's already-approved UI terminology,
 "Inspection replaces Daily Inspection" — a happy alignment, not a new rule).

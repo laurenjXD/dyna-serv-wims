@@ -1,9 +1,11 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
-import { commitWithdrawal, markPickListPicked, requestFifoOverride } from "@/lib/actions/withdrawals";
+import { commitWithdrawal, requestFifoOverride } from "@/lib/actions/withdrawals";
+import { approveCycleCount, createCycleCount, postCycleCount, recordCycleCount, rejectCycleCount, requestCycleCountRecount, submitCycleCount } from "@/lib/actions/cycle-count";
 
 export async function createPickList(formData: FormData): Promise<void> {
   const raw = formData.get("request");
@@ -11,7 +13,9 @@ export async function createPickList(formData: FormData): Promise<void> {
   let result: Awaited<ReturnType<typeof commitWithdrawal>>;
   try {
     const resolver = await createPageResolver();
-    result = await commitWithdrawal(resolver, JSON.parse(raw));
+    result = await commitWithdrawal(resolver, { ...JSON.parse(raw), expiryAcknowledgement: {
+      acknowledged: formData.get("expiryAcknowledged") === "yes", reason: String(formData.get("expiryReason") ?? ""), reviewKey: String(formData.get("expiryReviewKey") ?? ""),
+    } });
   } catch {
     redirect("/inventory?pickListError=unable_to_reserve_stock");
   }
@@ -80,17 +84,48 @@ export async function markPickListReadyForDispatch(formData: FormData): Promise<
     redirect("/inventory?tab=pick-lists&pickListError=invalid_pick_list");
   }
 
-  const result = await markPickListPicked(
-    await createPageResolver(),
-    pickListId,
-    [],
-  );
-  if (!result.ok) {
-    redirect(`/inventory?tab=pick-lists&pickListError=${encodeURIComponent(result.errors.join(","))}`);
-  }
+  // Kept as a compatibility action for older rendered forms/bookmarks. The
+  // old implementation changed allocated -> picked directly, which bypassed
+  // the approval gate. Approval now owns that transition.
+  redirect(`/pick-lists/${pickListId}/pick`);
+}
 
-  revalidatePath("/inventory");
-  revalidatePath("/outgoing");
-  revalidatePath("/pick-lists");
-  redirect(`/inventory?tab=pick-lists&pickListPicked=${encodeURIComponent(pickListId)}`);
+function cycleCountRedirect(result: { ok: boolean; sessionId?: string; reason?: string }): never {
+  const params = new URLSearchParams({ tab: "stock-count" });
+  if (result.sessionId) params.set("count", result.sessionId);
+  if (!result.ok) params.set("error", result.reason ?? "cycle_count_failed");
+  redirect(`/inventory?${params.toString()}`);
+}
+
+export async function createCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await createCycleCount(await createPageResolver(), String(formData.get("locationId") ?? ""), randomUUID()));
+}
+
+export async function recordCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await recordCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), String(formData.get("lineId") ?? ""), Number(formData.get("countedQty")), String(formData.get("note") ?? ""), formData.get("zeroConfirmed") === "yes"));
+}
+
+export async function submitCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await submitCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), formData.get("missingLinesConfirmed") === "yes"));
+}
+
+export async function approveCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await approveCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? "")));
+}
+
+export async function rejectCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await rejectCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), String(formData.get("reason") ?? "")));
+}
+
+export async function requestCycleCountRecountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await requestCycleCountRecount(
+    await createPageResolver(),
+    String(formData.get("sessionId") ?? ""),
+    String(formData.get("lineId") ?? ""),
+    String(formData.get("reason") ?? ""),
+  ));
+}
+
+export async function postCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await postCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? "")));
 }

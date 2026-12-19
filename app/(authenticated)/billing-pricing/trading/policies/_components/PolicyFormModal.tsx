@@ -1,7 +1,9 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useActionState, useState, useEffect } from "react";
-import { X, Save, AlertCircle } from "lucide-react";
+import { X, Save, AlertCircle } from "@/components/ui/icons";
 import { createTradingPolicyAction } from "../_actions";
 
 type Option = { id: string; name: string; code: string };
@@ -50,7 +52,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-xs">
       <div className="w-full max-w-lg rounded-xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-3">
         <div className="flex items-center justify-between border-b border-outline-variant/30 pb-4">
           <div>
@@ -82,11 +84,11 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
             <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">
               Customer Organization <span className="text-brand-red">*</span>
             </label>
-            <select
+            <SearchableSelect
               id="partyId"
               name="partyId"
               required
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-none"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden"
             >
               <option value="">Select Organization...</option>
               {parties.map((p) => (
@@ -94,18 +96,18 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
                   {p.code} - {p.name}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
             <label htmlFor="itemId" className="block font-label text-label font-bold text-on-surface">
               Item <span className="text-brand-red">*</span>
             </label>
-            <select
+            <SearchableSelect
               id="itemId"
               name="itemId"
               required
-              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-none"
+              className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden"
             >
               <option value="">Select Item...</option>
               {items.map((i) => (
@@ -113,7 +115,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
                   {i.code} - {i.name}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -136,7 +138,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               <label htmlFor="buyCurrency" className="block font-label text-label font-bold text-on-surface">
                 Buy Currency
               </label>
-              <select
+              <SearchableSelect
                 id="buyCurrency"
                 name="buyCurrency"
                 defaultValue="USD"
@@ -144,7 +146,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               >
                 <option value="USD">USD ($)</option>
                 <option value="PHP">PHP (₱)</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 
@@ -153,7 +155,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               <label htmlFor="marginType" className="block font-label text-label font-bold text-on-surface">
                 Margin Type
               </label>
-              <select
+              <SearchableSelect
                 id="marginType"
                 name="marginType"
                 value={marginType}
@@ -162,7 +164,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               >
                 <option value="percentage">Percentage (%)</option>
                 <option value="fixed_amount">Fixed Amount ($/₱)</option>
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label htmlFor="marginValue" className="block font-label text-label font-bold text-on-surface">
@@ -204,7 +206,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               <label htmlFor="sellCurrency" className="block font-label text-label font-bold text-on-surface">
                 Sell Currency
               </label>
-              <select
+              <SearchableSelect
                 id="sellCurrency"
                 name="sellCurrency"
                 defaultValue="PHP"
@@ -212,7 +214,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               >
                 <option value="PHP">PHP (₱)</option>
                 <option value="USD">USD ($)</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 

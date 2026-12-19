@@ -23,7 +23,10 @@ describe("Typography components suite", () => {
     expect(screen.getByRole("heading", { level: 4 })).toHaveTextContent("Group Heading 4");
     expect(screen.getByRole("heading", { level: 5 })).toHaveTextContent("Tile Heading 5");
     expect(screen.getByRole("heading", { level: 6 })).toHaveTextContent("Micro Heading 6");
-    expect(container.querySelector("h1")).toHaveClass("text-headline-xl");
+    // BoardUI slice 6: an unannotated h1 takes the page-title step, the same
+    // one app/globals.css gives a bare <h1>. It used to take `headline-xl`
+    // (44px) here while the office rules forced it to 24px on the page.
+    expect(container.querySelector("h1")).toHaveClass("text-page-title");
   });
 
   it("renders Text with sizes and semantic variants", () => {

@@ -31,22 +31,31 @@ import * as schema from "./schema";
 // This pool is used exclusively by protected writes, so accepting only the
 // latter made every party/item creation fail in the deployed environment
 // even though server-rendered reads could connect successfully.
-const connectionString =
-  process.env.DATABASE_URL_RUNTIME ??
-  process.env.DATABASE_URL ??
-  process.env.POSTGRES_URL ??
-  "";
+import { normalizeDatabaseConnectionString } from "./connection-string";
 
-// `prepare: false` matches lib/db/client.ts's existing rationale: required
-// for Supabase's connection pooler (pgbouncer, transaction mode).
-const sql: Sql = postgres(connectionString, {
-  prepare: false,
-  connect_timeout: 10,
-  idle_timeout: 20,
-  max: 10,
-});
+let runtimeSql: Sql | undefined;
+
+function getRuntimeSql(): Sql {
+  if (!runtimeSql) {
+    const configured = [process.env.DATABASE_URL_RUNTIME, process.env.DATABASE_URL, process.env.POSTGRES_URL]
+      .find((value) => Boolean(value?.trim()))?.trim();
+    if (!configured) throw new Error("Database connection is not configured.");
+    const useTransactionPooler = process.env.VERCEL === "1" || process.env.NODE_ENV === "production" ||
+      configured.includes(".pooler.supabase.com:5432");
+    const connectionString = normalizeDatabaseConnectionString(configured, useTransactionPooler);
+    runtimeSql = postgres(connectionString, {
+      prepare: false,
+      connect_timeout: 10,
+      idle_timeout: 20,
+      max: 10,
+      ssl: connectionString.includes("supabase") ? "require" : undefined,
+    });
+  }
+  return runtimeSql;
+}
 
 function buildConnection(): RlsConnection {
+  const sql = getRuntimeSql();
   let resolveBegun: (tx: unknown) => void;
   let rejectBegun: ((err: unknown) => void) | undefined;
   let settleOuter: (() => void) | undefined;
@@ -142,6 +151,10 @@ function buildConnection(): RlsConnection {
       }
       throw err;
     });
+
+  // A connection can fail before begin() resolves. Observe the lifecycle
+  // rejection while preserving it for commit()/rollback() when awaited.
+  void txLifecyclePromise.catch(() => undefined);
 
   return {
     begin: async () => begunPromise,

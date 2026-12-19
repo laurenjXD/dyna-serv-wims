@@ -29,6 +29,45 @@ if (typeof window !== "undefined" && !Object.prototype.hasOwnProperty.call(windo
   });
 }
 
+// jsdom does not implement matchMedia. Responsive components use it to choose
+// mobile behavior, so provide the browser-shaped API used by those effects.
+if (typeof window !== "undefined" && !window.matchMedia) {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
+// jsdom does not implement ResizeObserver. Components that measure their own
+// container — the BoardUI table's overlay scrollbar and its pagination's
+// compact switch (BoardUI slice 4) among them — construct one in an effect and
+// would otherwise throw on mount. The stub records nothing and never fires a
+// callback, which is the right default: a jsdom element has no layout to
+// observe, so every entry would be zero-sized anyway. A test that needs to
+// drive a resize should replace this with its own fake.
+if (typeof globalThis !== "undefined" && !("ResizeObserver" in globalThis)) {
+  class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    writable: true,
+    configurable: true,
+    value: ResizeObserverStub,
+  });
+}
+
 afterEach(() => {
   cleanup();
 });
@@ -58,6 +97,8 @@ vi.mock("@/lib/db/client", () => {
     "offset",
     "leftJoin",
     "innerJoin",
+    "groupBy",
+    "having",
     "returning",
     "values",
     "set",

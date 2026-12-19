@@ -1,7 +1,9 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useState, useEffect, useId } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/ui/icons";
 
 export interface CountryOption {
   code: string; // ISO 2-letter
@@ -127,7 +129,7 @@ export function PhoneInputField({
 
   return (
     <div
-      className={`relative flex items-center rounded-xl border border-slate-200 bg-white transition-all shadow-2xs focus-within:border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/10 ${
+      className={`relative flex items-center rounded-xl border border-slate-200 bg-white transition-all focus-within:border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/10 ${
         disabled ? "bg-slate-50 opacity-70 cursor-not-allowed" : ""
       } ${className}`}
     >
@@ -143,7 +145,7 @@ export function PhoneInputField({
           {selectedCountry.dialCode}
         </span>
         <ChevronDown size={14} className="text-slate-400 mr-2 pointer-events-none" />
-        <select
+        <SearchableSelect
           aria-label="Country calling code"
           disabled={disabled || readOnly}
           value={selectedCountry.code}
@@ -155,7 +157,7 @@ export function PhoneInputField({
               {c.flag} {c.name} ({c.dialCode})
             </option>
           ))}
-        </select>
+        </SearchableSelect>
       </div>
 
       {/* National Phone Number Input */}
@@ -173,7 +175,7 @@ export function PhoneInputField({
           readOnly={readOnly}
           aria-label={ariaLabel || "Contact phone number"}
           data-testid={testId || "contact-phone-input"}
-          className={`h-10 w-full bg-transparent px-3 font-body text-sm text-slate-900 placeholder:text-slate-400 outline-none disabled:cursor-not-allowed ${inputClassName}`}
+          className={`h-10 w-full bg-transparent px-3 font-body text-sm text-slate-900 placeholder:text-slate-400 outline-hidden disabled:cursor-not-allowed ${inputClassName}`}
         />
       </div>
     </div>

@@ -1,13 +1,12 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
-import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFImage, type PDFPage, type PDFFont } from "pdf-lib";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { getDashboardKpis, getDashboardMasterInventory } from "@/lib/db/queries/dashboard";
 import { db } from "@/lib/db/client";
-import { PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
+import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME, PDF_TYPE_SCALE } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
+import { loadDocumentLogo } from "@/lib/documents/logo-image";
 
 const { width: PAGE_WIDTH, height: PAGE_HEIGHT } = PDF_PAGE.landscape;
 const { margin: MARGIN, ink: INK, muted: MUTED, grid: GRID, headerFill: HEADER_FILL, accentNavy: ACCENT_NAVY } = PDF_THEME;
@@ -96,13 +95,17 @@ export async function GET() {
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
 
-  let logoImage: any = null;
+  let logoImage: PDFImage | undefined;
   try {
-    const logoPath = template.logoUrl?.startsWith("/") ? template.logoUrl.slice(1) : "logo-hd.png";
-    const logoPng = await readFile(path.join(process.cwd(), "public", logoPath));
-    logoImage = await pdf.embedPng(logoPng);
+    // Resolves an uploaded data-URL logo as well as a public/ path. The old
+    // inline resolution only handled paths, so every uploaded logo silently
+    // fell back to logo-hd.png — see lib/documents/logo-image.ts.
+    const logo = await loadDocumentLogo(template.logoUrl);
+    if (logo) {
+      logoImage = logo.format === "png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);
+    }
   } catch {
-    // Fallback if logo not found
+    // Keep generating the report without a masthead rather than failing it.
   }
 
   const nowStr = new Date().toLocaleString("en-US", {
@@ -121,13 +124,13 @@ export async function GET() {
       page.drawImage(logoImage, { x: MARGIN, y: 520, width: 34, height: 34 });
     }
     const headerX = MARGIN + (logoImage ? 44 : 0);
-    page.drawText(template.companyName, { x: headerX, y: 542, size: 14, font: bold, color: ACCENT_NAVY });
-    page.drawText(template.subtitle || "Warehouse Operations & Master Inventory Executive Summary Report", { x: headerX, y: 526, size: 8.5, font: bold, color: MUTED });
+    page.drawText(template.companyName.slice(0, 56), { x: headerX, y: 542, size: PDF_TYPE_SCALE.section, font: bold, color: ACCENT_NAVY });
+    page.drawText((template.subtitle || "Warehouse Operations & Master Inventory Executive Summary Report").slice(0, 78), { x: headerX, y: 526, size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
 
-    page.drawText(`GENERATED: ${nowStr}`, { x: 610, y: 542, size: 7.5, font: bold, color: INK });
-    page.drawText(`STATUS: AUTHORIZED REAL-TIME TELEMETRY`, { x: 610, y: 528, size: 6.5, font: regular, color: MUTED });
+    page.drawText(`GENERATED: ${nowStr}`, { x: 610, y: 542, size: PDF_TYPE_SCALE.caption, font: bold, color: INK });
+    page.drawText("STATUS: AUTHORIZED REAL-TIME TELEMETRY", { x: 610, y: 528, size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
     if (totalPages > 1) {
-      page.drawText(`PAGE ${pageNum} OF ${totalPages}`, { x: 740, y: 554, size: 7, font: bold, color: MUTED });
+      page.drawText(`PAGE ${pageNum} OF ${totalPages}`, { x: 740, y: 554, size: PDF_TYPE_SCALE.caption, font: bold, color: MUTED });
     }
 
     if (isFirstPage) {
@@ -168,17 +171,17 @@ export async function GET() {
           borderColor: GRID,
           borderWidth: 0.6,
         });
-        page.drawText(card.title, { x: cx + 6, y: kpiY - 12, size: 6.5, font: bold, color: ACCENT_NAVY });
-        page.drawText(card.value, { x: cx + 6, y: kpiY - 26, size: 10, font: bold, color: INK });
-        page.drawText(card.sub, { x: cx + 6, y: kpiY - 38, size: 6.5, font: regular, color: MUTED });
+        page.drawText(card.title, { x: cx + 6, y: kpiY - 12, size: PDF_TYPE_SCALE.caption, font: bold, color: ACCENT_NAVY });
+        page.drawText(card.value, { x: cx + 6, y: kpiY - 26, size: PDF_FONT_SIZE, font: bold, color: INK });
+        page.drawText(card.sub.slice(0, 42), { x: cx + 6, y: kpiY - 38, size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
       });
 
       const tableTitleY = 448;
-      page.drawText("LIVE MASTER INVENTORY POSITIONS & BALANCES", { x: MARGIN, y: tableTitleY, size: 8.5, font: bold, color: ACCENT_NAVY });
+      page.drawText("LIVE MASTER INVENTORY POSITIONS & BALANCES", { x: MARGIN, y: tableTitleY, size: PDF_TYPE_SCALE.section, font: bold, color: ACCENT_NAVY });
       const colHeaderY = tableTitleY - 8;
       let x = MARGIN;
       headings.forEach((heading, index) => {
-        drawCell(page, heading, x, colHeaderY, widths[index], 20, bold, 6.5, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
+        drawCell(page, heading, x, colHeaderY, widths[index], 20, bold, PDF_TYPE_SCALE.table, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
         x += widths[index];
       });
       return colHeaderY - 20;
@@ -186,7 +189,7 @@ export async function GET() {
       const colHeaderY = 506;
       let x = MARGIN;
       headings.forEach((heading, index) => {
-        drawCell(page, heading, x, colHeaderY, widths[index], 20, bold, 6.5, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
+        drawCell(page, heading, x, colHeaderY, widths[index], 20, bold, PDF_TYPE_SCALE.table, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
         x += widths[index];
       });
       return colHeaderY - 20;
@@ -233,7 +236,7 @@ export async function GET() {
           widths[col],
           18,
           col === 0 ? bold : regular,
-          6.5,
+          PDF_TYPE_SCALE.table,
           col >= 4 && col <= 5 ? "right" : col === 2 || col === 6 ? "center" : "left"
         );
         x += widths[col];
@@ -249,16 +252,16 @@ export async function GET() {
       page.drawText("Confidential — Dyna-Serv WIMS Operations Report. Retention: Permanent hot/cold archival.", {
         x: MARGIN,
         y: footerY + 4,
-        size: 6.5,
+        size: PDF_TYPE_SCALE.caption,
         font: regular,
         color: MUTED,
       });
 
       const sigW = 160;
-      page.drawText("PREPARED BY / WAREHOUSE SUPERVISOR:", { x: PAGE_WIDTH - MARGIN - sigW * 2 - 20, y: footerY + 4, size: 6.5, font: bold, color: INK });
+      page.drawText("PREPARED BY:", { x: PAGE_WIDTH - MARGIN - sigW * 2 - 20, y: footerY + 4, size: PDF_TYPE_SCALE.caption, font: bold, color: INK });
       page.drawLine({ start: { x: PAGE_WIDTH - MARGIN - sigW * 2 - 20, y: footerY - 14 }, end: { x: PAGE_WIDTH - MARGIN - sigW - 30, y: footerY - 14 }, thickness: 0.6, color: INK });
 
-      page.drawText("VERIFIED BY / INVENTORY CONTROLLER:", { x: PAGE_WIDTH - MARGIN - sigW, y: footerY + 4, size: 6.5, font: bold, color: INK });
+      page.drawText("VERIFIED BY:", { x: PAGE_WIDTH - MARGIN - sigW, y: footerY + 4, size: PDF_TYPE_SCALE.caption, font: bold, color: INK });
       page.drawLine({ start: { x: PAGE_WIDTH - MARGIN - sigW, y: footerY - 14 }, end: { x: PAGE_WIDTH - MARGIN, y: footerY - 14 }, thickness: 0.6, color: INK });
       break;
     }

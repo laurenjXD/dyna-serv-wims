@@ -9,8 +9,8 @@
 //   specs/07-incoming-receiving/design.md §5.1 — expected line fields.
 //   specs/07-incoming-receiving/design.md §5.2 — scan-line state and discrepancy.
 
-import { eq, asc, desc, sql } from "drizzle-orm";
-import { wrrDocuments, wrrItems, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
+import { eq, asc, desc, sql, and, or, gte, lte, ilike, inArray } from "drizzle-orm";
+import { wrrDocuments, wrrItems, wrrItemPutawayAllocations, wrrInspectionLogs } from "@/lib/db/schema/wrr";
 import { locations } from "@/lib/db/schema/locations";
 // Aliased: getWrrDocument's own `items` local (the mapped WrrItemRow[]
 // result) would otherwise shadow this schema table within the same
@@ -21,6 +21,12 @@ import { items as itemsTable } from "@/lib/db/schema/items";
 // otherwise collide with the schema table.
 import { parties as partiesTable } from "@/lib/db/schema/parties";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { inventoryTransactions } from "@/lib/db/schema/transactions";
+import { lots } from "@/lib/db/schema/lots";
+import { alias } from "drizzle-orm/pg-core";
+import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
+import { exactCartonCount } from "@/lib/inventory/quantities";
+import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy.
@@ -66,6 +72,8 @@ export type WrrItemRow = {
   id: string;
   wrrId: string;
   lotNumber: string;
+  cartonCount: number;
+  expectedCartonCount: number | null;
   expectedQty: number;
   scannedQty: number;
   disposition: string;
@@ -74,6 +82,8 @@ export type WrrItemRow = {
   // via a join on wrr_items.item_id. Null when the line's item is not yet
   // enrolled, matching the itemId nullability pattern above.
   itemCode: string | null;
+  /** Canonical enrolled barcode used by the offline floor matcher. */
+  itemBarcode?: string | null;
   // items.name — resolved via the same join as itemCode above. Required by
   // design.md §5.3's printed per-line field contract ("item name/description").
   itemName: string | null;
@@ -81,6 +91,9 @@ export type WrrItemRow = {
   customerItemCode: string | null;
   manufactureDate: string | null;
   expiryDate: string | null;
+  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  expiryPolicyVersion?: number;
+  isPerishable?: boolean;
   remarks: string | null;
   // wrr_items.uom — not resolved via a join, a native column on this table.
   uom: string;
@@ -121,15 +134,20 @@ type RawJoinRow = {
   itemWrrId: string | null;
   itemLotNumber: string | null;
   itemExpectedQty: number | null;
+  itemExpectedCartonCount: number | null;
   itemScannedQty: number | null;
   itemDisposition: string | null;
   itemItemId: string | null;
   itemItemCode: string | null;
+  itemItemBarcode?: string | null;
   itemItemName: string | null;
   itemSupplierItemCode: string | null;
   itemCustomerItemCode: string | null;
   itemManufactureDate: string | null;
   itemExpiryDate: string | null;
+  itemExpiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  itemExpiryPolicyVersion?: number;
+  itemIsPerishable?: boolean;
   itemRemarks: string | null;
   itemUom: string | null;
   itemUnitCbm: string | number | null;
@@ -147,6 +165,11 @@ type RawJoinRow = {
  * Orders by createdAt ASC (oldest first).
  * Returns { rows, total } where total is the unpaginated count.
  *
+ * The total is returned by the same query using COUNT(*) OVER (). Keeping the
+ * page rows and count in one round trip matters on the Supabase transaction
+ * pooler: issuing two concurrent requests here can contend for a short-lived
+ * serverless connection and make the receiving queue appear to time out.
+ *
  * Authorization is enforced at the call site — not re-checked here.
  */
 export async function listWrrDocuments(
@@ -155,6 +178,7 @@ export async function listWrrDocuments(
 ): Promise<{ rows: WrrDocumentRow[]; total: number }> {
   // Left-join to parties to resolve the human-readable vendor name for the
   // list-view display. getWrrDocument uses the same join for the detail view.
+  // COUNT(*) OVER () preserves the unpaginated total without a second query.
   const dataBase = db
     .select({
       id: wrrDocuments.id,
@@ -167,28 +191,34 @@ export async function listWrrDocuments(
       stagedByUserId: wrrDocuments.stagedByUserId,
       createdAt: wrrDocuments.createdAt,
       confirmedAt: wrrDocuments.confirmedAt,
+      totalCount: sql<string>`count(*) over ()`,
     })
     .from(wrrDocuments)
     .leftJoin(partiesTable, eq(partiesTable.id, wrrDocuments.vendorPartyId));
 
-  const countBase = db
-    .select({ count: sql<string>`count(*)` })
-    .from(wrrDocuments);
-
   if (opts.status) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const whereExpr = eq(wrrDocuments.status, opts.status as any);
-    const [rows, countResult] = await Promise.all([
-      dataBase.where(whereExpr).orderBy(asc(wrrDocuments.createdAt)).limit(opts.limit).offset(opts.offset),
-      countBase.where(whereExpr),
-    ]);
-    return { rows: rows as WrrDocumentRow[], total: Number((countResult as Array<{ count: string }>)[0].count) };
+    const resultRows = await dataBase
+      .where(whereExpr)
+      .orderBy(asc(wrrDocuments.createdAt))
+      .limit(opts.limit)
+      .offset(opts.offset);
+    const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
+    return {
+      rows: rows as WrrDocumentRow[],
+      total: rows.length > 0 ? Number(rows[0].totalCount) : 0,
+    };
   } else {
-    const [rows, countResult] = await Promise.all([
-      dataBase.orderBy(asc(wrrDocuments.createdAt)).limit(opts.limit).offset(opts.offset),
-      countBase,
-    ]);
-    return { rows: rows as WrrDocumentRow[], total: Number((countResult as Array<{ count: string }>)[0].count) };
+    const resultRows = await dataBase
+      .orderBy(asc(wrrDocuments.createdAt))
+      .limit(opts.limit)
+      .offset(opts.offset);
+    const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
+    return {
+      rows: rows as WrrDocumentRow[],
+      total: rows.length > 0 ? Number(rows[0].totalCount) : 0,
+    };
   }
 }
 
@@ -206,8 +236,14 @@ export async function listWrrDocuments(
 
 export async function listRecentWrrDocuments(
   db: DbLike,
-  opts: { limit: number },
+  opts: Pick<DashboardWidgetFilters, "dateRange" | "timeZone" | "organizationId" | "inventoryModel" | "recordLimit" | "sortOrder"> & { limit?: number },
 ): Promise<WrrDocumentRow[]> {
+  const filters = [];
+  const dateStart = dashboardDateRangeStart(opts.dateRange, new Date(), opts.timeZone);
+  if (dateStart) filters.push(gte(wrrDocuments.createdAt, dateStart));
+  if (opts.organizationId) filters.push(eq(wrrDocuments.vendorPartyId, opts.organizationId));
+  if (opts.inventoryModel && opts.inventoryModel !== "all") filters.push(eq(wrrDocuments.flowType, opts.inventoryModel));
+  const limit = Math.max(1, Math.min(50, opts.recordLimit ?? opts.limit ?? 5));
   return (await db
     .select({
       id: wrrDocuments.id,
@@ -222,8 +258,9 @@ export async function listRecentWrrDocuments(
     })
     .from(wrrDocuments)
     .leftJoin(partiesTable, eq(partiesTable.id, wrrDocuments.vendorPartyId))
-    .orderBy(desc(wrrDocuments.createdAt))
-    .limit(opts.limit)) as WrrDocumentRow[];
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(opts.sortOrder === "oldest" ? asc(wrrDocuments.createdAt) : desc(wrrDocuments.createdAt))
+    .limit(limit)) as WrrDocumentRow[];
 }
 
 /** Resolve an exact WRR number for the receiving queue's quick-jump control. */
@@ -277,17 +314,31 @@ export async function getWrrDocument(
       // Item fields — aliased with "item" prefix to avoid collision
       itemRowId: wrrItems.id,
       itemWrrId: wrrItems.wrrId,
-      itemLotNumber: wrrItems.lotNumber,
+      // Prefer the CIPL/pre-alert lot expectation. Actual receiving lot groups
+      // are a fallback for legacy lines with no source lot.
+      itemLotNumber: sql<string | null>`coalesce(
+        ${wrrItems.lotNumber},
+        (
+          select string_agg(distinct rlg.lot_number, ', ' order by rlg.lot_number)
+          from ${receivingLotGroups} rlg
+          where rlg.wrr_item_id = ${wrrItems.id}
+        )
+      )`,
       itemExpectedQty: wrrItems.expectedQty,
+      itemExpectedCartonCount: wrrItems.expectedCartonCount,
       itemScannedQty: wrrItems.scannedQty,
       itemDisposition: wrrItems.disposition,
       itemItemId: wrrItems.itemId,
       itemItemCode: itemsTable.code,
+      itemItemBarcode: itemsTable.barcode,
       itemItemName: itemsTable.name,
       itemSupplierItemCode: wrrItems.itemCode,
       itemCustomerItemCode: wrrItems.customerItemCode,
       itemManufactureDate: wrrItems.manufactureDate,
       itemExpiryDate: wrrItems.expiryDate,
+      itemExpiryPolicy: itemsTable.expiryPolicy,
+      itemExpiryPolicyVersion: itemsTable.expiryPolicyVersion,
+      itemIsPerishable: itemsTable.isPerishable,
       itemRemarks: wrrItems.remarks,
       itemUom: wrrItems.uom,
       itemUnitCbm: wrrItems.unitCbm,
@@ -316,19 +367,27 @@ export async function getWrrDocument(
       wrrId: row.itemWrrId!,
       lotNumber: row.itemLotNumber ?? "",
       expectedQty: Number(row.itemExpectedQty ?? 0),
+      cartonCount: row.itemExpectedCartonCount == null
+        ? (exactCartonCount(Number(row.itemExpectedQty ?? 0), row.itemSpq == null ? undefined : Number(row.itemSpq)) ?? 0)
+        : Number(row.itemExpectedCartonCount),
+      expectedCartonCount: row.itemExpectedCartonCount == null ? null : Number(row.itemExpectedCartonCount),
       scannedQty: Number(row.itemScannedQty ?? 0),
       disposition: row.itemDisposition ?? "store",
       itemId: row.itemItemId,
       itemCode: row.itemItemCode ?? row.itemSupplierItemCode,
+      itemBarcode: row.itemItemBarcode ?? row.itemItemCode ?? row.itemSupplierItemCode,
       itemName: row.itemItemName ?? row.itemSupplierItemCode,
       supplierItemCode: row.itemSupplierItemCode,
       customerItemCode: row.itemCustomerItemCode,
       manufactureDate: row.itemManufactureDate,
       expiryDate: row.itemExpiryDate,
+      expiryPolicy: row.itemExpiryPolicy,
+      expiryPolicyVersion: row.itemExpiryPolicyVersion,
+      isPerishable: row.itemIsPerishable,
       remarks: row.itemRemarks,
       uom: row.itemUom ?? "",
       unitCbm: Number(row.itemUnitCbm ?? 0),
-      spq: Number(row.itemSpq ?? 1) > 0 ? Number(row.itemSpq) : 1,
+      spq: Number(row.itemSpq ?? 0) > 0 ? Number(row.itemSpq) : 0,
       putawayLocationId: row.itemPutawayLocationId,
       committedAt: row.itemCommittedAt,
     }));
@@ -379,7 +438,15 @@ export async function getWrrPutawayAllocations(
         wrrItemId: wrrItemPutawayAllocations.wrrItemId,
         itemCode: itemsTable.code,
         itemName: itemsTable.name,
-        lotNumber: wrrItems.lotNumber,
+        lotNumber: sql<string>`coalesce(
+          (
+            select string_agg(distinct rlg.lot_number, ', ' order by rlg.lot_number)
+            from ${receivingLotGroups} rlg
+            where rlg.wrr_item_id = ${wrrItems.id}
+          ),
+          ${wrrItems.lotNumber},
+          ''
+        )`,
         locationId: wrrItemPutawayAllocations.locationId,
         locationLabel: locations.label,
         locationType: locations.locationType,
@@ -396,4 +463,139 @@ export async function getWrrPutawayAllocations(
   } catch {
     return [];
   }
+}
+
+export type IncomingLedgerRow = {
+  transactionId: string;
+  transactionNumber: string;
+  movementType: string;
+  createdAt: Date;
+  itemCode: string;
+  itemName: string;
+  lotNumber: string;
+  qty: number;
+  uom: string | null;
+  flowType: string;
+  locationLabel: string | null;
+  wrrNumber: string | null;
+  wrrId: string | null;
+  organizationName: string | null;
+  organizationCode: string | null;
+  ciplReference: string | null;
+  performedByName: string | null;
+  conformance: string | null;
+};
+
+export type IncomingLedgerFilters = {
+  from?: string;
+  to?: string;
+  flow?: "vmi" | "trading" | "supplies";
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Validate URL-supplied ledger filters before they reach the query builder. */
+export function normalizeIncomingLedgerFilters(input: IncomingLedgerFilters) {
+  const from = input.from?.trim();
+  const to = input.to?.trim();
+  if ((from && !DATE_ONLY.test(from)) || (to && !DATE_ONLY.test(to))) return null;
+  const fromDate = from ? new Date(`${from}T00:00:00.000Z`) : undefined;
+  const toDate = to ? new Date(`${to}T23:59:59.999Z`) : undefined;
+  if ((fromDate && Number.isNaN(fromDate.getTime())) || (toDate && Number.isNaN(toDate.getTime()))) return null;
+  if ((from && fromDate?.toISOString().slice(0, 10) !== from) || (to && toDate?.toISOString().slice(0, 10) !== to)) return null;
+  if (fromDate && toDate && fromDate > toDate) return null;
+  const allowedFlows = ["vmi", "trading", "supplies"] as const;
+  if (input.flow && !allowedFlows.includes(input.flow)) return null;
+  return {
+    fromDate,
+    toDate,
+    flow: input.flow,
+    q: input.q?.trim().slice(0, 100) || undefined,
+    limit: Number.isInteger(input.limit) ? Math.max(1, Math.min(input.limit!, 100)) : 50,
+    offset: Number.isInteger(input.offset) ? Math.min(1_000_000, Math.max(0, input.offset!)) : 0,
+  };
+}
+
+/** Read-only incoming inventory transaction ledger. */
+export async function listIncomingLedger(
+  db: DbLike,
+  input: IncomingLedgerFilters = {},
+): Promise<{ rows: IncomingLedgerRow[]; total: number } | null> {
+  const filters = normalizeIncomingLedgerFilters(input);
+  if (!filters) return null;
+
+  const sourceWrr = alias(wrrDocuments, "incoming_source_wrr");
+  const sourceWrrItem = alias(wrrItems, "incoming_source_wrr_item");
+  const conditions = [inArray(inventoryTransactions.movementType, ["receiving", "putaway"])];
+  if (filters.fromDate) conditions.push(gte(inventoryTransactions.createdAt, filters.fromDate));
+  if (filters.toDate) conditions.push(lte(inventoryTransactions.createdAt, filters.toDate));
+  if (filters.flow) conditions.push(eq(inventoryTransactions.flowType, filters.flow));
+  if (filters.q) {
+    const pattern = `%${filters.q.replace(/[\\%_]/g, "\\$&")}%`;
+    conditions.push(or(
+      ilike(itemsTable.code, pattern),
+      ilike(itemsTable.name, pattern),
+      ilike(lots.lotNumber, pattern),
+      ilike(wrrDocuments.wrrNumber, pattern),
+      ilike(wrrDocuments.commercialInvoiceNo, pattern),
+      ilike(sourceWrr.wrrNumber, pattern),
+      ilike(sourceWrr.commercialInvoiceNo, pattern),
+      ilike(partiesTable.name, pattern),
+      ilike(partiesTable.code, pattern),
+    )!);
+  }
+  const where = and(...conditions);
+  const raw = await db
+    .select({
+      transactionId: inventoryTransactions.id,
+      transactionNumber: inventoryTransactions.transactionNumber,
+      movementType: inventoryTransactions.movementType,
+      createdAt: inventoryTransactions.createdAt,
+      itemCode: itemsTable.code,
+      itemName: itemsTable.name,
+      lotNumber: lots.lotNumber,
+      qty: inventoryTransactions.qty,
+      uom: sourceWrrItem.uom,
+      flowType: inventoryTransactions.flowType,
+      locationLabel: locations.label,
+      wrrNumber: sql<string | null>`coalesce(${wrrDocuments.wrrNumber}, ${sourceWrr.wrrNumber})`,
+      wrrId: sql<string | null>`coalesce(${wrrDocuments.id}, ${sourceWrr.id})`,
+      organizationName: partiesTable.name,
+      organizationCode: partiesTable.code,
+      ciplReference: sql<string | null>`coalesce(${inventoryTransactions.commercialInvoiceNo}, ${wrrDocuments.commercialInvoiceNo}, ${sourceWrr.commercialInvoiceNo})`,
+      performedByName: userProfiles.displayName,
+      conformance: sql<string | null>`(
+        select string_agg(distinct wil.conformance_status::text, ', ' order by wil.conformance_status::text)
+        from ${wrrInspectionLogs} wil
+        where wil.wrr_item_id = ${sourceWrrItem.id}
+          or wil.wrr_id = coalesce(${wrrDocuments.id}, ${sourceWrr.id})
+      )`,
+    })
+    .from(inventoryTransactions)
+    .innerJoin(itemsTable, eq(itemsTable.id, inventoryTransactions.itemId))
+    .innerJoin(lots, eq(lots.id, inventoryTransactions.lotId))
+    .leftJoin(locations, eq(locations.id, inventoryTransactions.toLocationId))
+    .leftJoin(wrrDocuments, eq(wrrDocuments.id, inventoryTransactions.wrrId))
+    .leftJoin(sourceWrrItem, eq(sourceWrrItem.id, lots.wrrItemId))
+    .leftJoin(sourceWrr, eq(sourceWrr.id, sourceWrrItem.wrrId))
+    .leftJoin(partiesTable, eq(partiesTable.id, sql`coalesce(${wrrDocuments.vendorPartyId}, ${sourceWrr.vendorPartyId})`))
+    .leftJoin(userProfiles, eq(userProfiles.id, inventoryTransactions.performedByUserId))
+    .where(where)
+    .orderBy(desc(inventoryTransactions.createdAt))
+    .limit(filters.limit)
+    .offset(filters.offset) as IncomingLedgerRow[];
+  const countRows = await db
+    .select({ count: sql<string>`count(*)` })
+    .from(inventoryTransactions)
+    .innerJoin(itemsTable, eq(itemsTable.id, inventoryTransactions.itemId))
+    .innerJoin(lots, eq(lots.id, inventoryTransactions.lotId))
+    .leftJoin(wrrDocuments, eq(wrrDocuments.id, inventoryTransactions.wrrId))
+    .leftJoin(sourceWrrItem, eq(sourceWrrItem.id, lots.wrrItemId))
+    .leftJoin(sourceWrr, eq(sourceWrr.id, sourceWrrItem.wrrId))
+    .leftJoin(partiesTable, eq(partiesTable.id, sql`coalesce(${wrrDocuments.vendorPartyId}, ${sourceWrr.vendorPartyId})`))
+    .where(where) as Array<{ count: string | number }>;
+  return { rows: raw, total: Number(countRows[0]?.count ?? 0) };
 }

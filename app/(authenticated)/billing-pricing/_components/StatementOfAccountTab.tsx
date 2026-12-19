@@ -1,12 +1,17 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileText, Plus, Eye, Search, Filter, Building2, Calendar, DollarSign } from "lucide-react";
+import { Plus, Eye, Search } from "@/components/ui/icons";
+import type { ColumnDef } from "@tanstack/react-table";
 import type { VmiBillingPeriodRow } from "@/lib/billing/queries/vmi-ledger";
 import { PeriodCloseModal } from "../vmi/periods/_components/PeriodCloseModal";
-import { SoaStatusSelect, type SoaStatus } from "@/components/billing/SoaStatusSelect";
+import { SoaStatusSelect } from "@/components/billing/SoaStatusSelect";
+import { DataTable } from "@/components/tables/DataTable";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 
 interface StatementOfAccountTabProps {
   periods: VmiBillingPeriodRow[];
@@ -59,26 +64,39 @@ export function StatementOfAccountTab({
     return filteredPeriods.reduce((sum, p) => sum + p.billingStatementTotalUsd, 0);
   }, [filteredPeriods]);
 
+  const columns = useMemo<ColumnDef<VmiBillingPeriodRow>[]>(() => [
+    { accessorKey: "periodNumber", header: "Period #", cell: ({ getValue }) => <span className="font-mono font-bold text-brand-navy">{getValue<string>()}</span> },
+    { accessorKey: "partyName", header: "Organization", cell: ({ row }) => <div><div className="font-heading font-bold text-on-surface">{row.original.partyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.partyCode}</div></div> },
+    { id: "dateRange", header: "Billing Date Range", accessorFn: (row) => row.periodStartDate, cell: ({ row }) => <span className="font-mono text-mono-sm text-text-grey">{row.original.periodStartDate} to {row.original.periodEndDate}</span> },
+    { accessorKey: "status", header: "Status", cell: ({ row }) => <SoaStatusSelect value={row.original.status} /> },
+    { id: "billingStatementTotalUsd", header: "Statement Total (USD)", accessorFn: (row) => row.billingStatementTotalUsd, meta: { align: "right" }, cell: ({ row }) => <span className="font-mono font-bold text-on-surface">${row.original.billingStatementTotalUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
+    { id: "lockedExchangeRatePhp", header: "Locked FX (PHP)", accessorFn: (row) => row.lockedExchangeRatePhp, meta: { align: "right", helpTerm: "Locked FX", helpContent: "The PHP-to-USD conversion rate captured for this issued billing period. It preserves the rate used to calculate its statement." }, cell: ({ row }) => <span className="font-mono text-text-grey">{row.original.lockedExchangeRatePhp ? `₱${row.original.lockedExchangeRatePhp.toFixed(2)}` : "—"}</span> },
+    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <Link href={`/billing-pricing/soa/${row.original.partyId.slice(0, 8)}?partyId=${row.original.partyId}&month=${selectedMonth}&year=${selectedYear}`} className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-brand-royal-blue/25 bg-surface px-4 font-label text-label font-bold text-brand-navy shadow-xs transition-all hover:-translate-y-0.5 hover:border-brand-royal-blue/50 hover:bg-background hover:shadow-elevation-1 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-royal-blue"><Eye size={14} /> View SOA Schedule</Link> },
+  ], [selectedMonth, selectedYear]);
+
   return (
     <div className="space-y-6">
       {/* Header bar with Close Period Trigger */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
         <div>
           <h2 className="font-heading text-heading-md font-bold text-on-surface">
-            Statements of Account (SOA Archive &amp; History)
+            Statements of Account (<span className="inline-flex items-center gap-1">SOA<BusinessTermHelp compact term="SOA" content="Statement of Account: the period statement summarizing charges, payments, and the amount due." /></span> Archive &amp; History)
           </h2>
           <p className="font-body text-body-sm text-text-grey">
             Historical billing statements, locked exchange rates, and period settlement records.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsCloseModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-label text-label font-bold text-white shadow-md hover:bg-primary-hover transition-colors"
-        >
-          <Plus size={16} /> Close Period &amp; Generate SOA
-        </button>
+        <div className="inline-flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setIsCloseModalOpen(true)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-label text-label font-bold text-white shadow-md hover:bg-primary-hover transition-colors"
+          >
+            <Plus size={16} /> Close Period &amp; Generate SOA
+          </button>
+          <BusinessTermHelp compact term="Close Period" content="Starts the billing-period preparation flow. Confirm the organization and date range, then review the draft before it is saved." />
+        </div>
       </div>
 
       {/* Period Close Modal */}
@@ -128,11 +146,11 @@ export function StatementOfAccountTab({
           <label htmlFor="soa-party-select" className="font-label text-label font-bold text-text-grey">
             Organization
           </label>
-          <select
+          <SearchableSelect
             id="soa-party-select"
             value={selectedPartyId}
             onChange={(e) => handlePartyChange(e.target.value)}
-            className="h-10 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="h-10 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <option value="">All Organizations (Global Archive)</option>
             {parties.map((p) => (
@@ -140,7 +158,7 @@ export function StatementOfAccountTab({
                 {p.code} - {p.name}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         {/* Status Filter */}
@@ -148,18 +166,18 @@ export function StatementOfAccountTab({
           <label htmlFor="soa-status-select" className="font-label text-label font-bold text-text-grey">
             Status
           </label>
-          <select
+          <SearchableSelect
             id="soa-status-select"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="h-10 rounded-lg border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             <option value="all">All Statuses</option>
             <option value="issued">Issued</option>
             <option value="draft">Draft</option>
             <option value="closed">Closed</option>
             <option value="paid">Paid</option>
-          </select>
+          </SearchableSelect>
         </div>
 
         {/* Text Search */}
@@ -175,91 +193,21 @@ export function StatementOfAccountTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter by period #, date (e.g. 2026-09), or name..."
-              className="h-10 w-full rounded-lg border border-outline-variant/30 bg-surface-white pl-9 pr-3 font-body text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="h-10 w-full rounded-lg border border-outline-variant/30 bg-surface-white pl-9 pr-3 font-body text-body-sm text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
         </div>
       </div>
 
-      {/* Statements Directory Table */}
-      <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        {filteredPeriods.length === 0 ? (
-          <div className="py-12 text-center text-text-grey">
-            <FileText size={40} className="mx-auto mb-2 opacity-40" />
-            <p className="font-body text-body-md">No Statement of Account records found matching filters.</p>
-            <p className="mt-1 font-body text-body-sm text-text-grey">
-              Try adjusting your organization or search filters, or click &quot;Close Period &amp; Generate SOA&quot;.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 text-left font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Period #
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Organization
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Billing Date Range
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Status
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Statement Total (USD)
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Locked FX (PHP)
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30 font-body text-body-md text-on-surface">
-                {filteredPeriods.map((p) => (
-                  <tr key={p.id} className="hover:bg-surface-light-grey/40 transition-colors">
-                    <td className="px-4 py-3.5 font-mono text-mono-md font-bold text-brand-navy">
-                      {p.periodNumber}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-heading font-bold text-on-surface">{p.partyName}</div>
-                      <div className="font-mono text-mono-sm text-text-grey">{p.partyCode}</div>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-mono-sm text-text-grey">
-                      {p.periodStartDate} to {p.periodEndDate}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <SoaStatusSelect
-                        value={p.status}
-                      />
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-mono-md font-bold text-on-surface">
-                      ${p.billingStatementTotalUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-mono-md text-text-grey">
-                      {p.lockedExchangeRatePhp ? `₱${p.lockedExchangeRatePhp.toFixed(2)}` : "—"}
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/billing-pricing/soa/${p.partyId.slice(0, 8)}?partyId=${p.partyId}&month=${selectedMonth}&year=${selectedYear}`}
-                          className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-brand-royal-blue/25 bg-surface px-4 font-label text-label font-bold text-brand-navy shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-royal-blue/50 hover:bg-background hover:shadow-elevation-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal-blue"
-                        >
-                          <Eye size={14} /> View SOA Schedule
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <DataTable
+        title="Statements of Account Archive"
+        columns={columns}
+        data={filteredPeriods}
+        stickyColumnIds={["periodNumber"]}
+        enableGlobalSearch={false}
+        initialPageSize={10}
+        emptyMessage="No Statement of Account records found matching filters. Adjust the organization, status, or search filters, or close a period to generate an SOA."
+      />
     </div>
   );
 }

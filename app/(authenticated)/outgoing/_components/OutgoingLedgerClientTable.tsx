@@ -16,9 +16,11 @@ import {
   FileSpreadsheet,
   Trash2,
   ExternalLink,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { OutgoingLedgerRow } from "@/lib/db/queries/withdrawals";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 interface OutgoingLedgerClientTableProps {
   rows: OutgoingLedgerRow[];
@@ -86,7 +88,28 @@ export function OutgoingLedgerClientTable({
 
   const selectedRows = selectedDrNumber ? drGroups[selectedDrNumber] ?? [] : [];
   const activeDrMeta = selectedRows[0];
+  const deliveryLineColumns = useMemo<ColumnDef<OutgoingLedgerRow, unknown>[]>(() => [
+    {
+      accessorKey: "itemCode",
+      header: "Item Code",
+      cell: (info) => <span className="font-mono font-bold text-on-surface">{String(info.getValue())}</span>,
+    },
+    { accessorKey: "itemName", header: "Item Name" },
+    {
+      accessorKey: "lotNumber",
+      header: "Lot Number",
+      cell: (info) => <span className="font-mono">{String(info.getValue())}</span>,
+    },
+    {
+      accessorKey: "qty",
+      header: "Qty",
+      meta: { align: "right" },
+      cell: (info) => <span className="font-mono font-bold">{Number(info.getValue()).toLocaleString()}</span>,
+    },
+    { accessorKey: "fromLocationLabel", header: "Location" },
+  ], []);
 
+  const { formatDate, formatDateMedium, formatTime, formatDateTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<OutgoingLedgerRow, unknown>[]>(() => [
     // 1. Date / Time (Date Range Filter)
     {
@@ -101,11 +124,11 @@ export function OutgoingLedgerClientTable({
         return (
           <div className="min-w-[110px]">
             <div className="font-mono text-sm font-bold text-slate-800">
-              {d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {formatDateMedium(d)}
             </div>
             <div className="text-xs text-text-grey font-mono flex items-center gap-1 mt-0.5">
               <Clock size={11} className="text-text-grey/70" />
-              {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {formatTime(d)}
             </div>
           </div>
         );
@@ -131,7 +154,7 @@ export function OutgoingLedgerClientTable({
             <button
               type="button"
               onClick={() => setSelectedDrNumber(drKey)}
-              className="group flex items-center gap-1.5 font-mono text-sm font-bold text-brand-navy hover:text-blue-700 hover:underline focus:outline-none"
+              className="group flex items-center gap-1.5 font-mono text-sm font-bold text-brand-navy hover:text-blue-700 hover:underline focus:outline-hidden"
               title="Click to view all items under this Delivery Receipt"
             >
               <FileText size={14} className="text-brand-navy/60 group-hover:text-blue-600 transition-colors" />
@@ -154,11 +177,11 @@ export function OutgoingLedgerClientTable({
 
     // 3. Customer Organization
     {
-      accessorKey: "customerPartyName",
-      header: "Customer Organization",
+      accessorKey: "endCustomerPartyName",
+      header: "Recipient",
       meta: {
         filterVariant: "text",
-        filterLabel: "Customer",
+        filterLabel: "Recipient",
       },
       cell: (info) => (
         <div className="flex items-center gap-1.5 min-w-0 max-w-[180px]">
@@ -306,7 +329,7 @@ export function OutgoingLedgerClientTable({
                 <button
                   type="button"
                   onClick={() => setSelectedReceipt(row)}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-surface-white px-2.5 font-label text-xs font-bold text-brand-navy hover:bg-slate-50 transition-colors shadow-2xs"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-surface-white px-2.5 font-label text-xs font-bold text-brand-navy hover:bg-slate-50 transition-colors"
                   title="View uploaded delivery receipt document"
                 >
                   <FileText size={12} />
@@ -380,7 +403,7 @@ export function OutgoingLedgerClientTable({
         const pickListId = row.original.pickListId ?? row.original.transactionId;
         const currentStatus = rowConformance[pickListId] ?? (row.original.deliveryReceiptPath ? "conforming" : "pending");
         return (
-          <select
+          <SearchableSelect
             value={currentStatus}
             onChange={(e) => {
               const val = e.target.value as "conforming" | "qty_mismatch" | "damaged" | "sla_breach" | "pending";
@@ -404,17 +427,17 @@ export function OutgoingLedgerClientTable({
             <option value="damaged">❌ Damaged / QC</option>
             <option value="sla_breach">⏰ Late / SLA</option>
             <option value="pending">⏳ Pending POD</option>
-          </select>
+          </SearchableSelect>
         );
       },
     },
-  ], [rowConformance, removeDeliveryReceiptAction, uploadDeliveryReceiptAction, drGroups]);
+  ], [rowConformance, removeDeliveryReceiptAction, uploadDeliveryReceiptAction, drGroups, formatDateMedium, formatTime]);
 
   return (
     <div className="space-y-4">
       {/* ── KPI Summary Cards ──────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs flex flex-col justify-between">
+        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 flex flex-col justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-brand-navy border border-blue-200 shrink-0">
               <Package size={20} />
@@ -433,7 +456,7 @@ export function OutgoingLedgerClientTable({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs flex flex-col justify-between">
+        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 flex flex-col justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-slate-700 border border-slate-200 shrink-0">
               <Layers size={20} />
@@ -452,7 +475,7 @@ export function OutgoingLedgerClientTable({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs flex flex-col justify-between">
+        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 flex flex-col justify-between">
           <div className="flex items-center gap-3">
             <div className={`flex h-10 w-10 items-center justify-center rounded-xl border shrink-0 ${
               missingDrCount > 0
@@ -476,7 +499,7 @@ export function OutgoingLedgerClientTable({
         </div>
 
         {/* 4. Delivery Conformance KPI Summary */}
-        <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/50 via-surface-white to-surface-white p-4 shadow-xs flex flex-col justify-between">
+        <div className="rounded-2xl border border-blue-200/80 bg-linear-to-br from-blue-50/50 via-surface-white to-surface-white p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <p className="font-label text-[11px] font-bold uppercase tracking-wider text-brand-navy">
@@ -522,6 +545,7 @@ export function OutgoingLedgerClientTable({
       <DataTable
         columns={columns}
         data={rows}
+        stickyColumnIds={["createdAt"]}
         title="Outgoing Dispatch Ledger"
         subtitle="Immutable transaction audit log of released shipments with multi-field filtering, date ranges, and POD proof-of-delivery tracking."
         icon={<FileSpreadsheet size={18} />}
@@ -542,13 +566,13 @@ export function OutgoingLedgerClientTable({
                   {selectedReceipt.pickListNumber ? `DR-${selectedReceipt.pickListNumber.replace(/^PL-/, "")}` : `Pick List #${selectedReceipt.pickListId}`}
                 </h2>
                 <p className="mt-1 font-body text-body-sm text-text-grey">
-                  Uploaded: {selectedReceipt.deliveryReceiptUploadedAt ? new Date(selectedReceipt.deliveryReceiptUploadedAt).toLocaleString() : "Date unavailable"}
+                  Uploaded: {selectedReceipt.deliveryReceiptUploadedAt ? formatDateTime(selectedReceipt.deliveryReceiptUploadedAt) : "Date unavailable"}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedReceipt(null)}
-                className="rounded-lg p-2 text-text-grey hover:bg-outline-variant/20 hover:text-on-surface focus:outline-none"
+                className="rounded-lg p-2 text-text-grey hover:bg-outline-variant/20 hover:text-on-surface focus:outline-hidden"
                 aria-label="Close receipt viewer"
               >
                 <X size={20} />
@@ -580,7 +604,7 @@ export function OutgoingLedgerClientTable({
               <button
                 type="button"
                 onClick={() => setSelectedDrNumber(null)}
-                className="rounded-lg p-2 text-text-grey hover:bg-outline-variant/20 hover:text-on-surface focus:outline-none"
+                className="rounded-lg p-2 text-text-grey hover:bg-outline-variant/20 hover:text-on-surface focus:outline-hidden"
                 aria-label="Close modal"
               >
                 <X size={20} />
@@ -590,8 +614,8 @@ export function OutgoingLedgerClientTable({
             {/* DR Metadata Bar */}
             <div className="grid grid-cols-2 gap-4 border-b border-outline-variant/20 bg-[#F8FAFF] px-6 py-3 font-body text-body-sm sm:grid-cols-4">
               <div>
-                <span className="text-text-grey block text-xs">Customer:</span>
-                <strong className="text-on-surface">{activeDrMeta.customerPartyName ?? "—"}</strong>
+                <span className="text-text-grey block text-xs">Recipient:</span>
+                <strong className="text-on-surface">{activeDrMeta.endCustomerPartyName ?? "—"}</strong>
               </div>
               <div>
                 <span className="text-text-grey block text-xs">Pick List:</span>
@@ -599,7 +623,7 @@ export function OutgoingLedgerClientTable({
               </div>
               <div>
                 <span className="text-text-grey block text-xs">Dispatched Date:</span>
-                <strong className="text-on-surface">{new Date(activeDrMeta.createdAt).toLocaleDateString()}</strong>
+                <strong className="text-on-surface">{formatDate(activeDrMeta.createdAt)}</strong>
               </div>
               <div>
                 <span className="text-text-grey block text-xs">Line Items:</span>
@@ -609,28 +633,15 @@ export function OutgoingLedgerClientTable({
 
             {/* Table of items inside this DR */}
             <div className="flex-1 overflow-y-auto p-6">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey">Item Code</th>
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey">Item Name</th>
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey">Lot Number</th>
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey text-right">Qty</th>
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey">Location</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant/30 font-body text-body-sm">
-                  {selectedRows.map((item) => (
-                    <tr key={item.transactionId} className="hover:bg-surface-light-grey/30">
-                      <td className="px-4 py-3 font-mono font-bold text-on-surface">{item.itemCode}</td>
-                      <td className="px-4 py-3 text-on-surface">{item.itemName}</td>
-                      <td className="px-4 py-3 font-mono text-text-grey">{item.lotNumber}</td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-on-surface">{item.qty.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-text-grey">{item.fromLocationLabel}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DataTable
+                columns={deliveryLineColumns}
+                data={selectedRows}
+                showHeader={false}
+                enableGlobalSearch={false}
+                enablePagination={false}
+                stickyColumnIds={["itemCode"]}
+                emptyMessage="No dispatched item lines are available."
+              />
             </div>
 
             {/* Modal Footer */}
@@ -640,7 +651,7 @@ export function OutgoingLedgerClientTable({
                   href={`/api/pick-lists/${activeDrMeta.pickListId}/receipt`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-navy/30 bg-surface-white px-4 py-2 font-label text-xs font-bold text-brand-navy hover:bg-brand-navy/5 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-navy/30 bg-surface-white px-4 py-2 font-label text-xs font-bold text-brand-navy hover:bg-brand-navy/5 transition-colors shadow-xs"
                 >
                   <ExternalLink size={13} />
                   Print Acknowledgement Receipt
@@ -649,7 +660,7 @@ export function OutgoingLedgerClientTable({
               <button
                 type="button"
                 onClick={() => setSelectedDrNumber(null)}
-                className="rounded-xl bg-brand-navy px-5 py-2 font-label text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-colors shadow-sm focus:outline-none"
+                className="rounded-xl bg-brand-navy px-5 py-2 font-label text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-colors shadow-xs focus:outline-hidden"
               >
                 Close
               </button>

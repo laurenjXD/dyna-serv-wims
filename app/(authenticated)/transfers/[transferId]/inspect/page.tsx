@@ -1,10 +1,11 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // Open / Resolve Inspection — transfer inspection case management.
 //
 // Traceability:
 //   specs/11-transfer-and-inspection/design.md §6 (inspection design), §6.1 (contexts),
 //     §6.3 (disposition table with balance effects)
 //   specs/11-transfer-and-inspection/requirements.md R3.1, R3.4
-//   specs/00-steering/brand-design-system.md §6 (office surface, Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface, Level 1 elevation),
 //     §3 (touch targets h-11), §9 (primary CTA bg-brand-red)
 //
 // Surface: Office. Permission gate: inspection.perform.
@@ -25,7 +26,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { getTransferRequest } from "@/lib/db/queries/transfers";
+import { getInspectionCase, getTransferRequest } from "@/lib/db/queries/transfers";
 import {
   openInspectionCase,
   resolveInspectionCase,
@@ -67,7 +68,7 @@ export default async function InspectTransferPage({
   const { transferId } = await params;
   const {
     result,
-    caseId: openedCaseId,
+    caseId: caseIdParam,
     reason: reasonParam,
   } = await searchParams;
 
@@ -141,7 +142,7 @@ export default async function InspectTransferPage({
     );
 
     if (resolveResult.ok) {
-      redirect(`/transfers/${transferId}/inspect?result=resolved`);
+      redirect(`/transfers/${transferId}/inspect?result=resolved&caseId=${encodeURIComponent(caseIdToResolve)}`);
     }
     const encodedErrors = encodeURIComponent(
       resolveResult.errors.join("|")
@@ -152,8 +153,18 @@ export default async function InspectTransferPage({
   }
 
   // Parse feedback state.
-  const caseOpened = result === "opened";
-  const caseResolved = result === "resolved";
+  const feedbackCase = (result === "opened" || result === "resolved") && caseIdParam
+    ? await getInspectionCase(db, caseIdParam)
+    : null;
+  const feedbackCaseMatchesTransfer = Boolean(
+    feedbackCase &&
+    feedbackCase.contextType === "transfer" &&
+    feedbackCase.sourceRefType === "transfer_line" &&
+    transfer.lines.some((line) => line.id === feedbackCase.sourceRefId),
+  );
+  const openedCaseId = feedbackCaseMatchesTransfer ? feedbackCase?.id : null;
+  const caseOpened = result === "opened" && feedbackCaseMatchesTransfer && feedbackCase?.status === "open";
+  const caseResolved = result === "resolved" && feedbackCaseMatchesTransfer && feedbackCase?.status !== "open" && Boolean(feedbackCase?.resolvedAt);
   const actionFailed = result === "error";
   const errorMessages = reasonParam
     ? decodeURIComponent(reasonParam).split("|").filter(Boolean)
@@ -168,7 +179,7 @@ export default async function InspectTransferPage({
           <li>
             <Link
               href="/transfers"
-              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               Transfer Queue
             </Link>
@@ -177,7 +188,7 @@ export default async function InspectTransferPage({
           <li>
             <Link
               href={`/transfers/${transferId}`}
-              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy font-mono text-mono-md"
+              className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy font-mono text-mono-md"
             >
               {transferId}
             </Link>
@@ -203,12 +214,13 @@ export default async function InspectTransferPage({
           className="mt-4 rounded-xl bg-status-available/10 px-4 py-3"
         >
           <p className="font-label text-label uppercase text-status-available">
-            Inspection Case Opened
+            Inspection case opened
           </p>
           <p className="mt-1 font-body text-body-md text-on-surface">
             Case ID:{" "}
             <span className="font-mono text-mono-md">{openedCaseId}</span>
           </p>
+          <p className="mt-1 font-body text-body-sm text-text-grey">Record the inspection disposition below.</p>
         </div>
       )}
 
@@ -219,10 +231,10 @@ export default async function InspectTransferPage({
           className="mt-4 rounded-xl bg-status-available/10 px-4 py-3"
         >
           <p className="font-label text-label uppercase text-status-available">
-            Inspection Case Resolved
+            Inspection case resolved
           </p>
           <p className="mt-1 font-body text-body-md text-on-surface">
-            The disposition has been recorded and the case is now closed.
+            Disposition recorded. The case is closed.
           </p>
         </div>
       )}
@@ -308,11 +320,11 @@ export default async function InspectTransferPage({
                 No lines available on this transfer.
               </p>
             ) : (
-              <select
+              <SearchableSelect
                 id="sourceRefId"
                 name="sourceRefId"
                 required
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">Select a transfer line…</option>
                 {transfer.lines.map((line: TransferLineRow) => (
@@ -320,7 +332,7 @@ export default async function InspectTransferPage({
                     {line.id} — Lot: {line.lotId} / Item: {line.itemId}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             )}
           </div>
 
@@ -342,7 +354,7 @@ export default async function InspectTransferPage({
               type="text"
               required
               placeholder="UUID of the lot being inspected"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -364,7 +376,7 @@ export default async function InspectTransferPage({
               type="text"
               required
               placeholder="UUID of the item being inspected"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -386,7 +398,7 @@ export default async function InspectTransferPage({
               type="text"
               required
               placeholder="UUID of the associated party"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -395,7 +407,7 @@ export default async function InspectTransferPage({
 
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Open Inspection Case
           </button>
@@ -433,7 +445,7 @@ export default async function InspectTransferPage({
               // Pre-fill with just-opened case ID if available from searchParams.
               defaultValue={openedCaseId ?? ""}
               placeholder="UUID of the open inspection case"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -449,11 +461,11 @@ export default async function InspectTransferPage({
               </span>
               <span className="sr-only">(required)</span>
             </label>
-            <select
+            <SearchableSelect
               id="dispositionType"
               name="dispositionType"
               required
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <option value="">Select disposition…</option>
               {TRANSFER_DISPOSITIONS.map((d) => (
@@ -461,7 +473,7 @@ export default async function InspectTransferPage({
                   {d.label}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* Quantity Affected */}
@@ -484,7 +496,7 @@ export default async function InspectTransferPage({
               min="0.0001"
               step="0.0001"
               placeholder="Quantity subject to this disposition"
-              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>
 
@@ -501,13 +513,13 @@ export default async function InspectTransferPage({
               name="notes"
               rows={3}
               placeholder="Optional notes or reason for this disposition"
-              className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy resize-none"
+              className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy resize-none"
             />
           </div>
 
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Resolve Inspection Case
           </button>

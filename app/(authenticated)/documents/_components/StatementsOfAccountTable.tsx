@@ -1,50 +1,51 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Lock, FileText, Download, Share2, Eye } from "lucide-react";
+import { useState, useMemo, useCallback } from "react";
+import type { ReactNode } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Lock, FileText, Download, Share2, Eye } from "@/components/ui/icons";
 import type { StatementOfAccountArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
-import { TablePagination } from "@/components/ui/TablePagination";
-import { SoaStatusSelect } from "@/components/billing/SoaStatusSelect";
+import { DataTable } from "@/components/tables/DataTable";
+import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface StatementsOfAccountTableProps {
   rows: StatementOfAccountArchiveRow[];
   canReadFinancial: boolean;
+  filters?: ReactNode;
 }
-
-const SOA_STATUS_CLASSES: Record<string, string> = {
-  issued: "bg-status-available/10 text-status-available",
-  settled: "bg-status-available/10 text-status-available",
-  draft: "bg-status-pending/10 text-status-pending",
-  voided: "bg-status-held/10 text-status-held",
-};
 
 export function StatementsOfAccountTable({
   rows,
   canReadFinancial,
+  filters,
 }: StatementsOfAccountTableProps) {
+  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
-
-  const totalCount = rows.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = useMemo(() => {
-    return rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [rows, pageIndex, pageSize]);
-
-  const handleShare = (r: StatementOfAccountArchiveRow) => {
+  const handleShare = useCallback(async (r: StatementOfAccountArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
-      navigator.clipboard?.writeText?.(`${window.location.origin}/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`);
-      alert(`Document link for SOA ${r.periodNumber} copied to clipboard!`);
+      const copied = await copyTextToClipboard(`${window.location.origin}/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`);
+      alert(copied
+        ? `Statement of Account ${r.periodNumber} link copied. Paste it where you need it.`
+        : `Could not copy the Statement of Account ${r.periodNumber} link. Open the statement and copy its address instead.`);
     }
-  };
+  }, []);
 
-  const handleDownload = (r: StatementOfAccountArchiveRow) => {
+  const handleDownload = useCallback((r: StatementOfAccountArchiveRow) => {
     if (typeof window !== "undefined") {
       window.open(`/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`, "_blank");
     }
-  };
+  }, []);
+
+  const columns = useMemo<ColumnDef<StatementOfAccountArchiveRow, unknown>[]>(() => [
+    { accessorKey: "periodNumber", header: "SOA Period #", cell: ({ row }) => <div><div className="font-mono text-mono-md font-bold text-on-surface">{row.original.periodNumber}</div><div className="font-mono text-mono-sm text-text-grey">FX: ₱{row.original.lockedExchangeRatePhp.toFixed(2)}</div></div> },
+    { accessorKey: "periodStartDate", header: "Date Range", cell: ({ row }) => <span className="font-mono text-mono-sm text-text-grey">{row.original.periodStartDate} to {row.original.periodEndDate}</span> },
+    { id: "organization", accessorFn: (row) => row.partyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.partyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.partyCode}</div></div> },
+    { accessorKey: "storageChargeUsd", header: "Storage (USD)", meta: { align: "right" }, cell: ({ row }) => <span className="font-mono text-mono-md text-on-surface">${row.original.storageChargeUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span> },
+    { accessorKey: "billingStatementTotalUsd", header: "Total (USD / PHP)", meta: { align: "right" }, cell: ({ row }) => { const r = row.original; const php = r.billingStatementTotalUsd * r.lockedExchangeRatePhp; return <div><div className="font-mono text-mono-md font-bold text-on-surface">${r.billingStatementTotalUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div><div className="font-mono text-mono-sm text-text-grey">≈ ₱{php.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div>; } },
+    { id: "actions", header: "Actions", enableSorting: false, meta: { align: "right" }, cell: ({ row }) => { const r = row.original; return <div className="flex flex-wrap items-center justify-end gap-2"><button type="button" onClick={() => setPreviewDoc({ id: r.id, documentNumber: r.periodNumber, title: "Statement of Account (SOA Package)", documentType: "soa", status: r.status, organizationName: r.partyName, actorName: r.closedByUserName, generatedAt: r.closedAt ?? r.createdAt, previewUrl: `/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`, downloadUrl: `/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}` })} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> Preview</button><button type="button" onClick={() => handleShare(r)} aria-label={`Share SOA ${r.periodNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 text-text-grey hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Share2 size={14} /><span className="sm:hidden">Share</span></button><button type="button" onClick={() => handleDownload(r)} aria-label={`Open SOA ${r.periodNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3 text-surface-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Download size={14} /><span className="sm:hidden">Open</span></button></div>; } },
+  ], [handleDownload, handleShare]);
 
   if (!canReadFinancial) {
     return (
@@ -66,8 +67,8 @@ export function StatementsOfAccountTable({
 
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center shadow-2xs">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy shadow-2xs">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
+        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
           <FileText size={24} aria-hidden="true" />
         </div>
         <h3 className="font-heading text-title-sm font-bold text-on-surface">No Statements of Account</h3>
@@ -80,140 +81,20 @@ export function StatementsOfAccountTable({
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                  SOA Period #
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                  Date Range
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                  Organization
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                  Storage (CBM)
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                  Total (USD / PHP)
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/30">
-              {pagedRows.map((r) => {
-                const statusClass = SOA_STATUS_CLASSES[r.status] ?? "bg-status-neutral/10 text-status-neutral";
-                const totalPhp = r.billingStatementTotalUsd * r.lockedExchangeRatePhp;
-
-                return (
-                  <tr key={r.id} className="hover:bg-surface-light-grey/40 transition-colors">
-                    <td className="px-4 py-3">
-                      <div className="font-mono text-mono-md font-bold text-on-surface">
-                        {r.periodNumber}
-                      </div>
-                      <div className="font-mono text-mono-sm text-text-grey">
-                        FX: ₱{r.lockedExchangeRatePhp.toFixed(2)}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-sm text-text-grey">
-                      {r.periodStartDate} to {r.periodEndDate}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-body text-body-md font-medium text-on-surface">
-                        {r.partyName}
-                      </div>
-                      <div className="font-mono text-mono-sm text-text-grey">
-                        {r.partyCode}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                      ${r.storageChargeUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-mono text-mono-md font-bold text-on-surface">
-                        ${r.billingStatementTotalUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </div>
-                      <div className="font-mono text-mono-sm text-text-grey">
-                        ≈ ₱{totalPhp.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <SoaStatusSelect
-                        value={r.status}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewDoc({
-                              id: r.id,
-                              documentNumber: r.periodNumber,
-                              title: "Statement of Account (SOA Package)",
-                              documentType: "soa",
-                              status: r.status,
-                              organizationName: r.partyName,
-                              actorName: r.closedByUserName,
-                              generatedAt: r.closedAt ?? r.createdAt,
-                              previewUrl: `/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`,
-                              downloadUrl: `/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`,
-                            })
-                          }
-                          title="Preview SOA Package"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-brand-navy"
-                        >
-                          <Eye size={14} /> Preview
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleShare(r)}
-                          title="Copy Link"
-                          className="inline-flex h-9 items-center justify-center rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-none transition-colors"
-                        >
-                          <Share2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(r)}
-                          title="Download Document"
-                          className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-navy px-2.5 text-surface-white hover:bg-brand-navy/90 focus:outline-none transition-colors"
-                        >
-                          <Download size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <TablePagination
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          totalCount={totalCount}
-          pageCount={pageCount}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < pageCount - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-          onPageSizeChange={(newPageSize) => {
-            setPageSize(newPageSize);
-            setPageIndex(0);
-          }}
-          pageSizeOptions={[5, 10, 20, 50]}
-        />
-      </div>
-
+      <DataTable
+        actions={filters}
+        searchValue={searchValue}
+        onSearchValueChange={onSearchValueChange}
+        columns={columns}
+        data={rows}
+        title="Statements of Account"
+        subtitle="Financial statements for organizations with approved financial access."
+        enableGlobalSearch={false}
+        initialPageSize={10}
+        initialSorting={[{ id: "periodStartDate", desc: true }]}
+        stickyColumnIds={["periodNumber"]}
+        emptyMessage="No Statements of Account are available."
+      />
       <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
     </>
   );

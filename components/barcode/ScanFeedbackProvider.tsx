@@ -2,7 +2,7 @@
 
 // specs/18-barcode-integration FR-4.1, FR-4.2, AC-2
 // Floor surface: solid color flash, no glassmorphism, no hover.
-// brand-design-system.md §9/§10: full-screen color flash is functional feedback,
+// ui-ux-design-plan.md §9/§10: full-screen color flash is functional feedback,
 // highest priority, must not be delayed. Solid color only (never translucent).
 
 import {
@@ -80,7 +80,7 @@ export function ScanFeedbackProvider({ children }: { children: ReactNode }) {
       {children}
 
       {/*
-        brand-design-system.md §9/§10:
+        ui-ux-design-plan.md §9/§10:
         Full-screen flash uses opacity/color transition only (no scale/transform).
         Floor surface: solid color, never translucent — no glassmorphism, no backdrop-blur.
         status-available for success, status-held for error (§1.3 semantic set).
@@ -103,7 +103,7 @@ export function ScanFeedbackProvider({ children }: { children: ReactNode }) {
         Accessible announcement for screen-reader users and automated tests.
         aria-live="assertive" ensures immediate announcement without waiting for
         the reader's natural reading cycle — required for time-critical floor actions
-        per brand-design-system.md §5 (WCAG AAA for immediate physical action feedback).
+        per ui-ux-design-plan.md §5 (WCAG AAA for immediate physical action feedback).
       */}
       <div
         role="status"

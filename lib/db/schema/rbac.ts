@@ -59,6 +59,10 @@ export const userProfiles = pgTable("user_profiles", {
   deactivatedByUserId: uuid("deactivated_by_user_id"),
   // Required on deactivation — app-enforced, not NOT NULL at the schema level.
   deactivationReason: text("deactivation_reason"),
+  // 0083 — when this account last set a password through the application.
+  // NULL means "never recorded"; the Settings > Security expiry policy treats
+  // NULL as not expired so enabling the policy cannot lock out existing users.
+  passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

@@ -20,14 +20,18 @@
 // Outgoing Ledger — only movement_type = 'pick' rows are included.
 
 import { eq, asc, desc, sql, and, gte, lte } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { items } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
-import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { wrrItems } from "@/lib/db/schema/wrr";
+import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
+import { palletPickAllocations } from "@/lib/db/schema/pallet-pick-dispatch";
+import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so
@@ -45,12 +49,17 @@ export type PickListRow = {
   status: string;
   customerPartyId: string;
   customerPartyName?: string | null;
+  endCustomerPartyId: string;
+  endCustomerPartyName?: string | null;
   flowType: string;
   createdAt: Date;
   deliveryReceiptPath?: string | null;
   deliveryReceiptStatus?: string;
   deliveryReceiptUploadedAt?: Date | null;
   deletedAt?: Date | null;
+  approvedAt?: Date | null;
+  pausedAt?: Date | null;
+  pauseReason?: string | null;
 };
 
 export type PickListItemRow = {
@@ -69,23 +78,54 @@ export type PickListItemRow = {
   spqMeter?: string | number | null;
   numberOfBoxes: number;
   manufactureDate?: string | null;
+  expiryDate?: string | null;
+  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  expiryPolicyVersion?: number;
+  lotStatus?: string;
+  isPerishable?: boolean;
   unitPrice: string | null;
 };
 
-export type PickUnitSelectionRow = {
+export type PalletPickAllocationRow = {
+  id: string;
   pickListItemId: string;
-  unitId: string;
-  unitIndex: number;
   locationId: string;
+  palletId: string;
+  locationLabel: string;
+  lotNumber: string;
+  itemCode: string;
+  cartonsReserved: number;
+  cartonsPicked: number;
+  spq: number;
   status: string;
 };
 
-export type PickUnitCandidateRow = {
-  pickListItemId: string;
-  unitId: string;
-  unitIndex: number;
-  locationId: string;
-};
+/** Source Pallet IDs and their reserved carton quantities for the floor flow. */
+export async function getPalletPickPlan(
+  db: DbLike,
+  pickListId: string,
+): Promise<{ items: PickListItemRow[]; allocations: PalletPickAllocationRow[] }> {
+  const [itemRows, allocationRows] = await Promise.all([
+    getPickListItems(db, pickListId),
+    db.select({
+      id: palletPickAllocations.id,
+      pickListItemId: palletPickAllocations.pickListItemId,
+      locationId: palletPickAllocations.sourceLocationId,
+      palletId: palletPickAllocations.sourcePalletIdSnapshot,
+      locationLabel: palletPickAllocations.locationLabelSnapshot,
+      lotNumber: palletPickAllocations.lotNumberSnapshot,
+      itemCode: palletPickAllocations.itemCodeSnapshot,
+      cartonsReserved: palletPickAllocations.cartonsReserved,
+      cartonsPicked: palletPickAllocations.cartonsPicked,
+      spq: palletPickAllocations.spqSnapshot,
+      status: palletPickAllocations.status,
+    }).from(palletPickAllocations)
+      .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+      .where(eq(pickListItems.pickListId, pickListId))
+      .orderBy(asc(palletPickAllocations.locationLabelSnapshot), asc(palletPickAllocations.sourcePalletIdSnapshot)),
+  ]);
+  return { items: itemRows, allocations: allocationRows as PalletPickAllocationRow[] };
+}
 
 export type OutgoingLedgerRow = {
   transactionId: string;
@@ -98,6 +138,7 @@ export type OutgoingLedgerRow = {
   fromLocationLabel: string;
   pickListNumber: string | null;
   customerPartyName: string | null;
+  endCustomerPartyName: string | null;
   performedByUserId: string;
   performedByDisplayName?: string | null;
   pickListId: string | null;
@@ -121,6 +162,7 @@ export async function listPickLists(
   db: DbLike,
   opts: { limit: number; offset: number; status?: string; deleted?: boolean },
 ): Promise<{ rows: PickListRow[]; total: number }> {
+  const endCustomerParties = alias(parties, "pick_list_end_customer_parties");
   const dataBase = db
     .select({
       id: pickLists.id,
@@ -128,12 +170,15 @@ export async function listPickLists(
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
       customerPartyName: parties.name,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
+      endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
       deletedAt: pickLists.deletedAt,
     })
     .from(pickLists)
-    .leftJoin(parties, eq(parties.id, pickLists.customerPartyId));
+    .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId));
 
   const countBase = db
     .select({ count: sql<string>`count(*)` })
@@ -169,8 +214,16 @@ export async function listPickLists(
 
 export async function listRecentPickLists(
   db: DbLike,
-  opts: { limit: number },
+  opts: Pick<DashboardWidgetFilters, "dateRange" | "timeZone" | "locationId" | "organizationId" | "inventoryModel" | "recordLimit" | "sortOrder"> & { limit?: number },
 ): Promise<PickListRow[]> {
+  const endCustomerParties = alias(parties, "recent_pick_list_end_customer_parties");
+  const filters = [];
+  const dateStart = dashboardDateRangeStart(opts.dateRange, new Date(), opts.timeZone);
+  if (dateStart) filters.push(gte(pickLists.createdAt, dateStart));
+  if (opts.organizationId) filters.push(eq(pickLists.customerPartyId, opts.organizationId));
+  if (opts.inventoryModel && opts.inventoryModel !== "all") filters.push(eq(pickLists.flowType, opts.inventoryModel));
+  if (opts.locationId) filters.push(sql`${pickLists.id} in (select ${pickListItems.pickListId} from ${pickListItems} where ${pickListItems.locationId} = ${opts.locationId})`);
+  const limit = Math.max(1, Math.min(50, opts.recordLimit ?? opts.limit ?? 5));
   return (await db
     .select({
       id: pickLists.id,
@@ -178,13 +231,21 @@ export async function listRecentPickLists(
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
       customerPartyName: parties.name,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
+      endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      approvedAt: pickLists.approvedAt,
+      deletedAt: pickLists.deletedAt,
+      pausedAt: pickLists.pausedAt,
+      pauseReason: pickLists.pauseReason,
     })
     .from(pickLists)
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
-    .orderBy(desc(pickLists.createdAt))
-    .limit(opts.limit)) as PickListRow[];
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(opts.sortOrder === "oldest" ? asc(pickLists.createdAt) : desc(pickLists.createdAt))
+    .limit(limit)) as PickListRow[];
 }
 
 // ---------------------------------------------------------------------------
@@ -260,8 +321,10 @@ export async function getPickList(
       pickListNumber: pickLists.pickListNumber,
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      approvedAt: pickLists.approvedAt,
     })
     .from(pickLists)
     .where(eq(pickLists.id, pickListId))
@@ -301,62 +364,33 @@ export async function getPickListItems(
       spq: pickListItems.spq,
       spqMeter: items.spqMeter,
       numberOfBoxes: pickListItems.numberOfBoxes,
-      manufactureDate: lots.manufactureDate,
+      // Preserve dates for legacy receipts whose lot row is blank by reading
+      // the dates originally declared on the linked WRR line.
+      manufactureDate: sql<string | null>`COALESCE(${lots.manufactureDate}, ${wrrItems.manufactureDate})`,
+      expiryDate: lots.expiryDate,
+      expiryPolicy: items.expiryPolicy,
+      expiryPolicyVersion: items.expiryPolicyVersion,
+      lotStatus: lots.status,
+      isPerishable: items.isPerishable,
       unitPrice: pickListItems.unitPrice,
     })
     .from(pickListItems)
     .leftJoin(items, eq(items.id, pickListItems.itemId))
     .leftJoin(lots, eq(lots.id, pickListItems.lotId))
+    .leftJoin(wrrItems, eq(lots.wrrItemId, wrrItems.id))
     .where(eq(pickListItems.pickListId, pickListId))
     .orderBy(asc(pickListItems.createdAt))) as PickListItemRow[];
 
   return rows;
 }
 
-/** Physical boxes already selected for a pick list, grouped by their exact line. */
-export async function getPickUnitSelections(
-  db: DbLike,
-  pickListId: string,
-): Promise<PickUnitSelectionRow[]> {
-  return (await db
-    .select({
-      pickListItemId: inventoryUnits.pickListItemId,
-      unitId: inventoryUnits.unitId,
-      unitIndex: inventoryUnits.unitIndex,
-      locationId: inventoryUnits.locationId,
-      status: inventoryUnits.status,
-    })
-    .from(inventoryUnits)
-    .innerJoin(pickListItems, eq(pickListItems.id, inventoryUnits.pickListItemId))
-    .where(eq(pickListItems.pickListId, pickListId))
-    .orderBy(asc(inventoryUnits.unitIndex))) as PickUnitSelectionRow[];
-}
-
-/** Available physical boxes for each committed line, grouped by exact source location. */
-export async function getPickUnitCandidates(
-  db: DbLike,
-  pickListId: string,
-): Promise<PickUnitCandidateRow[]> {
-  return (await db
-    .select({
-      pickListItemId: pickListItems.id,
-      unitId: inventoryUnits.unitId,
-      unitIndex: inventoryUnits.unitIndex,
-      locationId: inventoryUnits.locationId,
-    })
-    .from(inventoryUnits)
-    .innerJoin(
-      pickListItems,
-      and(
-        eq(pickListItems.lotId, inventoryUnits.lotId),
-        eq(pickListItems.locationId, inventoryUnits.locationId),
-      ),
-    )
-    .where(and(
-      eq(pickListItems.pickListId, pickListId),
-      eq(inventoryUnits.status, "available"),
-    ))
-    .orderBy(asc(inventoryUnits.unitIndex))) as PickUnitCandidateRow[];
+export async function getExpiryAcknowledgementLines(
+  db: DbLike, pickListId: string, stage: "generation" | "dispatch",
+): Promise<unknown[]> {
+  const rows = await db.select({ lines: expiryAcknowledgements.lines })
+    .from(expiryAcknowledgements)
+    .where(and(eq(expiryAcknowledgements.sourceId, pickListId), eq(expiryAcknowledgements.stage, stage))) as Array<{ lines: unknown }>;
+  return rows.flatMap((row) => Array.isArray(row.lines) ? row.lines : []);
 }
 
 // ---------------------------------------------------------------------------
@@ -395,6 +429,7 @@ export async function listOutgoingLedger(
   db: DbLike,
   opts: { limit: number; offset: number; dateRange?: LedgerDateRange; deliveryReceiptStatus?: DeliveryReceiptStatus },
 ): Promise<{ rows: OutgoingLedgerRow[]; total: number }> {
+  const endCustomerParties = alias(parties, "outgoing_end_customer_parties");
   // movement_type = 'pick' filter — required by R9.1 and verified by the
   // test suite (where() call is expected on the data chain).
   const pickFilter = buildPickLedgerFilter(opts.dateRange, opts.deliveryReceiptStatus);
@@ -411,6 +446,7 @@ export async function listOutgoingLedger(
       fromLocationLabel: locations.label,
       pickListNumber: pickLists.pickListNumber,
       customerPartyName: parties.name,
+      endCustomerPartyName: endCustomerParties.name,
       performedByUserId: inventoryTransactions.performedByUserId,
       performedByDisplayName: userProfiles.displayName,
       pickListId: inventoryTransactions.pickListId,
@@ -424,6 +460,7 @@ export async function listOutgoingLedger(
     .leftJoin(locations, eq(locations.id, inventoryTransactions.fromLocationId))
     .leftJoin(pickLists, eq(pickLists.id, inventoryTransactions.pickListId))
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
     .leftJoin(userProfiles, eq(userProfiles.id, inventoryTransactions.performedByUserId))
     .where(pickFilter)
     .orderBy(asc(inventoryTransactions.createdAt))

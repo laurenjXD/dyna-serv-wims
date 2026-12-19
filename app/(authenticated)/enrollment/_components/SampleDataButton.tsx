@@ -25,7 +25,7 @@ export function SampleDataButton() {
           <button
             type="submit"
             disabled={pending}
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-brand-red"
+            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-hidden focus:ring-2 focus:ring-brand-red"
           >
             {pending ? "Adding sample data…" : "Add Sample Data"}
           </button>

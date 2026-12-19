@@ -396,6 +396,22 @@ describe("ShellChrome (design.md §4, requirements.md R5.1/R5.5)", () => {
     expect(nav).toHaveAttribute("data-current-path", "/");
   });
 
+  it("shows the current route guide on demand without opening it automatically", async () => {
+    const user = userEvent.setup();
+    render(
+      <ShellChrome>
+        <div>page</div>
+      </ShellChrome>,
+    );
+
+    const triggers = screen.getAllByRole("button", { name: "Page guide" });
+    expect(triggers.length).toBeGreaterThan(0);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(triggers[0]);
+    expect(screen.getByRole("dialog", { name: "Dashboard guide" })).toBeInTheDocument();
+  });
+
   // -------------------------------------------------------------------------
   // RED TESTS (spec-required, not yet implemented)
   // design.md §4 defines the full shell composition tree; ShellChrome
@@ -449,7 +465,7 @@ describe("ShellChrome (design.md §4, requirements.md R5.1/R5.5)", () => {
   );
 
   it(
-    "renders a StatusRegion landmark for global shell status announcements (design.md §4 / R5.5 — currently missing from implementation)",
+    "renders a status region for global shell announcements",
     () => {
       render(
         <ShellChrome>
@@ -463,7 +479,7 @@ describe("ShellChrome (design.md §4, requirements.md R5.1/R5.5)", () => {
       // HTML role for a live-region status landmark is role="status".
       //
       // EXPECTED FAILURE: ShellChrome currently renders no status region.
-      expect(screen.getByRole("status")).toBeInTheDocument();
+      expect(screen.getByRole("status", { name: "Workspace announcements" })).toHaveAttribute("aria-live", "polite");
     },
   );
 });
@@ -1014,6 +1030,26 @@ describe("ShellChrome mobile header logo (requirements.md R4.1, tasks.md §4 rea
 // ---------------------------------------------------------------------------
 
 describe("ShellChrome desktop sidebar toggle (2026-08-17)", () => {
+  it("moves the desktop header and content offset with the sidebar width", async () => {
+    const user = userEvent.setup();
+    render(
+      <ShellChrome>
+        <div>page</div>
+      </ShellChrome>,
+    );
+
+    const header = screen.getByRole("banner");
+    const main = screen.getByRole("main");
+    expect(header.className).toContain("lg:left-[88px]");
+    expect(main.className).toContain("lg:pl-[88px]");
+    expect(header.className).toContain("transition-[left] duration-300 ease-in-out");
+    expect(main.className).toContain("transition-[padding-left] duration-300 ease-in-out");
+
+    await user.click(screen.getByRole("button", { name: /expand navigation/i }));
+    expect(header.className).toContain("lg:left-[264px]");
+    expect(main.className).toContain("lg:pl-[264px]");
+  });
+
   it("renders a desktop navigation toggle button, collapsed by default", () => {
     render(
       <ShellChrome>

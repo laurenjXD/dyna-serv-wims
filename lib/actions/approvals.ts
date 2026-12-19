@@ -1,3 +1,4 @@
+
 "use server";
 // Approval reviewer server actions — approve and reject.
 //
@@ -13,7 +14,7 @@
 // These actions are online-only; excluded from the offline queue per
 // design.md §5 and tasks.md Non-negotiable boundaries.
 
-import { eq, and, lte, or, isNull } from "drizzle-orm";
+import { eq, and, lte, or, isNull, ne } from "drizzle-orm";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { isExpired } from "@/lib/approval/expiry";
@@ -30,6 +31,8 @@ const defaultRlsDeps: RlsTransactionDeps = {
   getAuthenticatedSession,
   pool: rlsPool,
 };
+
+const FIFO_OVERRIDE_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so that
@@ -255,10 +258,10 @@ export async function archiveExpiredApprovalRequest(
     if (rlsResult.kind === "unauthenticated") return { ok: false, error: "Forbidden" };
     revalidatePath("/approvals");
     return rlsResult.value;
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       ok: false,
-      error: err?.message || "Failed to archive expired approval request.",
+      error: err instanceof Error ? err.message : "Failed to archive expired approval request.",
     };
   }
 }
@@ -278,21 +281,28 @@ export async function archiveAllExpiredApprovals(
         .set({ status: "expired", deletedAt: new Date(), deletedByUserId: authResult.userId })
         .where(and(
           isNull(approvalRequests.deletedAt),
+          ne(approvalRequests.requesterUserId, authResult.userId),
           or(
             eq(approvalRequests.status, "expired"),
             and(eq(approvalRequests.status, "pending"), lte(approvalRequests.expiryAt, new Date())),
           ),
         ))
         .returning({ id: approvalRequests.id });
+      if (rows.length === 0) {
+        return {
+          ok: false,
+          error: "No expired requests were archived. A requester cannot archive their own request.",
+        } as const;
+      }
       return { ok: true, count: rows.length } as const;
     });
     if (rlsResult.kind === "unauthenticated") return { ok: false, error: "Forbidden" };
     revalidatePath("/approvals");
     return rlsResult.value;
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       ok: false,
-      error: err?.message || "Failed to bulk archive expired requests.",
+      error: err instanceof Error ? err.message : "Failed to bulk archive expired requests.",
     };
   }
 }
@@ -326,11 +336,7 @@ export async function createFifoOverrideRequest(
       ? `${input.reasonCategory}: ${input.reasonNote}`
       : `${input.reasonCategory} justification for override`;
 
-    if (reasonText.length < 10) {
-      return { ok: false, error: "Reason must be at least 10 characters long." };
-    }
-
-    const expiryAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
+    const expiryAt = new Date(Date.now() + FIFO_OVERRIDE_EXPIRY_MS); // 24 hours
     const idempotencyKey = `FIFO-${input.itemId}-${input.lotId}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
     const snapshot = {
@@ -374,10 +380,10 @@ export async function createFifoOverrideRequest(
     if (rlsResult.kind === "unauthenticated") return { ok: false, error: "Forbidden" };
     revalidatePath("/approvals");
     return rlsResult.value;
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       ok: false,
-      error: err?.message || "Failed to create FIFO override request.",
+      error: err instanceof Error ? err.message : "Failed to create FIFO override request.",
     };
   }
 }

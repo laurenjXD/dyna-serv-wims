@@ -1,4 +1,4 @@
-// Inventory — office withdrawal hub: Stock View + Pick Lists + Inspection tabs.
+// Inventory — Stock View with consolidated pallet monitoring, Pick Lists, and Inspection.
 //
 // Traceability:
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/design.md §3 (route),
@@ -11,7 +11,7 @@
 //     independently on transfer.view / inspection.perform. "Inspection"
 //     replaces the retired "Daily Inspection" label per Terminology
 //     Alignment §12.
-//   specs/00-steering/brand-design-system.md §3 (office tab pattern), §6
+//   specs/00-steering/ui-ux-design-plan.md §3 (office tab pattern), §6
 //     (office surface, Level 1 elevation)
 //   specs/00-steering/revision-log.md (2026-08-09 restructuring — Ledger tab
 //     moved to /outgoing; new Stock View and Daily Inspection placeholder tabs)
@@ -21,56 +21,130 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, ChevronDown, ChevronRight, Download, ArrowLeftRight, FileText, Check, ArrowRight } from "lucide-react";
+import { CheckCircle2, Download, ArrowLeftRight, FileText, Check, ShieldCheck } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
+import { listStockView } from "@/lib/db/queries/inventory";
+import { listPalletMonitoring, listStockPalletTraceability } from "@/lib/db/queries/pallet-monitoring";
 import { listPickLists } from "@/lib/db/queries/withdrawals";
-import type { PickListRow } from "@/lib/db/queries/withdrawals";
+import { listActiveEndCustomers, listActiveCustomerFlowParties } from "@/lib/db/queries/parties";
 import { listInspectionAndTransferQueue } from "@/lib/db/queries/transfers";
+import { evaluateExpiry } from "@/lib/inventory/expiry-policy";
+import { WorkflowState } from "@/components/ui/WorkflowState";
 import { resolveInventoryTab, type TabKey } from "./_lib/resolveInventoryTab";
 import { InspectionTab } from "./_components/InspectionTab";
 import { MultiItemPickListDraft } from "./_components/MultiItemPickListDraft";
 import { ToPickQueue } from "./_components/ToPickQueue";
-import { LotQrViewer } from "./_components/LotQrViewer";
-import { StockViewFilterableRegister, type GroupedItem } from "./_components/StockViewFilterableRegister";
-import { createPickList, markPickListReadyForDispatch, requestPickListOverride } from "./actions";
-import { deletePickList } from "../pick-lists/_actions";
-
-const FLOW_LABELS: Record<string, string> = {
-  vmi: "VMI",
-  trading: "Trading",
-  supplies: "Supplies",
-};
+import { StockViewFilterableRegister } from "./_components/StockViewFilterableRegister";
+import { PalletMonitoringControls } from "./_components/PalletMonitoringControls";
+import { approveCycleCountAction, createCycleCountAction, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction, createPickList, requestPickListOverride } from "./actions";
+import { PageContainer, PageHeader } from "@/components/ui/Page";
+import { StockCountTab } from "./_components/StockCountTab";
+import { AutoDismissNotice } from "./_components/AutoDismissNotice";
+import { getCycleCountSession, listCountLocations, listCycleCountSessions } from "@/lib/db/queries/cycle-count";
+import { groupStockByItem } from "./_lib/stockGrouping";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "stock-view", label: "Stock View" },
   { key: "pick-lists", label: "Pick Lists" },
   { key: "inspection", label: "Inspection" },
+  { key: "stock-count", label: "Stock Count" },
 ];
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; q?: string; pickListView?: string; pickListError?: string; overrideRequested?: string; pickListCreated?: string; pickListPicked?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; count?: string; error?: string; pickListView?: string; pickListError?: string; overrideRequested?: string; pickListCreated?: string; palletPage?: string; palletFilter?: string; palletSort?: string }>;
 }
 
 export default async function InventoryPage({ searchParams }: PageProps) {
-  const { tab: tabParam, q, pickListView, pickListError, overrideRequested, pickListCreated, pickListPicked } = await searchParams;
+  const { tab: tabParam, q, count: countId, error: countError, pickListView, pickListError, overrideRequested, pickListCreated, palletPage, palletFilter, palletSort } = await searchParams;
 
   const activeTab: TabKey = resolveInventoryTab(tabParam);
 
+  const pickListErrorMessages: Record<string, { primary: string; next: string }> = {
+    forbidden: {
+      primary: "Your account does not have permission to generate pick lists.",
+      next: "Ask an administrator to grant the required inventory permission.",
+    },
+    fifo_override_required: {
+      primary: "The selected location is not the current FIFO/FEFO source.",
+      next: "Choose the recommended source or submit the required override request.",
+    },
+    override_single_pallet_required: {
+      primary: "Supervisor approval can cover only one alternate pallet/location per request.",
+      next: "Keep the recommended FIFO/FEFO locations in the split, or submit approval for one alternate location at a time.",
+    },
+    provisional_item_code: {
+      primary: "This item is missing its enrolled supplier/DSGC item code.",
+      next: "Open Item Master, add the required code for this Inventory Model, then refresh and try again.",
+    },
+    no_rate_configured: {
+      primary: "No active Trading price is configured for this organization and item.",
+      next: "Ask an administrator to configure the Trading rate card, then retry.",
+    },
+    fx_rate_required: {
+      primary: "A current exchange rate is required before this Trading pick list can be created.",
+      next: "Ask an administrator to publish the current FX rate, then retry.",
+    },
+    price_invalid: {
+      primary: "The configured Trading price is invalid.",
+      next: "Ask an administrator to correct the rate card before retrying.",
+    },
+    insufficient_stock: {
+      primary: "The available stock changed before the reservation completed.",
+      next: "Refresh the inventory and choose a new allocation.",
+    },
+    unable_to_reserve_stock: {
+      primary: "The selected stock is no longer available for this Organization and location.",
+      next: "Refresh inventory, select the current FIFO location, and try again.",
+    },
+    pallet_traceability_incomplete: {
+      primary: "The stock is not fully linked to active Pallet IDs and storage locations.",
+      next: "Reconcile the pallet contents and location quantities, then refresh and retry.",
+    },
+    quantity_must_match_spq: {
+      primary: "The requested quantity must make complete boxes.",
+      next: "Enter a total quantity that divides evenly by the enrolled SPQ.",
+    },
+    stale_record: {
+      primary: "This record changed in another session.",
+      next: "Refresh the page and try again.",
+    },
+  };
+
   const resolver = await createPageResolver();
 
-  // Gate: pick_list.read required for all tabs on this hub.
-  const permResult = await requirePermission(resolver, "pick_list.read");
-  if (permResult.kind !== "authorized") {
-    notFound();
+  // Each Master Inventory surface uses its own capability. Pallet visibility
+  // remains available through either existing stock or inventory read access.
+  let canOpenPalletDetails = false;
+  if (activeTab === "stock-view") {
+    const [stockPermission, palletPermission] = await Promise.all([
+      requirePermission(resolver, "pick_list.read"),
+      requirePermission(resolver, "inventory.read"),
+    ]);
+    if (stockPermission.kind !== "authorized" && palletPermission.kind !== "authorized") notFound();
+    canOpenPalletDetails = palletPermission.kind === "authorized";
+  }
+  const requiredPermission = activeTab === "stock-view"
+    ? null
+    : activeTab === "stock-count"
+      ? "cycle_count.view"
+      : activeTab === "inspection"
+        ? null // InspectionTabSection checks its transfer/inspection capabilities.
+        : "pick_list.read";
+  if (requiredPermission) {
+    const permission = await requirePermission(resolver, requiredPermission);
+    if (permission.kind !== "authorized") notFound();
   }
 
   return (
-    <div className="mx-auto max-w-container">
+    <PageContainer>
+      <PageHeader
+        title="Master Inventory"
+        description="Review stock, pallets, pick lists, and inspection work."
+      />
       <div
         role="tablist"
         aria-label="Inventory sections"
@@ -84,14 +158,16 @@ export default async function InventoryPage({ searchParams }: PageProps) {
                 ? "/inventory"
                 : tab.key === "pick-lists"
                   ? "/inventory?tab=pick-lists"
-                  : "/inventory?tab=inspection";
+                  : tab.key === "inspection"
+                    ? "/inventory?tab=inspection"
+                    : "/inventory?tab=stock-count";
             return (
               <Link
                 key={tab.key}
                 href={href}
                 role="tab"
                 aria-selected={isActive}
-                className={`flex h-12 shrink-0 items-center border-b-2 px-1 font-label text-label font-semibold tracking-[0.03em] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${isActive
+                className={`flex h-12 shrink-0 items-center border-b-2 px-1 font-label text-label font-semibold tracking-[0.03em] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${isActive
                     ? "border-on-surface text-on-surface"
                     : "border-transparent text-text-grey hover:text-on-surface"
                   }`}
@@ -105,7 +181,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
           <div className="flex items-center pb-2">
             <Link
               href="/inventory/export"
-              className="inline-flex h-11 items-center gap-2 rounded bg-on-surface px-4 font-label text-label font-semibold text-surface-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="inline-flex h-11 items-center gap-2 rounded bg-on-surface px-4 font-label text-label font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               <Download size={16} aria-hidden="true" />
               Export Excel
@@ -115,191 +191,90 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       </div>
 
       {pickListError && (
-        <div role="alert" className="mt-4 rounded-lg border border-status-held/40 bg-status-held/5 p-4 shadow-sm">
-          <p className="font-heading text-body-md font-semibold text-on-surface">Pick list was not created</p>
-          <p className="mt-1 font-body text-body-md text-on-surface">{pickListError === "forbidden" ? "Your account does not have permission to generate pick lists." : pickListError === "fifo_override_required" ? "The selected location is not the current FIFO/FEFO source." : `Reason: ${pickListError.replaceAll(",", ", ")}`}</p>
-          <p className="mt-1 font-body text-body-md text-text-grey">{pickListError === "fifo_override_required" ? "Choose the recommended source location or submit the required FIFO/FEFO override request before generating the pick list." : "Check the destination organization and available quantity, then try again."}</p>
-        </div>
+        <WorkflowState
+          kind="error"
+          title="Pick list was not created"
+          description={`${pickListErrorMessages[pickListError]?.primary ?? `Request could not be completed (${pickListError.replaceAll(",", ", ")}).`} ${pickListErrorMessages[pickListError]?.next ?? "Review the current Organization and available quantity, then try again."}`}
+          actionLabel="Refresh inventory"
+          actionHref="/inventory"
+          className="mt-4"
+          testId="pick-list-generation-error"
+        />
       )}
 
       {overrideRequested && (
-        <div role="status" className="mt-4 flex items-start gap-3 rounded border border-status-available/40 bg-status-available/10 p-4">
-          <CheckCircle2 size={22} className="mt-0.5 shrink-0 text-status-available" aria-hidden="true" />
-          <div><p className="font-heading text-body-md font-bold text-on-surface">Override sent for approval</p><p className="mt-1 font-body text-body-sm text-text-grey">{overrideRequested} is waiting for another supervisor. Return here after approval to generate the locked pick list.</p></div>
-        </div>
+        <AutoDismissNotice>
+          <div role="status" className="mt-4 flex items-start gap-2.5 rounded-lg border border-status-available/40 bg-status-available/10 p-3">
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-status-available" aria-hidden="true" />
+            <div><p className="font-heading text-body-sm font-bold text-on-surface">Override sent for approval</p><p className="mt-0.5 font-body text-body-xs text-text-grey">{overrideRequested} is waiting for another supervisor. Return here after approval to generate the locked pick list.</p></div>
+          </div>
+        </AutoDismissNotice>
       )}
 
       {activeTab === "stock-view" ? (
-        <StockViewTab query={q} />
+        <StockViewTab query={q} palletFilter={palletFilter} palletSort={palletSort} palletPage={palletPage} canOpenPalletDetails={canOpenPalletDetails} />
       ) : activeTab === "pick-lists" ? (
         <PickListsTab
           createdPickListId={pickListCreated}
-          pickedPickListId={pickListPicked}
           view={pickListView === "deleted" ? "deleted" : "open"}
         />
+      ) : activeTab === "stock-count" ? (
+        <StockCountTabSection countId={countId} error={countError} />
       ) : (
         <InspectionTabSection />
       )}
-    </div>
+    </PageContainer>
   );
+}
+
+async function StockCountTabSection({ countId, error }: { countId?: string; error?: string }) {
+  const [locations, sessions, active] = await Promise.all([
+    listCountLocations(db),
+    listCycleCountSessions(db),
+    countId ? getCycleCountSession(db, countId) : Promise.resolve(null),
+  ]);
+  return <StockCountTab locations={locations} sessions={sessions} active={active} error={error} createAction={createCycleCountAction} recordAction={recordCycleCountAction} submitAction={submitCycleCountAction} approveAction={approveCycleCountAction} rejectAction={rejectCycleCountAction} recountAction={requestCycleCountRecountAction} postAction={postCycleCountAction} />;
 }
 
 // ─── Stock View tab (default) ─────────────────────────────────────────────────
 
-async function StockViewTab({ query }: { query?: string }) {
-  const rows = await listStockView(db);
+async function StockViewTab({ query, palletFilter, palletSort, palletPage, canOpenPalletDetails }: { query?: string; palletFilter?: string; palletSort?: string; palletPage?: string; canOpenPalletDetails: boolean }) {
+  const activeFilter = palletFilter === "with-stock" || palletFilter === "split" || palletFilter === "reserved" || palletFilter === "inspection" ? palletFilter : "all";
+  const activeSort = palletSort === "received-asc" || palletSort === "pallet-asc" || palletSort === "cartons-desc" ? palletSort : "received-desc";
+  const requestedPage = Math.max(1, Number(palletPage) || 1);
+  const [rows, palletTrace, initialMonitoring] = await Promise.all([
+    listStockView(db),
+    listStockPalletTraceability(db),
+    canOpenPalletDetails
+      ? listPalletMonitoring(db, { search: query, limit: 50, offset: (requestedPage - 1) * 50, filter: activeFilter, sort: activeSort, originalPalletsOnly: true })
+      : Promise.resolve({ rows: [], total: 0, summary: { originalPallets: 0, cartonsOnHand: 0, splitPallets: 0, reservedPallets: 0 } }),
+  ]);
+  const pageCount = Math.max(1, Math.ceil(initialMonitoring.total / 50));
+  const page = Math.min(requestedPage, pageCount);
+  const monitoring = !canOpenPalletDetails || page === requestedPage ? initialMonitoring : await listPalletMonitoring(db, {
+    search: query, limit: 50, offset: (page - 1) * 50, filter: activeFilter, sort: activeSort, originalPalletsOnly: true,
+  });
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
-  const items = groupStockByItem(rows).filter((item) => !normalizedQuery || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => lot.lotNumber).join(" ")}`.toLowerCase().includes(normalizedQuery));
+  const items = groupStockByItem(rows, palletTrace).filter((item) => !normalizedQuery
+    || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => `${lot.lotNumber} ${lot.pallets?.map((pallet) => `${pallet.palletId} ${pallet.locations.map((location) => location.label ?? "").join(" ")}`).join(" ") ?? ""}`).join(" ")}`.toLowerCase().includes(normalizedQuery)
+  );
 
   return (
-    <div className="mt-5 space-y-5">
-      <div>
-        {items.length === 0 ? (
-          <div className="rounded-xl border border-outline-variant bg-surface-white px-6 py-12 text-center shadow-elevation-1">
-            <p className="font-body text-body-md text-text-grey">
-              No available stock is ready for allocation.
-            </p>
-            <p className="mt-2 font-body text-body-sm text-text-grey">
-              Confirmed receipts appear here when their lots are available for picking.
-            </p>
-          </div>
-        ) : (
-          <StockViewFilterableRegister items={items} />
-        )}
-      </div>
+    <div className="mt-5 space-y-4">
+      {canOpenPalletDetails && <PalletMonitoringControls data={monitoring} search={query} page={page} filter={activeFilter} sort={activeSort} />}
+      {items.length === 0 ? (
+        <div className="rounded-xl border border-outline-variant bg-surface-white px-6 py-12 text-center shadow-elevation-1">
+          <p className="font-body text-body-md text-text-grey">No stock rows match this search.</p>
+          <p className="mt-2 font-body text-body-sm text-text-grey">Clear the search or adjust the pallet filters. Stock calculations are unchanged by these display filters.</p>
+        </div>
+      ) : <StockViewFilterableRegister items={items} canOpenPalletDetails={canOpenPalletDetails} />}
     </div>
   );
 }
 
-// Aggregated lot shape after stacking multiple location rows for the same lot.
-type AggregatedLot = {
-  lotId: string;
-  lotNumber: string;
-  lotStatus: string;
-  expiryDate: string | null;
-  receivedAt: Date;
-  // Stacked location tag: all locations this lot spans, comma-separated.
-  locationLabels: string[];
-  // Total available qty across all locations for this lot.
-  availableQty: number;
-  // FEFO/FIFO priority within the item (1 = pick first).
-  priority: number;
-};
-
-function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
-  // First pass: group rows by itemId, then by lotId within each item.
-  // The query already orders by (items.code, lots.expiry_date, lots.created_at)
-  // so FEFO/FIFO order is preserved by the insertion sequence.
-  const itemMap = new Map<string, {
-    itemId: string; itemCode: string; itemName: string; organizationName: string | null; categoryName: string | null; subcategoryName: string | null; inventoryModel: string; uom: string; isPerishable: boolean; flowType: "vmi" | "trading" | "supplies"; organizationId: string | null;
-    codes: string; customerName: string | null; totalIn: number; totalOut: number; spq: number; pcsOnHand: number; boxesOnHand: number; cbmOccupied: number;
-    lotMap: Map<string, { lot: AggregatedLot }>;
-    insertionOrder: string[]; // lot IDs in FEFO/FIFO order
-  }>();
-
-  for (const row of rows) {
-    const availableQty = row.qtyRemaining - row.qtyCommitted;
-
-    let itemEntry = itemMap.get(row.itemId);
-    if (!itemEntry) {
-      itemEntry = {
-        itemId: row.itemId,
-        itemCode: row.itemCode,
-        itemName: row.itemName,
-        organizationName: row.organizationName ?? row.customerName ?? null,
-        categoryName: row.categoryName ?? null,
-        subcategoryName: row.subcategoryName ?? null,
-        inventoryModel: row.inventoryModel ?? (row.flowType ? row.flowType.toUpperCase() : "TRADING"),
-        uom: row.uom,
-        isPerishable: row.isPerishable,
-        flowType: row.flowType ?? "trading",
-        organizationId: row.organizationId ?? null,
-        codes: [row.supplierItemCode, row.customerItemCode, row.dsgcItemNumber].filter(Boolean).join(" · "),
-        customerName: row.customerName ?? null,
-        totalIn: 0,
-        totalOut: 0,
-        spq: row.spq ?? 1,
-        pcsOnHand: 0,
-        boxesOnHand: 0,
-        cbmOccupied: 0,
-        lotMap: new Map(),
-        insertionOrder: [],
-      };
-      itemMap.set(row.itemId, itemEntry);
-    }
-
-    const spq = row.spq ?? itemEntry.spq ?? 1;
-    itemEntry.spq = spq;
-    const qtyReceived = row.qtyReceived ?? row.qtyRemaining;
-    itemEntry.totalIn += qtyReceived * spq;
-    itemEntry.totalOut += Math.max(0, qtyReceived - row.qtyRemaining) * spq;
-    itemEntry.pcsOnHand += row.qtyRemaining * spq;
-    itemEntry.boxesOnHand += row.qtyRemaining;
-    itemEntry.cbmOccupied += row.qtyRemaining * Number(row.volumeCbm ?? 0);
-
-    // Aggregate location rows for the same lot (stacked location tag).
-    let lotEntry = itemEntry.lotMap.get(row.lotId);
-    if (!lotEntry) {
-      itemEntry.insertionOrder.push(row.lotId);
-      lotEntry = {
-        lot: {
-          lotId: row.lotId,
-          lotNumber: row.lotNumber,
-          lotStatus: row.lotStatus,
-          expiryDate: row.expiryDate,
-          receivedAt: row.receivedAt,
-          locationLabels: [],
-          availableQty: 0,
-          priority: 0, // assigned in second pass
-        },
-      };
-      itemEntry.lotMap.set(row.lotId, lotEntry);
-    }
-
-    lotEntry.lot.locationLabels.push(row.locationLabel);
-    lotEntry.lot.availableQty += availableQty;
-  }
-
-  // Second pass: flatten into the final shape, assigning FEFO/FIFO priority
-  // index (1-based) based on the insertion order the query already sorted.
-  return [...itemMap.values()].map((entry) => {
-    const lots = entry.insertionOrder.map((lotId, idx) => {
-      const lot = entry.lotMap.get(lotId)!.lot;
-      return { ...lot, priority: idx + 1 };
-    });
-    const totalQty = entry.spq * entry.boxesOnHand;
-    return {
-      itemId: entry.itemId,
-      itemCode: entry.itemCode,
-      itemName: entry.itemName,
-      organizationName: entry.organizationName,
-      categoryName: entry.categoryName,
-      subcategoryName: entry.subcategoryName,
-      inventoryModel: entry.inventoryModel,
-      uom: entry.uom,
-      isPerishable: entry.isPerishable,
-      flowType: entry.flowType,
-      organizationId: entry.organizationId,
-      availableQty: lots.reduce((sum, l) => sum + l.availableQty, 0),
-      codes: entry.codes,
-      customerName: entry.customerName,
-      lotNumbers: lots.map((lot) => lot.lotNumber).join(", "),
-      locationLabels: [...new Set(lots.flatMap((lot) => lot.locationLabels))].join(", "),
-      totalIn: entry.totalIn,
-      totalOut: entry.totalOut,
-      spq: entry.spq,
-      boxesOnHand: entry.boxesOnHand,
-      totalQty,
-      pcsOnHand: entry.pcsOnHand,
-      cbmOccupied: entry.cbmOccupied,
-      lots,
-    };
-  });
-}
-
 // ─── Pick Lists tab ───────────────────────────────────────────────────────────
 
-async function PickListsTab({ createdPickListId, pickedPickListId, view }: { createdPickListId?: string; pickedPickListId?: string; view: "open" | "deleted" }) {
+async function PickListsTab({ createdPickListId, view }: { createdPickListId?: string; view: "open" | "deleted" }) {
   const isDeleted = view === "deleted";
   // Only allocated lists belong in this To Pick view. Picked lists move to the
   // Dispatch queue and dispatched records remain in the Outgoing Ledger.
@@ -307,16 +282,20 @@ async function PickListsTab({ createdPickListId, pickedPickListId, view }: { cre
     listPickLists(db, { limit: 50, offset: 0, ...(isDeleted ? { deleted: true } : { status: "allocated" }) }),
     listStockView(db),
   ]);
+  const [endCustomers, customers] = await Promise.all([
+    listActiveEndCustomers(db),
+    listActiveCustomerFlowParties(db),
+  ]);
 
   return (
     <div className="mt-6 space-y-6">
       {/* Segmented View Switcher */}
-      <div className="flex items-center gap-1.5 rounded-2xl border border-outline-variant/30 bg-surface-white p-1.5 shadow-sm w-fit" aria-label="Pick list views">
+      <div className="flex items-center gap-1.5 rounded-2xl border border-outline-variant/30 bg-surface-white p-1.5 shadow-xs w-fit" aria-label="Pick list views">
         <Link
           href="/inventory?tab=pick-lists"
           className={`flex items-center gap-2 rounded-xl px-4 py-2 font-label text-label font-bold transition-all ${
             !isDeleted
-              ? "bg-brand-navy text-surface-white shadow-sm"
+              ? "bg-brand-navy text-surface-white shadow-xs"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
           }`}
         >
@@ -331,7 +310,7 @@ async function PickListsTab({ createdPickListId, pickedPickListId, view }: { cre
           href="/inventory?tab=pick-lists&pickListView=deleted"
           className={`flex items-center gap-2 rounded-xl px-4 py-2 font-label text-label font-bold transition-all ${
             isDeleted
-              ? "bg-brand-navy text-surface-white shadow-sm"
+              ? "bg-brand-navy text-surface-white shadow-xs"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
           }`}
         >
@@ -344,92 +323,73 @@ async function PickListsTab({ createdPickListId, pickedPickListId, view }: { cre
       ) : (
         <>
           {createdPickListId && (
-            <section
-              role="status"
-              className="rounded-2xl border border-status-available/40 bg-status-available/5 p-5 shadow-sm"
-            >
-              <div className="flex items-start gap-3.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-status-available text-surface-white shadow-sm">
-                  <Check size={20} strokeWidth={3} />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-heading text-title-md font-bold text-on-surface">
-                    Pick list generated successfully
-                  </h3>
-                  <p className="mt-1 font-body text-body-sm text-text-grey">
-                    The list is now active in the To Pick Queue. Review or print its PDF, physically pull the boxes from storage racks, then mark it as picked to proceed with dispatch.
-                  </p>
-                  <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <Link
-                      href={`/pick-lists/${createdPickListId}/print`}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-white px-4 font-label text-label-sm font-bold text-on-surface shadow-sm hover:bg-surface-light-grey"
-                    >
-                      <FileText size={15} />
-                      <span>View Pick List PDF</span>
-                    </Link>
-                    <form action={markPickListReadyForDispatch}>
-                      <input type="hidden" name="pickListId" value={createdPickListId} />
-                      <button
-                        type="submit"
-                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-label text-label-sm font-bold text-surface-white shadow-sm hover:bg-primary/90 active:scale-[0.98] transition-all"
+            <AutoDismissNotice>
+              <section
+                role="status"
+                className="rounded-xl border border-status-available/40 bg-status-available/5 p-3 shadow-xs"
+              >
+                <div className="flex items-start gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-status-available text-surface-white shadow-xs">
+                    <Check size={16} strokeWidth={3} />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-heading text-body-md font-bold text-on-surface">
+                      Pick list created and added to the To Pick Queue.
+                    </h3>
+                    <p className="mt-0.5 font-body text-body-xs text-text-grey">
+                      The list is active in the To Pick Queue. Review or print the PDF, then approve it to move it to Dispatch. Create a replacement draft for corrections.
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/pick-lists/${createdPickListId}/print`}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-white px-3 font-label text-label-sm font-bold text-on-surface shadow-xs hover:bg-surface-light-grey"
                       >
-                        <Check size={15} />
-                        <span>Mark as Picked</span>
-                      </button>
-                    </form>
+                        <FileText size={14} />
+                        <span>View PDF</span>
+                      </Link>
+                      <Link
+                        href={`/pick-lists/${createdPickListId}/pick`}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 font-label text-label-sm font-bold text-surface-white shadow-xs hover:bg-primary/90 active:scale-[0.98] transition-all"
+                      >
+                        <ShieldCheck size={14} />
+                        <span>Review &amp; Approve</span>
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
-          )}
-
-          {pickedPickListId && (
-            <section
-              role="status"
-              className="rounded-2xl border border-status-available/40 bg-status-available/5 p-5 shadow-sm"
-            >
-              <div className="flex items-start gap-3.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-status-available text-surface-white shadow-sm">
-                  <Check size={20} strokeWidth={3} />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-heading text-title-md font-bold text-on-surface">
-                    Pick list marked as Picked &amp; Ready for Dispatch
-                  </h3>
-                  <p className="mt-1 font-body text-body-sm text-text-grey">
-                    Physical carton picking is confirmed. Open the Dispatch Queue to scan barcodes and finalize the delivery receipt.
-                  </p>
-                  <Link
-                    href="/outgoing"
-                    className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-label-sm font-bold text-surface-white shadow-sm hover:bg-primary/90 transition-all active:scale-[0.98]"
-                  >
-                    <span>Open Dispatch Queue</span>
-                    <ArrowRight size={15} />
-                  </Link>
-                </div>
-              </div>
-            </section>
+              </section>
+            </AutoDismissNotice>
           )}
 
           <div id="draft-generator">
             <MultiItemPickListDraft
-              stock={stockRows.map((row, index) => ({
+              endCustomers={endCustomers}
+              customers={customers}
+              stock={stockRows.filter((row) => evaluateExpiry({ ...row, expiryPolicy: row.expiryPolicy ?? "block_release" }).eligible).map((row) => ({
                 itemId: row.itemId,
                 itemCode: row.itemCode,
                 itemName: row.itemName,
+                supplierItemCode: row.supplierItemCode ?? null,
+                dsgcItemNumber: row.dsgcItemNumber ?? null,
                 customerItemCode: row.customerItemCode ?? null,
                 organizationId: row.organizationId ?? null,
                 organizationName: row.organizationName ?? null,
                 flowType: row.flowType,
                 uom: row.uom,
+                volumeCbm: row.volumeCbm ?? null,
                 spq: row.spq ?? 1,
                 balanceId: row.balanceId ?? `${row.lotId}:${row.locationId}`,
                 lotId: row.lotId,
                 lotNumber: row.lotNumber,
+                receivedAt: row.receivedAt,
+                expiryDate: row.expiryDate,
+                expiryPolicy: row.expiryPolicy,
+                expiryPolicyVersion: row.expiryPolicyVersion,
+                isPerishable: row.isPerishable,
+                manufactureDate: row.manufactureDate ?? null,
                 locationId: row.locationId,
                 locationLabel: row.locationLabel,
                 availableQty: row.qtyRemaining - row.qtyCommitted,
-                priority: index + 1,
               }))}
               createAction={createPickList}
               overrideAction={requestPickListOverride}
@@ -481,7 +441,7 @@ async function InspectionTabSection() {
         {canRequestTransfer && (
           <Link
             href="/transfers/new"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-label font-bold text-white shadow-sm hover:bg-brand-navy/90 active:scale-[0.98] transition-all"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-label font-bold text-white shadow-xs hover:bg-brand-navy/90 active:scale-[0.98] transition-all"
           >
             <ArrowLeftRight size={16} />
             <span>+ New Transfer Request</span>

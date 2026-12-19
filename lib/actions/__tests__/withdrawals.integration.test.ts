@@ -7,6 +7,9 @@ import path from "node:path";
 import postgres, { type Sql } from "postgres";
 import type { AuthorizationContext, RequestAuthorizationResolver } from "@/lib/rbac/session";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
+import { truncateForTests } from "@/lib/db/__tests__/helpers/real-postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { listPalletMonitoring } from "@/lib/db/queries/pallet-monitoring";
 
 const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "";
 const hasLiveDb = connectionString.length > 0;
@@ -22,6 +25,7 @@ const context: AuthorizationContext = {
   activeRoleKeys: ["supervisor"],
   grants: [
     { resource: "pick_list", action: "generate", scopeKind: "global" },
+    { resource: "pick_list", action: "execute", scopeKind: "global" },
     { resource: "dispatch", action: "execute", scopeKind: "global" },
   ],
   partyScopes: [],
@@ -29,6 +33,36 @@ const context: AuthorizationContext = {
 const resolver: RequestAuthorizationResolver = {
   getContext: async () => ({ kind: "authorized", context }),
 };
+
+// Stage 1 reserves existing inventory_units rows (one per carton) that receiving
+// creates. Seed one available carton per unit of stock so reservations have cartons
+// to lock. With spq = 1 (the items default used here), cartons equal quantity.
+async function seedCartons(
+  sql: Sql,
+  args: {
+    lotId: string;
+    locationId: string;
+    wrrItemId: string;
+    count: number;
+    prefix: string;
+    pallet?: { id: string; palletId: string };
+  },
+) {
+  if (args.pallet) {
+    await sql`INSERT INTO inventory_units (
+      unit_id, carton_id, unit_index, wrr_item_id, lot_id, location_id,
+      status, pallet_ref, pallet_position, current_handling_unit_ref
+    )
+    SELECT gen_random_uuid(), ${args.pallet.palletId} || '-' || lpad(g::text, 3, '0'),
+      g, ${args.wrrItemId}, ${args.lotId}, ${args.locationId}, 'available',
+      ${args.pallet.id}, g, ${args.pallet.id}
+    FROM generate_series(1, ${args.count}) AS g`;
+  } else {
+    await sql`INSERT INTO inventory_units (unit_id, carton_id, unit_index, wrr_item_id, lot_id, location_id, status)
+      SELECT gen_random_uuid(), ${args.prefix} || '-' || g, g, ${args.wrrItemId}, ${args.lotId}, ${args.locationId}, 'available'
+      FROM generate_series(1, ${args.count}) AS g`;
+  }
+}
 
 describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres", () => {
   let sql: Sql;
@@ -38,10 +72,13 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   let locationId: string;
 
   beforeAll(async () => {
-    sql = postgres(connectionString, { prepare: false, max: 5 });
+    // The migration chain includes explicit BEGIN/COMMIT scripts; replay
+    // them through a single postgres.js connection.
+    sql = postgres(connectionString, { prepare: false, max: 1 });
     await sql.unsafe("DROP SCHEMA IF EXISTS public CASCADE");
     await sql.unsafe("DROP SCHEMA IF EXISTS auth CASCADE");
     await sql.unsafe("DROP SCHEMA IF EXISTS rbac_internal CASCADE");
+    await sql.unsafe("DROP SCHEMA IF EXISTS offline_internal CASCADE");
     await sql.unsafe("CREATE SCHEMA public");
     await sql.unsafe("CREATE SCHEMA auth");
     await sql.unsafe(`CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
@@ -49,7 +86,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     $$`);
     await sql.unsafe("CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$");
     await sql.unsafe("CREATE TABLE auth.users (id uuid PRIMARY KEY)");
-    await sql.unsafe("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated; END IF; END $$");
+    await sql.unsafe("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role; END IF; END $$");
     // Minimal Supabase Storage schema stub — 0030_cipl_documents_storage.sql
     // (already present in supabase/migrations/ before this task started;
     // unrelated to commitment expiry) inserts into storage.buckets and adds
@@ -73,6 +110,13 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
       bucket_id text REFERENCES storage.buckets(id),
       name text
     )`);
+    await sql.unsafe(`CREATE OR REPLACE FUNCTION storage.foldername(name text)
+      RETURNS text[] LANGUAGE sql IMMUTABLE STRICT AS $$
+        SELECT CASE WHEN array_length(parts, 1) > 1
+          THEN parts[1:array_length(parts, 1) - 1]
+          ELSE ARRAY[]::text[] END
+        FROM (SELECT string_to_array(name, '/') AS parts) path_parts
+      $$`);
 
     for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
       await sql.unsafe(readFileSync(path.join(migrationsDir, file), "utf8"));
@@ -89,30 +133,41 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   }
 
   beforeEach(async () => {
-    await sql.unsafe(`TRUNCATE TABLE inventory_transactions, inventory_commitment_lines,
+    await truncateForTests(sql, `inventory_transactions, inventory_commitment_lines,
       inventory_commitments, pick_list_items, pick_lists, lot_location_balances, lots,
-      wrr_items, wrr_documents, items, locations, parties RESTART IDENTITY CASCADE`);
+      transfer_requests, wrr_items, wrr_documents, items, locations, parties`);
     const [party] = await sql`INSERT INTO parties (code, name) VALUES ('CUST-01', 'Customer One') RETURNING id`;
     partyId = party.id as string;
+    await sql`INSERT INTO party_roles (party_id, role) VALUES (${partyId}, 'customer')`;
+    await sql`INSERT INTO party_roles (party_id, role) VALUES (${partyId}, 'supplier')`;
+    await sql`INSERT INTO party_flow_relationships (party_id, relationship) VALUES (${partyId}, 'trading_customer')`;
+    await sql`INSERT INTO party_flow_relationships (party_id, relationship) VALUES (${partyId}, 'trading_supplier')`;
     const [item] = await sql`INSERT INTO items (code, name, barcode, dsgc_item_number, default_supplier_party_id, volume_cbm)
       VALUES ('ITEM-01', 'Test Item', 'BARCODE-01', 'DSGC-01', ${partyId}, 0.1) RETURNING id`;
     itemId = item.id as string;
+    await sql`INSERT INTO trading_policies
+      (party_id, item_id, buy_cost, buy_currency, margin_type, margin_value,
+       sell_price, sell_price_is_override, sell_currency, is_active,
+       created_by_user_id)
+      VALUES (${partyId}, ${itemId}, 100, 'PHP', 'percentage', 0,
+        100, true, 'PHP', true, ${userId})`;
     const [location] = await sql`INSERT INTO locations (zone, rack, level, position, label, location_type, max_cbm_capacity)
-      VALUES ('A', '1', '1', '01', 'A1-01', 'storage', 100) RETURNING id`;
+      VALUES ('storage', 'A', '1', '01', 'A1-01', 'storage', 100) RETURNING id`;
     locationId = location.id as string;
     const [wrr] = await sql`INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id)
       VALUES ('WRR-OUTBOUND-01', ${partyId}, 'trading', 'confirmed', ${userId}) RETURNING id`;
     const [wrrItem] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, scanned_qty, unit_cbm, uom, disposition)
       VALUES (${wrr.id}, ${itemId}, 'LOT-01', 20, 20, 0.1, 'piece', 'store') RETURNING id`;
-    const [lot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status)
-      VALUES ('LOT-01', ${wrrItem.id}, ${itemId}, 'trading', 'available') RETURNING id`;
+    const [lot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, spq_snapshot)
+      VALUES ('LOT-01', ${wrrItem.id}, ${itemId}, 'trading', 'available', 1) RETURNING id`;
     lotId = lot.id as string;
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotId}, ${locationId}, 20, 20, 0)`;
+    await seedCartons(sql, { lotId, locationId, wrrItemId: wrrItem.id as string, count: 20, prefix: "CTN-LOT-01" });
   });
 
   it("reserves without decrementing, then dispatches once with the committed scan evidence", async () => {
-    const { commitWithdrawal, dispatchPickList } = await import("../withdrawals");
+    const { commitWithdrawal, completeExactPick, selectPickUnit, dispatchPickList } = await import("../withdrawals");
     const committed = await commitWithdrawal(resolver, {
       partyId,
       flowType: "trading",
@@ -126,6 +181,13 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     const line = await sql`SELECT id FROM pick_list_items WHERE pick_list_id = ${committed.pickListId}`;
     expect(line).toHaveLength(1);
 
+    expect(await completeExactPick(resolver, committed.pickListId, await rlsDeps())).toEqual({ ok: true });
+    expect(await selectPickUnit(resolver, committed.pickListId, "BARCODE-01", await rlsDeps())).toEqual({
+      ok: true,
+      selectedCount: 10,
+      requiredCount: 10,
+    });
+
     const dispatched = await dispatchPickList(resolver, committed.pickListId, [line[0].id as string], await rlsDeps());
     expect(dispatched).toEqual({ ok: true });
 
@@ -136,6 +198,184 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     expect(txns[0]).toMatchObject({ qty: 10, movement_type: "pick", pick_list_id: committed.pickListId });
     const retry = await dispatchPickList(resolver, committed.pickListId, [line[0].id as string], await rlsDeps());
     expect(retry).toEqual({ ok: false, errors: ["already_dispatched"] });
+  });
+
+  it("dispatches pallet-confirmed cartons into one outbound tote without losing original pallet provenance or manifest details", async () => {
+    const { commitWithdrawal, completeExactPick, selectPickUnit, issueOutboundHandlingUnit, verifyOutboundHandlingUnit, dispatchPickList } = await import("../withdrawals");
+    // Replace the generic legacy cartons with a real source pallet fixture.
+    await sql`DELETE FROM inventory_units`;
+    const sourcePalletCode = "DSGC-PLT-OUTBOUND-IT-01";
+    const [sourcePallet] = await sql.begin(async (tx) => {
+      // Seed a consistent historical receiving pallet without exercising the
+      // receiving commit path; dispatch behavior below runs with triggers on.
+      await tx.unsafe("SET LOCAL session_replication_role = replica");
+      const [pallet] = await tx`
+        INSERT INTO pallets (pallet_id, item_id, lot_number, lot_id, carton_count, status, location_id)
+        VALUES (${sourcePalletCode}, ${itemId}, 'LOT-01', ${lotId}, 20, 'active', ${locationId})
+        RETURNING id`;
+      await tx`INSERT INTO pallet_contents (pallet_id, wrr_item_id, item_id, lot_id, carton_count, quantity, spq_snapshot)
+        SELECT ${pallet.id}, wrr_items.id, ${itemId}, ${lotId}, 20, 20, 1
+        FROM wrr_items WHERE wrr_items.wrr_id = (SELECT id FROM wrr_documents WHERE wrr_number = 'WRR-OUTBOUND-01')`;
+      return [pallet];
+    });
+    await seedCartons(sql, {
+      lotId,
+      locationId,
+      wrrItemId: (await sql`SELECT id FROM wrr_items WHERE wrr_id = (SELECT id FROM wrr_documents WHERE wrr_number = 'WRR-OUTBOUND-01')`)[0].id as string,
+      count: 20,
+      prefix: "unused-with-pallet",
+      pallet: { id: sourcePallet.id as string, palletId: sourcePalletCode },
+    });
+
+    const committed = await commitWithdrawal(resolver, {
+      partyId,
+      flowType: "trading",
+      lines: [{ itemId, lotId: "client-cannot-select", locationId: "client-cannot-select", qty: 10, itemCodeIsProvisional: false }],
+    }, await rlsDeps());
+    expect(committed.ok).toBe(true);
+    if (!committed.ok) return;
+    const [line] = await sql`SELECT id FROM pick_list_items WHERE pick_list_id = ${committed.pickListId}`;
+    expect(await completeExactPick(resolver, committed.pickListId, await rlsDeps())).toEqual({ ok: true });
+    expect(await selectPickUnit(resolver, committed.pickListId, sourcePalletCode, await rlsDeps())).toMatchObject({
+      ok: true,
+      selectedCount: 10,
+      requiredCount: 10,
+    });
+    expect((await sql`SELECT qty_remaining, qty_committed FROM lot_location_balances WHERE lot_id = ${lotId}`)[0])
+      .toMatchObject({ qty_remaining: 20, qty_committed: 10 });
+
+    const issued = await issueOutboundHandlingUnit(resolver, committed.pickListId, await rlsDeps());
+    expect(issued).toMatchObject({ ok: true });
+    if (!issued.ok) return;
+    expect(issued.code).toMatch(/^DSGC-HU-/);
+    expect(await issueOutboundHandlingUnit(resolver, committed.pickListId, await rlsDeps()))
+      .toMatchObject({ ok: true, code: issued.code, alreadyIssued: true });
+    expect(await verifyOutboundHandlingUnit(resolver, committed.pickListId, "DSGC-HU-WRONG", await rlsDeps()))
+      .toEqual({ ok: false, errors: ["wrong_handling_unit_qr"] });
+    expect(await dispatchPickList(resolver, committed.pickListId, [line.id as string], await rlsDeps()))
+      .toEqual({ ok: false, errors: ["outbound_handling_unit_not_verified"] });
+    const unverifiedDispatch = await dispatchPickList(
+      resolver,
+      committed.pickListId,
+      [line.id as string],
+      await rlsDeps(),
+      undefined,
+      issued.code,
+    );
+    expect(unverifiedDispatch).toEqual({ ok: false, errors: ["outbound_handling_unit_not_verified"] });
+    expect((await sql`SELECT qty_remaining, qty_committed FROM lot_location_balances WHERE lot_id = ${lotId}`)[0])
+      .toMatchObject({ qty_remaining: 20, qty_committed: 10 });
+    const verified = await verifyOutboundHandlingUnit(resolver, committed.pickListId, issued.code, await rlsDeps());
+    expect(verified).toMatchObject({ ok: true, code: issued.code });
+    expect(await verifyOutboundHandlingUnit(resolver, committed.pickListId, issued.code, await rlsDeps()))
+      .toMatchObject({ ok: true, code: issued.code, alreadyIssued: true });
+
+    const dispatched = await dispatchPickList(
+      resolver,
+      committed.pickListId,
+      [line.id as string],
+      await rlsDeps(),
+      undefined,
+      issued.code,
+    );
+    expect(dispatched.ok).toBe(true);
+    if (!dispatched.ok) return;
+    const outboundCode = dispatched.outboundHandlingUnitCode;
+    expect(outboundCode).toMatch(/^DSGC-HU-/);
+    if (!outboundCode) return;
+
+    const [sourceRemainder] = await sql`SELECT count(*)::int AS count FROM inventory_units
+      WHERE pallet_ref = ${sourcePallet.id} AND current_handling_unit_ref = ${sourcePallet.id} AND status = 'available'`;
+    const [outboundCartons] = await sql`SELECT count(*)::int AS count,
+      bool_and(pallet_ref = ${sourcePallet.id}) AS original_pallet_preserved,
+      bool_and(status = 'dispatched') AS all_dispatched
+      FROM inventory_units WHERE current_handling_unit_ref = (SELECT id FROM pallets WHERE pallet_id = ${outboundCode})`;
+    expect(sourceRemainder.count).toBe(10);
+    expect(outboundCartons).toMatchObject({ count: 10, original_pallet_preserved: true, all_dispatched: true });
+
+    const [tote] = await sql`SELECT id, handling_unit_type, status FROM pallets WHERE pallet_id = ${outboundCode}`;
+    expect(tote).toMatchObject({ handling_unit_type: "tote", status: "consumed" });
+    const toteDetails = await listPalletMonitoring(drizzle(sql), { search: outboundCode });
+    expect(toteDetails.rows).toHaveLength(1);
+    expect(toteDetails.rows[0]).toMatchObject({
+      palletId: outboundCode,
+      handlingUnitType: "tote",
+      contents: [{ itemId, itemCode: "ITEM-01", lotId, lotNumber: "LOT-01", cartons: 10 }],
+    });
+    const [event] = await sql`SELECT event_data FROM pallet_events WHERE pallet_id = ${tote.id} AND event_type = 'outbound_created'`;
+    expect(event.event_data).toMatchObject({
+      pickListId: committed.pickListId,
+      sourcePallets: [{ id: sourcePallet.id, palletId: sourcePalletCode }],
+      manifest: [{ itemCode: "ITEM-01", lotNumber: "LOT-01", cartons: 10 }],
+    });
+    expect((await sql`SELECT count(*)::int AS count FROM pallet_events
+      WHERE pallet_id = ${tote.id} AND event_type = 'outbound_verified'`)[0].count).toBe(1);
+    expect((await sql`SELECT qty_remaining, qty_committed FROM lot_location_balances WHERE lot_id = ${lotId}`)[0])
+      .toMatchObject({ qty_remaining: 10, qty_committed: 0 });
+    expect((await sql`SELECT count(*)::int AS count FROM inventory_units`)[0].count).toBe(20);
+    const txns = await sql`SELECT qty, movement_type, pick_list_id FROM inventory_transactions WHERE pick_list_id = ${committed.pickListId}`;
+    expect(txns).toHaveLength(1);
+    expect(txns[0]).toMatchObject({ qty: 10, movement_type: "pick", pick_list_id: committed.pickListId });
+  });
+
+  it("RLS rejects status-only transfer completion", async () => {
+    const { asUser } = await import("@/lib/db/__tests__/helpers/real-postgres");
+    const [transfer] = await sql`
+      INSERT INTO transfer_requests
+        (from_location_id, to_location_id, flow_type, status, requested_by)
+      VALUES (${locationId}, ${locationId}, 'trading', 'in_progress', ${userId})
+      RETURNING id`;
+
+    await expect(asUser(sql, userId, async (tx) => {
+      await tx`UPDATE transfer_requests SET status = 'completed' WHERE id = ${transfer.id}`;
+    })).rejects.toThrow(/row-level security/i);
+
+    const [unchanged] = await sql`SELECT status FROM transfer_requests WHERE id = ${transfer.id}`;
+    expect(unchanged.status).toBe("in_progress");
+  });
+
+  it("does not reserve stock held at an active non-storage location", async () => {
+    const { commitWithdrawal } = await import("../withdrawals");
+    const { listStockView } = await import("@/lib/db/queries/inventory");
+    const { withRlsTransaction } = await import("@/lib/db/rls-transaction");
+    const [inspection] = await sql`INSERT INTO locations (zone, label, location_type, is_active)
+      VALUES ('FS', 'INSPECTION-01', 'inspection', true) RETURNING id`;
+    const [inspectionWrr] = await sql`INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id)
+      VALUES ('WRR-OUTBOUND-INSPECTION', ${partyId}, 'trading', 'confirmed', ${userId}) RETURNING id`;
+    const [inspectionWrrItem] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, scanned_qty, unit_cbm, uom, disposition)
+      VALUES (${inspectionWrr.id}, ${itemId}, 'LOT-INSPECTION', 10, 10, 0.1, 'piece', 'store') RETURNING id`;
+    const [inspectionLot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, spq_snapshot)
+      VALUES ('LOT-INSPECTION', ${inspectionWrrItem.id}, ${itemId}, 'trading', 'available', 1) RETURNING id`;
+    await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
+      VALUES (${inspectionLot.id}, ${inspection.id}, 10, 10, 0)`;
+    await seedCartons(sql, {
+      lotId: inspectionLot.id as string,
+      locationId: inspection.id as string,
+      wrrItemId: inspectionWrrItem.id as string,
+      count: 10,
+      prefix: "CTN-INSPECTION",
+    });
+
+    const viewResult = await withRlsTransaction(await rlsDeps(), (tx) =>
+      listStockView(tx.db as Parameters<typeof listStockView>[0]),
+    );
+    expect(viewResult.kind).toBe("ok");
+    if (viewResult.kind === "ok") {
+      expect(viewResult.value.some((row) => row.locationId === inspection.id)).toBe(false);
+    }
+
+    const result = await commitWithdrawal(resolver, {
+      partyId,
+      flowType: "trading",
+      lines: [{ itemId, lotId: "client-cannot-select", locationId: "client-cannot-select", qty: 25, itemCodeIsProvisional: false }],
+    }, await rlsDeps());
+
+    expect(result).toEqual({ ok: false, errors: ["unable_to_reserve_stock"] });
+    const balances = await sql`SELECT sum(qty_remaining)::integer AS qty_remaining, sum(qty_committed)::integer AS qty_committed
+      FROM lot_location_balances`;
+    expect(balances[0]).toMatchObject({ qty_remaining: 30, qty_committed: 0 });
+    const pickLists = await sql`SELECT id FROM pick_lists`;
+    expect(pickLists).toHaveLength(0);
   });
 
   // Bug 1 reproduction: commitWithdrawal's allocation SELECT
@@ -172,15 +412,17 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     const [wrrItemB] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, scanned_qty, unit_cbm, uom, disposition)
       VALUES (${wrr2.id}, ${itemId}, 'LOT-B', 15, 15, 0.1, 'piece', 'store') RETURNING id`;
 
-    const [lotA] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, created_at)
-      VALUES ('LOT-A', ${wrrItemA.id}, ${itemId}, 'trading', 'available', '2026-01-01T00:00:00Z') RETURNING id`;
-    const [lotB] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, created_at)
-      VALUES ('LOT-B', ${wrrItemB.id}, ${itemId}, 'trading', 'available', '2026-02-01T00:00:00Z') RETURNING id`;
+    const [lotA] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, spq_snapshot, created_at)
+      VALUES ('LOT-A', ${wrrItemA.id}, ${itemId}, 'trading', 'available', 1, '2026-01-01T00:00:00Z') RETURNING id`;
+    const [lotB] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, spq_snapshot, created_at)
+      VALUES ('LOT-B', ${wrrItemB.id}, ${itemId}, 'trading', 'available', 1, '2026-02-01T00:00:00Z') RETURNING id`;
 
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotA.id}, ${locationId}, 15, 15, 0)`;
+    await seedCartons(sql, { lotId: lotA.id as string, locationId, wrrItemId: wrrItemA.id as string, count: 15, prefix: "CTN-LOT-A" });
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotB.id}, ${locationId}, 15, 15, 0)`;
+    await seedCartons(sql, { lotId: lotB.id as string, locationId, wrrItemId: wrrItemB.id as string, count: 15, prefix: "CTN-LOT-B" });
 
     const committed = await commitWithdrawal(resolver, {
       partyId,
@@ -234,7 +476,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   // assertion below fails, not because of a thrown error.
   // ---------------------------------------------------------------------
   it("(AC: expired commitment rejects dispatch, releases reservation, writes no pick transaction) rejects dispatch with commitment_expired, marks the commitment 'expired', releases qty_committed back to its pre-reservation value, and creates no inventory_transactions row", async () => {
-    const { commitWithdrawal, dispatchPickList } = await import("../withdrawals");
+    const { commitWithdrawal, completeExactPick, selectPickUnit, dispatchPickList } = await import("../withdrawals");
     const committed = await commitWithdrawal(resolver, {
       partyId,
       flowType: "trading",
@@ -251,6 +493,13 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
 
     const line = await sql`SELECT id FROM pick_list_items WHERE pick_list_id = ${committed.pickListId}`;
     expect(line).toHaveLength(1);
+
+    expect(await completeExactPick(resolver, committed.pickListId, await rlsDeps())).toEqual({ ok: true });
+    expect(await selectPickUnit(resolver, committed.pickListId, "BARCODE-01", await rlsDeps())).toEqual({
+      ok: true,
+      selectedCount: 10,
+      requiredCount: 10,
+    });
 
     const dispatched = await dispatchPickList(resolver, committed.pickListId, [line[0].id as string], await rlsDeps());
     expect(dispatched).toEqual({ ok: false, errors: ["commitment_expired"] });

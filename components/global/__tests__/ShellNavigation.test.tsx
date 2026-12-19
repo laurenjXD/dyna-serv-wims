@@ -37,13 +37,30 @@
 //   - `featureStatus: "planned"` entries (registry.ts) never render a
 //     live link (design.md §5's registry rule), and entries whose
 //     capability the context does not grant are omitted entirely (never
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createElement, type AnchorHTMLAttributes, type MouseEventHandler, type ReactNode } from "react";
 import type { AuthorizationContext } from "@/lib/rbac/session";
 import { ShellNavigation } from "@/components/global/ShellNavigation";
 
 const push = vi.fn();
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    onClick,
+    ...props
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; children?: ReactNode }) =>
+    createElement<AnchorHTMLAttributes<HTMLAnchorElement>>("a", {
+      ...props,
+      href,
+      onClick: (event) => {
+        event.preventDefault();
+        (onClick as MouseEventHandler<HTMLAnchorElement> | undefined)?.(event);
+      },
+    }, children),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
@@ -64,7 +81,181 @@ const officeContext: Pick<AuthorizationContext, "grants"> = {
   ],
 };
 
+describe("mobile navigation sheet drag handle", () => {
+  beforeEach(() => {
+    // jsdom lacks PointerEvent and pointer capture; preserve browser pointer
+    // identity and coordinates so these tests exercise the complete gesture.
+    class TestPointerEvent extends MouseEvent {
+      pointerId: number;
+      isPrimary: boolean;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+        this.isPrimary = init.isPrimary ?? true;
+      }
+    }
+    vi.stubGlobal("PointerEvent", TestPointerEvent);
+    vi.stubGlobal("innerHeight", 800);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function openSheet() {
+    const onClose = vi.fn();
+    render(<ShellNavigation tier="office" context={officeContext} currentPath="/inventory" mobileNavOpen onCloseMobileNav={onClose} />);
+    const dialog = screen.getByRole("dialog", { name: /navigation menu/i });
+    const handle = within(dialog).getByRole("slider", { name: /resize navigation menu/i });
+    const sheet = handle.parentElement!;
+    const capture = vi.fn();
+    const release = vi.fn();
+    Object.defineProperty(handle, "setPointerCapture", { value: capture });
+    Object.defineProperty(handle, "releasePointerCapture", { value: release });
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({ height: 800 } as DOMRect);
+    vi.spyOn(sheet, "getBoundingClientRect").mockReturnValue({ height: 680 } as DOMRect);
+    // ShellNavigation also requests closing transient navigation on mount /
+    // route changes. Only count close requests made by the gesture itself.
+    onClose.mockClear();
+    return { dialog, handle, sheet, capture, release, onClose };
+  }
+
+  it("follows the captured pointer upward, then snaps to the expanded height", () => {
+    const { handle, sheet, capture, release } = openSheet();
+    expect(sheet.style.height).toBe("85dvh");
+    fireEvent.pointerDown(handle, { pointerId: 7, clientY: 200, button: 0 });
+    expect(capture).toHaveBeenCalledWith(7);
+    fireEvent.pointerMove(handle, { pointerId: 7, clientY: 140 });
+    expect(sheet.style.height).toBe("740px");
+    fireEvent.pointerUp(handle, { pointerId: 7, clientY: 140 });
+    expect(sheet.style.height).toBe("95dvh");
+    expect(handle).toHaveAttribute("aria-valuenow", "95");
+    expect(release).toHaveBeenCalledWith(7);
+  });
+
+  it("shrinks on a downward drag and dismisses when pulled below the closing threshold", () => {
+    const { handle, sheet, onClose } = openSheet();
+    fireEvent.pointerDown(handle, { clientY: 100, button: 0 });
+    fireEvent.pointerMove(handle, { clientY: 340 });
+    expect(sheet.style.height).toBe("440px");
+    fireEvent.pointerUp(handle, { clientY: 340 });
+    expect(sheet.style.height).toBe("55dvh");
+    expect(onClose).not.toHaveBeenCalled();
+    // Measure the new resting height for the next gesture.
+    vi.mocked(sheet.getBoundingClientRect).mockReturnValue({ height: 440 } as DOMRect);
+    fireEvent.pointerDown(handle, { clientY: 100, button: 0 });
+    fireEvent.pointerUp(handle, { clientY: 300 });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("can interrupt a snap animation without mistaking the animated sheet for the viewport", () => {
+    const { handle, sheet } = openSheet();
+    fireEvent.keyDown(handle, { key: "End" });
+    // 600px is an intermediate animated height on the way to 95dvh.
+    vi.mocked(sheet.getBoundingClientRect).mockReturnValue({ height: 600 } as DOMRect);
+    fireEvent.pointerDown(handle, { clientY: 100, button: 0 });
+    expect(sheet.style.height).toBe("600px");
+    fireEvent.pointerUp(handle, { clientY: 100 });
+    // 600/800 = 75%, nearest to 85%, not the previous target of 95%.
+    expect(sheet.style.height).toBe("85dvh");
+  });
+
+  it.each(["pointerCancel", "lostPointerCapture"] as const)("restores the resting height on %s without closing", (eventName) => {
+    const { handle, sheet, onClose } = openSheet();
+    fireEvent.pointerDown(handle, { clientY: 100, button: 0 });
+    fireEvent.pointerMove(handle, { clientY: 650 });
+    fireEvent[eventName](handle, { pointerId: 1 });
+    expect(sheet.style.height).toBe("85dvh");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("ignores right clicks, secondary pointers and events belonging to another finger", () => {
+    const { handle, sheet, capture, onClose } = openSheet();
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 100, button: 2 });
+    fireEvent.pointerDown(handle, { pointerId: 2, clientY: 100, button: 0, isPrimary: false });
+    expect(capture).not.toHaveBeenCalled();
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 100, button: 0 });
+    fireEvent.pointerDown(handle, { pointerId: 2, clientY: 100, button: 0 });
+    fireEvent.pointerMove(handle, { pointerId: 2, clientY: 750 });
+    fireEvent.pointerUp(handle, { pointerId: 2, clientY: 750 });
+    expect(sheet.style.height).toBe("680px");
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 100 });
+    expect(sheet.style.height).toBe("85dvh");
+  });
+
+  it("supports keyboard sizing and preserves Escape dismissal", () => {
+    const { handle, sheet, onClose } = openSheet();
+    expect(handle).toHaveAttribute("aria-orientation", "vertical");
+    fireEvent.keyDown(handle, { key: "ArrowUp" });
+    expect(sheet.style.height).toBe("95dvh");
+    fireEvent.keyDown(handle, { key: "ArrowDown" });
+    expect(sheet.style.height).toBe("85dvh");
+    fireEvent.keyDown(handle, { key: "Home" });
+    expect(sheet.style.height).toBe("55dvh");
+    fireEvent.keyDown(handle, { key: "ArrowDown" });
+    expect(sheet.style.height).toBe("55dvh");
+    fireEvent.keyDown(handle, { key: "End" });
+    expect(sheet.style.height).toBe("95dvh");
+    fireEvent.keyDown(handle, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("keeps dragging on the handle separate from scrolling the navigation list", () => {
+    const { dialog, handle, sheet, capture } = openSheet();
+    const list = dialog.querySelector(".overflow-y-auto")!;
+    fireEvent.pointerDown(list, { clientY: 200, button: 0 });
+    fireEvent.pointerMove(list, { clientY: 100 });
+    fireEvent.pointerUp(list, { clientY: 100 });
+    expect(capture).not.toHaveBeenCalled();
+    expect(sheet.style.height).toBe("85dvh");
+    expect(handle).toHaveClass("touch-none", "min-h-14");
+    expect(list).toHaveClass("min-h-0", "overscroll-contain");
+    expect(list).not.toHaveClass("touch-none");
+  });
+});
+
 describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
+  it("hides on downward page scroll and returns on upward scroll, top, keyboard, and route changes", () => {
+    const scroll = (y: number) => {
+      vi.spyOn(window, "scrollY", "get").mockReturnValue(y);
+      fireEvent.scroll(window);
+    };
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    const { rerender, unmount } = render(
+      <ShellNavigation tier="floor" context={receivingOnlyContext} currentPath="/receiving" />,
+    );
+    const bar = screen.getByTestId("floor-tab-bar");
+    scroll(100);
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    expect(bar).toHaveAttribute("inert");
+    scroll(97);
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    scroll(85);
+    expect(bar).not.toHaveAttribute("aria-hidden");
+    scroll(150);
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(bar).not.toHaveAttribute("aria-hidden");
+    scroll(200);
+    rerender(<ShellNavigation tier="floor" context={receivingOnlyContext} currentPath="/inventory" />);
+    expect(bar).not.toHaveAttribute("aria-hidden");
+    scroll(300);
+    scroll(0);
+    expect(bar).not.toHaveAttribute("aria-hidden");
+    expect(bar).not.toHaveAttribute("inert");
+    const link = within(bar).getAllByRole("link")[0];
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    link.focus();
+    scroll(100);
+    expect(bar).not.toHaveAttribute("aria-hidden");
+    fireEvent.pointerDown(link);
+    scroll(150);
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    unmount();
+    vi.restoreAllMocks();
+  });
+
   it("renders the floor bottom tab bar, never the desktop sidebar, for tier='floor'", () => {
     render(
       <ShellNavigation
@@ -92,7 +283,9 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 
     const sidebar = screen.getByTestId("desktop-sidebar");
     expect(sidebar).toHaveClass("lg:fixed");
-    expect(sidebar.querySelector(".overflow-y-auto")).not.toBeNull();
+    const scrollRegion = within(sidebar).getByRole("region", { name: "Sidebar navigation links" });
+    expect(scrollRegion).toHaveAttribute("tabindex", "0");
+    expect(scrollRegion).toHaveAttribute("data-testid", "desktop-sidebar-scroll");
   });
 
   it("renders the desktop sidebar (office composition) for tier='party', per design.md §3.3", () => {
@@ -118,7 +311,7 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
     expect(sidebar).not.toHaveAttribute("aria-hidden", "true");
   });
 
-  it("desktop sidebar switches to mini icon-rail (lg:w-[88px]) when desktopOpen=false (collapsed icon mode)", () => {
+  it("desktop sidebar switches to the 88px mini icon rail when desktopOpen=false", () => {
     render(
       <ShellNavigation
         tier="office"
@@ -176,13 +369,14 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 
     expect(active).toHaveAttribute("aria-current", "page");
     expect(active).toHaveAttribute("data-active", "true");
-    expect(active.className).toContain("bg-primary/[0.08]");
-    expect(active.className).toContain("before:bg-primary");
-    expect(within(active).getByText("Master Inventory").previousElementSibling?.className).toContain("text-primary");
+    expect(active.className).toContain("rowActive");
+    expect(within(active).getByText("Master Inventory").previousElementSibling?.className).toContain("officeIcon");
+    expect(active.querySelector("span svg")).toHaveAttribute("stroke-width", "2.5");
+    expect(Array.from(active.querySelectorAll("svg")).at(-1)?.getAttribute("class")).toContain("activeChevron");
 
     expect(inactive).not.toHaveAttribute("aria-current");
     expect(inactive).toHaveAttribute("data-active", "false");
-    expect(inactive.className).toContain("hover:bg-primary/[0.05]");
+    expect(inactive.className).toContain("row");
   });
 
   it("keeps compact desktop navigation rows at the approved 44px office target", () => {
@@ -354,12 +548,12 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
   });
 
   // ---------------------------------------------------------------------
-  // The persistent floor tab bar uses compact labels so all destinations fit
-  // on a narrow mobile viewport. The expanded More overlay retains the
-  // floor-readable 16px treatment covered by the tests below.
+  // The persistent floor tab bar keeps the same floor-readable text minimum
+  // as the expanded More overlay. Compact wording is handled by the mobile
+  // label overrides, not by shrinking the type below the floor minimum.
   // ---------------------------------------------------------------------
 
-  it("renders compact floor bottom-tab-bar labels without the oversized mono token", () => {
+  it("renders floor bottom-tab-bar labels at the 16px floor minimum", () => {
     render(
       <ShellNavigation
         tier="floor"
@@ -370,8 +564,9 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
     const receivingLink = screen.getByTestId("nav-entry-receiving");
     const label = within(receivingLink).getByText("Receiving");
     expect(label.className).not.toContain("text-mono-sm");
-    expect(label.className).toContain("text-[11px]");
-    expect(label.className).toContain("leading-none");
+    expect(label.className).toContain("text-label-xs");
+    expect(label.className).not.toContain("text-[11px]");
+    expect(label.className).toContain("leading-tight");
   });
 
   // ---------------------------------------------------------------------
@@ -510,29 +705,18 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 });
 
 // -----------------------------------------------------------------------
-// RED TEST (tasks.md §4 / requirements.md R4.1, R5.5): real letter-mark
-// logo asset in the desktop sidebar.
-//
-// requirements.md R4.1 ("Office screens SHALL provide the approved desktop
-// sidebar using White or Cream White background, Deep Navy (#0F172A) active
-// text, Slate (#64748B) inactive text, Vibrant Blue (#2563EB) active
-// indicator, and real letter-mark logo asset (no diagonal-cut motif)."),
-// tasks.md §4 ("Implement desktop sidebar using ... and real letter-mark
-// logo asset (no diagonal cut).").
-//
-// Branding now lives once in the connected full-width header. The sidebar
-// begins directly below it and must not duplicate the logo or brand label.
+// Desktop Control Center branding belongs to the full-height navy sidebar.
 // -----------------------------------------------------------------------
 describe("ShellNavigation connected desktop frame", () => {
-  it("starts below the header without duplicating header branding", () => {
+  it("starts at the viewport top and contains its brand header", () => {
     render(
-      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" />,
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
     );
 
     const sidebar = screen.getByTestId("desktop-sidebar");
-    expect(sidebar.className).toContain("lg:top-[76px]");
-    expect(within(sidebar).queryByRole("img", { name: /dyna-serv wims/i })).not.toBeInTheDocument();
-    expect(within(sidebar).queryByText("Dyna-Serv WIMS")).not.toBeInTheDocument();
+    expect(sidebar.className).toContain("lg:top-0");
+    expect(within(sidebar).getByTestId("desktop-brand-panel")).toBeInTheDocument();
+    expect(within(sidebar).getByText("Dyna-Serv WIMS")).toBeInTheDocument();
   });
 
   it("renders floating portal tooltip on hover in collapsed mini sidebar mode", async () => {

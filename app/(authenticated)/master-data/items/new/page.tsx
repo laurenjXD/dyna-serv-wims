@@ -1,3 +1,4 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 // Item create page — requires items.manage.
 
 import { notFound } from "next/navigation";
@@ -9,7 +10,7 @@ import { ItemForm } from "../_components/item-form";
 import { createItemAction } from "../_actions";
 
 interface PageProps {
-  searchParams: Promise<{ code?: string }>;
+  searchParams: Promise<{ code?: string; organizationId?: string }>;
 }
 
 export default async function NewItemPage({ searchParams }: PageProps) {
@@ -20,7 +21,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
     notFound();
   }
 
-  const { code } = await searchParams;
+  const { code, organizationId } = await searchParams;
 
   const [categories, supplierParties, suggestedCodes] = await Promise.all([
     getItemCategories(db),
@@ -30,6 +31,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <PageBreadcrumb backHref="/enrollment?tab=items" backLabel="Items" currentLabel="New Item" />
       <div className="mb-6">
         <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
           New Item Enrollment
@@ -46,6 +48,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
           supplierParties={supplierParties}
           cancelHref="/enrollment?tab=items"
           initialCode={code}
+          initialPartyId={organizationId}
           suggestedDsgcCode={suggestedCodes.nextDsgcCode}
           suggestedGenericCode={suggestedCodes.nextGenericCode}
         />
