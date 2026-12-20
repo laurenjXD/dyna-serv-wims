@@ -4131,10 +4131,14 @@ verification.
 
 ### 2026-12-20 — Latest origin/v1 receiving sequence and carton identity audit
 
-Fetched and merged the newer `origin/v1` head `a6ebe95a` after the earlier
-receiving merge. The approved Stock View/Pallet Monitoring restoration is now
-implemented in v1: Stock View retains item → lot browsing, and Pallet
-Monitoring is a sibling tab with a compact searchable, expandable table.
+Fetched and merged the newer `origin/v1` head `a6ebe95a`, then the partner's
+follow-up `9f48accc` during this audit. The approved Stock View/Pallet
+Monitoring restoration is implemented in v1: Stock View retains item → lot
+browsing, and Pallet Monitoring is a sibling tab with a compact searchable,
+expandable table. The latest table update shortens visual pallet IDs while
+retaining the full accessible name, stacks its contents/history on narrow
+screens, and adds plain-language event labels. The latest receiving update
+preserves Step 2 location allocation and improves allocation-editor feedback.
 
 The current runtime sequence is build the item/lot pallet manifest, save
 location allocations, print and attach the original Pallet ID label, scan the

@@ -16,8 +16,7 @@
 //   specs/00-steering/revision-log.md (2026-08-09 restructuring — Ledger tab
 //     moved to /outgoing; new Stock View and Daily Inspection placeholder tabs)
 //
-// Surface: Shared office and handheld inventory work; mobile-first navigation
-// with denser table views progressively available on wider screens.
+// Surface: Office — desktop-first, secondary mobile support.
 // Permission gate: pick_list.read
 
 import Link from "next/link";
@@ -66,14 +65,6 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   const activeTab: TabKey = resolveInventoryTab(tabParam);
 
   const pickListErrorMessages: Record<string, { primary: string; next: string }> = {
-    dra_source_invalid: {
-      primary: "The original DRA file could not be archived because it is empty, unsupported, or larger than 10 MB.",
-      next: "Choose a supported Excel, CSV, or PDF DRA under 10 MB and review it again.",
-    },
-    dra_source_archive_failed: {
-      primary: "The original DRA could not be saved to Documents, so no pick list was created.",
-      next: "Check your connection and retry the pick-list creation with the source file attached.",
-    },
     forbidden: {
       primary: "Your account does not have permission to generate pick lists.",
       next: "Ask an administrator to grant the required inventory permission.",
@@ -153,8 +144,12 @@ export default async function InventoryPage({ searchParams }: PageProps) {
         title="Master Inventory"
         description="Review stock, original pallets, pick lists, and inspection work."
       />
-      <div className="flex flex-col gap-3 border-b border-outline-variant/30 pb-3 sm:flex-row sm:items-end sm:justify-between sm:pb-0">
-        <nav aria-label="Inventory sections" className="grid grid-cols-2 gap-2 sm:flex sm:gap-6">
+      <div
+        role="tablist"
+        aria-label="Inventory sections"
+        className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30"
+      >
+        <div className="flex gap-6 overflow-x-auto">
           {TABS.map((tab) => {
             const isActive = tab.key === activeTab;
             const href =
@@ -171,17 +166,18 @@ export default async function InventoryPage({ searchParams }: PageProps) {
               <Link
                 key={tab.key}
                 href={href}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex min-h-11 items-center rounded-lg border px-3 py-2 font-label text-label font-semibold tracking-[0.03em] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy sm:min-h-12 sm:rounded-none sm:border-x-0 sm:border-t-0 sm:px-1 sm:pb-3 ${isActive
-                    ? "border-brand-navy bg-brand-navy/5 text-on-surface sm:border-b-2 sm:bg-transparent"
-                    : "border-outline-variant/50 text-text-grey hover:bg-surface-light-grey hover:text-on-surface sm:border-b-2 sm:border-transparent sm:bg-transparent"
+                role="tab"
+                aria-selected={isActive}
+                className={`flex h-12 shrink-0 items-center border-b-2 px-1 font-label text-label font-semibold tracking-[0.03em] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${isActive
+                    ? "border-on-surface text-on-surface"
+                    : "border-transparent text-text-grey hover:text-on-surface"
                   }`}
               >
                 {tab.label}
               </Link>
             );
           })}
-        </nav>
+        </div>
         {activeTab === "stock-view" && (
           <div className="flex items-center pb-2">
             <Link
@@ -277,8 +273,8 @@ async function PalletMonitoringTab({ query, page }: { query?: string; page: numb
   const events = await listPalletEventsForPallets(db, result.rows.map((pallet) => pallet.palletId));
 
   return (
-    <div className="mt-5 space-y-3">
-      <form action="/inventory" method="get" className="flex flex-col gap-2 rounded-lg border border-outline-variant/50 bg-surface-white p-3 sm:flex-row sm:items-end">
+    <section aria-label="Pallet monitoring" className="mt-4 overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-white shadow-elevation-1">
+      <form action="/inventory" method="get" className="flex flex-col gap-2 border-b border-outline-variant/40 bg-surface-white p-3 sm:flex-row sm:items-end">
         <input type="hidden" name="tab" value="pallet-monitoring" />
         <label className="min-w-0 flex-1 font-label text-label-sm font-semibold text-on-surface">
           Search pallets
@@ -290,13 +286,13 @@ async function PalletMonitoringTab({ query, page }: { query?: string; page: numb
             className="mt-1 block h-11 w-full rounded-md border border-outline-variant bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface placeholder:text-text-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           />
         </label>
-        <button type="submit" className="inline-flex h-11 items-center justify-center rounded-md bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">
+        <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">
           Search
         </button>
-        {query && <Link href="/inventory?tab=pallet-monitoring" className="inline-flex h-11 items-center justify-center rounded-md border border-outline-variant px-3 font-label text-label-sm font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">Clear</Link>}
+        {query && <Link href="/inventory?tab=pallet-monitoring" className="inline-flex min-h-11 items-center justify-center rounded-md border border-outline-variant px-3 font-label text-label-sm font-semibold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Clear</Link>}
       </form>
       <PalletMonitoringTable rows={result.rows} events={events} total={result.total} page={safePage} pageSize={pageSize} query={query ?? ""} />
-    </div>
+    </section>
   );
 }
 

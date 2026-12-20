@@ -42,15 +42,14 @@ describe("PalletMonitoringTable", () => {
 
     expect(screen.getByText(pallet.palletId)).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("2 available")).toBeInTheDocument();
-    expect(screen.getByText("1 reserved")).toBeInTheDocument();
+    expect(screen.getByText(/2 available · 1 reserved/)).toBeInTheDocument();
     expect(screen.queryByText("Material A")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: `Show details for pallet ${pallet.palletId}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` }));
 
-    expect(screen.getByRole("button", { name: `Hide details for pallet ${pallet.palletId}` })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Locations: A1-01 \(2\) · A1-02 \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText("receiving placed")).toBeInTheDocument();
+    expect(screen.getByText("Pallet received and QR verified.")).toBeInTheDocument();
     expect(screen.queryByText(/cartonId:/i)).not.toBeInTheDocument();
     expect(screen.queryByText("DSGC-PLT-20261220-000001-001")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Pallet QR" })).toHaveAttribute(
@@ -62,12 +61,11 @@ describe("PalletMonitoringTable", () => {
 
   it("uses a native disclosure button with an accessible expanded state", () => {
     render(<PalletMonitoringTable rows={[pallet]} events={{}} total={1} page={1} pageSize={50} query="" />);
-    const button = screen.getByRole("button", { name: `Show details for pallet ${pallet.palletId}` });
+    const button = screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` });
     expect(button.tagName).toBe("BUTTON");
-    expect(button.className).toContain("min-h-11");
     expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button.className).toContain("min-h-11");
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: `Hide details for pallet ${pallet.palletId}` })).toBeInTheDocument();
   });
 });
