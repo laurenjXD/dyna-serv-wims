@@ -1,13 +1,18 @@
 .dashboard {
   /* Container queries must target a descendant of the size container. */
   container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .widgetGrid {
   display: grid;
+  min-width: 0;
+  max-width: 100%;
   grid-template-columns: minmax(0, 1fr);
+  /* Natural row sizing keeps the narrow single-column view content-led. */
   grid-auto-rows: max-content;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 :global(html[data-density="compact"]) .widgetGrid {
@@ -25,6 +30,7 @@
 .widget {
   min-width: 0;
   min-height: 0;
+  max-width: 100%;
   grid-column: 1 / -1;
 }
 
@@ -47,13 +53,48 @@
 
 .widgetBody > * {
   width: 100%;
-  height: 100%;
+  min-height: 0;
   min-width: 0;
 }
 
 .widgetContentEditing :global(h2),
 .widgetContentEditing :global(caption) {
   display: none;
+}
+
+.activityList {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.activityRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.activityDescription {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.activityTime {
+  min-width: 0;
+  max-width: 100%;
+  text-align: right;
+}
+
+@container (max-width: 34rem) {
+  .activityRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .activityTime {
+    text-align: left;
+  }
 }
 
 .editor :global(.react-resizable-handle) {
@@ -90,8 +131,9 @@
 @container (min-width: 1120px) {
   .widgetGrid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    /* Match the editor's row geometry so adjacent saved spans align. */
-    grid-auto-rows: 56px;
+    /* Saved spans define a minimum footprint. Let content grow rows when
+       browser zoom or a narrow card makes a widget taller than that span. */
+    grid-auto-rows: minmax(24px, auto);
   }
 
   .widget {
