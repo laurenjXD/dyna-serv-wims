@@ -14,9 +14,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
-import { db } from "@/lib/db/client";
-import { partyRoles } from "@/lib/db/schema/parties";
-import { eq } from "drizzle-orm";
+import { requirePermission } from "@/lib/rbac/guard";
+import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-messages";
 
 import {
   createParty,
@@ -25,10 +24,7 @@ import {
   addPartyRole,
   removePartyRole,
   contactParty,
-  setPartyRbeClassifications,
-  setPartyFlowRelationships,
 } from "@/lib/actions/parties";
-import type { ContactPartyEmailPayload } from "@/lib/actions/parties";
 import { validateRbeSelection } from "@/lib/enrollment/rbe";
 
 // ---------------------------------------------------------------------------
@@ -38,6 +34,8 @@ import { validateRbeSelection } from "@/lib/enrollment/rbe";
 export type PartyFormState = {
   ok?: boolean;
   error?: string;
+  deliveryId?: string;
+  status?: "queued";
   fieldErrors?: Record<string, string>;
 };
 
@@ -58,6 +56,7 @@ function readEnrollmentRolesAndRbe(formData: FormData) {
     .map((role) => role.trim().toLowerCase());
   const rbe = validateRbeSelection(formData.getAll("rbe"), roles.includes("customer"));
   if (!rbe.valid) return { error: rbe.reason } as const;
+  if (roles.includes("customer") && !rbe.values.length) return { fieldErrors: { rbe: "Select at least one Customer PEZA / RBE classification." } } as const;
   const flowRelationships = formData
     .getAll("flowRelationships")
     .filter((value): value is string => typeof value === "string" && value.trim() !== "")
@@ -82,6 +81,7 @@ export async function createPartyAction(
 
   const enrollment = readEnrollmentRolesAndRbe(formData);
   if ("error" in enrollment) return { error: enrollment.error };
+  if ("fieldErrors" in enrollment) return { fieldErrors: enrollment.fieldErrors };
 
   const rawNotes = nullableString(formData.get("notes"));
   const formattedNotes = rawNotes;
@@ -100,29 +100,26 @@ export async function createPartyAction(
     isActive: formData.get("isActive") !== "false",
   };
 
-  const result = await createParty(resolver, input);
+  let result: Awaited<ReturnType<typeof createParty>>;
+  try {
+    result = await createParty(resolver, input, undefined, enrollment);
+  } catch (error) {
+    console.error("Organization creation failed", error);
+    return { error: enrollmentSaveFailure("organization") };
+  }
 
   if (!result.ok) {
     if ("fieldErrors" in result) {
       return { fieldErrors: result.fieldErrors };
     }
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
 
   const partyId = result.data.id;
 
-  // Add selected roles (best-effort; roles can be added on the detail page)
-  for (const role of enrollment.roles) {
-    await addPartyRole(resolver, partyId, role);
-  }
-  const rbeResult = await setPartyRbeClassifications(resolver, partyId, enrollment.rbe);
-  if (!rbeResult.ok) return { error: rbeResult.error };
-  const relationshipResult = await setPartyFlowRelationships(resolver, partyId, enrollment.flowRelationships);
-  if (!relationshipResult.ok) return { error: relationshipResult.error };
-
   revalidatePath("/master-data/parties");
   revalidatePath("/enrollment");
-  redirect(`/master-data/parties/${partyId}`);
+  redirect(`/master-data/parties/${partyId}?notice=created`);
 }
 
 // ---------------------------------------------------------------------------
@@ -140,6 +137,7 @@ export async function updatePartyAction(
 
   const enrollment = readEnrollmentRolesAndRbe(formData);
   if ("error" in enrollment) return { error: enrollment.error };
+  if ("fieldErrors" in enrollment) return { fieldErrors: enrollment.fieldErrors };
 
   const rawNotes = nullableString(formData.get("notes"));
   const formattedNotes = rawNotes;
@@ -160,11 +158,11 @@ export async function updatePartyAction(
 
   let result;
   try {
-    result = await updateParty(resolver, id, input, submittedUpdatedAt);
+    result = await updateParty(resolver, id, input, submittedUpdatedAt, undefined, enrollment);
   } catch (error) {
     console.error("Failed to update organization:", error);
     return {
-      error: "The organization could not be saved. Please try again. No changes were confirmed.",
+      error: enrollmentSaveFailure("organization"),
     };
   }
 
@@ -178,55 +176,13 @@ export async function updatePartyAction(
           "This record was updated by someone else after you opened the form. Please reload the page to see the latest version before editing.",
       };
     }
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
-
-  // Reconcile business roles across party_roles
-  const submittedRoles = enrollment.roles;
-
-  try {
-    const existingRoles = await db
-      .select({ id: partyRoles.id, role: partyRoles.role })
-      .from(partyRoles)
-      .where(eq(partyRoles.partyId, id));
-
-    const existingRoleValues = existingRoles.map((r) => r.role as string);
-
-    // Add newly checked roles
-    for (const newRole of submittedRoles) {
-      if (!existingRoleValues.includes(newRole)) {
-        await addPartyRole(resolver, id, newRole);
-      }
-    }
-
-    // Remove unchecked roles
-    for (const existing of existingRoles) {
-      if (!submittedRoles.includes(existing.role)) {
-        await removePartyRole(resolver, id, existing.id);
-      }
-    }
-  } catch (err) {
-    console.error("Failed to reconcile party roles on update:", err);
-  }
-
-  let rbeResult;
-  try {
-    rbeResult = await setPartyRbeClassifications(resolver, id, enrollment.rbe);
-  } catch (error) {
-    console.error("Failed to reconcile organization RBE classifications:", error);
-    return {
-      error: "The organization details were saved, but its role classifications could not be updated. Please retry.",
-    };
-  }
-  if (!rbeResult.ok) return { error: rbeResult.error };
-
-  const relationshipResult = await setPartyFlowRelationships(resolver, id, enrollment.flowRelationships);
-  if (!relationshipResult.ok) return { error: relationshipResult.error };
 
   revalidatePath("/master-data/parties");
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/parties/${id}`);
-  redirect(`/master-data/parties/${id}`);
+  redirect(`/master-data/parties/${id}?notice=updated`);
 }
 
 // ---------------------------------------------------------------------------
@@ -237,19 +193,25 @@ export async function deactivatePartyAction(
   _prevState: PartyFormState,
   formData: FormData,
 ): Promise<PartyFormState> {
-  const resolver = await createPageResolver();
   const id = formData.get("id") as string;
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { error: "This record is no longer available. Return to Data Management and refresh the list." };
 
-  const result = await deactivateParty(resolver, id);
+  let result: Awaited<ReturnType<typeof deactivateParty>>;
+  try {
+    const resolver = await createPageResolver();
+    result = await deactivateParty(resolver, id);
+  } catch {
+    return { error: "The organization could not be deactivated. Check your connection and try again." };
+  }
 
   if (!result.ok) {
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
 
   revalidatePath("/master-data/parties");
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/parties/${id}`);
-  return { ok: true };
+  redirect(`/master-data/parties/${id}?notice=deactivated`);
 }
 
 // ---------------------------------------------------------------------------
@@ -260,18 +222,24 @@ export async function addPartyRoleAction(
   _prevState: PartyFormState,
   formData: FormData,
 ): Promise<PartyFormState> {
-  const resolver = await createPageResolver();
   const partyId = formData.get("partyId") as string;
   const role = formData.get("role") as string;
 
-  const result = await addPartyRole(resolver, partyId, role);
+  if (!partyId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(partyId)) return { error: "This organization is no longer available. Refresh Data Management." };
+  let result: Awaited<ReturnType<typeof addPartyRole>>;
+  try {
+    const resolver = await createPageResolver();
+    result = await addPartyRole(resolver, partyId, role);
+  } catch {
+    return { error: "The organization role could not be changed. Try again." };
+  }
 
   if (!result.ok) {
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
 
   revalidatePath(`/master-data/parties/${partyId}`);
-  return { ok: true };
+  redirect(`/master-data/parties/${partyId}?notice=role-added`);
 }
 
 // ---------------------------------------------------------------------------
@@ -282,57 +250,73 @@ export async function removePartyRoleAction(
   _prevState: PartyFormState,
   formData: FormData,
 ): Promise<PartyFormState> {
-  const resolver = await createPageResolver();
   const partyId = formData.get("partyId") as string;
   const roleRowId = formData.get("roleRowId") as string;
 
-  const result = await removePartyRole(resolver, partyId, roleRowId);
+  if (!partyId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(partyId)) return { error: "This organization is no longer available. Refresh Data Management." };
+  let result: Awaited<ReturnType<typeof removePartyRole>>;
+  try {
+    const resolver = await createPageResolver();
+    result = await removePartyRole(resolver, partyId, roleRowId);
+  } catch {
+    return { error: "The organization role could not be changed. Try again." };
+  }
 
   if (!result.ok) {
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
 
   revalidatePath(`/master-data/parties/${partyId}`);
-  return { ok: true };
+  redirect(`/master-data/parties/${partyId}?notice=role-removed`);
 }
 
-import { generateBrandedEmailHtml } from "@/lib/notifications/email-composer-templates";
+import { randomUUID } from "node:crypto";
+import { createServiceRoleClient } from "@/lib/supabase/server";
+import { enqueueEmailDelivery } from "@/lib/email/enqueue";
+import { validateContactPartyAttachments } from "@/lib/enrollment/contact-party";
 
-async function sendEmailViaResend(
-  payload: ContactPartyEmailPayload,
-): Promise<void> {
-  // Resend integration using 04-services-and-infrastructure's pipeline.
-  // The template_key and resource_type follow the email_deliveries contract.
-  const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
-  const from =
-    process.env.RESEND_FROM_OPERATIONS ?? "noreply@example.com";
+function safeAttachmentFilename(value: string): string {
+  const base = value.normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").replace(/^\.+/, "").slice(0, 120);
+  return base || "attachment";
+}
 
-  const emailSubject = payload.subject?.trim() || "Message from Dyna-Serv Operations";
-  const attachmentNames = payload.attachments?.map((a) => a.filename) ?? [];
+export async function createContactPartyAttachmentUploadAction(formData: FormData): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> {
+  const resolver = await createPageResolver();
+  const permission = await requirePermission(resolver, "parties.manage");
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to attach files to an organization email." };
+  const filenameValue = formData.get("filename");
+  const contentTypeValue = formData.get("contentType");
+  const sizeValue = Number(formData.get("size"));
+  if (typeof filenameValue !== "string" || typeof contentTypeValue !== "string") return { ok: false, error: "Choose a supported attachment and try again." };
+  const filename = safeAttachmentFilename(filenameValue);
+  const extension = filename.toLowerCase().match(/\.[^.]+$/)?.[0];
+  const allowed: Record<string, string> = { ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+  if (!extension || allowed[extension] !== contentTypeValue || !Number.isFinite(sizeValue) || sizeValue <= 0 || sizeValue > 10 * 1024 * 1024) return { ok: false, error: "Choose a PDF, PNG, JPEG, or XLSX file up to 10 MiB." };
+  const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10).replaceAll("-", "");
+  const path = `staging/${expiry}/${permission.context.userId}/${randomUUID()}/${filename}`;
+  // Use the service role only to mint a path-scoped upload capability after
+  // the action has verified parties.manage and generated the owner-bound path.
+  const client = createServiceRoleClient();
+  const { data, error } = await client.storage.from("email-attachments").createSignedUploadUrl(path);
+  if (error || !data?.token) return { ok: false, error: "The attachment upload could not be prepared. Try again." };
+  return { ok: true, path: `email-attachments/${path}`, token: data.token };
+}
 
-  const html = generateBrandedEmailHtml({
-    partyName: payload.partyName ?? "Valued Partner",
-    contactPerson: payload.recipientName,
-    subject: emailSubject,
-    templateCategory: payload.templateCategory ?? "general",
-    messageBody: payload.optionalMessage || "You have received an operational notification from Dyna-Serv Warehouse Operations.",
-    attachmentNames,
+export async function discardContactPartyAttachmentsAction(paths: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
+  const resolver = await createPageResolver();
+  const permission = await requirePermission(resolver, "parties.manage");
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to remove organization email attachments." };
+  if (!Array.isArray(paths) || paths.length > 5) return { ok: false, error: "The attachment list is invalid." };
+  const userId = permission.context.userId;
+  const owned = paths.filter((path) => {
+    if (typeof path !== "string") return false;
+    const parts = path.split("/");
+    return parts.length === 6 && parts[0] === "email-attachments" && parts[1] === "staging" && /^\d{8}$/.test(parts[2]) && parts[3] === userId && /^[0-9a-f-]{36}$/i.test(parts[4]) && Boolean(parts[5]);
   });
-
-  const resendAttachments = payload.attachments?.map((att) => ({
-    filename: att.filename,
-    content: Buffer.isBuffer(att.content) ? att.content : Buffer.from(att.content),
-  }));
-
-  await resend.emails.send({
-    from,
-    to: [payload.recipientEmail],
-    cc: payload.cc ? (Array.isArray(payload.cc) ? payload.cc : [payload.cc]) : undefined,
-    subject: emailSubject,
-    html,
-    attachments: resendAttachments && resendAttachments.length > 0 ? resendAttachments : undefined,
-  });
+  if (!owned.length) return { ok: true };
+  const client = createServiceRoleClient();
+  const { error } = await client.storage.from("email-attachments").remove(owned.map((path) => path.slice("email-attachments/".length)));
+  return error ? { ok: false, error: "Some attachments could not be removed." } : { ok: true };
 }
 
 export async function contactPartyAction(
@@ -341,6 +325,7 @@ export async function contactPartyAction(
 ): Promise<PartyFormState> {
   const resolver = await createPageResolver();
   const partyId = formData.get("partyId") as string;
+  const requestId = formData.get("requestId");
   const message = nullableString(formData.get("message"));
   const subject = nullableString(formData.get("subject"));
   const cc = nullableString(formData.get("cc"));
@@ -348,38 +333,53 @@ export async function contactPartyAction(
   if (ccRecipients.some((recipient) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient))) {
     return { error: "Every CC recipient must be a valid email address." };
   }
-  const templateKey = (formData.get("templateKey") as string | null) ?? "custom_message";
-  const templateCategory = (formData.get("templateCategory") as string | null) ?? "general";
-
-  // Parse attached files
-  const fileEntries = formData.getAll("files");
-  const attachments: import("@/lib/enrollment/contact-party").ContactPartyEmailAttachment[] = [];
-
-  for (const entry of fileEntries) {
-    if (entry instanceof File && entry.size > 0) {
-      if (entry.size > 10 * 1024 * 1024) {
-        return { error: `File "${entry.name}" exceeds the maximum 10 MB size limit.` };
-      }
-      const arrayBuffer = await entry.arrayBuffer();
-      attachments.push({
-        filename: entry.name,
-        content: Buffer.from(arrayBuffer),
-        contentType: entry.type || "application/octet-stream",
-      });
-    }
+  const templateKey = "contact_party_notification_v1";
+  const templateCategory = "general";
+  const attachmentPaths = formData.getAll("attachmentPaths").filter((v): v is string => typeof v === "string");
+  if (attachmentPaths.length > 5) return { error: "You can attach up to 5 files." };
+  const session = await resolver.getContext();
+  if (session.kind !== "authorized") return { error: "You must be authenticated to perform this action." };
+  const userId = session.context.userId;
+  const admin = createServiceRoleClient();
+  const references: Array<{ path: string; filename: string; contentType: string; size: number }> = [];
+  const fileChecks: import("@/lib/enrollment/contact-party").ContactPartyEmailAttachment[] = [];
+  for (const path of attachmentPaths) {
+    const match = /^email-attachments\/staging\/(\d{8})\/([^/]+)\/([0-9a-f-]{36})\/([^/]+)$/i.exec(path);
+    if (!match || match[2] !== userId || Number(match[1]) < Number(new Date().toISOString().slice(0, 10).replaceAll("-", ""))) return { error: "One or more attachments are no longer available. Upload them again." };
+    const { data, error } = await admin.storage.from("email-attachments").download(path);
+    if (error || !data) return { error: "One or more attachments are no longer available. Upload them again." };
+    const content = Buffer.from(await data.arrayBuffer());
+    const filename = match[4];
+    const ext = filename.toLowerCase().match(/\.[^.]+$/)?.[0];
+    const contentType = ext === ".pdf" ? "application/pdf" : ext === ".png" ? "image/png" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : ext === ".xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream";
+    fileChecks.push({ filename, contentType, content });
+    references.push({ path, filename, contentType, size: content.length });
   }
+  const validation = validateContactPartyAttachments(fileChecks);
+  if (!validation.ok) return { error: validation.error };
 
   const result = await contactParty(
     resolver,
     partyId,
-    sendEmailViaResend,
+    async (payload) => {
+      const envelope = {
+        partyId: payload.partyId, partyName: payload.partyName ?? "Organization", recipientEmail: payload.recipientEmail,
+        recipientName: payload.recipientName, cc: ccRecipients, subject: payload.subject?.trim() || "Message from Dyna-Serv Operations",
+        message: payload.optionalMessage ?? "", templateKey, templateVersion: "1", templateCategory,
+        attachments: references,
+      };
+      return enqueueEmailDelivery(envelope, {
+        idempotencyKey: `email:party:${partyId}:${typeof requestId === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(requestId) ? requestId : randomUUID()}`,
+        correlationId: randomUUID(),
+      });
+    },
     message,
     {
       subject,
       templateKey,
       templateCategory,
       cc: ccRecipients.length > 0 ? ccRecipients : undefined,
-      attachments,
+      attachments: references,
     },
   );
 
@@ -387,5 +387,19 @@ export async function contactPartyAction(
     return { error: result.error };
   }
 
-  return { ok: true };
+  return { ok: true, deliveryId: result.deliveryId, status: result.status };
+}
+export type ContactPartyDeliveryStatus = "queued" | "sending" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
+
+export async function getContactPartyDeliveryStatusAction(deliveryId: string): Promise<{ ok: true; status: ContactPartyDeliveryStatus } | { ok: false; error: string }> {
+  const resolver = await createPageResolver();
+  const permission = await requirePermission(resolver, "parties.manage");
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to view this email status." };
+  if (!/^[0-9a-f-]{36}$/i.test(deliveryId)) return { ok: false, error: "The email status is unavailable." };
+  const admin = createServiceRoleClient();
+  const { data, error } = await admin.from("email_deliveries").select("status,actor_user_id").eq("id", deliveryId).eq("actor_user_id", permission.context.userId).maybeSingle();
+  if (error || !data) return { ok: false, error: "The email status is unavailable." };
+  const allowed = ["queued", "sending", "sent", "delivered", "bounced", "complained", "suppressed", "failed"] as const;
+  if (!allowed.includes(data.status as ContactPartyDeliveryStatus)) return { ok: false, error: "The email status is unavailable." };
+  return { ok: true, status: data.status as ContactPartyDeliveryStatus };
 }

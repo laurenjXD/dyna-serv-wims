@@ -18,6 +18,8 @@ import {
   type PaginationState,
   type Row,
   type FilterFn,
+  type VisibilityState,
+  type ColumnOrderState,
 } from "@tanstack/react-table";
 import {
   ChevronRight,
@@ -112,6 +114,10 @@ export interface DataTableProps<TData> {
   enableGlobalSearch?: boolean;
   searchLabel?: string;
   searchPlaceholder?: string;
+  /** Controlled search value for a server-backed table. */
+  searchValue?: string;
+  /** When provided, the parent owns searching and local rows are not filtered by the quick-search text. */
+  onSearchValueChange?: (value: string) => void;
   enablePagination?: boolean;
   initialPageSize?: number;
   /** Total matching server records when the supplied data contains only a loaded page. */
@@ -134,6 +140,8 @@ export interface DataTableProps<TData> {
   /** Column IDs to keep visible while the semantic table scrolls horizontally. */
   stickyColumnIds?: string[];
   className?: string;
+  /** Opt in only when the supplied rows can be sorted and paginated locally. */
+  personalTableKey?: PersonalTableKey;
 }
 
 export function DataTable<TData>({
@@ -149,6 +157,8 @@ export function DataTable<TData>({
   enableGlobalSearch = true,
   searchLabel = "Search records",
   searchPlaceholder = "Quick search records…",
+  searchValue,
+  onSearchValueChange,
   enablePagination = true,
   initialPageSize = 10,
   sourceTotalCount,
@@ -165,16 +175,24 @@ export function DataTable<TData>({
   tableBreakpoint = "lg",
   stickyColumnIds = [],
   className = "",
+  personalTableKey,
 }: DataTableProps<TData>) {
+  const preferences = useOptionalUserPreferences()?.preferences;
+  const personalTable = personalTableKey
+    ? resolvePersonalTable(personalTableKey, preferences?.tables?.[personalTableKey])
+    : undefined;
   // Table State
-  const [sorting, setSorting] = useState<SortingState>(initialSorting);
+  const [sorting, setSorting] = useState<SortingState>(personalTable?.sorting ?? initialSorting);
+  const [columnVisibility] = useState<VisibilityState>(personalTable?.visible ?? {});
+  const [columnOrder] = useState<ColumnOrderState>(personalTable?.order ?? []);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState<string>("");
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState<Set<string>>(() => new Set());
+  const visibleGlobalFilter = searchValue ?? globalFilter;
   const [grouping, setGrouping] = useState<GroupingState>(initialGrouping);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: initialPageSize,
+    pageSize: personalTable?.pageSize ?? initialPageSize,
   });
   // Rows start collapsed; expandable detail panels should only appear after
   // the user explicitly opens the row.
@@ -215,10 +233,12 @@ export function DataTable<TData>({
     state: {
       sorting,
       columnFilters,
-      globalFilter,
+      globalFilter: onSearchValueChange ? undefined : globalFilter,
       grouping,
       expanded,
       pagination: enablePagination ? pagination : undefined,
+      columnVisibility,
+      columnOrder,
     },
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
@@ -274,7 +294,7 @@ export function DataTable<TData>({
       if (suggestions.length === 6) break;
     }
     return suggestions;
-  }, [data, table, visibleGlobalFilter]);
+  }, [preFilteredRows, searchableColumns, visibleGlobalFilter]);
   const handleGlobalSearchChange = (value: string) => {
     if (onSearchValueChange) onSearchValueChange(value);
     else setGlobalFilter(value);
@@ -290,7 +310,7 @@ export function DataTable<TData>({
 
   const clearAllFilters = () => {
     setColumnFilters([]);
-    setGlobalFilter("");
+    if (!onSearchValueChange) setGlobalFilter("");
   };
 
   const filterableHeaders = table
@@ -326,7 +346,7 @@ export function DataTable<TData>({
             </div>
 
           {/* Action Toolbar */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
             {/* Global Omni-Search */}
             {enableGlobalSearch && (
               <AutosuggestSearchInput
@@ -384,7 +404,7 @@ export function DataTable<TData>({
                 onClick={clearAllFilters}
                 className="inline-flex h-11 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
               >
-                <RotateCcw size={11} /> Reset ({columnFilters.length + (globalFilter ? 1 : 0)})
+                <RotateCcw size={11} /> {onSearchValueChange ? "Clear table filters" : "Reset"} ({columnFilters.length + (!onSearchValueChange && visibleGlobalFilter ? 1 : 0)})
               </button>
             )}
           </div>
@@ -659,7 +679,7 @@ export function DataTable<TData>({
                 className="min-h-stacked-row rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
               >
                 {/* Mobile Card Header */}
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1 text-xs uppercase font-bold text-text-grey">
                       <span>{String(primaryCell?.column.columnDef.header || "Item")}</span>
@@ -676,7 +696,7 @@ export function DataTable<TData>({
                     </div>
                   </div>
                   {actionCell && (
-                    <div className="shrink-0">
+                    <div className="min-w-0 max-w-full">
                       {flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
                     </div>
                   )}
@@ -751,7 +771,7 @@ export function DataTable<TData>({
           canNextPage={table.getCanNextPage()}
           onPageChange={(p) => table.setPageIndex(p)}
           onPageSizeChange={(s) => table.setPageSize(s)}
-          pageSizeOptions={pageSizeOptions}
+          pageSizeOptions={personalTableKey ? [...PERSONAL_PAGE_SIZES] : pageSizeOptions}
         />
       )}
     </div>

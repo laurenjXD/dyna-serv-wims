@@ -8,7 +8,7 @@
 import type { PermissionResult } from "@/lib/rbac/guard";
 
 export type ContactPartyActionResult =
-  | { ok: true }
+  | { ok: true; deliveryId?: string; status?: "queued" }
   | { ok: false; error: string };
 
 export type ContactPartyEmailAttachment = {
@@ -16,6 +16,7 @@ export type ContactPartyEmailAttachment = {
   content: Buffer | string;
   contentType?: string;
 };
+export type ContactPartyAttachmentReference = { path: string; filename: string; contentType: string; size: number };
 
 export type ContactPartyEmailPayload = {
   partyId: string;
@@ -29,8 +30,31 @@ export type ContactPartyEmailPayload = {
   resourceType: "party";
   resourceId: string;           // = partyId
   optionalMessage: string | null;
-  attachments?: ContactPartyEmailAttachment[];
+  attachments?: ContactPartyAttachmentReference[];
 };
+
+const attachmentTypes = {
+  ".pdf": { type: "application/pdf", signature: (b: Buffer) => b.subarray(0, 5).toString("ascii") === "%PDF-" },
+  ".png": { type: "image/png", signature: (b: Buffer) => b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) },
+  ".jpg": { type: "image/jpeg", signature: (b: Buffer) => b[0] === 255 && b[1] === 216 && b[2] === 255 },
+  ".jpeg": { type: "image/jpeg", signature: (b: Buffer) => b[0] === 255 && b[1] === 216 && b[2] === 255 },
+  ".xlsx": { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", signature: (b: Buffer) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04 && b.includes(Buffer.from("[Content_Types].xml")) && b.includes(Buffer.from("xl/workbook.xml")) },
+} as const;
+
+export function validateContactPartyAttachments(files: ContactPartyEmailAttachment[]): ContactPartyActionResult {
+  if (files.length > 5) return { ok: false, error: "You can attach up to 5 files." };
+  let total = 0;
+  for (const file of files) {
+    const bytes = Buffer.isBuffer(file.content) ? file.content : Buffer.from(file.content);
+    const ext = file.filename.toLowerCase().match(/\.[^.]+$/)?.[0] as keyof typeof attachmentTypes | undefined;
+    const spec = ext ? attachmentTypes[ext] : undefined;
+    if (!spec || file.contentType !== spec.type || !spec.signature(bytes)) return { ok: false, error: `File "${file.filename}" must be a valid PDF, PNG, JPEG, or XLSX file.` };
+    if (!bytes.length || bytes.length > 10 * 1024 * 1024) return { ok: false, error: `File "${file.filename}" exceeds the maximum 10 MiB size limit.` };
+    total += bytes.length;
+  }
+  if (total > 20 * 1024 * 1024) return { ok: false, error: "Attachments exceed the 20 MiB total size limit." };
+  return { ok: true };
+}
 
 /**
  * Checks whether the calling user has the parties.manage capability.
@@ -92,7 +116,7 @@ export function buildContactPartyPayload(
     templateKey?: string;
     templateCategory?: string;
     cc?: string | string[];
-    attachments?: ContactPartyEmailAttachment[];
+    attachments?: ContactPartyAttachmentReference[];
   },
 ): ContactPartyEmailPayload {
   return {

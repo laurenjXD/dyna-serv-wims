@@ -10,18 +10,20 @@
 //   specs/06-party-and-item-enrollment/design.md §5 (party_roles), §5a (Contact Party)
 //   specs/00-steering/ui-ux-design-plan.md §9 (buttons, modals)
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import {
   addPartyRoleAction,
   removePartyRoleAction,
   contactPartyAction,
   deactivatePartyAction,
+  getContactPartyDeliveryStatusAction,
 } from "../_actions";
 import type { PartyFormState } from "../_actions";
 import type { PartyRoleRow } from "@/lib/db/queries/parties";
-import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { Tooltip } from "@/components/ui/Tooltip";
+import { Modal } from "@/components/ui/Modal";
+import { createContactPartyAttachmentUploadAction, discardContactPartyAttachmentsAction } from "../_actions";
+import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 const PARTY_ROLES = [
   { value: "supplier", label: "Supplier" },
@@ -76,7 +78,7 @@ function RoleTag({
         </form>
       )}
       {state.error && (
-        <span className="sr-only" role="alert">
+        <span className="font-body text-body-sm text-brand-red" role="alert">
           {state.error}
         </span>
       )}
@@ -146,541 +148,169 @@ function AddRoleForm({
 // Contact Party Email Composer Modal
 // ---------------------------------------------------------------------------
 
-import { useEffect, useRef } from "react";
 import {
   EMAIL_TEMPLATES,
   generateBrandedEmailHtml,
 } from "@/lib/notifications/email-composer-templates";
 import {
   Mail,
-  FileText,
   Paperclip,
-  Trash2,
-  Eye,
-  Edit3,
-  CheckCircle2,
   X,
-  AlertCircle,
-  Sparkles,
-  Bold,
-  Italic,
-  Underline,
-  List,
-  ListOrdered,
-  Link2,
-  Smile,
-  Strikethrough,
 } from "@/components/ui/icons";
 
-function ContactPartyModal({
-  partyId,
-  partyName = "Partner Organization",
-  partyEmail,
-  contactPerson,
-  onClose,
-}: {
-  partyId: string;
-  partyName?: string;
-  partyEmail?: string;
-  contactPerson?: string;
-  onClose: () => void;
-}) {
-  const { formatTime } = useFormatSettings();
-  const [state, formAction, isPending] = useActionState(
-    contactPartyAction,
-    {},
-  );
-
-  const [activeTab, setActiveTab] = useState<"compose" | "preview">("compose");
-  const [selectedTemplateId, setSelectedTemplateId] = useState("custom_message");
-  const [subject, setSubject] = useState("Message from Dyna-Serv Operations");
+function ContactPartyModal({ partyId, partyName = "Partner Organization", partyEmail, contactPerson, onClose }: { partyId: string; partyName?: string; partyEmail?: string; contactPerson?: string; onClose: () => void }) {
+  const [state, formAction, isPending] = useActionState(contactPartyAction, {});
+  const [deliveryStatus, setDeliveryStatus] = useState("queued");
+  const submissionKey = useId().replace(/:/g, "");
+  const custom = EMAIL_TEMPLATES.find((item) => item.id === "custom_message")!;
+  const [selectedTemplateId, setSelectedTemplateId] = useState(custom.id);
+  const [subject, setSubject] = useState(custom.defaultSubject);
+  const [message, setMessage] = useState(custom.defaultBody);
   const [cc, setCc] = useState("");
   const [showCc, setShowCc] = useState(false);
-  const [message, setMessage] = useState("");
-  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
-  const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const messageRef = useRef<HTMLTextAreaElement>(null);
+  const [preview, setPreview] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [paths, setPaths] = useState<Array<{ path: string; name: string; size: number }>>([]);
+  const [confirm, setConfirm] = useState<"close" | "template" | null>(null);
+  const [pendingTemplate, setPendingTemplate] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const hadConfirmation = useRef(false);
+  const selected = EMAIL_TEMPLATES.find((item) => item.id === selectedTemplateId) ?? custom;
+  const html = generateBrandedEmailHtml({ partyName, contactPerson, subject, templateCategory: selected.category, messageBody: message, attachmentNames: paths.map((file) => file.name) });
+  const isEdited = dirty || paths.length > 0;
 
-  const draftKey = `wims_email_draft_${partyId}`;
+  const openConfirmation = (kind: "close" | "template") => setConfirm(kind);
+  const dismissConfirmation = () => {
+    setConfirm(null);
+    setPendingTemplate(null);
+  };
 
-  // Load draft on mount
   useEffect(() => {
+    if (!state.ok || !state.deliveryId) return;
+    let active = true;
+    let attempts = 0;
+    let timer: number | undefined;
+    const refresh = async () => {
+      const result = await getContactPartyDeliveryStatusAction(state.deliveryId!);
+      if (active && result.ok) {
+        setDeliveryStatus(result.status);
+        if (["delivered", "bounced", "complained", "suppressed", "failed"].includes(result.status) && timer !== undefined) window.clearInterval(timer);
+      }
+    };
+    void refresh();
+    timer = window.setInterval(() => { attempts += 1; if (attempts >= 24) window.clearInterval(timer); else void refresh(); }, 5000);
+    return () => { active = false; if (timer !== undefined) window.clearInterval(timer); };
+  }, [state.ok, state.deliveryId]);
+
+  useEffect(() => {
+    if (confirm !== null) {
+      hadConfirmation.current = true;
+      const firstAction = document.querySelector('[role="alertdialog"] button');
+      if (firstAction instanceof HTMLButtonElement) firstAction.focus();
+      return;
+    }
+    if (hadConfirmation.current) {
+      hadConfirmation.current = false;
+      const parentDialog = document.querySelector('[data-email-composer]')?.closest('[role="dialog"]');
+      if (parentDialog instanceof HTMLElement) parentDialog.focus();
+    }
+  }, [confirm]);
+
+  const requestClose = () => {
+    if (isEdited && !state.ok) openConfirmation("close");
+    else onClose();
+  };
+  const discardAndClose = async () => {
+    if (paths.length) await discardContactPartyAttachmentsAction(paths.map((file) => file.path));
+    setConfirm(null);
+    onClose();
+  };
+  const applyTemplate = (templateId: string) => {
+    const template = EMAIL_TEMPLATES.find((item) => item.id === templateId);
+    if (!template) return;
+    setSelectedTemplateId(template.id);
+    setSubject(template.defaultSubject);
+    setMessage(template.defaultBody);
+    setDirty(false);
+    setConfirm(null);
+    setPendingTemplate(null);
+  };
+  const selectTemplate = (templateId: string) => {
+    if (isEdited && templateId !== selectedTemplateId) {
+      setPendingTemplate(templateId);
+      openConfirmation("template");
+      return;
+    }
+    applyTemplate(templateId);
+  };
+  const addFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length) return;
+    if (paths.length + files.length > 5) { setUploadError("You can attach up to 5 files."); return; }
+    if (paths.reduce((sum, file) => sum + file.size, 0) + files.reduce((sum, file) => sum + file.size, 0) > 20 * 1024 * 1024) { setUploadError("Attachments exceed the 20 MiB total size limit."); return; }
+    setUploading(true); setUploadError("");
+    const uploaded: Array<{ path: string; name: string; size: number }> = [];
     try {
-      const saved = localStorage.getItem(draftKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.subject) setSubject(parsed.subject);
-        if (parsed.cc) {
-          setCc(parsed.cc);
-          setShowCc(true);
-        }
-        if (parsed.message) setMessage(parsed.message);
-        if (parsed.templateId) setSelectedTemplateId(parsed.templateId);
-        if (parsed.savedAt) setLastSavedTime(parsed.savedAt);
-      } else {
-        // default to custom template
-        const customTmpl = EMAIL_TEMPLATES.find((t) => t.id === "custom_message");
-        if (customTmpl) {
-          setSubject(customTmpl.defaultSubject);
-          setMessage(customTmpl.defaultBody);
-        }
+      const supabase = createBrowserSupabaseClient();
+      for (const file of files) {
+        if (file.size > 10 * 1024 * 1024) throw new Error(`File "${file.name}" exceeds the maximum 10 MiB size limit.`);
+        const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0];
+        const acceptedTypes: Record<string, string> = { ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+        if (!extension || acceptedTypes[extension] !== file.type || file.size === 0) throw new Error(`File "${file.name}" must be a valid PDF, PNG, JPEG, or XLSX file.`);
+        const metadata = new FormData();
+        metadata.set("filename", file.name);
+        metadata.set("contentType", file.type);
+        metadata.set("size", String(file.size));
+        const signed = await createContactPartyAttachmentUploadAction(metadata);
+        if (!signed.ok) throw new Error(signed.error);
+        const objectPath = signed.path.slice("email-attachments/".length);
+        const { error } = await supabase.storage.from("email-attachments").uploadToSignedUrl(objectPath, signed.token, file, { contentType: file.type, upsert: false });
+        if (error) throw new Error(`Attachment "${file.name}" could not be uploaded. Try again.`);
+        uploaded.push({ path: signed.path, name: file.name, size: file.size });
       }
-    } catch {
-      // ignore localStorage errors
-    }
-  }, [draftKey]);
-
-  // Auto-save draft on change
-  useEffect(() => {
-    if (!message && !subject && !cc) return;
-    const timer = setTimeout(() => {
-      try {
-        const now = formatTime(new Date());
-        localStorage.setItem(
-          draftKey,
-          JSON.stringify({
-            subject,
-            cc,
-            message,
-            templateId: selectedTemplateId,
-            savedAt: now,
-          })
-        );
-        setLastSavedTime(now);
-      } catch {
-        // ignore
-      }
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [subject, cc, message, selectedTemplateId, draftKey]);
-
-  // Clear draft on successful send
-  useEffect(() => {
-    if (state.ok) {
-      try {
-        localStorage.removeItem(draftKey);
-      } catch {
-        // ignore
-      }
-    }
-  }, [state.ok, draftKey]);
-
-  const handleTemplateChange = (templateId: string) => {
-    setSelectedTemplateId(templateId);
-    const tmpl = EMAIL_TEMPLATES.find((t) => t.id === templateId);
-    if (tmpl) {
-      setSubject(tmpl.defaultSubject);
-      setMessage(tmpl.defaultBody);
-    }
+      setPaths((current) => [...current, ...uploaded]);
+      if (uploaded.length) setDirty(true);
+    } catch (error) {
+      if (uploaded.length) await discardContactPartyAttachmentsAction(uploaded.map((item) => item.path));
+      setUploadError(error instanceof Error ? error.message : "An attachment could not be uploaded. Try again.");
+    } finally { setUploading(false); }
   };
-
-  const handleDiscardDraft = () => {
-    try {
-      localStorage.removeItem(draftKey);
-      const customTmpl = EMAIL_TEMPLATES.find((t) => t.id === "custom_message");
-      if (customTmpl) {
-        setSelectedTemplateId("custom_message");
-        setSubject(customTmpl.defaultSubject);
-        setMessage(customTmpl.defaultBody);
-      } else {
-        setSubject("");
-        setMessage("");
-      }
-      setLastSavedTime(null);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const newFiles = Array.from(e.target.files);
-      setAttachedFiles((prev) => [...prev, ...newFiles]);
-    }
-  };
-
-  const handleRemoveFile = (index: number) => {
-    setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const applyMessageMarkup = (prefix: string, suffix = prefix, fallback = "") => {
-    const textarea = messageRef.current;
-    const start = textarea?.selectionStart ?? message.length;
-    const end = textarea?.selectionEnd ?? message.length;
-    const selected = message.slice(start, end);
-    const inserted = selected ? `${prefix}${selected}${suffix}` : fallback || `${prefix}${suffix}`;
-    setMessage(`${message.slice(0, start)}${inserted}${message.slice(end)}`);
-    requestAnimationFrame(() => {
-      textarea?.focus();
-      textarea?.setSelectionRange(start + prefix.length, start + prefix.length + (selected || fallback).length);
-    });
-  };
-
-  const prependMessageLines = (prefix: string) => {
-    const textarea = messageRef.current;
-    const start = textarea?.selectionStart ?? 0;
-    const end = textarea?.selectionEnd ?? message.length;
-    const selected = message.slice(start, end) || message.slice(start);
-    const inserted = selected.split("\n").map((line) => `${prefix}${line}`).join("\n");
-    setMessage(`${message.slice(0, start)}${inserted}${message.slice(end)}`);
-    requestAnimationFrame(() => textarea?.focus());
-  };
-
-  const insertMessageText = (text: string) => {
-    const textarea = messageRef.current;
-    const start = textarea?.selectionStart ?? message.length;
-    const end = textarea?.selectionEnd ?? message.length;
-    setMessage(`${message.slice(0, start)}${text}${message.slice(end)}`);
-    requestAnimationFrame(() => textarea?.focus());
-  };
-
-  const insertLink = () => {
-    const url = window.prompt("Enter the link URL");
-    if (!url || !/^https?:\/\//i.test(url)) return;
-    applyMessageMarkup("[", `](${url})`, "link");
-  };
-
-  const selectedTemplate = EMAIL_TEMPLATES.find((t) => t.id === selectedTemplateId);
-  const previewHtml = generateBrandedEmailHtml({
-    partyName,
-    contactPerson,
-    subject: subject || "Message from Dyna-Serv Operations",
-    templateCategory: selectedTemplate?.category ?? "general",
-    messageBody: message || "Type a message in the Compose tab to preview the email formatting...",
-    attachmentNames: attachedFiles.map((f) => f.name),
-  });
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="contact-party-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in"
-      onClick={onClose}
-    >
-      <div
-        data-email-composer
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-elevation-3 animate-in zoom-in-95"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div>
-              <h2
-                id="contact-party-title"
-                className="font-heading text-subgroup-title text-on-surface"
-              >
-                New Message
-              </h2>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-body text-body-sm text-text-secondary">
-                <span>To <strong className="text-on-surface">{partyName}</strong></span>
-                <span className="break-all">{partyEmail || "Email on record"}</span>
-                <span aria-hidden="true">·</span>
-                <span>From Dyna-Serv Operations</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center text-text-grey">
-            <Tooltip content="Close composer">
-              <button type="button" onClick={onClose} aria-label="Close composer" className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface-light-grey hover:text-on-surface transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"><X size={17} /></button>
-            </Tooltip>
-          </div>
+    <Modal isOpen onClose={requestClose} title="New Message" ariaLabel="New Message" size="md" closeOnBackdropClick={false} showCloseButton={false} className="max-w-2xl" >
+      <div data-email-composer className="relative max-w-2xl flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="min-w-0 text-sm"><div><span className="text-text-secondary">To </span><strong>{contactPerson || partyName}</strong> <span className="text-text-secondary">&lt;{partyEmail}&gt;</span></div><div className="mt-1 text-text-secondary">From Dyna-Serv Operations</div></div>
+          <button type="button" aria-label="Close composer" onClick={requestClose} className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface-light-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"><X size={17} /></button>
         </div>
-
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4">
-          {state.error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-brand-red/30 bg-brand-red/5 p-4 font-body text-body-sm text-brand-red"
-            >
-              <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
-              <div>
-                <strong className="block font-semibold">Delivery Warning</strong>
-                <span>{state.error}</span>
-              </div>
-            </div>
-          )}
-
-          {state.ok ? (
-            <div className="py-8 text-center space-y-4">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-status-available/10 text-status-available">
-                <CheckCircle2 className="h-8 w-8" />
-              </div>
-              <div>
-                <h3 className="font-heading text-title-md font-bold text-on-surface">
-                  Email accepted for sending to {partyName}
-                </h3>
-                <p className="mt-1 font-body text-body-sm text-text-grey max-w-md mx-auto">
-                  The email service accepted your message for processing.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="mt-4 inline-flex h-11 items-center justify-center rounded-lg bg-brand-navy px-6 font-label text-label font-bold text-surface-white hover:bg-brand-navy/90 transition-colors"
-              >
-                Done
-              </button>
-            </div>
-          ) : (
-            <form action={formAction} id="email-dispatch-form" className="space-y-4">
-              <input type="hidden" name="partyId" value={partyId} />
-              <input type="hidden" name="templateKey" value={selectedTemplateId} />
-              <input type="hidden" name="templateCategory" value={selectedTemplate?.category ?? "general"} />
-
-              {/* Suggested draft selector stays available without taking over
-                  the familiar mail-client composition flow. */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                <div className="flex min-w-[220px] flex-1 items-center gap-2">
-                  <Sparkles size={14} className="text-brand-navy shrink-0" />
-                  <div className="min-w-0">
-                    <label htmlFor="template-selector" className="block font-label text-label font-semibold text-text-secondary">
-                      Message template
-                    </label>
-                   <span className="hidden font-body text-body-sm text-text-secondary sm:block">Choose a prepared operational message</span>
-                  </div>
-                  <SearchableSelect
-                    id="template-selector"
-                    value={selectedTemplateId}
-                    onChange={(e) => handleTemplateChange(e.target.value)}
-                     className="email-composer-field h-11 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 font-body text-body-md font-semibold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                  >
-                    {EMAIL_TEMPLATES.map((tmpl) => (
-                      <option key={tmpl.id} value={tmpl.id}>
-                        {tmpl.name}
-                      </option>
-                    ))}
-                  </SearchableSelect>
-                </div>
-
-                {/* Tab Switcher: Compose vs Live Preview */}
-                <div className="flex items-center rounded-md border border-border bg-surface p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("compose")}
-                     className={`flex min-h-11 items-center gap-1 rounded px-3 py-2 font-label text-label font-bold transition-colors ${
-                      activeTab === "compose"
-                        ? "bg-brand-navy text-white"
-                        : "text-text-grey hover:text-on-surface"
-                    }`}
-                  >
-                    <Edit3 size={13} />
-                    <span>Compose</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("preview")}
-                     className={`flex min-h-11 items-center gap-1 rounded px-3 py-2 font-label text-label font-bold transition-colors ${
-                      activeTab === "preview"
-                        ? "bg-brand-navy text-white"
-                        : "text-text-grey hover:text-on-surface"
-                    }`}
-                  >
-                    <Eye size={13} />
-                    <span>Live Preview</span>
-                  </button>
-                </div>
-              </div>
-
-              {activeTab === "compose" ? (
-                 <div className="space-y-3">
-                  {/* Familiar mail-client recipient, subject, and CC rows. */}
-                  <div className="border-b border-border">
-                    <div className="flex min-h-12 items-center gap-3">
-                      <span className="w-12 shrink-0 font-body text-body-md text-text-secondary">To</span>
-                      <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-surface-light-grey px-3 py-1.5 font-body text-body-sm text-on-surface">
-                        <span className="max-w-[190px] truncate font-semibold">{contactPerson || partyName}</span>
-                        <span className="max-w-[220px] truncate text-text-secondary">&lt;{partyEmail || "Email on record"}&gt;</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowCc((visible) => !visible)}
-                        aria-expanded={showCc}
-                        aria-controls="email-cc-row"
-                        className="flex min-h-11 shrink-0 items-center px-2 font-body text-body-sm font-semibold text-text-secondary underline-offset-2 hover:text-brand-navy hover:underline"
-                      >
-                        Cc
-                      </button>
-                    </div>
-
-                    {showCc && (
-                      <div id="email-cc-row" className="flex min-h-12 items-center gap-3 border-t border-border">
-                        <label htmlFor="email-cc" className="w-12 shrink-0 font-body text-body-md text-text-secondary">Cc</label>
-                        <input
-                          id="email-cc"
-                          name="cc"
-                          type="text"
-                          inputMode="email"
-                          autoComplete="email"
-                          value={cc}
-                          onChange={(e) => setCc(e.target.value)}
-                          placeholder="Add email addresses, separated by commas"
-                          className="email-composer-field h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 font-body text-body-md text-on-surface placeholder:text-text-secondary focus:outline-hidden focus:ring-0"
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex min-h-12 items-center gap-3 border-b border-border">
-                      <label htmlFor="email-subject" className="w-12 shrink-0 font-body text-body-md text-text-secondary">
-                        Subject
-                      </label>
-                      <input
-                        id="email-subject"
-                        name="subject"
-                        type="text"
-                        required
-                        value={subject}
-                        onChange={(e) => setSubject(e.target.value)}
-                        placeholder="Add a subject"
-                         className="email-composer-field h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 font-body text-body-md text-on-surface placeholder:text-text-secondary focus:outline-hidden focus:ring-0"
-                      />
-                  </div>
-
-                  {/* Message Body */}
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <label htmlFor="email-message" className="font-body text-body-md font-medium text-text-secondary">
-                        Message <span className="text-brand-red">*</span>
-                      </label>
-                      {lastSavedTime && <span className="font-body text-body-sm text-text-secondary">Draft saved at {lastSavedTime}</span>}
-                    </div>
-                    <textarea
-                      ref={messageRef}
-                      id="email-message"
-                      name="message"
-                      rows={7}
-                      required
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      placeholder="Write your operational message to the organization here…"
-                       className="email-composer-field mt-2 block min-h-[220px] w-full resize-y rounded-none border-0 bg-transparent p-0 font-body text-body-md text-on-surface placeholder:text-text-secondary focus:outline-hidden focus:ring-0 leading-6"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2 text-text-grey">
-                    <Tooltip content="Bold"><button type="button" aria-label="Bold" onClick={() => applyMessageMarkup("**")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Bold size={17} /></button></Tooltip>
-                    <Tooltip content="Italic"><button type="button" aria-label="Italic" onClick={() => applyMessageMarkup("*")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Italic size={17} /></button></Tooltip>
-                    <Tooltip content="Underline"><button type="button" aria-label="Underline" onClick={() => applyMessageMarkup("__")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Underline size={17} /></button></Tooltip>
-                    <Tooltip content="Strikethrough"><button type="button" aria-label="Strikethrough" onClick={() => applyMessageMarkup("~~")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Strikethrough size={17} /></button></Tooltip>
-                    <Tooltip content="Bulleted list"><button type="button" aria-label="Bulleted list" onClick={() => prependMessageLines("• ")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><List size={17} /></button></Tooltip>
-                    <Tooltip content="Numbered list"><button type="button" aria-label="Numbered list" onClick={() => prependMessageLines("1. ")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><ListOrdered size={17} /></button></Tooltip>
-                    <Tooltip content="Insert link"><button type="button" aria-label="Insert link" onClick={insertLink} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Link2 size={17} /></button></Tooltip>
-                    <Tooltip content="Insert emoji"><button type="button" aria-label="Insert emoji" onClick={() => insertMessageText("🙂")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Smile size={17} /></button></Tooltip>
-                    <Tooltip content="Add attachment"><button type="button" aria-label="Add attachment" onClick={() => fileInputRef.current?.click()} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Paperclip size={17} /></button></Tooltip>
-                  </div>
-
-                  {/* File Upload / Attachments Area */}
-                  <div>
-                    <label className="sr-only">
-                      Attachments (PDF, Images, Excel up to 10MB)
-                    </label>
-
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      name="files"
-                      multiple
-                      onChange={handleFileSelect}
-                      className="hidden"
-                    />
-
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        aria-label="Add attachment"
-                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-transparent px-2.5 font-label text-label-xs font-bold text-brand-navy hover:border-brand-navy hover:bg-brand-navy/5 transition-all"
-                      >
-                        <Paperclip size={14} />
-                        <span className="hidden sm:inline">Add Attachment</span>
-                      </button>
-
-                      {attachedFiles.map((file, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 font-body text-body-xs"
-                        >
-                          <FileText size={13} className="text-brand-navy" />
-                          <span className="max-w-[150px] truncate font-medium text-on-surface">
-                            {file.name}
-                          </span>
-                          <span className="text-[10px] text-text-grey">
-                            ({(file.size / 1024).toFixed(0)} KB)
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveFile(idx)}
-                            className="ml-1 text-text-grey hover:text-brand-red transition-colors"
-                          >
-                            <X size={13} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* Live HTML Preview Container */
-                 <div className="border-t border-border pt-3">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-2 text-text-grey text-[11px] font-label uppercase font-semibold">
-                    <span>Live inbox preview</span>
-                    <span className="text-emerald-700 font-bold">● Brand Compliant</span>
-                  </div>
-                   <div className="max-h-[380px] overflow-y-auto overflow-hidden rounded-md border border-border bg-white">
-                    <iframe
-                      srcDoc={previewHtml}
-                      title="Email Preview"
-                      className="w-full min-h-[380px] border-0"
-                    />
-                  </div>
-                </div>
-              )}
-            </form>
-          )}
-        </div>
-
-        {/* Modal Footer */}
-        {!state.ok && (
-           <div className="flex flex-row-reverse flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-light-grey/40 px-4 py-3 sm:px-5">
-            <button
-              type="button"
-              onClick={handleDiscardDraft}
-              className="flex min-h-11 items-center gap-1.5 px-2 text-text-secondary hover:text-brand-red font-label text-label font-semibold transition-colors"
-            >
-              <Trash2 size={13} />
-              <span>Discard Draft</span>
-            </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                 className="flex h-11 items-center justify-center rounded-md border border-border bg-surface px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                form="email-dispatch-form"
-                disabled={isPending}
-                 className="flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 font-label text-label font-bold text-surface-white hover:bg-primary-hover active:scale-[0.98] shadow-xs transition-all disabled:opacity-50"
-              >
-                <Mail size={14} />
-                <span>{isPending ? "Sending…" : "Send email"}</span>
-              </button>
-            </div>
-          </div>
-        )}
+        {state.ok ? <div role="status" aria-live="polite" className="p-6 text-center"><h3 className="font-heading text-title-md font-bold">{deliveryStatus === "delivered" ? `Email delivered to ${partyName}` : deliveryStatus === "sent" ? `Email sent to ${partyName}` : deliveryStatus === "failed" || deliveryStatus === "bounced" || deliveryStatus === "suppressed" ? `Email could not be delivered to ${partyName}` : deliveryStatus === "complained" ? "The recipient reported this email as unwanted." : deliveryStatus === "sending" ? `Email is being sent to ${partyName}` : `Email queued for sending to ${partyName}`}</h3><p className="mt-2 text-sm text-text-secondary">{deliveryStatus === "sent" ? "Provider accepted the message. Delivery confirmation is pending." : deliveryStatus === "delivered" ? "The email provider confirmed delivery." : deliveryStatus === "failed" || deliveryStatus === "bounced" || deliveryStatus === "suppressed" ? "Review the organization email address before trying again." : deliveryStatus === "complained" ? "Do not resend this message to the same recipient." : "You can close this message. Delivery status may update after processing."}</p><button type="button" onClick={onClose} className="mt-4 h-11 rounded-lg bg-brand-navy px-6 font-semibold text-white">Done</button></div> : <>
+          <form id="email-dispatch-form" action={formAction} className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5">
+            <input type="hidden" name="partyId" value={partyId} />
+            <input type="hidden" name="requestId" value={submissionKey} />
+            <input type="hidden" name="templateKey" value={selectedTemplateId} />
+            {paths.map((file) => <input key={file.path} type="hidden" name="attachmentPaths" value={file.path} />)}
+            <div className="mb-2 flex items-center gap-2"><button type="button" aria-label="Cc" aria-expanded={showCc} onClick={() => setShowCc((value) => !value)} className="min-h-11 rounded px-2 text-sm text-brand-navy underline">Cc</button><span className="text-sm text-text-secondary">{partyEmail}</span></div>
+            {showCc && <div className="border-b border-border py-2"><label htmlFor="party-email-cc" className="mr-2 text-sm text-text-secondary">Cc</label><input id="party-email-cc" name="cc" value={cc} onChange={(event) => { setCc(event.target.value); setDirty(true); }} className="min-h-11 w-full bg-transparent text-sm outline-none" placeholder="Add recipients, separated by commas" /></div>}
+            <div className="grid gap-2 border-b border-border py-2 sm:grid-cols-[7rem_1fr] sm:items-center"><label htmlFor="email-template" className="text-sm text-text-secondary">Template</label><select id="email-template" aria-label="Message template" value={selectedTemplateId} onChange={(event) => selectTemplate(event.target.value)} className="min-h-11 bg-transparent text-sm">{EMAIL_TEMPLATES.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></div>
+            <div className="grid gap-2 border-b border-border py-2 sm:grid-cols-[7rem_1fr] sm:items-center"><label htmlFor="email-subject" className="text-sm text-text-secondary">Subject</label><input id="email-subject" name="subject" value={subject} onChange={(event) => { setSubject(event.target.value); setDirty(true); }} className="min-h-11 w-full bg-transparent text-sm outline-none" /></div>
+            <label htmlFor="email-message" className="sr-only">Message</label>
+            {preview ? <div className="my-3 overflow-hidden rounded border border-border"><iframe title="Email preview" srcDoc={html} sandbox="" className="h-80 w-full border-0" /></div> : <textarea id="email-message" name="message" aria-label="Message" value={message} onChange={(event) => { setMessage(event.target.value); setDirty(true); }} rows={9} className="mt-2 min-h-56 w-full resize-y bg-transparent p-2 text-sm leading-6 outline-none focus-visible:ring-2 focus-visible:ring-brand-navy" />}
+            {paths.length > 0 && <ul aria-label="Attachments" className="my-2 flex flex-wrap gap-2">{paths.map((file) => <li key={file.path} className="flex items-center gap-2 rounded border border-border px-3 py-2 text-sm">{file.name}<span className="text-text-secondary">{(file.size / 1024).toFixed(0)} KB</span><button type="button" aria-label={`Remove ${file.name}`} onClick={async () => { await discardContactPartyAttachmentsAction([file.path]); setPaths((current) => current.filter((item) => item.path !== file.path)); }} className="min-h-11 min-w-11">×</button></li>)}</ul>}
+            {uploadError && <p role="alert" className="text-sm text-brand-red">{uploadError}</p>}
+            {state.error && <p role="alert" className="text-sm text-brand-red">{state.error}</p>}
+            <input ref={fileInput} type="file" aria-label="Attachments" multiple accept=".pdf,.png,.jpg,.jpeg,.xlsx" onChange={addFiles} className="sr-only" />
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"><button type="button" onClick={() => fileInput.current?.click()} disabled={uploading} className="inline-flex min-h-11 items-center gap-2 rounded border border-border px-3 text-sm"><Paperclip size={16} />{uploading ? "Uploading…" : "Attach files"}</button><button type="button" onClick={() => setPreview((value) => !value)} className="min-h-11 rounded px-3 text-sm">{preview ? "Edit" : "Preview"}</button></div>
+          </form>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-light-grey/40 px-4 py-3"><button type="button" onClick={requestClose} className="min-h-11 px-3 text-sm text-text-secondary">Discard draft</button><button type="submit" form="email-dispatch-form" disabled={isPending || uploading} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-navy px-6 font-semibold text-white disabled:opacity-50"><Mail size={16} />{isPending ? "Queueing…" : "Send email"}</button></div>
+        </>}
+        {confirm && <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/40 p-4"><div role="alertdialog" aria-modal="true" aria-label={confirm === "template" ? "Replace current message?" : "Discard unsent message?"} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); dismissConfirmation(); } else if (event.key === "Tab") { const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button")); const first = buttons[0]; const last = buttons[buttons.length - 1]; if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } } }} className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-xl"><p className="font-semibold">{confirm === "template" ? "Replace the current message?" : "Discard unsent message?"}</p><p className="mt-2 text-sm text-text-secondary">{confirm === "template" ? "This replaces the subject and message with the selected template." : "Your unsent changes and attachments will be removed."}</p><div className="mt-4 flex justify-end gap-2"><button type="button" autoFocus onClick={dismissConfirmation} className="min-h-11 px-3">Keep editing</button><button type="button" onClick={() => confirm === "template" && pendingTemplate ? applyTemplate(pendingTemplate) : void discardAndClose()} className="min-h-11 rounded bg-brand-navy px-4 text-white">{confirm === "template" ? "Replace message" : "Discard"}</button></div></div></div>}
       </div>
-    </div>
+    </Modal>
   );
 }
-
-// ---------------------------------------------------------------------------
 // PartyDetailActions — exported composite component
 // ---------------------------------------------------------------------------
 

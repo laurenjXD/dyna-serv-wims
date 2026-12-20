@@ -28,6 +28,7 @@ import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { LocationMapView } from "./_components/LocationMapView";
+import { EnrollmentTabScrollTarget } from "./_components/EnrollmentTabScrollTarget";
 import {
   OrganizationsEnrollmentTable,
   ItemsEnrollmentTable,
@@ -84,56 +85,52 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         <p className="font-body text-body-md text-text-grey">
           You do not have permission to access this Data Management section.
         </p>
-        <p className="mt-2 font-body text-body-sm text-text-grey">
-          This page requires the{" "}
-          <span className="font-mono text-mono-md">{readCapability}</span>{" "}
-          capability.
-        </p>
+        <Link href="/" className="mt-3 inline-flex min-h-11 items-center text-primary underline">Return to Dashboard</Link>
       </div>
     );
   }
 
-  const currentPage = Math.max(1, parseInt(pageParam ?? "1", 10));
+  const parsedPage = Number(pageParam ?? 1);
+  const currentPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const offset = (currentPage - 1) * PAGE_SIZE;
   return (
-    <div className="mx-auto max-w-container">
+    <div className="mx-auto max-w-container space-y-4">
       {/* Page header */}
-      <div>
-        <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
-          Data Management
-        </h1>
-        <p className="mt-1 font-body text-body-md text-text-grey">
-          Configure, manage, and export core system data.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-heading font-semibold text-data-display text-on-surface">
+            Data Management
+          </h1>
+          <p className="mt-1 max-w-2xl font-body text-body-md text-text-grey">
+            Configure, manage, and export core system data.
+          </p>
+        </div>
         <Link
           href={`/api/enrollment/export?tab=${activeTab}`}
-          className="mt-3 inline-flex h-11 items-center rounded bg-brand-navy px-4 font-label text-label text-white hover:bg-brand-navy/90"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center self-start rounded-lg bg-brand-navy px-4 font-label text-label font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy sm:self-auto"
         >
           Export current data
         </Link>
       </div>
 
       {/* Tab switcher — office pattern per ui-ux-design-plan.md §3 */}
-      <div
-        role="tablist"
+      <nav
         aria-label="Data Management sections"
-        className="mt-6 flex gap-2 border-b border-outline-variant/30"
+        className="flex min-w-0 gap-2 overflow-x-auto border-b border-outline-variant/30"
       >
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
           const params = new URLSearchParams();
           if (tab.key !== "parties") params.set("tab", tab.key);
           if (search) params.set("search", search);
-          if (pageParam) params.set("page", pageParam);
           const query = params.toString();
           const href = query ? `/enrollment?${query}` : "/enrollment";
           return (
             <Link
               key={tab.key}
               href={href}
-              role="tab"
-              aria-selected={isActive}
-              className={`flex h-11 items-center border-b-2 px-4 font-label text-label uppercase tracking-wider focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
+              aria-current={isActive ? "page" : undefined}
+              className={`flex h-11 shrink-0 items-center border-b-2 px-4 font-label text-label uppercase tracking-wider focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
                 isActive
                   ? "border-on-surface text-on-surface"
                   : "border-transparent text-text-grey hover:text-on-surface"
@@ -143,31 +140,38 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
             </Link>
           );
         })}
-      </div>
+      </nav>
 
-      {activeTab === "parties" ? (
-        <PartiesTab
-          resolver={resolver}
-          search={search}
-          currentPage={currentPage}
-          offset={offset}
-        />
-      ) : activeTab === "items" ? (
-        <ItemsTab
-          resolver={resolver}
-          search={search}
-          currentPage={currentPage}
-          offset={offset}
-        />
-      ) : (
-        <LocationsTab
-          resolver={resolver}
-          search={search}
-          view={viewParam}
-          selectedLabel={selectedLabel}
-          selectedLocationId={selectedLocationId}
-        />
-      )}
+      <EnrollmentTabScrollTarget navigationKey={activeTab} />
+      <div
+        id="enrollment-tab-content"
+        tabIndex={-1}
+        className="scroll-mt-24 outline-none focus-visible:outline-2 focus-visible:outline-brand-navy"
+      >
+        {activeTab === "parties" ? (
+          <PartiesTab
+            resolver={resolver}
+            search={search}
+            currentPage={currentPage}
+            offset={offset}
+          />
+        ) : activeTab === "items" ? (
+          <ItemsTab
+            resolver={resolver}
+            search={search}
+            currentPage={currentPage}
+            offset={offset}
+          />
+        ) : (
+          <LocationsTab
+            resolver={resolver}
+            search={search}
+            view={viewParam}
+            selectedLabel={selectedLabel}
+            selectedLocationId={selectedLocationId}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -184,7 +188,7 @@ async function PartiesTab({
   currentPage: number;
   offset: number;
 }) {
-  const [canManage, { rows }] = await Promise.all([
+  const [canManage, { rows, total }] = await Promise.all([
     requirePermission(resolver, "parties.manage").then(
       (r) => r.kind === "authorized",
     ),
@@ -192,8 +196,9 @@ async function PartiesTab({
   ]);
 
   return (
-    <div className="mt-4">
-      <OrganizationsEnrollmentTable data={rows} canManage={canManage} />
+    <div>
+      <OrganizationsEnrollmentTable data={rows} canManage={canManage} search={search} />
+      <EnrollmentPages tab="parties" page={currentPage} total={total} search={search} />
     </div>
   );
 }
@@ -219,7 +224,7 @@ async function ItemsTab({
 
   if (itemsReadResult.kind !== "authorized") {
     return (
-      <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 px-6 py-12 text-center">
+      <div className="rounded-xl bg-surface-white px-5 py-8 text-center shadow-elevation-1 sm:px-6">
         <p className="font-body text-body-md text-text-grey">
           You do not have permission to view items.
         </p>
@@ -227,12 +232,32 @@ async function ItemsTab({
     );
   }
 
-  const { rows } = await listItems(db, { search, limit: PAGE_SIZE, offset });
+  const { rows, total } = await listItems(db, { search, limit: PAGE_SIZE, offset });
 
   return (
-    <div className="mt-4">
-      <ItemsEnrollmentTable data={rows} canManage={canManage} />
+    <div>
+      <ItemsEnrollmentTable data={rows} canManage={canManage} search={search} />
+      <EnrollmentPages tab="items" page={currentPage} total={total} search={search} />
     </div>
+  );
+}
+
+function EnrollmentPages({ tab, page, total, search }: {
+  tab: "parties" | "items"; page: number; total: number; search?: string;
+}) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const href = (next: number) => {
+    const params = new URLSearchParams({ tab, page: String(next) });
+    if (search) params.set("search", search);
+    return `/enrollment?${params}`;
+  };
+  if (pages === 1 && page === 1) return null;
+  return (
+    <nav aria-label="Directory pages" className="mt-4 flex flex-wrap items-center gap-3">
+      {page > 1 && <Link href={href(page - 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-4 text-primary">Previous</Link>}
+      <span className="text-body-sm text-text-grey">Page {page} of {pages} · {total} records</span>
+      {page < pages && <Link href={href(page + 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-4 text-primary">Next</Link>}
+    </nav>
   );
 }
 
@@ -259,7 +284,7 @@ async function LocationsTab({
 
   if (locReadResult.kind !== "authorized") {
     return (
-      <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 px-6 py-12 text-center">
+      <div className="rounded-xl bg-surface-white px-5 py-8 text-center shadow-elevation-1 sm:px-6">
         <p className="font-body text-body-md text-text-grey">
           You do not have permission to view locations.
         </p>
@@ -279,7 +304,7 @@ async function LocationsTab({
     ]);
     const mapRows = withWarehouseMapCoordinates(rawMapRows, savedLayout);
     return (
-      <div className="mt-4">
+      <div>
         <LocationViewSwitcher view="map" search={search} selectedLabel={selectedLabel} selectedLocationId={selectedLocationId} />
         <div className="mt-4">
           <LocationMapView
@@ -304,10 +329,10 @@ async function LocationsTab({
   const rows = mapRows.filter((row) => matchesLocationSearch(row, search));
 
   return (
-    <div className="mt-4">
+    <div>
       <LocationViewSwitcher view="table" search={search} selectedLocationId={selectedLocationId} />
       <div className="mt-4">
-      <LocationsEnrollmentTable data={rows} canManage={canManage} />
+        <LocationsEnrollmentTable data={rows} canManage={canManage} search={search} />
       </div>
     </div>
   );

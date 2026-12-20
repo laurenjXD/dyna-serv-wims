@@ -1,8 +1,7 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 // Location create page — requires locations.manage (Administrator only).
 
 import { notFound } from "next/navigation";
-import { db } from "@/lib/db/client";
-import { listLocations } from "@/lib/db/queries/locations";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { LocationForm } from "../_components/location-form";
@@ -16,18 +15,11 @@ export default async function NewLocationPage() {
     notFound();
   }
 
-  const { rows } = await listLocations(db, { limit: 5000, offset: 0 });
-  const suggestions = {
-    zones: [...new Set(rows.map((row) => row.zone))].sort(),
-    racks: [...new Set(rows.map((row) => row.rack).filter((value): value is string => Boolean(value)))].sort(),
-    levels: [...new Set(rows.map((row) => row.level).filter((value): value is string => Boolean(value)))].sort(),
-    positions: [...new Set(rows.map((row) => row.position).filter((value): value is string => Boolean(value)))].sort(),
-  };
-
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-6">
-        <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
+      <PageBreadcrumb backHref="/enrollment?tab=locations" backLabel="Locations" currentLabel="New Location" />
+      <div className="mb-5">
+        <h1 className="font-heading font-semibold text-data-display text-on-surface">
           New Location
         </h1>
         <p className="mt-1 font-body text-body-md text-text-grey">

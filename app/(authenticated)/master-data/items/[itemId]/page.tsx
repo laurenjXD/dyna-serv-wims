@@ -3,6 +3,7 @@
 // Traceability: specs/06-party-and-item-enrollment/design.md §6
 
 import Link from "next/link";
+import { EnrollmentSavedNotice } from "@/components/ui/EnrollmentSavedNotice";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -13,10 +14,12 @@ import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 interface PageProps {
   params: Promise<{ itemId: string }>;
+  searchParams: Promise<{ notice?: string }>;
 }
 
-export default async function ItemDetailPage({ params }: PageProps) {
+export default async function ItemDetailPage({ params, searchParams }: PageProps) {
   const { itemId } = await params;
+  const { notice } = await searchParams;
   const resolver = await createPageResolver();
 
   const readPerm = await requirePermission(resolver, "items.read");
@@ -35,16 +38,17 @@ export default async function ItemDetailPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto max-w-container">
+      <EnrollmentSavedNotice notice={notice} record="Material" />
       {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <PageBreadcrumb
             backHref="/enrollment?tab=items"
-            backLabel="Items"
+            backLabel="Material"
             currentLabel={item.code}
             monoCurrent
           />
-          <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
+          <h1 className="font-heading font-semibold text-data-display text-on-surface">
             {item.name}
           </h1>
           <p className="mt-1 font-mono text-mono-md text-text-grey">
@@ -74,9 +78,9 @@ export default async function ItemDetailPage({ params }: PageProps) {
       </div>
 
       {/* Core identifiers */}
-      <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className="mt-4 rounded-xl bg-surface-white p-5 shadow-elevation-1 sm:p-6">
         <h2 className="font-heading font-semibold text-data-display text-on-surface">
-          Item Information
+          Material Information
         </h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
@@ -86,7 +90,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
             </dd>
           </div>
           <div>
-            <dt className="font-label text-label text-text-grey">Item Type</dt>
+            <dt className="font-label text-label text-text-grey">Material Type</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface capitalize">
               {item.itemType.replace(/_/g, " ")}
             </dd>
@@ -157,7 +161,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
       </div>
 
       {/* Dimensions and volume */}
-      <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className="mt-4 rounded-xl bg-surface-white p-5 shadow-elevation-1 sm:p-6">
         <h2 className="font-heading font-semibold text-data-display text-on-surface">
           Dimensions &amp; Volume
         </h2>
@@ -223,7 +227,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
 
       {/* Deactivation zone */}
       {canManage && item.isActive && (
-        <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 p-6">
+        <div className="mt-4 rounded-xl bg-surface-white p-5 shadow-elevation-1 sm:p-6">
           <h2 className="font-heading font-semibold text-data-display text-on-surface">
             Danger Zone
           </h2>
@@ -238,7 +242,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
       )}
 
       {/* Pricing */}
-      <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className="mt-4 rounded-xl bg-surface-white p-5 shadow-elevation-1 sm:p-6">
         <h2 className="font-heading font-semibold text-data-display text-on-surface">
           Pricing
         </h2>

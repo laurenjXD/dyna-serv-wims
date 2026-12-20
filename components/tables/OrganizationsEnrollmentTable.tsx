@@ -22,14 +22,18 @@ const ROLE_FILTER_OPTIONS = Object.entries(ROLE_BADGE_STYLES).map(([value, style
 
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 
 export function OrganizationsEnrollmentTable({
   data,
   canManage = false,
+  search = "",
 }: {
   data: PartyListRow[];
   canManage?: boolean;
+  search?: string;
 }) {
+  const tableSearch = useEnrollmentTableSearch(search);
   const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<PartyListRow, unknown>[]>(() => [
     // 1. Organization Code
@@ -172,7 +176,7 @@ export function OrganizationsEnrollmentTable({
           <div className="flex items-center justify-end gap-1.5">
             <Link
               href={`/master-data/parties/${party.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-xs"
+              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
             >
               View
             </Link>
@@ -186,7 +190,10 @@ export function OrganizationsEnrollmentTable({
     <DataTable
       columns={columns}
       data={data}
-      enableGlobalSearch={false}
+      enableGlobalSearch
+      searchLabel="Search organizations"
+      searchValue={tableSearch.searchValue}
+      onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["code"]}
       title="Organizations Directory"
       subtitle="Master directory of Suppliers, Customers, End-Customers, and Internal Supplies organizations"
@@ -211,7 +218,7 @@ export function OrganizationsEnrollmentTable({
           {canManage && (
             <Link
               href="/master-data/parties/new"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
             >
               <Plus size={14} /> New Organization
             </Link>

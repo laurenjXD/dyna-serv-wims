@@ -68,6 +68,7 @@ import {
   checkContactPartyPermission,
   validatePartyEmailPresence,
   buildContactPartyPayload,
+  validateContactPartyAttachments,
 } from "@/lib/enrollment/contact-party";
 
 // ---------------------------------------------------------------------------
@@ -255,5 +256,56 @@ describe("buildContactPartyPayload — payload construction (R1.9, R6.3, design.
   it("partyId in the payload equals party.id (consistent resource reference)", () => {
     const payload = buildContactPartyPayload(PARTY);
     expect(payload.partyId).toBe(PARTY.id);
+  });
+});
+
+describe("validateContactPartyAttachments — approved email attachment bounds", () => {
+  const MiB = 1024 * 1024;
+  const types = {
+    pdf: { filename: "report.pdf", contentType: "application/pdf", signature: "%PDF-1.7" },
+    png: { filename: "image.png", contentType: "image/png", signature: "\x89PNG\r\n\x1a\n" },
+    jpeg: { filename: "image.jpg", contentType: "image/jpeg", signature: "\xff\xd8\xff\xe0" },
+    xlsx: { filename: "sheet.xlsx", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", signature: "PK\x03\x04[Content_Types].xml xl/workbook.xml" },
+  } as const;
+  const make = (kind: keyof typeof types, size = 8) => {
+    const type = types[kind];
+    const signature = Buffer.from(type.signature, kind === "pdf" ? "utf8" : "latin1");
+    const content = Buffer.alloc(Math.max(size, signature.length));
+    signature.copy(content);
+    return { filename: type.filename, contentType: type.contentType, content };
+  };
+
+  it("accepts supported file signatures and types", () => {
+    const result = validateContactPartyAttachments([make("pdf"), make("png"), make("jpeg"), make("xlsx")]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects unsupported extensions and mismatched content signatures", () => {
+    const unsupported = validateContactPartyAttachments([{ filename: "archive.zip", contentType: "application/zip", content: Buffer.from("PK\\x03\\x04") }]);
+    const mismatch = validateContactPartyAttachments([{ ...make("png"), filename: "report.pdf", contentType: "application/pdf" }]);
+    const renamedZip = validateContactPartyAttachments([{ ...make("xlsx"), content: Buffer.from("PK\x03\x04random archive") }]);
+    expect(unsupported.ok).toBe(false);
+    expect(mismatch.ok).toBe(false);
+    expect(renamedZip.ok).toBe(false);
+  });
+
+  it("enforces the per-file limit, maximum count, and aggregate limit", () => {
+    const tooLarge = validateContactPartyAttachments([make("pdf", 10 * MiB + 1)]);
+    const tooMany = validateContactPartyAttachments(Array.from({ length: 6 }, () => make("png")));
+    const tooMuchTotal = validateContactPartyAttachments([make("pdf", 7 * MiB), make("png", 7 * MiB), make("jpeg", 7 * MiB)]);
+    expect(tooLarge.ok).toBe(false);
+    expect(tooMany.ok).toBe(false);
+    expect(tooMuchTotal.ok).toBe(false);
+  });
+
+  it("accepts exactly 5 files at the 20 MiB aggregate boundary", () => {
+    const files = [
+      make("pdf", 4 * MiB),
+      make("png", 4 * MiB),
+      make("jpeg", 4 * MiB),
+      make("xlsx", 4 * MiB),
+      make("pdf", 4 * MiB),
+    ];
+    expect(validateContactPartyAttachments(files).ok).toBe(true);
   });
 });

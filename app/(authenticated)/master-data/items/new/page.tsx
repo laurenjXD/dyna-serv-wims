@@ -1,3 +1,4 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 // Item create page — requires items.manage.
 
 import { notFound } from "next/navigation";
@@ -30,12 +31,13 @@ export default async function NewItemPage({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-6">
-        <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
-          New Item Enrollment
+      <PageBreadcrumb backHref="/enrollment?tab=items" backLabel="Material" currentLabel="New Material" />
+      <div className="mb-5">
+        <h1 className="font-heading font-semibold text-data-display text-on-surface">
+          New Material
         </h1>
         <p className="mt-1 font-body text-body-md text-text-grey">
-          Enroll a new item in the shared master catalog.
+          Add a material to the shared master catalog.
         </p>
       </div>
 

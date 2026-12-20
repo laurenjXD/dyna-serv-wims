@@ -7,14 +7,18 @@ import { MapPin, MapPinned, Plus, Layers } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
+import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 
 export function LocationsEnrollmentTable({
   data,
   canManage = false,
+  search = "",
 }: {
   data: LocationMapRow[];
   canManage?: boolean;
+  search?: string;
 }) {
+  const tableSearch = useEnrollmentTableSearch(search);
   const columns = useMemo<ColumnDef<LocationMapRow, unknown>[]>(() => [
     // 1. Location Label (e.g. A-01-01-01)
     {
@@ -158,7 +162,7 @@ export function LocationsEnrollmentTable({
                 href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(loc.id)}`}
                 aria-label={`Locate ${loc.label} on map`}
                 title="Locate on map"
-                className="inline-flex items-center gap-1 rounded bg-blue-50 px-2.5 py-1 text-xs font-bold text-brand-navy transition-colors shadow-xs hover:bg-brand-navy hover:text-white"
+                className="inline-flex items-center gap-1 rounded bg-blue-50 inline-flex min-h-11 items-center px-3 text-sm font-semibold text-brand-navy transition-colors shadow-xs hover:bg-brand-navy hover:text-white"
               >
                 <MapPinned size={13} aria-hidden="true" />
                 Map
@@ -166,7 +170,7 @@ export function LocationsEnrollmentTable({
             )}
             <Link
               href={`/master-data/locations/${loc.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-xs"
+              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
             >
               View
             </Link>
@@ -181,7 +185,10 @@ export function LocationsEnrollmentTable({
       personalTableKey="locations"
       columns={columns}
       data={data}
-      enableGlobalSearch={false}
+      enableGlobalSearch
+      searchLabel="Search locations"
+      searchValue={tableSearch.searchValue}
+      onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["label"]}
       title="Warehouse Location Grid"
       subtitle="All locations, including those outside the saved map. Capacity reflects current stock."
@@ -189,12 +196,12 @@ export function LocationsEnrollmentTable({
       enableGrouping={true}
       initialGrouping={["rack"]}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ExportDataButton
             data={data}
             filename="warehouse_locations_grid"
             sheetName="Locations"
-            buttonLabel="Export Locations"
+            buttonLabel="Export loaded rows"
             columns={[
               { header: "Location Label", key: "label" },
               { header: "Map Rack", format: (r) => r.mapRack ?? r.rack ?? "" },
@@ -213,13 +220,13 @@ export function LocationsEnrollmentTable({
             <>
               <Link
                 href="/master-data/locations/bulk"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition-all shadow-xs"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition-all shadow-xs"
               >
                 <Layers size={14} /> Bulk Generate
               </Link>
               <Link
                 href="/master-data/locations/new"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
               >
                 <Plus size={14} /> New Location
               </Link>

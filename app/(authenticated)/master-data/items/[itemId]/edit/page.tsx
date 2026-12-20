@@ -1,3 +1,4 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 // Item edit page — requires items.manage.
 
 import { notFound } from "next/navigation";
@@ -35,9 +36,10 @@ export default async function EditItemPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-6">
-        <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
-          Edit Item
+      <PageBreadcrumb backHref={`/master-data/items/${itemId}`} backLabel="Material" currentLabel="Edit Material" />
+      <div className="mb-5">
+        <h1 className="font-heading font-semibold text-data-display text-on-surface">
+          Edit Material
         </h1>
         <p className="mt-1 font-mono text-mono-md text-text-grey">
           {item.code} — {item.name}
