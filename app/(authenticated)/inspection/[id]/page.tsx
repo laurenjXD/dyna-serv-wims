@@ -28,9 +28,11 @@ import { getInspectionCase } from "@/lib/db/queries/transfers";
 import { resolveInspectionCase } from "@/lib/actions/transfers";
 import { InspectionResolutionForm } from "./_components/InspectionResolutionForm";
 import { InspectionEvidenceCapture } from "./_components/InspectionEvidenceCapture";
+import { OutboundDamageDispositionForm } from "./_components/OutboundDamageDispositionForm";
 import { locations } from "@/lib/db/schema/locations";
 import { and, asc, eq } from "drizzle-orm";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { inspectionDispositionFailureMessage } from "@/lib/ui/user-messages";
 
 // ─── Disposition options — design.md §6.3 ────────────────────────────────────
 
@@ -130,11 +132,27 @@ export default async function InspectionDetailPage({
     .orderBy(asc(locations.label))) as Array<{ id: string; label: string }>;
 
   const isOpen = inspection.status === "open";
+  const isOutboundCase = inspection.contextType === "outbound";
 
   async function handleSubmitInspection(formData: FormData): Promise<void> {
     "use server";
-    const dispositionValue = ((formData.get("disposition") as string | null) ??
-      "store_as_is") as DispositionType;
+    const dispositionValue = (formData.get("disposition") as string | null) ?? "store_as_is";
+    const notesInput = (formData.get("notes") as string | null) ?? "";
+    const actionResolver = await createPageResolver();
+
+    if (inspection!.contextType === "outbound") {
+      const submitResult = await resolveInspectionCase(actionResolver, id, {
+        dispositionType: dispositionValue,
+        quantityAffected: inspection!.qtyToInspect,
+        notes: notesInput,
+      });
+      if (submitResult.ok) {
+        redirect(`/inspection/${id}?result=submitted`);
+      }
+      redirect(`/inspection/${id}?result=error&reason=${encodeURIComponent(submitResult.errors.join(", "))}`);
+    }
+
+    const inboundDisposition = dispositionValue as DispositionType;
     const inspectedQty = parseInt(
       (formData.get("inspectedQty") as string | null) ?? "0",
       10
@@ -147,7 +165,6 @@ export default async function InspectionDetailPage({
       (formData.get("failedQty") as string | null) ?? "0",
       10
     );
-    const notesInput = (formData.get("notes") as string | null) ?? "";
     const allocationsInput = (formData.get("putawayAllocations") as string | null) ?? "";
     let putawayAllocations: Array<{ locationId: string; qty: number }> = [];
     try {
@@ -159,10 +176,9 @@ export default async function InspectionDetailPage({
       putawayAllocations = [];
     }
 
-    const actionResolver = await createPageResolver();
     const dispositionType = resolveDispositionType(
       inspection!.contextType,
-      dispositionValue,
+      inboundDisposition,
     );
     const combinedNotes =
       `Passed: ${passedQty}, Failed: ${failedQty}` +
@@ -186,6 +202,9 @@ export default async function InspectionDetailPage({
 
   const showSuccess = result === "submitted" && (inspection.status === "passed" || inspection.status === "failed");
   const showError = result === "error";
+  const errorMessage = isOutboundCase
+    ? inspectionDispositionFailureMessage(errorReason ?? "")
+    : errorReason ?? "Could not record this inspection disposition. Please verify inputs and try again.";
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-12">
@@ -270,7 +289,7 @@ export default async function InspectionDetailPage({
               Submission Failed
             </p>
             <p className="mt-0.5 font-body text-body-sm text-rose-800">
-              {errorReason ?? "Could not record this inspection disposition. Please verify inputs and try again."}
+              {errorMessage}
             </p>
           </div>
         </div>
@@ -336,7 +355,9 @@ export default async function InspectionDetailPage({
               <Package size={18} />
             </div>
             <div className="min-w-0">
-              <p className="font-label text-xs font-semibold text-text-secondary">Qty to Inspect</p>
+              <p className="font-label text-xs font-semibold text-text-secondary">
+                {isOutboundCase ? "Quantity held" : "Qty to Inspect"}
+              </p>
               <p className="font-mono text-body-md font-bold text-text-primary">
                 {inspection.qtyToInspect} <span className="font-normal text-text-secondary text-xs">{inspection.itemUom}</span>
               </p>
@@ -347,8 +368,28 @@ export default async function InspectionDetailPage({
 
       {isOpen && <InspectionEvidenceCapture inspectionCaseId={id} />}
 
+      {isOpen && isOutboundCase && (
+        <section role="status" aria-labelledby="outbound-disposition-heading" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-elevation-1">
+          <div className="flex items-start gap-3">
+            <ShieldAlert size={20} className="mt-0.5 shrink-0 text-amber-800" />
+            <div className="min-w-0">
+              <h2 id="outbound-disposition-heading" className="font-heading text-body-md font-bold text-amber-950">
+                Outbound pallet disposition is still required
+              </h2>
+              <p className="mt-1 font-body text-body-sm text-amber-900">
+                {inspection.heldCartonCount ?? 0} damaged carton(s) · {inspection.qtyToInspect} {inspection.itemUom}
+                {inspection.childPalletId ? ` · Inspection Pallet ${inspection.childPalletId}` : ""}
+              </p>
+              <p className="mt-2 font-body text-body-sm text-amber-900">
+                The damaged quantity remains held at the Inspection location. A supervisor must record a write-off or return-to-party disposition before alternate stock can be requested. The pick list stays blocked until the replacement is approved and picked.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── Inspection Resolution Form ─────────────────────────────────── */}
-      {isOpen && !canResolve && (
+      {isOpen && !isOutboundCase && !canResolve && (
         <div className="rounded-2xl border border-border bg-surface p-6 shadow-elevation-1">
           <div className="flex items-center gap-3 text-text-secondary">
             <Clock size={20} className="text-amber-600" />
@@ -363,12 +404,18 @@ export default async function InspectionDetailPage({
         </div>
       )}
 
-      {isOpen && canResolve ? (
+      {isOpen && canResolve && !isOutboundCase ? (
         <InspectionResolutionForm
           inspectionId={id}
           qtyToInspect={inspection.qtyToInspect}
           itemUom={inspection.itemUom}
           storageLocations={storageLocations}
+          onSubmitAction={handleSubmitInspection}
+        />
+      ) : isOpen && canResolve && isOutboundCase ? (
+        <OutboundDamageDispositionForm
+          quantity={inspection.qtyToInspect}
+          itemUom={inspection.itemUom}
           onSubmitAction={handleSubmitInspection}
         />
       ) : !isOpen ? (

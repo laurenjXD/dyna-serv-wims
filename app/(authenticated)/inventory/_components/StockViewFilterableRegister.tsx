@@ -170,7 +170,7 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
             onClick={() => setExpandedItemId(isExpanded ? null : item.itemId)}
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? "Hide" : "Show"} lots and locations for ${item.itemCode}, ${lotCount} ${lotCount === 1 ? "lot" : "lots"} across ${locationCount} ${locationCount === 1 ? "location" : "locations"}`}
-            className={`group inline-flex w-44 max-w-full items-center justify-between gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums transition-all shadow-xs ${
+            className={`group inline-flex min-h-11 w-44 max-w-full items-center justify-between gap-1.5 rounded-full border px-2.5 py-1 text-sm font-bold tabular-nums transition-all shadow-xs ${
               isExpanded
                 ? "border-brand-navy bg-brand-navy text-surface-white"
                 : "border-slate-200 bg-surface-white text-brand-navy hover:bg-slate-50 hover:border-brand-navy/40"
@@ -661,7 +661,7 @@ function PalletTraceDetails({ pallets, canOpenPalletDetails, unassigned }: {
               <span>{location.label ?? "Unlabeled location"}</span><span className="font-mono">{location.cartons} cartons</span>
             </li>)}
           </ul>
-          {canOpenPalletDetails && <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="inline-flex min-h-11 items-center font-label text-label-sm font-semibold text-brand-navy underline">View carton details &amp; movement history</Link>}
+          {canOpenPalletDetails && <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="inline-flex min-h-11 items-center font-label text-label-sm font-semibold text-brand-navy underline">View pallet details &amp; movement history</Link>}
         </div>
       </details>)}
     </div>

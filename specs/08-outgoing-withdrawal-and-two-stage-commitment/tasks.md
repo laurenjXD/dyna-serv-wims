@@ -62,9 +62,15 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
       FIFO/FEFO lot/location/source Pallet ID.
 - [x] Keep pending/rejected alternate requests open and block outbound pallet
       creation and dispatch until approved replacement quantities are picked.
-- [ ] Implement damaged-pick Inspection linkage, open-demand replacement,
-      supervisor-approved eligible FIFO/FEFO recovery, and append-only quantity,
-      actor, reason, and source allocation history.
+- [ ] Finish damaged-pick Inspection linkage: persist the physical child Pallet ID,
+      keep demand open, require supervisor disposition, and allow eligible
+      FIFO/FEFO replacement only through a separate approval and manual pick.
+- [ ] Implement the targeted source-pallet recount loop for short picks. It must
+      count only the linked item/lot/location/source Pallet ID, preserve the
+      reservation until supervisor approval and posting, support a found-carton
+      return to normal picking, and release only confirmed missing quantity.
+- [ ] Reconcile cancellation after picking starts through targeted recount and
+      supervisor-approved source adjustment before reservations are released.
 - [x] Complete state-aware pick-list CRUD: editable drafts, atomic revisions of
       allocated work before picking, cancellation/release, and immutable posted
       history after dispatch.
@@ -75,11 +81,16 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
       demand quantity change and cannot approve quantity overrides.
 - [ ] Validate every manifest scan/count loop and 2 × 2 inch print output on
       supported warehouse phones and printers.
-- [ ] Validate migrations 0131–0142 for ordering, syntax, constraints, RLS,
+- [ ] Validate migrations 0131–0163 for ordering, syntax, constraints, RLS,
       concurrency, idempotency, and quantity conservation against real
-      PostgreSQL before deployment. Production previously reported migration
-      0130 as its latest valid project migration and contains one malformed
-      history entry; reconcile that history before applying the chain.
+      PostgreSQL before deployment. The full local migration set through 0163
+      applies on isolated PostgreSQL 18 with local Supabase/auth/storage stubs;
+      the health/vector pgTAP contract passes 22/22 and outbound inspection
+      schema contract passes 10/10. Supabase-specific RLS/session behavior,
+      workflow concurrency, and quantity conservation still need database
+      integration tests. Production has a separate timestamped history, a
+      malformed URL entry, and schema drift; reconcile from an exported schema
+      and backup before preparing a forward-only production migration.
 - [ ] Complete accessibility review at 375/430 px and tablet widths, including
       keyboard-only use, screen-reader announcements, focus recovery, contrast,
       and camera/manual scan fallback.

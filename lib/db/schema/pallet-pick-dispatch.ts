@@ -1,4 +1,4 @@
-import { check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { pickListItems, pickLists } from "./pick_lists";
 import { pallets } from "./pallets";
@@ -7,6 +7,7 @@ import { items } from "./items";
 import { lots } from "./lots";
 import { locations } from "./locations";
 import { userProfiles } from "./rbac";
+import { cycleCountSessions } from "./cycle_count";
 
 export const palletPickAllocations = pgTable("pallet_pick_allocations", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -25,8 +26,14 @@ export const palletPickAllocations = pgTable("pallet_pick_allocations", {
   quantityReserved: integer("quantity_reserved").notNull(),
   cartonsPicked: integer("cartons_picked").notNull().default(0),
   quantityPicked: integer("quantity_picked").notNull().default(0),
+  cartonsDamaged: integer("cartons_damaged").notNull().default(0),
+  quantityDamaged: integer("quantity_damaged").notNull().default(0),
+  cartonsRecountedAvailable: integer("cartons_recounted_available").notNull().default(0),
   cartonsReleased: integer("cartons_released").notNull().default(0),
   quantityReleased: integer("quantity_released").notNull().default(0),
+  inspectionCaseId: uuid("inspection_case_id"),
+  cycleCountSessionId: uuid("cycle_count_session_id").references(() => cycleCountSessions.id, { onDelete: "restrict" }),
+  damagedChildPalletId: uuid("damaged_child_pallet_id"),
   pickCondition: text("pick_condition").$type<"good" | "missing" | "damaged">().notNull().default("good"),
   recoveryAppliedAt: timestamp("recovery_applied_at", { withTimezone: true }),
   recoveryApprovalRequestId: uuid("recovery_approval_request_id"),
@@ -37,7 +44,8 @@ export const palletPickAllocations = pgTable("pallet_pick_allocations", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
-  quantityConserved: check("pallet_pick_allocation_spq_conservation", sql`${table.quantityReserved} = ${table.cartonsReserved} * ${table.spqSnapshot} AND ${table.quantityPicked} = ${table.cartonsPicked} * ${table.spqSnapshot} AND ${table.cartonsPicked} <= ${table.cartonsReserved} AND ${table.quantityPicked} <= ${table.quantityReserved}`),
+  quantityConserved: check("pallet_pick_allocation_spq_conservation", sql`${table.quantityReserved} = ${table.cartonsReserved} * ${table.spqSnapshot} AND ${table.quantityPicked} = ${table.cartonsPicked} * ${table.spqSnapshot} AND ${table.quantityDamaged} = ${table.cartonsDamaged} * ${table.spqSnapshot} AND ${table.quantityReleased} = ${table.cartonsReleased} * ${table.spqSnapshot} AND ${table.cartonsPicked} + ${table.cartonsReleased} <= ${table.cartonsReserved} AND ${table.cartonsDamaged} <= ${table.cartonsReleased} AND ${table.cartonsRecountedAvailable} <= ${table.cartonsReserved} - ${table.cartonsPicked} - ${table.cartonsReleased} AND ${table.quantityPicked} + ${table.quantityReleased} <= ${table.quantityReserved} AND ${table.quantityDamaged} <= ${table.quantityReleased}`),
+  damageLinks: check("pallet_pick_allocation_damage_links", sql`(${table.cartonsDamaged} = 0 AND ${table.inspectionCaseId} IS NULL AND ${table.damagedChildPalletId} IS NULL) OR (${table.cartonsDamaged} > 0 AND ${table.inspectionCaseId} IS NOT NULL AND ${table.damagedChildPalletId} IS NOT NULL)`),
   sourceUnique: unique("pallet_pick_allocation_source_unique").on(table.pickListItemId, table.palletContentId, table.sourceLocationId),
   listStatusIdx: index("pallet_pick_allocations_list_status_idx").on(table.pickListItemId, table.status),
   sourceIdx: index("pallet_pick_allocations_source_idx").on(table.sourcePalletId, table.sourceLocationId, table.status),
@@ -52,15 +60,20 @@ export const palletAllocationMovements = pgTable("pallet_allocation_movements", 
   pickListId: uuid("pick_list_id").references(() => pickLists.id, { onDelete: "restrict" }).notNull(),
   locationId: uuid("location_id").references(() => locations.id, { onDelete: "restrict" }).notNull(),
   movementType: text("movement_type").notNull().default("dispatch"),
+  destinationPalletId: uuid("destination_pallet_id").references(() => pallets.id),
+  destinationLocationId: uuid("destination_location_id").references(() => locations.id),
+  inspectionCaseId: uuid("inspection_case_id"),
+  cycleCountSessionId: uuid("cycle_count_session_id").references(() => cycleCountSessions.id, { onDelete: "restrict" }),
   cartonsRemoved: integer("cartons_removed").notNull(),
   quantityRemoved: integer("quantity_removed").notNull(),
   spqSnapshot: integer("spq_snapshot").notNull(),
   actorUserId: uuid("actor_user_id").references(() => userProfiles.id).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
-  allocationUnique: unique("pallet_allocation_movements_allocation_unique").on(table.palletPickAllocationId),
+  allocationUnique: uniqueIndex("pallet_allocation_movements_allocation_type_unique").on(table.palletPickAllocationId, table.movementType).where(sql`${table.movementType} IN ('dispatch','inspection_hold')`),
+  cycleCountUnique: uniqueIndex("pallet_allocation_movements_cycle_count_unique").on(table.cycleCountSessionId).where(sql`${table.cycleCountSessionId} IS NOT NULL`),
   contentIdx: index("pallet_allocation_movements_content_idx").on(table.palletContentId, table.locationId),
-  quantityConserved: check("pallet_allocation_movements_quantity_conserved", sql`${table.movementType} = 'dispatch' AND ${table.cartonsRemoved} > 0 AND ${table.quantityRemoved} = ${table.cartonsRemoved} * ${table.spqSnapshot} AND ${table.spqSnapshot} > 0`),
+  quantityConserved: check("pallet_allocation_movements_quantity_conserved", sql`${table.movementType} IN ('dispatch','inspection_hold','source_reconciliation') AND ${table.cartonsRemoved} > 0 AND ${table.quantityRemoved} = ${table.cartonsRemoved} * ${table.spqSnapshot} AND ${table.spqSnapshot} > 0`),
 }));
 
 export const pickListLifecycleEvents = pgTable("pick_list_lifecycle_events", {

@@ -19,6 +19,15 @@ alternate FIFO/FEFO candidate and quantity, is consumed once, and only permits a
 new pick allocation; the alternate must still pass the normal online physical
 pick action before the line becomes complete.
 
+For a short count, retain the unresolved quantity's reservation until a linked
+Cycle Count records a recount of the same source Pallet ID/location/item/lot.
+Supervisor approval and posting apply the exact source quantity adjustment.
+If the recount finds cartons still present, return them to the ordinary manual
+pick checklist; do not count them as picked merely because a supervisor
+recounted them. Only the residual confirmed missing quantity may be requested
+as an alternate, under a separate exact FIFO/FEFO approval. Pending, rejected,
+stale-version, and unposted Cycle Counts keep dispatch blocked.
+
 Cancellation after any physical pick is a separate reconciliation workflow.
 Freeze ordinary pick/dispatch mutation while reconciling. Count each affected
 source Pallet ID/location/item/lot, record operator and supervisor, reason,
@@ -432,6 +441,18 @@ CRUD is constrained by workflow state. A draft/allocated list may be revised wit
 
 Pause is a persisted lifecycle state for approved pick work and pre-commit dispatch. It records the actor, time, reason, phase, and progress, disables further mutation, and retains reservations until resume or cancellation per the Product Owner's 2026-12-17 decision. Resume revalidates the current permission, reserved quantities and versions, expiry eligibility, source pallet content/location, short/damage resolution, outbound manifest, and physical attestations. If any check fails, keep the record paused and route it to the named exception. The final dispatch transaction cannot be paused after commit.
 
+### Post-pick cancellation reconciliation design
+
+Cancellation after a physical pick is a two-person reconciliation, not a reservation-release shortcut. A request records the reason and freezes pick, alternate, manifest, and dispatch mutations while leaving the pick list open and all remaining reservations committed. The picker recounts each affected item/lot at its exact source Pallet ID and location and accounts for quantities already moved to an inspection child pallet or outbound staging pallet. Counts include the expected quantity, observed quantity, condition, and physical destination; no carton identity is introduced. Any quantity that cannot be found keeps the request blocked until a supervisor posts a source adjustment through the existing recount controls. A rejected or incomplete recount leaves the list open with its reservations intact.
+
+The supervisor reviews the complete reconciliation against the allocation ledger and approves only the observed physical disposition. In one database transaction, the posting command locks the pick list, cancellation request, allocations, commitment lines, affected pallet placements, and lot/location balances; rechecks all quantities and versions; records any required transfers or adjustment; and releases only the remaining reservation quantity that is physically accounted for. If stock was already staged outbound, it must be physically returned to a named storage/inspection position or remain in an explicitly blocked exception; it cannot silently vanish into a cancelled state. The transaction appends an immutable reconciliation decision, lifecycle event, inventory transactions, and pallet movements, then marks the pick list cancelled. A failed check rolls back every write. Retries use one reconciliation idempotency key and return the original posted result without duplicate movements or reservation release.
+
+Until that persisted request/recount/supervisor-post path and its PostgreSQL concurrency tests exist, `cancelPickList` must fail closed whenever any allocation has left `reserved`. No UI copy may imply that a post-pick cancellation has completed. Before picking starts, the existing atomic reservation-release path remains available.
+
+### Outbound damaged-pick disposition
+
+The supervisor disposition is linked to the exact open outbound Inspection case, source allocation, child Pallet ID, and held item/lot quantity. `Hold` leaves the case and inventory in Inspection and keeps alternate recovery blocked. `Write off` and `Return to party` remove the exact held quantity from on-hand stock through a single RLS-bound transaction that updates the balance and child Pallet ID, records the disposition, inventory transaction, and pallet event, and closes the case. Those dispositions unblock a separately requested FIFO/FEFO alternate; approval still reserves the exact candidate and the worker must pick it manually. An inspection quantity may not be reused as stock by marking it passed. Partial, mismatched, duplicate, inbound, or transfer resolutions cannot post through this outbound action.
+
 The mobile floor layout uses a single-column sequence and clear stop cards; all key steps remain available without camera access using the scanner/manual entry path. Use explicit labels and descriptions, predictable focus order and return focus after errors, live status/error announcements, contrast and text/icons beyond color, no horizontal scrolling, 44 × 44 CSS pixel minimum control hit areas, and the existing 64-pixel primary CTA. Record review of Apple's HIG Layout, Accessibility, VoiceOver, Buttons, Text Fields, and Writing topics. Translate the guidance to accessible web patterns without claiming native Apple conformance.
 
 ### Amendment sign-off
@@ -451,4 +472,4 @@ Apple HIG topics reviewed for the dispatch web surface: [Accessibility](https://
 
 Allocated pre-approval edits are quantity-led by customer part number. Saving locks the list, active commitments, balances, and source pallet placements; recomputes FIFO/FEFO; releases the old reservation; creates replacement snapshot rows; and supersedes the prior pick-list document. A submitted `updated_at` value rejects stale forms. Once approved, paused, physically picked, or manifest work begins, the update action fails closed. Set a demand line to zero to remove it; cancel the entire list with a reason to release all remaining reservations. New item demand is added through a replacement draft so item/customer mapping and FIFO planning are revalidated.
 
-Damage recorded at a source stop is preserved as a condition and blocks pick completion, alternate recovery, and dispatch. The current approved contract does not yet define a safe supervisor disposition that holds/quarantines damaged cartons and adjusts replacement demand, so the record remains blocked for separate disposition work.
+Damage recorded at a source stop remains blocked until a supervisor posts the exact outbound Inspection disposition described in the approved exception amendment. Hold keeps the case and alternate blocked; write-off or return-to-party removes the held quantity from on-hand stock before an approved alternate can be requested. This action is implemented, but full PostgreSQL workflow and production-schema verification remain open.

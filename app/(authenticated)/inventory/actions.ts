@@ -177,7 +177,8 @@ export async function createCycleCountAction(formData: FormData): Promise<void> 
 }
 
 export async function recordCycleCountAction(formData: FormData): Promise<void> {
-  cycleCountRedirect(await recordCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), String(formData.get("lineId") ?? ""), Number(formData.get("countedQty")), String(formData.get("note") ?? ""), formData.get("zeroConfirmed") === "yes"));
+  const sessionId = String(formData.get("sessionId") ?? "");
+  cycleCountRedirect({ ...(await recordCycleCount(await createPageResolver(), sessionId, String(formData.get("lineId") ?? ""), Number(formData.get("countedQty")), String(formData.get("note") ?? ""), formData.get("zeroConfirmed") === "yes")), sessionId });
 }
 
 export async function submitCycleCountAction(formData: FormData): Promise<void> {
@@ -202,5 +203,6 @@ export async function requestCycleCountRecountAction(formData: FormData): Promis
 }
 
 export async function postCycleCountAction(formData: FormData): Promise<void> {
-  cycleCountRedirect(await postCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? "")));
+  const sessionId = String(formData.get("sessionId") ?? "");
+  cycleCountRedirect({ ...(await postCycleCount(await createPageResolver(), sessionId)), sessionId });
 }

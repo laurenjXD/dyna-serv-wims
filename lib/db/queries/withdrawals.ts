@@ -31,6 +31,7 @@ import { userProfiles } from "@/lib/db/schema/rbac";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
 import { palletPickAllocations } from "@/lib/db/schema/pallet-pick-dispatch";
+import { pallets } from "@/lib/db/schema/pallets";
 import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 
 // Minimal structural type that both the real Drizzle db instance and test
@@ -100,6 +101,12 @@ export type PalletPickAllocationRow = {
   cartonsReserved: number;
   cartonsPicked: number;
   cartonsReleased: number;
+  cartonsDamaged: number;
+  cartonsRecountedAvailable: number;
+  quantityDamaged: number;
+  inspectionCaseId: string | null;
+  damagedChildPalletId: string | null;
+  damagedChildPalletCode: string | null;
   pickCondition: "good" | "missing" | "damaged";
   recoveryAppliedAt: Date | null;
   recoveryApprovalRequestId: string | null;
@@ -112,6 +119,7 @@ export async function getPalletPickPlan(
   db: DbLike,
   pickListId: string,
 ): Promise<{ items: PickListItemRow[]; allocations: PalletPickAllocationRow[] }> {
+  const damagedChildPallets = alias(pallets, "pick_damaged_child_pallets");
   const [itemRows, allocationRows] = await Promise.all([
     getPickListItems(db, pickListId),
     db.select({
@@ -127,6 +135,12 @@ export async function getPalletPickPlan(
       cartonsReserved: palletPickAllocations.cartonsReserved,
       cartonsPicked: palletPickAllocations.cartonsPicked,
       cartonsReleased: palletPickAllocations.cartonsReleased,
+      cartonsDamaged: palletPickAllocations.cartonsDamaged,
+      cartonsRecountedAvailable: palletPickAllocations.cartonsRecountedAvailable,
+      quantityDamaged: palletPickAllocations.quantityDamaged,
+      inspectionCaseId: palletPickAllocations.inspectionCaseId,
+      damagedChildPalletId: palletPickAllocations.damagedChildPalletId,
+      damagedChildPalletCode: damagedChildPallets.palletId,
       pickCondition: palletPickAllocations.pickCondition,
       recoveryAppliedAt: palletPickAllocations.recoveryAppliedAt,
       recoveryApprovalRequestId: palletPickAllocations.recoveryApprovalRequestId,
@@ -134,6 +148,7 @@ export async function getPalletPickPlan(
       status: palletPickAllocations.status,
     }).from(palletPickAllocations)
       .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+      .leftJoin(damagedChildPallets, eq(damagedChildPallets.id, palletPickAllocations.damagedChildPalletId))
       .where(eq(pickListItems.pickListId, pickListId))
       .orderBy(asc(palletPickAllocations.locationLabelSnapshot), asc(palletPickAllocations.sourcePalletIdSnapshot)),
   ]);

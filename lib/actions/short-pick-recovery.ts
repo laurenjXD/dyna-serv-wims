@@ -10,6 +10,7 @@ import { rlsPool } from "@/lib/db/rls-pool";
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { palletPickAllocations, pickListLifecycleEvents } from "@/lib/db/schema/pallet-pick-dispatch";
+import { inspectionCases, inspectionDispositions } from "@/lib/db/schema/transfers";
 import { palletLocationAllocations } from "@/lib/db/schema/pallet_allocations";
 import { pallets } from "@/lib/db/schema/pallets";
 import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
@@ -20,12 +21,38 @@ import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryCommitments, inventoryCommitmentLines } from "@/lib/db/schema/commitments";
 import { canReserveRecoveryCartons, splitDemandForRecovery } from "@/lib/withdrawal/short-pick-recovery";
 import { evaluateExpiry } from "@/lib/inventory/expiry-policy";
+import { hasTerminalDamagedPickDisposition } from "@/lib/withdrawal/damaged-pick-disposition";
 
 const defaultDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = { select: (...args: any[]) => any; insert: (...args: any[]) => any; update: (...args: any[]) => any; execute: (...args: any[]) => any };
 type Row = Record<string, any>;
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+async function damagedDispositionIsComplete(db: Db, allocation: Row): Promise<boolean> {
+  if (Number(allocation.cartonsDamaged ?? 0) === 0 && Number(allocation.quantityDamaged ?? 0) === 0) return true;
+  if (!allocation.inspectionCaseId) return false;
+  const [caseRow] = await db.select({ id: inspectionCases.id, status: inspectionCases.status,
+    contextType: inspectionCases.contextType, allocationId: inspectionCases.palletPickAllocationId,
+    heldCartons: inspectionCases.heldCartonCount, heldQuantity: inspectionCases.heldQuantity,
+  }).from(inspectionCases).where(eq(inspectionCases.id, allocation.inspectionCaseId)).limit(1) as Row[];
+  const dispositionRows = caseRow
+    ? await db.select({ type: inspectionDispositions.dispositionType,
+        quantity: inspectionDispositions.quantityAffected })
+      .from(inspectionDispositions).where(eq(inspectionDispositions.inspectionCaseId, String(caseRow.id))) as Row[]
+    : [];
+  return hasTerminalDamagedPickDisposition({
+    cartonsDamaged: Number(allocation.cartonsDamaged ?? 0),
+    quantityDamaged: Number(allocation.quantityDamaged ?? 0),
+    inspectionCaseId: allocation.inspectionCaseId == null ? null : String(allocation.inspectionCaseId),
+    caseStatus: caseRow?.status == null ? null : String(caseRow.status),
+    caseContext: caseRow?.contextType == null ? null : String(caseRow.contextType),
+    caseAllocationId: caseRow?.allocationId == null ? null : String(caseRow.allocationId),
+    caseHeldCartons: caseRow?.heldCartons == null ? null : Number(caseRow.heldCartons),
+    caseHeldQuantity: caseRow?.heldQuantity == null ? null : Number(caseRow.heldQuantity),
+    dispositions: dispositionRows.map((row) => ({ type: String(row.type), quantity: Number(row.quantity) })),
+  }, String(allocation.id));
+}
 
 export type ShortRecoveryResult = { ok: true; requestId: string; requestNumber: string } | { ok: false; errors: string[] };
 export type ApplyShortRecoveryResult = { ok: true; replacementPickListItemId: string; alreadyApplied?: boolean } | { ok: false; errors: string[] };
@@ -56,6 +83,8 @@ export async function requestShortPickAlternate(
         palletContentId: palletPickAllocations.palletContentId, itemId: palletPickAllocations.itemId, lotId: palletPickAllocations.lotId,
         spq: palletPickAllocations.spqSnapshot, cartonsReserved: palletPickAllocations.cartonsReserved,
         cartonsPicked: palletPickAllocations.cartonsPicked, cartonsReleased: palletPickAllocations.cartonsReleased,
+        cartonsDamaged: palletPickAllocations.cartonsDamaged, quantityDamaged: palletPickAllocations.quantityDamaged,
+        inspectionCaseId: palletPickAllocations.inspectionCaseId,
         pickCondition: palletPickAllocations.pickCondition,
         recoveryRequestId: palletPickAllocations.recoveryApprovalRequestId, status: palletPickAllocations.status,
         listStatus: pickLists.status, pausedAt: pickLists.pausedAt, customerPartyId: pickLists.customerPartyId,
@@ -65,6 +94,7 @@ export async function requestShortPickAlternate(
         .where(and(eq(pickLists.id, input.pickListId), eq(palletPickAllocations.id, input.allocationId)))
         .limit(1).for("update", { of: palletPickAllocations }) as Row[];
       if (!source) return { ok: false as const, errors: ["allocation_not_found"] };
+      if (!await damagedDispositionIsComplete(db, source)) return { ok: false as const, errors: ["damaged_pick_requires_disposition"] };
       const [existingRequest] = await db.select({ id: approvalRequests.id, requestNumber: approvalRequests.requestNumber,
         sourceReference: approvalRequests.sourceReference }).from(approvalRequests)
         .where(eq(approvalRequests.idempotencyKey, input.idempotencyKey)).limit(1) as Row[];
@@ -74,7 +104,6 @@ export async function requestShortPickAlternate(
       }
       if (source.deletedAt || source.listStatus !== "allocated" || source.pausedAt) return { ok: false as const, errors: [source.pausedAt ? "pick_list_paused" : "invalid_status"] };
       if (source.status !== "short") return { ok: false as const, errors: ["short_pick_required"] };
-      if (source.pickCondition === "damaged") return { ok: false as const, errors: ["damaged_pick_requires_disposition"] };
       if (source.recoveryRequestId) {
         const [previous] = await db.select({ id: approvalRequests.id, requestNumber: approvalRequests.requestNumber,
           idempotencyKey: approvalRequests.idempotencyKey,
@@ -181,6 +210,8 @@ export async function applyApprovedShortPickAlternate(
         recoveryRequestId: palletPickAllocations.recoveryApprovalRequestId,
         sourceStatus: palletPickAllocations.status, sourceItemId: palletPickAllocations.itemId,
         pickCondition: palletPickAllocations.pickCondition,
+        cartonsDamaged: palletPickAllocations.cartonsDamaged, quantityDamaged: palletPickAllocations.quantityDamaged,
+        inspectionCaseId: palletPickAllocations.inspectionCaseId,
         sourceLotId: palletPickAllocations.lotId, sourceLocationId: palletPickAllocations.sourceLocationId,
         sourcePalletId: palletPickAllocations.sourcePalletId, sourceContentId: palletPickAllocations.palletContentId,
         sourceSpq: palletPickAllocations.spqSnapshot, sourceCartonsPicked: palletPickAllocations.cartonsPicked,
@@ -208,7 +239,7 @@ export async function applyApprovedShortPickAlternate(
       }
       if (source.deletedAt || source.listStatus !== "allocated" || source.pausedAt) return { ok: false as const, errors: [source.pausedAt ? "pick_list_paused" : "invalid_status"] };
       if (source.sourceStatus !== "short" || String(source.recoveryRequestId) !== input.approvalRequestId) return { ok: false as const, errors: ["recovery_request_mismatch"] };
-      if (source.pickCondition === "damaged") return { ok: false as const, errors: ["damaged_pick_requires_disposition"] };
+      if (!await damagedDispositionIsComplete(db, source)) return { ok: false as const, errors: ["damaged_pick_requires_disposition"] };
 
       const [request] = await db.select({ id: approvalRequests.id, status: approvalRequests.status,
         approvalType: approvalRequests.approvalType, requestedAction: approvalRequests.requestedAction,

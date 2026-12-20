@@ -24,9 +24,11 @@ import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknow
 import { isOutboundManifestReconciled } from "@/lib/withdrawal/pallet-pick-conservation";
 import { dispatchPickList, createOutboundPalletManifest, observeOutboundPallet, recordOutboundPalletLabelPrint } from "@/lib/actions/withdrawals";
 import { PalletOnlyDispatchWorkspace } from "./_components/PalletOnlyDispatchWorkspace";
+import { dispatchFailureMessage } from "@/lib/ui/user-messages";
 
-export default async function DispatchPage({ params }: { params: Promise<{ pickListId: string }> }) {
+export default async function DispatchPage({ params, searchParams }: { params: Promise<{ pickListId: string }>; searchParams?: Promise<{ manifest?: string; verified?: string; error?: string; resumed?: string }> }) {
   const { pickListId } = await params;
+  const query = await searchParams;
   const resolver = await createPageResolver();
   if ((await requirePermission(resolver, "dispatch.execute")).kind !== "authorized") notFound();
   const list = await getPickList(db, pickListId);
@@ -167,8 +169,20 @@ export default async function DispatchPage({ params }: { params: Promise<{ pickL
     redirect(`/pick-lists/${pickListId}/dispatch?resumed=1`);
   }
 
+  const feedback = query?.error
+    ? { role: "alert" as const, message: dispatchFailureMessage(query.error) }
+    : query?.manifest
+      ? { role: "status" as const, message: `Outbound Pallet ${query.manifest} created. Print its 2 × 2 inch label, attach it, then scan the Pallet ID to verify its contents.` }
+      : query?.verified === "1"
+        ? { role: "status" as const, message: "Pallet ID and item/lot quantities verified. Continue with any remaining outbound pallets." }
+        : query?.verified === "0"
+          ? { role: "status" as const, message: "Pallet counts saved. Resolve any displayed quantity differences before dispatch." }
+          : query?.resumed === "1"
+            ? { role: "status" as const, message: "Dispatch resumed. Review the current pallet counts before continuing." }
+            : null;
+
   return <PalletOnlyDispatchWorkspace manifests={manifestsWithActions} allocations={allocations} clientRequestId={randomUUID()} create={createManifest}
     dispatch={dispatch} paused={Boolean(list.pausedAt)} pauseReason={list.pauseReason}
     pause={pause} resume={resume} expiryFields={<ExpiryAcknowledgementFields lines={expiryReviewLines} />}
-    expiryBlocked={expiryBlocked} releaseExpiry={releaseExpiry} />;
+    expiryBlocked={expiryBlocked} releaseExpiry={releaseExpiry} feedback={feedback} />;
 }

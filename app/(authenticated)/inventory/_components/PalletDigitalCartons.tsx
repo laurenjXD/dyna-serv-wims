@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { DigitalCartonRow } from "@/lib/db/queries/pallet-monitoring";
 
@@ -38,15 +37,16 @@ export function PalletDigitalCartons({ palletId, locationId }: { palletId: strin
 
   return <div className="mt-3 border-t border-outline-variant/30 pt-3">
     <button type="button" aria-expanded={open} onClick={toggle} className="inline-flex min-h-11 items-center rounded-md px-2 font-label text-label font-semibold text-brand-navy underline focus-visible:outline-2 focus-visible:outline-brand-navy">
-      {open ? "Hide" : "View"} digital cartons
+      {open ? "Hide" : "View"} internal carton records
     </button>
     {open && <div className="mt-2" aria-live="polite">
-      {loading && rows.length === 0 && <p className="font-body text-body-sm text-text-grey">Loading carton records…</p>}
-      {error && <div role="alert" className="font-body text-body-sm text-status-error">Could not load digital cartons. <button type="button" onClick={() => void loadMore(rows.length === 0)} className="font-semibold underline">Try again</button></div>}
-      {!loading && !error && rows.length === 0 && <p className="font-body text-body-sm text-text-grey">No current digital carton records at this location.</p>}
+      <p className="mb-2 font-body text-body-xs text-text-grey">Internal quantity records only. Internal IDs are hidden here; cartons have no physical labels or QR scans. Use the Pallet ID for physical handling.</p>
+      {loading && rows.length === 0 && <p className="font-body text-body-sm text-text-grey">Loading internal carton records…</p>}
+      {error && <div role="alert" className="font-body text-body-sm text-status-error">Could not load internal carton records. <button type="button" onClick={() => void loadMore(rows.length === 0)} className="font-semibold underline">Try again</button></div>}
+      {!loading && !error && rows.length === 0 && <p className="font-body text-body-sm text-text-grey">No current internal carton records at this location.</p>}
       {rows.length > 0 && <ul className="grid gap-2 sm:grid-cols-2">
         {rows.map((carton) => <li key={carton.cartonId} className="rounded-md bg-surface-light-grey p-2 text-body-xs">
-          <Link href={`/inventory/cartons/${encodeURIComponent(carton.cartonId)}`} className="break-all font-mono font-semibold text-brand-navy underline">{carton.cartonId}</Link>
+          <p className="font-semibold text-on-surface">Carton quantity record</p>
           <p className="mt-1 text-text-grey">{carton.itemCode} · Lot {carton.lotNumber} · {carton.status}</p>
           <p className="text-text-grey">{carton.locationLabel ?? "Unlabeled location"}{carton.currentHandlingUnit ? ` · ${carton.currentHandlingUnit}` : " · No current handling unit"}</p>
         </li>)}

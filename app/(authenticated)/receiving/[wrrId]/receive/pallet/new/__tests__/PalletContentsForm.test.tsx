@@ -20,7 +20,8 @@ describe("PalletContentsForm allocation limits",()=>{
     expect(submit).toBeEnabled();
     expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue(1);
     expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveAttribute("max", "9");
-    expect(document.body.textContent).toMatch(/Remaining\s+8/);
+    expect(screen.getAllByText("Remaining").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("8 cartons", { exact: true }).length).toBeGreaterThan(0);
   });
 
   it("prefills saved pallet quantities for an in-place edit without adding a new draft",()=>{

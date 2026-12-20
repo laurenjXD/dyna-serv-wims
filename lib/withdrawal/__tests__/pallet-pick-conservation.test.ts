@@ -23,9 +23,13 @@ describe("pallet pick conservation before dispatch", () => {
     expect(hasPickedQuantity(row)).toBe(false);
   });
 
-  it("keeps damaged picks blocked even when carton quantities reconcile", () => {
+  it("keeps damaged picks blocked until a supervisor disposition and alternate are applied", () => {
     expect(isResolvedPickAllocation({ status: "short", cartonsReserved: 5, quantityReserved: 50, cartonsPicked: 5,
       quantityPicked: 50, cartonsReleased: 0, quantityReleased: 0, pickCondition: "damaged" })).toBe(false);
+    expect(isResolvedPickAllocation({ status: "short", cartonsReserved: 5, quantityReserved: 50, cartonsPicked: 2,
+      quantityPicked: 20, cartonsReleased: 3, quantityReleased: 30, pickCondition: "damaged" })).toBe(false);
+    expect(isResolvedPickAllocation({ status: "short", cartonsReserved: 5, quantityReserved: 50, cartonsPicked: 2,
+      quantityPicked: 20, cartonsReleased: 3, quantityReleased: 30, pickCondition: "damaged", recoveryApplied: true })).toBe(true);
   });
 
   it("requires the approved alternate to be applied before a short source is complete", () => {

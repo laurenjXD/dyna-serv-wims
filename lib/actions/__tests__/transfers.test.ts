@@ -684,6 +684,108 @@ describe("resolveInspectionCase — case not found (R3.4, design.md §6.3)", () 
 // ---------------------------------------------------------------------------
 
 describe("resolveInspectionCase — validation fails (R3.4, design.md §6.2, §6.3)", () => {
+  it("rejects outbound dispositions that do not remove the held stock from inventory", async () => {
+    const outboundCase = inspectionCaseRow({
+      id: "case-uuid-outbound",
+      contextType: "outbound",
+      sourceRefType: "pallet_pick_allocation",
+      status: "open",
+    });
+    const db = makeTransferDb([], [outboundCase]);
+
+    const result = await resolveInspectionCase(
+      inspectionResolveResolver(),
+      "case-uuid-outbound",
+      { dispositionType: "reject", quantityAffected: 2, notes: "Damaged cartons" },
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: false, errors: ["outbound_disposition_type_invalid"] });
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it("writes off only the exact held outbound quantity and consumes its child Pallet ID atomically", async () => {
+    const ids = {
+      caseId: "case-outbound-0001",
+      allocationId: "allocation-outbound-0001",
+      sourcePalletId: "source-pallet-0001",
+      childPalletId: "child-pallet-0001",
+      itemId: "item-outbound-0001",
+      lotId: "lot-outbound-0001",
+      sourceLocationId: "location-storage-0001",
+      inspectionLocationId: "location-inspection-0001",
+      balanceId: "balance-inspection-0001",
+      pickListId: "pick-list-0001",
+    };
+    const outboundCase = inspectionCaseRow({
+      ...ids,
+      id: ids.caseId,
+      contextType: "outbound",
+      sourceRefType: "pallet_pick_allocation",
+      sourceRefId: ids.allocationId,
+      palletPickAllocationId: ids.allocationId,
+      status: "open",
+      heldCartonCount: 1,
+      heldQuantity: 10,
+    });
+    const db = makeTransferDb([], [outboundCase], {
+      pallet_pick_allocations: [{ id: ids.allocationId, status: "short",
+        inspectionCaseId: ids.caseId, damagedChildPalletId: ids.childPalletId,
+        sourcePalletId: ids.sourcePalletId, sourceLocationId: ids.sourceLocationId,
+        itemId: ids.itemId, lotId: ids.lotId, cartonsDamaged: 1, quantityDamaged: 10 }],
+      pallets: [{ id: ids.childPalletId, palletId: "PAL-CHILD-1", status: "active",
+        parentPalletId: ids.sourcePalletId, locationId: ids.inspectionLocationId,
+        itemId: ids.itemId, lotId: ids.lotId, cartonCount: 1 }],
+      pallet_location_allocations: [{ id: "child-location-1", palletUuid: ids.childPalletId,
+        locationId: ids.inspectionLocationId, inspectionCaseId: ids.caseId, cartonCount: 1, quantity: 10 }],
+      lot_location_balances: [{ id: ids.balanceId, qtyRemaining: 10, qtyCommitted: 0, version: 1 }],
+    });
+
+    const result = await resolveInspectionCase(inspectionResolveResolver(), ids.caseId, {
+      dispositionType: "write_off", quantityAffected: 10,
+      notes: "Supervisor confirmed cartons are not recoverable.",
+    }, mockRlsDeps(db).deps);
+
+    expect(result).toEqual({ ok: true });
+    expect(db._updated).toContainEqual(expect.objectContaining({ qtyRemaining: 0, version: 2 }));
+    expect(db._updated).toContainEqual(expect.objectContaining({ status: "consumed" }));
+    expect(db._updated).toContainEqual(expect.objectContaining({ status: "failed", resolvedBy: "user-uuid-supervisor" }));
+    expect(db._inserted).toContainEqual(expect.objectContaining({
+      transactionNumber: `INSP-${ids.caseId.replaceAll("-", "").slice(0, 40)}`,
+      movementType: "inventory_reconciliation", qty: 10,
+    }));
+    expect(db._inserted).toContainEqual(expect.objectContaining({ eventType: "inspection_disposition" }));
+  });
+
+  it("rejects an outbound disposition quantity that differs from the held case quantity", async () => {
+    const outboundCase = inspectionCaseRow({
+      id: "case-outbound-quantity",
+      contextType: "outbound",
+      sourceRefType: "pallet_pick_allocation",
+      sourceRefId: "allocation-outbound-quantity",
+      palletPickAllocationId: "allocation-outbound-quantity",
+      pickListId: "pick-list-outbound-quantity",
+      sourcePalletId: "source-pallet-outbound-quantity",
+      sourceLocationId: "source-location-outbound-quantity",
+      inspectionLocationId: "inspection-location-outbound-quantity",
+      childPalletId: "child-pallet-outbound-quantity",
+      heldCartonCount: 2,
+      heldQuantity: 20,
+      status: "open",
+    });
+    const db = makeTransferDb([], [outboundCase]);
+
+    const result = await resolveInspectionCase(inspectionResolveResolver(), outboundCase.id, {
+      dispositionType: "write_off", quantityAffected: 10,
+      notes: "Supervisor confirmed the case disposition.",
+    }, mockRlsDeps(db).deps);
+
+    expect(result).toEqual({ ok: false, errors: ["outbound_disposition_quantity_or_link_invalid"] });
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
   it("(AC: already-resolved case blocks disposition) returns { ok: false, errors } when case status is 'passed' (not open)", async () => {
     const resolvedCase = inspectionCaseRow({
       id: "case-uuid-already-resolved",

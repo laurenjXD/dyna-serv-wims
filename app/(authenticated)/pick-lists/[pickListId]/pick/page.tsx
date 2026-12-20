@@ -12,7 +12,7 @@ import { approvePickList, deletePickList } from "../../_actions";
 
 type PageProps = {
   params: Promise<{ pickListId: string }>;
-  searchParams: Promise<{ result?: string }>;
+  searchParams: Promise<{ result?: string; error?: string }>;
 };
 
 /**
@@ -23,7 +23,7 @@ type PageProps = {
  */
 export default async function PickListApprovalPage({ params, searchParams }: PageProps) {
   const { pickListId } = await params;
-  const { result } = await searchParams;
+  const { result, error } = await searchParams;
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "pick_list.execute");
   if (permission.kind !== "authorized") notFound();
@@ -34,7 +34,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
   if (pickList.status === "picked") redirect(`/pick-lists/${pickListId}/dispatch`);
   if (pickList.status === "dispatched") redirect("/outgoing");
   if (pickList.status !== "allocated") notFound();
-  if (pickList.approvedAt) redirect(`/pick-lists/${pickListId}/pick-work`);
+  if (pickList.approvedAt) redirect(`/pick-lists/${pickListId}/pick-work${error ? `?error=${encodeURIComponent(error)}` : ""}`);
 
   const [items, partyRows] = await Promise.all([
     getPickListItems(db, pickListId),
@@ -80,6 +80,16 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
       {result === "edit_blocked" && (
         <div role="status" className="mt-5 rounded-xl border border-status-available/40 bg-status-available/10 px-4 py-3 font-body text-body-md text-on-surface">
           Committed pick lists are read-only. Create a replacement draft to recalculate the allocation safely.
+        </div>
+      )}
+
+      {error && (
+        <div role="alert" className="mt-5 rounded-xl border border-status-held/40 bg-status-held/10 px-4 py-3 font-body text-body-md text-on-surface">
+          {error === "physical_pick_requires_supervisor_disposition"
+            ? "This pick list has physical pick activity. It remains open and its reservations stay held until a supervisor completes source recount and reconciliation. No reservation was released."
+            : error === "cancellation_reason_required"
+              ? "Enter a reason before cancelling this pick list."
+              : "The pick list could not be cancelled. Its reservations remain held; refresh and ask a supervisor to review the status."}
         </div>
       )}
 

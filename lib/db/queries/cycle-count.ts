@@ -5,6 +5,7 @@ import { items } from "@/lib/db/schema/items";
 import { locations } from "@/lib/db/schema/locations";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { lots } from "@/lib/db/schema/lots";
+import { pallets } from "@/lib/db/schema/pallets";
 
 export type DbLike = { select: (...args: any[]) => any };
 
@@ -17,6 +18,8 @@ export type CycleCountSessionRow = {
   snapshotAt: Date;
   createdAt: Date;
   createdByUserId: string;
+  pickListId: string | null;
+  pickAllocationId: string | null;
   lineCount: number;
   countedLineCount: number;
   totalVariance: number;
@@ -34,6 +37,8 @@ export type CycleCountLineRow = {
   lotId: string;
   lotNumber: string;
   locationId: string;
+  sourcePalletId: string | null;
+  sourcePalletCode: string | null;
   locationLabel: string | null;
   systemQty: number;
   countedQty: number | null;
@@ -51,6 +56,8 @@ export async function listCycleCountSessions(db: DbLike): Promise<CycleCountSess
     snapshotAt: cycleCountSessions.snapshotAt,
     createdAt: cycleCountSessions.createdAt,
     createdByUserId: cycleCountSessions.createdByUserId,
+    pickListId: cycleCountSessions.pickListId,
+    pickAllocationId: cycleCountSessions.pickAllocationId,
     lineCount: cycleCountLines.id,
   }).from(cycleCountSessions)
     .innerJoin(locations, eq(locations.id, cycleCountSessions.locationId))
@@ -62,6 +69,7 @@ export async function listCycleCountSessions(db: DbLike): Promise<CycleCountSess
     const existing = grouped.get(row.id) ?? {
       id: row.id, countNumber: row.countNumber, locationId: row.locationId, locationLabel: row.locationLabel,
       status: row.status, snapshotAt: row.snapshotAt, createdAt: row.createdAt, createdByUserId: row.createdByUserId,
+      pickListId: row.pickListId, pickAllocationId: row.pickAllocationId,
       lineCount: 0, countedLineCount: 0, totalVariance: 0,
     };
     if (row.lineCount) existing.lineCount += 1;
@@ -86,6 +94,8 @@ export async function getCycleCountSession(db: DbLike, sessionId: string) {
     status: cycleCountSessions.status,
     snapshotAt: cycleCountSessions.snapshotAt,
     createdByUserId: cycleCountSessions.createdByUserId,
+    pickListId: cycleCountSessions.pickListId,
+    pickAllocationId: cycleCountSessions.pickAllocationId,
   }).from(cycleCountSessions).innerJoin(locations, eq(locations.id, cycleCountSessions.locationId))
     .where(eq(cycleCountSessions.id, sessionId)).limit(1);
   if (!session) return null;
@@ -102,6 +112,8 @@ export async function getCycleCountSession(db: DbLike, sessionId: string) {
     lotId: cycleCountLines.lotId,
     lotNumber: lots.lotNumber,
     locationId: cycleCountLines.locationId,
+    sourcePalletId: cycleCountLines.sourcePalletId,
+    sourcePalletCode: pallets.palletId,
     locationLabel: locations.label,
     systemQty: cycleCountLines.systemQty,
     countedQty: cycleCountLines.countedQty,
@@ -111,6 +123,7 @@ export async function getCycleCountSession(db: DbLike, sessionId: string) {
     .innerJoin(items, eq(items.id, cycleCountLines.itemId))
     .innerJoin(lots, eq(lots.id, cycleCountLines.lotId))
     .innerJoin(locations, eq(locations.id, cycleCountLines.locationId))
+    .leftJoin(pallets, eq(pallets.id, cycleCountLines.sourcePalletId))
     .where(eq(cycleCountLines.sessionId, sessionId)).orderBy(asc(items.code), asc(lots.lotNumber));
   return { session, lines: lines as CycleCountLineRow[] };
 }

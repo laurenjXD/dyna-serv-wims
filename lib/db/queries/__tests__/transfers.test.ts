@@ -601,6 +601,8 @@ function rawInspectionCaseRow(overrides: Partial<{
   resolvedAt: Date | null;
   locationLabel: string | null;
   qtyToInspect: string | number | null;
+  heldCartonCount: number | null;
+  childPalletId: string | null;
 }> = {}) {
   return {
     id: "case-uuid-1",
@@ -762,6 +764,22 @@ describe("getInspectionCase — known ID (design.md §2, §6.1)", () => {
     );
 
     expect(result!.qtyToInspect).toBe(0);
+  });
+
+  it("returns held outbound carton quantity and child Pallet ID for damage review", async () => {
+    const row = rawInspectionCaseRow({
+      id: "case-outbound",
+      contextType: "outbound",
+      sourceRefType: "pallet_pick_allocation",
+      qtyToInspect: "24",
+      heldCartonCount: 2,
+      childPalletId: "PAL-000024",
+    });
+    const db = { select: vi.fn().mockReturnValue(makeInspectionGetChain([row])) };
+
+    const result = await getInspectionCase(db as any, "case-outbound");
+
+    expect(result).toMatchObject({ qtyToInspect: 24, heldCartonCount: 2, childPalletId: "PAL-000024" });
   });
 });
 

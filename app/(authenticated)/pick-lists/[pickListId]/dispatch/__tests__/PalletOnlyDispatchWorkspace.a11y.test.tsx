@@ -37,4 +37,19 @@ describe("PalletOnlyDispatchWorkspace accessible descriptions", () => {
     expect(screen.getByLabelText("Units observed"))
       .toHaveAccessibleDescription("Expected: 4 cartons · 40 units");
   });
+
+  it("announces the confirmed result or blocked action with an appropriate live region", () => {
+    const props = {
+      manifests: [], allocations: [], clientRequestId: "request-1", create: vi.fn(), dispatch: vi.fn(),
+      paused: false, pause: vi.fn(), resume: vi.fn(), expiryFields: null, expiryBlocked: false,
+      releaseExpiry: vi.fn(),
+    };
+    const { rerender } = render(<PalletOnlyDispatchWorkspace {...props}
+      feedback={{ role: "status", message: "Outbound Pallet PAL-001 created." }} />);
+    expect(screen.getByText("Outbound Pallet PAL-001 created.").closest('[role="status"]')).not.toBeNull();
+
+    rerender(<PalletOnlyDispatchWorkspace {...props}
+      feedback={{ role: "alert", message: "Dispatch was not completed." }} />);
+    expect(screen.getByText("Dispatch was not completed.").closest('[role="alert"]')).not.toBeNull();
+  });
 });

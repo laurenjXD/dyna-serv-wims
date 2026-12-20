@@ -6,6 +6,18 @@ Status: Approved
 
 ## Approved damaged-pick and post-pick cancellation amendment — 2026-12-18
 
+### Additional approved short-count control — 2026-12-18
+
+- A short source count remains blocked and reserved until the source Pallet ID
+  and location are physically recounted and a supervisor approves the source
+  stock adjustment through the Cycle Count review/post controls.
+- If the recount finds cartons still at the source, the worker must pick those
+  cartons through the normal manual pick action. Only the confirmed missing
+  quantity may proceed to a separately supervisor-approved FIFO/FEFO alternate.
+- A pending, rejected, stale, or unposted recount keeps the shortage and demand
+  open. The alternate approval cannot replace the source recount or authorize a
+  stock adjustment.
+
 - A damaged source pick creates an Inspection case linked to the exact pick
   list, item, lot, source allocation/Pallet ID, quantity, actor, and time. It
   does not count toward good picked demand. Customer demand remains open.
@@ -18,11 +30,23 @@ Status: Approved
   operator physically separates it to an eligible Inspection location; if it
   is placed on a separate pallet, create a child Pallet ID and preserve source
   pallet lineage. Good cartons may continue through normal outbound picking.
+- An outbound Inspection supervisor SHALL keep a case open on hold. A write-off
+  or return-to-party disposition SHALL remove exactly the linked held quantity
+  from on-hand inventory and close the case atomically with the child Pallet ID,
+  inventory transaction, and immutable disposition record. Only that confirmed
+  disposition may unblock a separate FIFO/FEFO alternate request. It SHALL NOT
+  count as good picked demand, and it SHALL NOT permit an alternate to be
+  reserved until recount and any found-carton pick are complete.
 - If cancellation is requested after picking begins, the pick list and all
   unresolved reservations remain open. Require a physical recount tied to the
   exact source pallet/location/item/lot and a supervisor-approved reconciliation
-  before releasing remaining reservations or completing cancellation. Preserve
-  recounts and decisions as append-only audit history.
+  before releasing remaining reservations or completing cancellation. Reconcile
+  quantities moved to Inspection child pallets and outbound staging as well as the
+  source position. Preserve recounts and decisions as append-only audit history;
+  post the complete reconciliation and release only physically accounted
+  reservation quantities in one atomic transaction. Until that path exists,
+  cancellation after picking starts SHALL remain blocked and reservations SHALL
+  remain held.
 Updated: 2026-11-04 (DRA import implementation contract; approval unchanged)
 
 ## Approved pallet-based picking and dispatch amendment — 2026-12-15

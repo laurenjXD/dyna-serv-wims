@@ -18,6 +18,8 @@ type ActiveCount = {
     locationLabel: string | null;
     status: string;
     snapshotAt: Date;
+    pickListId?: string | null;
+    pickAllocationId?: string | null;
   };
   lines: CycleCountLineRow[];
 };
@@ -62,7 +64,7 @@ export function StockCountTab({
     <form action={recordAction} className="flex min-w-[240px] flex-wrap items-center gap-2">
       <input type="hidden" name="sessionId" value={active?.session.id} />
       <input type="hidden" name="lineId" value={line.id} />
-      <input name="countedQty" type="number" min="0" required defaultValue={line.countedQty ?? ""} aria-label={`Physical count for ${line.itemCode}`} className="h-11 w-24 rounded-lg border border-outline-variant px-2 font-mono text-body-sm" />
+      <input name="countedQty" type="number" min="0" max={active?.session.pickAllocationId ? line.systemQty : undefined} required defaultValue={line.countedQty ?? ""} aria-label={`Physical count for ${line.itemCode}`} className="h-11 w-24 rounded-lg border border-outline-variant px-2 font-mono text-body-sm" />
       <label className="flex min-h-11 items-center gap-1 font-body text-body-sm text-text-grey"><input name="zeroConfirmed" value="yes" type="checkbox" /> Confirm zero</label>
       <input name="note" placeholder="Reason if surplus" aria-label={`Explanation for ${line.itemCode}`} className="h-11 min-w-40 rounded-lg border border-outline-variant px-2 font-body text-body-sm" />
       <button type="submit" className="h-11 rounded-lg border border-brand-navy px-3 font-label text-label font-semibold text-brand-navy">Save</button>
@@ -73,7 +75,7 @@ export function StockCountTab({
     {
       accessorKey: "itemCode",
       header: "Item",
-      cell: ({ row }) => <div><p className="font-mono font-semibold text-on-surface">{row.original.itemCode}</p><p className="mt-1 font-body text-body-sm text-text-grey">{row.original.itemName}</p>{row.original.itemDescription ? <p className="mt-1 max-w-xs font-body text-body-sm text-text-grey">{row.original.itemDescription}</p> : null}</div>,
+      cell: ({ row }) => <div><p className="font-mono font-semibold text-on-surface">{row.original.itemCode}</p>{row.original.sourcePalletCode && <p className="mt-1 font-mono text-body-sm font-semibold text-brand-navy">Source Pallet ID · {row.original.sourcePalletCode}</p>}<p className="mt-1 font-body text-body-sm text-text-grey">{row.original.itemName}</p>{row.original.itemDescription ? <p className="mt-1 max-w-xs font-body text-body-sm text-text-grey">{row.original.itemDescription}</p> : null}</div>,
     },
     { accessorKey: "lotNumber", header: "Lot", cell: ({ getValue }) => <span className="font-mono">{String(getValue() || "Not recorded")}</span> },
     { accessorKey: "uom", header: "UOM", cell: ({ getValue }) => <span className="font-mono">{String(getValue() || "Not recorded")}</span> },
@@ -105,7 +107,7 @@ export function StockCountTab({
     <div className="mt-6 space-y-6">
       {error && (
         <div role="alert" className="rounded-2xl border border-status-held/30 bg-status-held/10 p-4 text-status-held">
-          <p className="font-label text-label font-bold">Count could not be started</p>
+          <p className="font-label text-label font-bold">{active?.session.pickAllocationId ? "Source recount needs attention" : "Count could not be started"}</p>
           <p className="mt-1 font-body text-body-sm">
             {error === "no_stock_at_location"
               ? "This location has no system stock to count. Choose a location with stock, or confirm that the location is intentionally empty before creating an empty-location count."
@@ -121,21 +123,29 @@ export function StockCountTab({
               ? "A zero count needs explicit confirmation that the line was checked and is physically empty."
               : error === "missing_lines_confirmation_required"
               ? "Confirm that every preloaded line was checked before submitting this count."
+              : error === "source_recount_surplus_blocked"
+              ? "A pick-source recount can only confirm a quantity at or below its snapshot. If the physical source has more cartons, stop and ask a supervisor to use the full location count process."
+              : error === "independent_supervisor_required"
+              ? "A supervisor who did not create this recount must approve it before an authorized user posts the adjustment."
+              : error === "source_recount_target_changed"
+              ? "The source pallet or pick allocation changed after the recount was opened. Start a new recount from the current pick list."
+              : error === "source_recount_invalid_quantity"
+              ? "Enter a whole-carton physical count for this exact Pallet ID. The count cannot exceed the snapshot shown after submission."
+              : error === "source_commitment_conflict"
+              ? "The source reservation no longer matches this recount. The inventory was not adjusted; ask a supervisor to review the pick list."
               : `The count could not be started (${error.replaceAll("_", " ")}). Refresh and try again.`}
           </p>
         </div>
       )}
       <section className="rounded-2xl border border-outline-variant/40 bg-surface-white p-5 shadow-elevation-1 sm:p-6">
         <p className="font-label text-label font-semibold uppercase tracking-[0.08em] text-brand-navy">Physical inventory control</p>
-        <h2 className="mt-2 font-heading text-title-md font-bold text-on-surface">Stock Count &amp; Reconciliation</h2>
+        <h2 className="mt-2 font-heading text-title-md font-bold text-on-surface">{active?.session.pickAllocationId ? "Pick-source pallet recount" : "Stock Count & Reconciliation"}</h2>
         <p className="mt-2 max-w-3xl font-body text-body-sm text-text-grey">
-          Compare the system snapshot with the physical warehouse count. Variances require review and are posted as audited reconciliation transactions; the system quantity is never edited directly.
+          {active?.session.pickAllocationId
+            ? "Count only the named Pallet ID at this lot and location. A recount can confirm fewer cartons, never add stock. A separate supervisor must approve the count before an authorized user posts the audited source adjustment."
+            : "Compare the system snapshot with the physical warehouse count. Variances require review and are posted as audited reconciliation transactions; the system quantity is never edited directly."}
         </p>
-        <p className="mt-2 font-body text-body-sm font-semibold text-brand-navy">
-          Select a location with recorded stock, start the count, then enter the physical quantity for each item and lot.
-        </p>
-
-        <LocationCountSelector locations={locations} createAction={createAction} />
+        {!active?.session.pickAllocationId && <><p className="mt-2 font-body text-body-sm font-semibold text-brand-navy">Select a location with recorded stock, start the count, then enter the physical quantity for each item and lot.</p><LocationCountSelector locations={locations} createAction={createAction} /></>}
       </section>
 
       {active && (
@@ -144,6 +154,7 @@ export function StockCountTab({
             <div>
               <p className="font-mono text-body-md font-bold text-brand-navy">{active.session.countNumber}</p>
               <p className="mt-1 font-body text-body-sm text-text-grey">{active.session.locationLabel ?? active.session.locationId} · Snapshot {formatDateTime(active.session.snapshotAt)}</p>
+              {active.session.pickAllocationId && <p className="mt-1 font-body text-body-sm font-semibold text-brand-navy">Pick list {active.session.pickListId} · This count is tied to the exact source pallet and allocation shown below.</p>}
             </div>
             <span className="inline-flex w-fit rounded-full bg-status-pending/10 px-3 py-1 font-label text-label font-semibold text-status-pending">{STATUS_LABELS[active.session.status] ?? active.session.status}</span>
           </div>
@@ -161,7 +172,7 @@ export function StockCountTab({
               const line = row.original;
               return (
                 <article className="space-y-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-xs">
-                  <div><h3 className="font-mono font-bold text-brand-navy">{line.itemCode}</h3><p className="font-body text-body-sm text-text-grey">{line.itemName}</p>{line.itemDescription && <p className="font-body text-body-sm text-text-grey">{line.itemDescription}</p>}</div>
+                  <div><h3 className="font-mono font-bold text-brand-navy">{line.itemCode}</h3>{line.sourcePalletCode && <p className="font-mono text-body-sm font-semibold text-brand-navy">Source Pallet ID · {line.sourcePalletCode}</p>}<p className="font-body text-body-sm text-text-grey">{line.itemName}</p>{line.itemDescription && <p className="font-body text-body-sm text-text-grey">{line.itemDescription}</p>}</div>
                   <dl className="grid grid-cols-2 gap-3 text-body-sm">
                     <div><dt className="text-text-grey">Lot</dt><dd className="font-mono">{line.lotNumber || "Not recorded"}</dd></div>
                     <div><dt className="text-text-grey">UOM</dt><dd className="font-mono">{line.uom || "Not recorded"}</dd></div>

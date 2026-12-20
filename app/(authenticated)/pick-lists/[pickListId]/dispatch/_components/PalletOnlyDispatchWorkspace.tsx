@@ -10,7 +10,7 @@ type Candidate = { itemId: string; lotId: string; itemCode: string; lotNumber: s
 type Manifest = { id: string; palletId: string; status: string; lines: Line[]; observations: Observation[]; matched: boolean; candidates: Candidate[]; observe: (formData: FormData) => void; recordPrint: () => Promise<{ ok: boolean; errors?: string[] }> };
 type Allocation = { id: string; itemCode: string; lotNumber: string; sourcePalletId: string; location: string; spq: number; cartonsPicked: number; quantityPicked: number; assignedCartons: number; remainingCartons: number };
 
-export function PalletOnlyDispatchWorkspace({ manifests, allocations, clientRequestId, create, dispatch, paused, pauseReason, pause, resume, expiryFields, expiryBlocked, releaseExpiry }: {
+export function PalletOnlyDispatchWorkspace({ manifests, allocations, clientRequestId, create, dispatch, paused, pauseReason, pause, resume, expiryFields, expiryBlocked, releaseExpiry, feedback }: {
   manifests: Manifest[];
   allocations: Allocation[];
   clientRequestId: string;
@@ -23,6 +23,7 @@ export function PalletOnlyDispatchWorkspace({ manifests, allocations, clientRequ
   expiryFields: ReactNode;
   expiryBlocked: boolean;
   releaseExpiry: (formData: FormData) => void;
+  feedback?: { role: "status" | "alert"; message: string } | null;
 }) {
   const allVerified = manifests.length > 0 && manifests.every((manifest) => manifest.matched);
   return <main className="mx-auto min-h-screen max-w-3xl px-4 pb-28 pt-5" data-surface="floor">
@@ -31,6 +32,8 @@ export function PalletOnlyDispatchWorkspace({ manifests, allocations, clientRequ
       <h1 className="mt-1 text-3xl font-bold">Verify and dispatch</h1>
       <p className="mt-2 text-base">Build as many outbound pallets as needed. Scan each Pallet ID, then count its item and lot quantities against its frozen manifest.</p>
     </header>
+
+    {feedback && <p className="mt-4 rounded-xl border border-outline-variant bg-white p-4 text-base font-semibold" role={feedback.role} aria-live={feedback.role === "alert" ? "assertive" : "polite"}>{feedback.message}</p>}
 
     {paused ? <section className="mt-5 rounded-xl border-2 border-amber-700 bg-amber-50 p-4" role="status">
       <h2 className="text-lg font-bold">Dispatch paused</h2><p className="mt-1 text-base">{pauseReason || "Reservations remain held while paused."}</p>

@@ -1,6 +1,6 @@
 -- Run with `supabase test db` after local migrations.
 BEGIN;
-SELECT plan(21);
+SELECT plan(22);
 SELECT has_table('public', 'system_health_snapshots', 'health snapshot table exists');
 SELECT has_table('ai_internal', 'assistant_knowledge_vectors', 'vector table exists in private schema');
 SELECT ok(EXISTS (
@@ -26,8 +26,18 @@ SELECT ok(NOT (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'assistant_know
 SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid = 'ai_internal.upsert_assistant_knowledge_vector(text,text,text,text[],text,extensions.vector)'::regprocedure), 'vector indexer uses narrow fixed SECURITY DEFINER function');
 SELECT ok(EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'ai_internal.assistant_knowledge_vectors'::regclass AND polname = 'assistant_knowledge_vectors_read'), 'vector table has a read policy');
 SELECT ok(EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'public.system_health_snapshots'::regclass AND polname = 'system_health_snapshots_admin_read'), 'health table has an administrator read policy');
-SELECT ok(to_regclass('cron.job') IS NULL OR EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'system-health-snapshot-trigger' AND NOT active), 'health collector schedule is disabled until operator setup');
-SELECT ok(to_regclass('cron.job') IS NULL OR EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'system-health-snapshot-purge' AND NOT active), 'health purge schedule is disabled until operator setup');
+CREATE FUNCTION pg_temp.health_schedule_inactive(target_name text)
+RETURNS boolean LANGUAGE plpgsql AS $$
+DECLARE inactive boolean;
+BEGIN
+  IF to_regclass('cron.job') IS NULL THEN RETURN true; END IF;
+  EXECUTE 'SELECT NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = $1 AND active)'
+    INTO inactive USING target_name;
+  RETURN inactive;
+END;
+$$;
+SELECT ok(pg_temp.health_schedule_inactive('system-health-snapshot-trigger'), 'health collector schedule is disabled until operator setup');
+SELECT ok(pg_temp.health_schedule_inactive('system-health-snapshot-purge'), 'health purge schedule is disabled until operator setup');
 SELECT ok(position('inventory' IN pg_get_expr(polqual, polrelid)) > 0 AND position('reporting' IN pg_get_expr(polqual, polrelid)) > 0, 'vector RLS requires an internal global capability')
 FROM pg_policy WHERE polrelid = 'ai_internal.assistant_knowledge_vectors'::regclass AND polname = 'assistant_knowledge_vectors_read';
 SELECT throws_ok(
@@ -40,10 +50,10 @@ SELECT throws_ok(
   '22023', 'assistant_vector_invalid', 'indexer RPC rejects party audience labels'
 );
 RESET ROLE;
-INSERT INTO public.system_health_snapshots (service_key, environment, bucket_start, status, finding_code)
+INSERT INTO public.system_health_snapshots (service_key, environment, bucket_start, status, finding_code, observed_at)
 VALUES
-  ('wims_app', 'preview', date_trunc('hour', now() - interval '31 days') + floor(extract(minute FROM now() - interval '31 days') / 5) * interval '5 minutes', 'ok', 'ready'),
-  ('database', 'preview', date_trunc('hour', now()) + floor(extract(minute FROM now()) / 5) * interval '5 minutes', 'ok', 'ready');
+  ('wims_app', 'preview', date_trunc('hour', now() - interval '31 days') + floor(extract(minute FROM now() - interval '31 days') / 5) * interval '5 minutes', 'ok', 'ready', now() - interval '31 days'),
+  ('database', 'preview', date_trunc('hour', now()) + floor(extract(minute FROM now()) / 5) * interval '5 minutes', 'ok', 'ready', now());
 SELECT is(public.purge_system_health_snapshots(), 1, 'purge removes rows older than 30 days');
 SELECT is((SELECT count(*)::integer FROM public.system_health_snapshots WHERE environment = 'preview'), 1, 'purge retains current health snapshots');
 SELECT * FROM finish();

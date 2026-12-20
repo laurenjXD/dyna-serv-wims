@@ -18,14 +18,14 @@ Updated: 2026-11-04 (Product Owner decision: carton destination is authoritative
 ## Current pallet-only contract — 2026-12-17
 
 One Pallet ID identifies each physical pallet. The operator builds its item,
-lot, and carton-quantity manifest, prints and applies the ID-only label, then
-scans that Pallet ID before choosing Storage locations. The operator may assign
-an item/lot quantity to one location or split that quantity across locations;
-the same pallet ID and original manifest remain the traceable source. There
-are no physical carton IDs or location labels to scan. Inventory is posted
-atomically only after the scan, destination allocation, and placement
-confirmation succeed. This section supersedes earlier per-unit scan and
-location-scan instructions below.
+lot, and carton-quantity manifest, saves location assignments (including a
+split across Storage locations), prints and applies the ID-only label, scans
+the Pallet ID, then confirms placement. The scan verifies pallet identity; it
+does not scan a destination. Inventory is posted atomically only after the
+saved allocations and Pallet ID scan are confirmed. Digital inventory-unit
+records may support internal quantity and audit history, but they do not have
+physical carton labels or QR scan requirements. This section supersedes
+earlier per-unit scan and location-scan instructions below.
 
 ## Approved pallet label gallery layout amendment — 2026-12-19
 
@@ -114,7 +114,7 @@ The Receiving page (`/receiving`) features 4 primary sub-tabs:
 4. Starting receiving SHALL transition the WRR to `receiving_in_progress` through an authorized server command and SHALL be safe to retry.
 5. The floor flow SHALL clearly show the WRR being received, expected lines, scanned quantities, remaining quantities, and exceptions.
 
-> **Superseded by the pallet-only amendment dated 2026-12-17:** The former batch-per-carton requirements below are retained as decision history only. Current receiving quantities are item/lot manifest rows on one physical pallet. Do not create carton identities, carton QR labels, per-carton scan ceilings, per-carton destination slots, or `inventory_units` rows for new receipts. Pallet ID scan precedes Storage allocation; one item/lot quantity may be split across multiple Storage locations; post once after placement confirmation.
+> **Superseded by the current pallet-only contract above:** The former batch-per-carton requirements below are retained as decision history only. Current receiving quantities are item/lot manifest rows on one physical pallet. Do not create physical carton labels or QR scan requirements. Internal digital inventory-unit rows may continue to represent carton quantities for traceability; they are not operator scan tokens. Save Storage allocations before printing/scanning the Pallet ID, then post once after placement confirmation.
 
 ### R2a. Batch carton placement — historical destination model (adopted 2026-11-04; superseded 2026-12-17)
 
@@ -354,7 +354,11 @@ Sources: `00-steering/receiving-lot-groups-and-location-customisation-amendment.
 
 ## Approved amendment — pallet-only physical identity (2026-12-17)
 
-For new receiving workflows, the physical handling identity is one ID-only QR per pallet. Receiving SHALL record item/lot/carton quantities through the approved receiving manifest; it SHALL not generate, require, accept, or print per-carton identity or labels. The Pallet ID QR is printed, applied, scanned for placement, and resolves to the live pallet manifest/location. Existing carton rows and historical scan data may remain for audit and migration compatibility, but are not new operator identity or proof requirements.
+For new receiving workflows, the physical handling identity is one ID-only QR per pallet. Receiving SHALL record item/lot/carton quantities through the receiving manifest; it SHALL not generate, require, accept, or print physical per-carton labels or QR codes. The operator SHALL save item/lot carton allocations to one or more storage locations before printing and applying the Pallet ID QR. The operator SHALL then scan the Pallet ID and confirm placement. The scan SHALL verify pallet identity only; it SHALL NOT require a location QR or carton QR scan. Internal digital inventory-unit/carton records may be created for quantity and audit traceability, but SHALL NOT be rendered as physical QR identities or used as scan requirements.
+
+### Product Owner clarification — ordering of pallet placement (2026-12-21)
+
+Preserve the latest `origin/v1` receiving screen order: (1) build the pallet item/lot manifest, (2) choose and save its location allocations, (3) print and attach its Pallet ID QR, and (4) scan the Pallet ID and confirm placement. This supersedes earlier wording in this document that put the pallet scan before location allocation. The location allocation remains authoritative and is validated atomically at confirmation. The Pallet ID scan does not identify or scan a location.
 
 - Product Owner: User, approved in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.

@@ -23,6 +23,7 @@ import { items } from "@/lib/db/schema/items";
 import { parties } from "@/lib/db/schema/parties";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { locations } from "@/lib/db/schema/locations";
+import { pallets } from "@/lib/db/schema/pallets";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy.
@@ -266,6 +267,8 @@ export type InspectionCaseListRow = {
 export type InspectionCaseDetailRow = InspectionCaseListRow & {
   itemUom: string;
   qtyToInspect: number;
+  heldCartonCount: number | null;
+  childPalletId: string | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -362,6 +365,7 @@ export async function getInspectionCase(
         LEFT JOIN ${items} i ON i.id = ${wrrItems.itemId}
         WHERE ${wrrItems.id} = ${inspectionCases.sourceRefId}
       )
+      WHEN 'pallet_pick_allocation' THEN ${inspectionCases.heldQuantity}
       ELSE NULL
     END
   )`;
@@ -387,13 +391,20 @@ export async function getInspectionCase(
       resolvedAt: inspectionCases.resolvedAt,
       locationLabel: inspectionLocationLabelSql,
       qtyToInspect: qtyToInspectSql,
+      heldCartonCount: inspectionCases.heldCartonCount,
+      childPalletId: sql<string | null>`(
+        SELECT p.pallet_id FROM ${pallets} p WHERE p.id = ${inspectionCases.childPalletId}
+      )`,
     })
     .from(inspectionCases)
     .innerJoin(lots, eq(inspectionCases.lotId, lots.id))
     .innerJoin(items, eq(lots.itemId, items.id))
     .innerJoin(parties, eq(inspectionCases.partyId, parties.id))
     .where(eq(inspectionCases.id, caseId))) as Array<
-    Omit<InspectionCaseDetailRow, "qtyToInspect"> & { qtyToInspect: string | number | null }
+    Omit<InspectionCaseDetailRow, "qtyToInspect" | "heldCartonCount"> & {
+      qtyToInspect: string | number | null;
+      heldCartonCount: number | null;
+    }
   >;
 
   if (rows.length === 0) return null;
@@ -402,6 +413,7 @@ export async function getInspectionCase(
   return {
     ...row,
     qtyToInspect: row.qtyToInspect == null ? 0 : Number(row.qtyToInspect),
+    heldCartonCount: row.heldCartonCount == null ? null : Number(row.heldCartonCount),
   };
 }
 

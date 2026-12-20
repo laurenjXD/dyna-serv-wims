@@ -15,7 +15,10 @@ export function isResolvedPickAllocation(row: PickAllocationConservation): boole
   const quantitiesConserved = row.cartonsPicked + row.cartonsReleased === row.cartonsReserved
     && row.quantityPicked + row.quantityReleased === row.quantityReserved;
   if (!quantitiesConserved || row.cartonsPicked < 0 || row.quantityPicked < 0 || row.cartonsReleased < 0 || row.quantityReleased < 0) return false;
-  if (row.pickCondition === "damaged") return false;
+  // Damaged cartons leave this source stop for inspection and are released
+  // from its reservation. Keep the allocation blocked until a terminal
+  // supervisor disposition is recorded and any approved alternate is applied.
+  if (row.pickCondition === "damaged" && row.recoveryApplied !== true) return false;
   if (row.status === "short" && row.cartonsPicked < row.cartonsReserved && row.recoveryApplied !== true) return false;
   return row.status === "picked"
     ? row.pickCondition !== "missing" && row.cartonsPicked === row.cartonsReserved && row.quantityPicked === row.quantityReserved

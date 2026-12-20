@@ -35,6 +35,24 @@ typecheck pass. Wider legacy receiving suites still fail on assertions for
 retired per-line/carton-scan screens; the rollback-only database test could not
 connect because the configured Supabase host failed DNS resolution. Database
 workflow verification remains open.
+## 2026-12-18 — Pick-source recount and found-carton recovery
+
+The approved short-pick flow now targets one exact source Pallet ID, item,
+lot, and location in Cycle Count. The count remains separate from the normal
+location-wide count; it cannot create stock, and the linked source reservation
+stays held until supervisor review and posting. Posting records only the
+confirmed shortage, returns any physically found cartons to the manual pick
+checklist, and retains the source recount, pallet movement/event, actor, and
+pick-list lifecycle links. Alternate-source requests remain a separate
+supervisor approval after the count is posted and found cartons are picked.
+
+UI guidance reviewed: Apple's current HIG Design Principles, Accessibility,
+and Feedback topics; the approved Spec 08 workflow; the Dyna-Serv UI/UX plan;
+and `.claude/skills/ui-ux-pro-max/SKILL.md`. Applied as web patterns through
+descriptive control labels, persistent review state, visible next actions,
+keyboard-operable searchable pallet selection, and floor-sized touch targets.
+No Apple-platform conformance is claimed. Real-Postgres migration,
+concurrency, and RLS verification remains open before deployment.
 
 ## 2026-12-18 — Approved Master Inventory pallet monitoring and digital carton traceability
 
@@ -3818,6 +3836,10 @@ Product Owner approved these operating rules:
 - Cancellation after picking starts requires physical recount and
   supervisor-approved reconciliation. Keep the pick list open and reservations
   held until reconciliation succeeds.
+- A short pick also remains reserved and blocked until the source Pallet ID and
+  location are physically recounted and a supervisor approves the source stock
+  adjustment. The alternate FIFO/FEFO source requires its own supervisor
+  approval after the recount decision.
 
 Implementation remains open. Spec 08 records the pick/recovery and cancellation
 contract; Spec 11 owns inspection sampling and case linkage; Spec 03 owns
@@ -4012,3 +4034,133 @@ layout rules, and print CSS retains its original physical label dimensions.
 The Product Owner directed removal of the separate Pallet Monitoring Inventory tab and consolidation of its search, filters, sorting, pagination, metrics, and pallet trace into Stock View. The item → lot grouping remains; original pallets and their split locations are disclosed beneath the relevant lot, with digital carton rows optional. Mixed-item or mixed-lot pallets can appear under each applicable stock grouping, while original-pallet totals count each original Pallet ID once. This supersedes only the separate-tab/standalone presentation language in `01-core-data-model/amendment-master-inventory-pallet-monitoring-2026-12-18.md`; tables, inventory authority, and workflows remain unchanged.
 
 Apple HIG Lists and Tables, Disclosure Controls, and Accessibility were reviewed for semantic grouping, progressive disclosure, and keyboard/focus behavior. Applied as responsive web patterns; no Apple-platform conformance is claimed. Verification coverage includes grouping/reconciliation, legacy tab bookmarks, embedded pallet controls, and original-pallet query filtering. Live cross-module database reconciliation remains subject to the configured database being reachable.
+conservation, actor attribution, and concurrency against Supabase-compatible
+PostgreSQL before production migration. A local PostgreSQL 18 cluster now
+applies the repository migration chain through 0155. Optional Supabase services
+such as pg_cron, pg_net, and Vault are not present in that local engine and
+their schedule-registration branches are intentionally skipped. The SQL
+contract test for the recent health/vector migrations passes 22/22 after its
+cron-absence and retention fixtures were corrected. The outbound Inspection
+schema contract passes 10/10 on that isolated PostgreSQL database. This checks
+DDL and schema constraints with local Supabase/Auth/Storage stubs; it does not
+verify hosted RLS identities, workflow races, or production state.
+
+The shared Inspection detail now displays outbound held carton/unit quantities
+and the child Pallet ID, and suppresses the inbound/transfer disposition form
+for outbound cases. The generic case-resolution action also rejects outbound
+cases, so the Inspection record cannot be marked closed without the required
+pallet-aware stock reconciliation. Supervisors can write off or return the exact
+held quantity to the party; a single RLS-bound transaction reconciles the
+Inspection balance, consumes the child Pallet ID, closes the case, and appends
+the disposition, inventory transaction, and pallet event. Held/open/mismatched
+cases remain blocked. Alternate recovery checks the terminal case and exact
+disposition before it creates or applies an approval request. Post-pick
+cancellation remains blocked until the designed source/Inspection/staging
+recount and supervisor posting workflow is implemented.
+
+### Pending cross-track schema request — migration 0162
+
+Origin/v1 now owns local migration prefixes 0141–0145 for policy, health,
+assistant-vector, and RPC-grant work. The workflow migrations were therefore
+renumbered to 0159–0162: DRA source archive, short-pick recovery, offline
+inspection evidence, and outbound damage isolation. After the latest v1
+receiving chain claimed 0151–0158, workflow prefixes were moved after that
+chain to avoid duplicate numeric order and preserve all SQL content.
+
+Production migration history is a separate timeline. Read-only inspection of
+`umyvanbqxwoebvgcxjep` found no hosted rows naming the local workflow migrations,
+hosted prefixes 0133–0136 associated with unrelated health/vector RPC changes,
+hosted notification entries through 0150, and one malformed URL stored as both
+version and name. The production schema also lacks the outbound case-linkage
+and source-pick recovery columns. Do not mark local migrations applied or edit
+the malformed history row by guesswork. Reconcile only after exporting the
+full hosted schema/history, identifying the actual applied SQL for each row,
+and comparing a backup to a forward-only migration plan.
+
+Migration 0162 extends the approved outbound damage-isolation model after
+`0161_inspection_evidence_offline_replay.sql`. It records
+separate good, damaged, and missing carton quantities on each source pick
+allocation; link an outbound Inspection case and child Pallet ID to the exact
+source allocation; append an idempotent source-to-Inspection pallet movement;
+and permit item/lot quantities to reconcile by source location during dispatch.
+This request authorizes the local migration draft and validation only. It does
+not authorize applying 0162 or any earlier local workflow migration to production.
+
+### Pending cross-track schema request — migration 0163
+
+Outbound damage disposition needs one additive `pallet_events.event_type`
+value, `inspection_disposition`, so write-off/return-to-party of the exact
+held child Pallet ID is visible in immutable handling history. The approved
+decision does not change carton identity, pallet lineage, or receiving. Local
+PostgreSQL validation now passes through 0163 before any deployment plan;
+production migration history remains frozen until the hosted schema export is
+compared and reconciled.
+
+### 2026-12-18 — Origin/v1 SQL audit and local migration reconciliation
+
+Fetched and merged the latest `origin/v1` before continuing. Its SQL migrations
+0141–0145 cover policy documents, health snapshots, assistant vectors, and RPC
+grants; receiving migrations use 0146–0158. Workflow migrations use 0159–0163
+so their prefixes and content do not collide. Reapplied the complete available
+local migration chain in numeric-prefix order to a fresh isolated PostgreSQL
+18 database. The first attempt stopped at 0127 because the local harness lacked the repo's private
+`wims_security.password_allowed()` helper; after adding that test-only stub,
+the full chain applied through 0163. No production migration or history row was
+changed. Production remains blocked pending hosted schema/history export,
+applied-SQL mapping, backup, and a reviewed forward-only reconciliation plan.
+
+### 2026-12-18 — Pallet view consistency and physical QR wording
+
+The existing Master Inventory `Pallet Monitoring` tab already provides the
+approved pallet gallery/table, filters, search, and Pallet ID detail. Do not add
+a duplicate gallery surface. The pallet detail adds a compact carton-count
+visual grouped by current location, item, and lot; its blocks represent quantity
+only. The Pallet ID QR remains the physical handling identity. Internal carton
+trace records may be disclosed as IDs for audit, but the UI states they are not
+physical labels or scan targets; no carton QR is rendered in the inventory
+workflow. Inventory location links and lot expansion controls use 44px minimum
+targets on narrow screens.
+
+Apple HIG Accessibility and Layout topics were reviewed on 2026-12-18. Applied
+as responsive web patterns: textual quantity/status remains available beside
+visual cues, controls are keyboard operable, targets are touch sized, and the
+Pallet ID remains readable text beside its QR. This does not claim Apple
+platform conformance. The Pallet Gallery and detail remain implementation
+work-in-progress pending full cross-screen, real-Postgres, and mobile-device
+verification.
+
+### 2026-12-21 — Latest origin/v1 receiving sequence and carton identity audit
+
+The current runtime sequence is build the item/lot pallet manifest, save
+location allocations, print and attach the original Pallet ID label, scan the
+Pallet ID, then confirm placement. The scan verifies pallet identity only;
+there is no location QR scan. No physical carton QR is printed or scanned.
+Internal digital inventory-unit/carton records remain in use for quantity and
+audit traceability, and are distinct from physical QR identities. Their
+current appearance in Master Inventory is an explicit UX decision to review;
+do not remove the data model without tracing downstream pick, transfer,
+inspection, and audit consumers.
+
+Corrected Spec 07's current sequence text and marked the older carton-first
+placement sequence as historical. The selector's step labels are consistent:
+location assignment is Step 2, label printing is Step 3, and scan/confirmation
+is Step 4. Interaction tests query the combobox's semantic `option` role.
+Current Apple HIG Accessibility and Layout topics were reviewed for adaptable
+hierarchy, keyboard interaction, text-based status, and handheld-sized
+controls; applied as web patterns, without claiming Apple-platform
+conformance.
+
+The runtime presents Stock View as an item → lot register with
+pallet/location details nested under each lot. `PalletMonitoringControls`
+exists but is not mounted by the inventory route. By Product Owner direction,
+the pallet content disclosure now hides raw internal carton IDs and the old
+single-carton detail route redirects to the containing Pallet ID detail (or
+Stock View for legacy unlinked records). Underlying digital rows and audit
+history remain intact. The newer
+`amendment-stock-view-restoration-2026-12-20` proposes restoring a sibling
+Pallet Monitoring tab with a compact searchable table; its requirements,
+design, and tasks remain Draft with second approval pending. Recommended row
+hierarchy for that proposed view is Pallet ID, on-hand/available/reserved,
+location count/summary, then an expandable item → lot → location breakdown and
+movement history. This audit did not implement the draft tab or alter stock
+authority.

@@ -406,7 +406,7 @@ export function PutawayLocationSelector({
         />
         <span>
           <span className="block font-label text-label font-bold uppercase tracking-widest text-status-available">
-            Step 3 · Confirm
+            Step 4 · Confirm
           </span>
           <span className="mt-1 block">
           {unassignedBoxesCount === 0 ? (

@@ -42,6 +42,8 @@ import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { pallets } from "@/lib/db/schema/pallets";
 import { palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { palletPickAllocations } from "@/lib/db/schema/pallet-pick-dispatch";
+import { palletLocationAllocations } from "@/lib/db/schema/pallet_allocations";
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import { getTransferRequest } from "@/lib/db/queries/transfers";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
@@ -661,6 +663,153 @@ export async function resolveInspectionCase(
     const caseRow = rows.find((r: AnyRecord) => r.id === caseId) ?? null;
     if (caseRow === null) {
       return { ok: false as const, errors: ["not_found"] };
+    }
+
+    // Outbound pick damage has its own atomic pallet/quantity disposition.
+    if (caseRow.contextType === "outbound") {
+      const requestedType = disposition.dispositionType;
+      const requestedQty = disposition.quantityAffected;
+      const notes = (disposition.notes ?? "").trim();
+      const transactionNumber = `INSP-${String(caseRow.id).replaceAll("-", "").slice(0, 40)}`;
+
+      if (caseRow.status !== "open") {
+        const priorDispositions = (await db.select({ type: inspectionDispositions.dispositionType,
+          quantity: inspectionDispositions.quantityAffected }).from(inspectionDispositions)
+          .where(eq(inspectionDispositions.inspectionCaseId, caseId))) as AnyRecord[];
+        const priorTransaction = (await db.select({ id: inventoryTransactions.id }).from(inventoryTransactions)
+          .where(eq(inventoryTransactions.transactionNumber, transactionNumber)).limit(1)) as AnyRecord[];
+        const sameCommittedDisposition = priorDispositions.some((row) => row.type === requestedType
+          && Number(row.quantity) === requestedQty) && priorTransaction.length === 1;
+        return sameCommittedDisposition
+          ? { ok: true as const }
+          : { ok: false as const, errors: ["case_already_resolved"] };
+      }
+
+      if (!["write_off", "return_to_party"].includes(requestedType)) {
+        return { ok: false as const, errors: ["outbound_disposition_type_invalid"] };
+      }
+      if (!Number.isSafeInteger(requestedQty) || requestedQty <= 0
+          || Number(caseRow.heldQuantity) !== requestedQty
+          || !Number.isSafeInteger(Number(caseRow.heldCartonCount)) || Number(caseRow.heldCartonCount) <= 0
+          || notes.length < 10 || notes.length > 500
+          || String(caseRow.sourceRefType) !== "pallet_pick_allocation"
+          || String(caseRow.sourceRefId) !== String(caseRow.palletPickAllocationId)
+          || !caseRow.pickListId || !caseRow.sourcePalletId || !caseRow.sourceLocationId
+          || !caseRow.inspectionLocationId || !caseRow.childPalletId) {
+        return { ok: false as const, errors: ["outbound_disposition_quantity_or_link_invalid"] };
+      }
+
+      const [allocation] = (await db.select({ id: palletPickAllocations.id,
+        pickListItemId: palletPickAllocations.pickListItemId,
+        sourcePalletId: palletPickAllocations.sourcePalletId,
+        sourceLocationId: palletPickAllocations.sourceLocationId,
+        itemId: palletPickAllocations.itemId, lotId: palletPickAllocations.lotId,
+        cartonsDamaged: palletPickAllocations.cartonsDamaged,
+        quantityDamaged: palletPickAllocations.quantityDamaged,
+        inspectionCaseId: palletPickAllocations.inspectionCaseId,
+        damagedChildPalletId: palletPickAllocations.damagedChildPalletId,
+        status: palletPickAllocations.status,
+      }).from(palletPickAllocations).where(eq(palletPickAllocations.id, caseRow.palletPickAllocationId))
+        .limit(1).for("update")) as AnyRecord[];
+      if (!allocation || allocation.status !== "short"
+          || String(allocation.inspectionCaseId) !== caseId
+          || String(allocation.damagedChildPalletId) !== String(caseRow.childPalletId)
+          || String(allocation.sourcePalletId) !== String(caseRow.sourcePalletId)
+          || String(allocation.sourceLocationId) !== String(caseRow.sourceLocationId)
+          || String(allocation.itemId) !== String(caseRow.itemId)
+          || String(allocation.lotId) !== String(caseRow.lotId)
+          || Number(allocation.cartonsDamaged) !== Number(caseRow.heldCartonCount)
+          || Number(allocation.quantityDamaged) !== requestedQty) {
+        return { ok: false as const, errors: ["outbound_disposition_source_mismatch"] };
+      }
+
+      const [child] = (await db.select({ id: pallets.id, palletId: pallets.palletId,
+        status: pallets.status, parentPalletId: pallets.parentPalletId,
+        locationId: pallets.locationId, itemId: pallets.itemId, lotId: pallets.lotId,
+        cartonCount: pallets.cartonCount,
+      }).from(pallets).where(eq(pallets.id, caseRow.childPalletId)).limit(1).for("update")) as AnyRecord[];
+      if (!child || child.status !== "active"
+          || String(child.parentPalletId) !== String(caseRow.sourcePalletId)
+          || String(child.locationId) !== String(caseRow.inspectionLocationId)
+          || String(child.itemId) !== String(caseRow.itemId) || String(child.lotId) !== String(caseRow.lotId)
+          || Number(child.cartonCount) !== Number(caseRow.heldCartonCount)) {
+        return { ok: false as const, errors: ["outbound_disposition_child_pallet_mismatch"] };
+      }
+
+      const [childLocation] = (await db.select({ id: palletLocationAllocations.id,
+        cartonCount: palletLocationAllocations.cartonCount,
+        quantity: palletLocationAllocations.quantity,
+        palletUuid: palletLocationAllocations.palletUuid,
+        locationId: palletLocationAllocations.locationId,
+        inspectionCaseId: palletLocationAllocations.inspectionCaseId,
+      }).from(palletLocationAllocations)
+        .where(eq(palletLocationAllocations.inspectionCaseId, caseId)).limit(1)) as AnyRecord[];
+      if (!childLocation || String(childLocation.palletUuid) !== String(caseRow.childPalletId)
+          || String(childLocation.locationId) !== String(caseRow.inspectionLocationId)
+          || Number(childLocation.cartonCount) !== Number(caseRow.heldCartonCount)
+          || Number(childLocation.quantity) !== requestedQty) {
+        return { ok: false as const, errors: ["outbound_disposition_location_mismatch"] };
+      }
+
+      const [balance] = (await db.select({ id: lotLocationBalances.id,
+        qtyRemaining: lotLocationBalances.qtyRemaining,
+        qtyCommitted: lotLocationBalances.qtyCommitted,
+        version: lotLocationBalances.version,
+      }).from(lotLocationBalances).where(and(
+        eq(lotLocationBalances.lotId, caseRow.lotId),
+        eq(lotLocationBalances.locationId, caseRow.inspectionLocationId),
+      )).limit(1).for("update")) as AnyRecord[];
+      if (!balance || Number(balance.qtyRemaining) - requestedQty < Number(balance.qtyCommitted)) {
+        return { ok: false as const, errors: ["outbound_disposition_balance_changed"] };
+      }
+
+      const now = new Date();
+      const changedBalance = (await db.update(lotLocationBalances).set({
+        qtyRemaining: Number(balance.qtyRemaining) - requestedQty,
+        version: Number(balance.version) + 1,
+        updatedAt: now,
+      }).where(and(eq(lotLocationBalances.id, String(balance.id)),
+        eq(lotLocationBalances.version, Number(balance.version)),
+        sql`${lotLocationBalances.qtyRemaining} - ${requestedQty} >= ${lotLocationBalances.qtyCommitted}`,
+      )).returning({ id: lotLocationBalances.id })) as AnyRecord[];
+      if (changedBalance.length !== 1) {
+        return { ok: false as const, errors: ["outbound_disposition_balance_changed"] };
+      }
+
+      const changedPallet = (await db.update(pallets).set({ status: "consumed", updatedAt: now })
+        .where(and(eq(pallets.id, String(child.id)), eq(pallets.status, "active")))
+        .returning({ id: pallets.id })) as AnyRecord[];
+      if (changedPallet.length !== 1) {
+        return { ok: false as const, errors: ["outbound_disposition_child_pallet_changed"] };
+      }
+
+      const changedCase = (await db.update(inspectionCases).set({
+        status: "failed", resolvedBy: userId, resolvedAt: now,
+      }).where(and(eq(inspectionCases.id, caseId), eq(inspectionCases.status, "open")))
+        .returning({ id: inspectionCases.id })) as AnyRecord[];
+      if (changedCase.length !== 1) {
+        return { ok: false as const, errors: ["case_already_resolved"] };
+      }
+
+      await db.insert(inspectionDispositions).values({
+        inspectionCaseId: caseId, dispositionType: requestedType,
+        quantityAffected: String(requestedQty), lotLocationBalanceId: balance.id,
+        notes, appliedBy: userId, appliedAt: now,
+      }).returning();
+      await db.insert(inventoryTransactions).values({
+        transactionNumber, lotId: caseRow.lotId, itemId: caseRow.itemId,
+        movementType: "inventory_reconciliation", fromLocationId: caseRow.inspectionLocationId,
+        qty: requestedQty, flowType: caseRow.flowType,
+        performedByUserId: userId, createdAt: now,
+      });
+      await db.insert(palletEvents).values({
+        palletId: String(child.id), eventType: "inspection_disposition",
+        eventData: { inspectionCaseId: caseId, pickListId: caseRow.pickListId,
+          sourcePalletId: caseRow.sourcePalletId, dispositionType: requestedType,
+          cartons: Number(caseRow.heldCartonCount), quantity: requestedQty, notes },
+        actorUserId: userId,
+      });
+      return { ok: true as const };
     }
 
     // 3. Validate disposition via business logic (checks status === 'open', etc.)

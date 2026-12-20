@@ -8,7 +8,7 @@ The visual review recorded Apple HIG Layout, Accessibility, Buttons, Inputs, Fee
 
 Status: Approved
 
-> **Current pallet-only identity (2026-12-17):** Operators record item/lot carton quantities and use one Pallet ID QR per physical pallet. They choose/search a storage location before scanning that Pallet ID to confirm placement. No carton IDs, carton labels, carton scans, or location QR scans are part of current receiving. Any earlier design text describing those operations is superseded; retain historical records only.
+> **Current pallet-only identity and sequence (Product Owner correction, 2026-12-21):** Operators group item/lot carton quantities onto each physical pallet, choose and save storage location allocations, print and attach one Pallet ID QR, scan the Pallet ID, then confirm placement. The saved location allocations precede label printing and the scan. There are no physical carton labels, carton QR scans, or location QR scans. Digital inventory-unit/carton records may remain for internal quantity and audit traceability; they are not physical labels or scan tokens. Earlier text describing another order or destination scanning is superseded; retain it only as decision history.
 
 ## Storage-only pallet location splits (approved 2026-12-17)
 
@@ -85,7 +85,7 @@ Previously updated: 2026-11-04 (Product Owner decision: carton destination is au
 
 ## Approved pallet handling-unit integration — 2026-12-15
 
-The cross-module receiving output contract is in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md): one physical pallet QR resolves to its committed mixed-item/lot manifest and current location; digital carton rows preserve original pallet provenance; quantities and receiving transactions are committed atomically. Draft pallets remain unavailable stock. In pallet mode the floor sequence is: count and enter item/lot carton quantities (no individual carton QR is needed), print and apply the pallet's single QR, scan that pallet QR, then scan or choose its one destination. The placement transaction verifies the scanned value against the staged Pallet ID and records the verification with the received-pallet event.
+The cross-module receiving output contract is in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md): one physical pallet QR resolves to its committed mixed-item/lot manifest and current location; digital carton rows preserve original pallet provenance; quantities and receiving transactions are committed atomically. Draft pallets remain unavailable stock. The current floor sequence is: count and group item/lot carton quantities; assign and save the pallet's storage location split; print and attach its single Pallet ID QR; scan that Pallet ID; confirm placement. The scan verifies the Pallet ID only. It does not scan or confirm a location. The placement transaction checks the saved allocations and scanned Pallet ID before recording the received-pallet event.
 
 ### Concise receiving step transitions (2026-12-17)
 
@@ -124,12 +124,12 @@ patterns do not apply.
 
 ## 1. Design intent
 
-Incoming Receiving is a two-surface workflow:
+Incoming Receiving has an office surface and a floor surface:
 
-1. An office-oriented pre-receiving surface encodes and prints a WRR from an external CIPL/packing-list reference.
-2. A floor-oriented receiving surface reconciles physical carton scans and inbound inspection results, then submits one authoritative receipt commit.
+1. The office surface creates and maintains a WRR from the external CIPL/packing-list reference.
+2. The floor surface builds item/lot manifests per physical pallet, saves its Storage allocation(s), prints and applies one Pallet ID QR, scans the Pallet ID, and confirms one authoritative receipt commit. No carton or location QR is scanned.
 
-The design preserves the boundary between expectation and inventory: `wrr_documents`/`wrr_items` describe expected inbound goods; active lots and `inventory_transactions` are created only by the authorized commit transaction. The floor placement selector is authoritative per carton: storage assignments post available stock, inspection assignments post quarantined stock, and Missing assignments post no inventory. The legacy line-level disposition remains a pre-receiving/default field and compatibility summary, not the source of a carton's committed status.
+The design preserves the boundary between expectation and inventory: `wrr_documents`/`wrr_items` describe expected inbound goods; active lots and `inventory_transactions` are created only by the authorized commit transaction. Saved item/lot quantity allocations are authoritative for destination; the server conserves and posts those quantities atomically. Internal digital carton rows support traceability, but carry no physical QR requirement. The legacy line-level disposition remains a pre-receiving/default field and compatibility summary, not the source of committed stock status.
 
 ## 2. Foundational dependencies and core tables
 
@@ -158,7 +158,7 @@ Depends on:
 | `wrr_documents` | Store staged WRR header and lifecycle. | Core schema owns fields/status constraints; receiving owns workflow commands. |
 | `wrr_items` | Store expected lines, scan reconciliation state, and per-line disposition. | Core schema owns fields; receiving owns matching behavior. `putaway_location_id` is set only for a single-location commit and left unset once a `store` line's batch placement splits across more than one location (§5.1, §8) — `lot_location_balances` is authoritative. |
 | `wrr_item_putaway_allocations` (migration `0032_wrr_item_putaway_allocations.sql`, migrated and live) | Staged, non-inventory record of Storage placement quantities, posted alongside the line's single commit for audit/traceability. | Receiving owns the write; inserted for Storage allocations in the same transaction as `lot_location_balances`/`inventory_transactions`. |
-| `inventory_units` (added 2026-08-23/24, `01-core-data-model` schema, not redefined here) | One durable row per physical carton/box QR, layered on top of `lot_location_balances` (not a replacement stock table). Written once per box during the line's single batch commit (§9), consumed by `08`'s exact-box dispatch scan (requirements.md R3.3). | Core/inventory transaction boundary owns invariant enforcement; receiving only inserts it inside the same line-commit transaction that already creates the matching `lot_location_balances`/`inventory_transactions` rows. |
+| `inventory_units` (added 2026-08-23/24, `01-core-data-model` schema, not redefined here) | Internal digital carton-quantity traceability rows, layered on top of `lot_location_balances` (not a replacement stock table). Current pallet receiving may create these rows, but they are not physical carton labels or QR scan tokens. | Core/inventory transaction boundary owns invariant enforcement; receiving inserts them in the same transaction as the matching `lot_location_balances` and `inventory_transactions` rows. |
 | `wrr_inspection_logs` | Store inbound physical conformance/non-conformance observations during arrival. Distinct from post-commit quarantine resolution owned by `11`. | Retained by approved core schema; receiving owns the write path during the scan/conformance phase. |
 | `inventory_transactions` | Insert immutable receiving movements through server transactions for every assigned Storage or Inspection location. | No updates/deletes; inventory transaction boundary is authoritative. |
 | `wrr_advance_notices` (**added 2026-08-06, schema amendment not yet through `db-migration-verifier`** — see `01-core-data-model` design.md §6) | Confirm (creating/matching a staged `wrr_items` line) or reject a party-submitted pre-arrival label; resolve its `matched_wrr_item_id` at a physical scan of its `WAN:<uuid>` barcode. | Written by `22-parties-portal`'s party-facing surface only. `07` owns the confirm/reject transition and the scan-match consumption; `07` never writes an initial `wrr_advance_notices` row. |
@@ -524,7 +524,9 @@ The legacy disposition value may remain visible in office review, but it is not 
 
 Instead, the matcher adds one more check to the resolution sequence in §6: once a scanned barcode resolves to an active `item`, its own `items.flow_type` is compared against the current WRR's `wrr_documents.flow_type`. A mismatch is rejected through the same exception path as any other wrong-item/wrong-WRR scan (§6, requirements.md R3.3) — this is an additive rejection reason on the existing exception UI, not a new screen or a new UI step.
 
-### 6.2 Carton placement sequence: scan, assign destinations, then confirm (amended 2026-11-04)
+### 6.2 Historical carton placement model — superseded by the current pallet-only sequence above
+
+The following carton-first paragraphs and examples describe the earlier workflow and are retained as history. They do not define current runtime order, QR identity, or placement requirements. Current pallet receiving saves location allocations, prints and applies the Pallet ID, scans that Pallet ID, and confirms placement; it has no destination scan.
 
 One accepted carton/pallet scan identifies the WRR line and makes it eligible for placement; the remaining cartons do not need to be individually re-scanned. Staff then assign the full derived carton count by indexed destination: Storage, Inspection, or Missing. One "Confirm carton placement" command commits the line atomically. Each posted inventory quantity is the assigned carton quantity multiplied by the enrolled item's SPQ.
 
@@ -774,7 +776,7 @@ This also corrects a stale reference: the 2026-08-09 cancellation-resolution ent
 
 Receiving consumes the approved location/capacity suggestion interface. It may display remaining CBM and candidate `locations`, but it does not create a second capacity calculation or own location enrollment. Storage recommendations apply to available lot segments; quarantined segments at `inspection` locations are handed off to `11` for resolution before any putaway recommendation applies.
 
-The location suggestion interface is invoked after the first accepted scan, before the carton-placement commit: scan → suggested destinations → assign placement → confirm carton placement. This is not a new capacity calculation or location-enrollment path.
+The current pallet location selector is used in Step 2, before label printing and Pallet ID scanning. It searches eligible Storage destinations and shows capacity availability; the Pallet ID scan in Step 4 verifies pallet identity and does not scan a destination. The capacity calculation and location-enrollment path remain owned by their existing queries and master-data rules.
 
 **Granularity:** the interface is called once per line, after that line's first accepted scan. It returns eligible Storage candidates with capacity and the active Inspection candidates; the floor placement selector lets staff assign each carton to Storage, Inspection, or Missing.
 
@@ -850,17 +852,16 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 
 **Dependencies (added):** `01-core-data-model` (`wrr_items`, `receiving_lot_groups`, `lots`, `lot_location_balances`, `inventory_units`, `pallets`, `locations`), `23-carton-level-traceability` (pallet and carton identity, label rules), `11-transfer-and-inspection` (inspection cases), `06-party-and-item-enrollment` (unknown-item hold), `03-offline-mode-and-client-storage` (commit is online-only).
 
-### Replaces design §6.2 for pallet-mode items
+### Historical sequence — superseded by the current pallet-only workflow above
 
-Sequence per line:
+The 2026-12-10 sequence below is retained as decision history, not the current operator flow. Current sequence per pallet:
 
-1. Select line. Enter lot groups (lot number, destination, blind count per pallet).
-2. Scan each pallet. Print its pallet label.
-3. Unwrap and split if needed (child pallets, counts re-verified).
-4. Place each pallet or loose group: scan empty position, then pallet, then confirm.
-5. Confirm placement: one command commits the line. Creates lot segments, `lot_location_balances`, `inventory_units`, and `inventory_transactions`. Missing creates nothing.
+1. Build the pallet's item/lot/carton-quantity manifest.
+2. Choose and save Storage location allocations, including split quantities.
+3. Print and apply one ID-only Pallet QR.
+4. Scan the Pallet ID and confirm placement; the server atomically posts the manifest and saved allocations.
 
-§6.2 per-carton scan wording still applies to `carton` scan-mode items.
+No location QR or physical carton QR is scanned. Internal digital inventory-unit rows may be written for quantity and audit traceability.
 
 ### Inspection
 
