@@ -62,6 +62,21 @@ describe("Tooltip — the API the 17 call sites rely on", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("uses a brief fade without scale or slide motion", async () => {
+    const user = userEvent.setup();
+    render(
+      <Tooltip content="Average of the last 30 days">
+        <button type="button">Throughput</button>
+      </Tooltip>,
+    );
+    await user.hover(screen.getByRole("button", { name: "Throughput" }));
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip.className).toContain("tooltipFadeIn");
+    const animationSource = fs.readFileSync(path.join(ROOT, "components", "ui", "Tooltip.module.css"), "utf8");
+    expect(animationSource).toContain("tooltip-fade-in 75ms ease-out both");
+    expect(animationSource).not.toContain("transform:");
+  });
+
   it("opens on keyboard focus, so it is reachable without a pointer", async () => {
     const user = userEvent.setup();
     render(
@@ -186,7 +201,9 @@ describe("Tooltip — floor rules (ui-ux-design-plan.md §3, §10, §13)", () =>
   });
 
   it("stands transitions down under prefers-reduced-motion", () => {
-    expect(tooltipSource()).toMatch(/motion-reduce:/);
+    const animationSource = fs.readFileSync(path.join(ROOT, "components", "ui", "Tooltip.module.css"), "utf8");
+    expect(animationSource).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(animationSource).toContain('html[data-reduced-motion="true"] .tooltipFadeIn');
   });
 
   it("paints with theme tokens, never a raw hex or a one-off slate colour", () => {
