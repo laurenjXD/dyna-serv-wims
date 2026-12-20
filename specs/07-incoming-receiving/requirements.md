@@ -1,6 +1,18 @@
 # Incoming Receiving — Requirements
 
 Status: Approved
+
+## Approved amendment — shared Storage position capacity (2026-12-18)
+
+Receiving location assignments SHALL count each original pallet once per
+distinct Storage position, aggregate same-pallet item/lot rows before capacity
+checks, and include active pallets plus staged allocations from the same WRR.
+Multiple pallets may share a position only when pallet count, m³, gross kg,
+position dimensions, and configured stacking limits all pass in a locked
+server transaction. Unverified physical fit is not approved. Mixed-manifest
+CBM and weight estimates use item-master outer-carton snapshots; measured
+pallet dimensions/weight are optional Step 1 overrides. See the approved
+[shared pallet capacity amendment](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
 Updated: 2026-11-04 (Product Owner decision: carton destination is authoritative; the floor Hold toggle is retired).
 
 ## Current pallet-only contract — 2026-12-17
@@ -14,6 +26,15 @@ are no physical carton IDs or location labels to scan. Inventory is posted
 atomically only after the scan, destination allocation, and placement
 confirmation succeed. This section supersedes earlier per-unit scan and
 location-scan instructions below.
+
+## Approved pallet label gallery layout amendment — 2026-12-19
+
+The Step 3 label gallery SHALL display up to three pallet label cards per row
+on wide screens. A one-label batch SHALL be centered; a two-label batch SHALL
+be centered as a group. Narrow screens SHALL reflow the cards without
+horizontal overflow. The on-screen QR preview SHALL be compact while remaining
+square, high-contrast, and scannable. The existing 50mm single-label print
+format and printed QR dimensions SHALL remain unchanged.
 
 ## Approved pallet handling-unit integration — 2026-12-15
 
@@ -337,3 +358,7 @@ For new receiving workflows, the physical handling identity is one ID-only QR pe
 
 - Product Owner: User, approved in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
+
+## Superseded amendment — Receiving physical-fit approval (2026-12-19)
+
+Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. Receiving does not require physical-fit checks or supervisor approval. Missing location dimensions or weight limits cannot block location assignment, saving, or confirmation. Preserve active Storage location, CBM capacity, pallet-count, carton conservation, expiry, identity, authorization, and transaction safeguards. This does not change physical-fit controls for unrelated workflows.

@@ -18,6 +18,7 @@
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Menu,
@@ -56,6 +57,7 @@ import { isScanLoopRoute } from "@/lib/shell/scan-loop";
 import type { RouteRegistryEntry } from "@/lib/shell/registry";
 import { resolveShellUserDisplay } from "@/app/(authenticated)/actions";
 import { boardUiSidebar, SidebarCollapsible } from "./BoardUiSidebar";
+import controlCenterSidebar from "./ControlCenterSidebar.module.css";
 import { Counter } from "@/components/ui/Counter";
 import { Kbd } from "@/components/ui/Kbd";
 import { cx } from "@/lib/ui/cx";
@@ -67,13 +69,13 @@ const ROUTE_ICON_MAP: Record<string, ComponentType<BrandIconProps>> = {
   "receiving-detail": ElseIcon,
   inventory: VmiIcon,
   outgoing: OutgoingIcon,
+  transfers: TestingIcon,
+  inspection: QualityIcon,
+  "inspection-detail": QualityIcon,
   "inventory-pick-list-execute": OutgoingIcon,
   "inventory-pick-list-dispatch": OutgoingIcon,
   enrollment: FileOrganizerIcon,
   migration: ImportIcon,
-  transfers: TestingIcon,
-  inspection: QualityIcon,
-  "inspection-detail": QualityIcon,
   approvals: QualityIcon,
   documents: DocumentIcon,
   reports: ReportsIcon,
@@ -204,12 +206,14 @@ function MiniNavLink({
   onNavigate,
   pendingApprovalCount = 0,
   shortcutNumber,
+  controlCenter = false,
 }: {
   entry: RouteRegistryEntry;
   isActive: boolean;
   onNavigate?: () => void;
   pendingApprovalCount?: number;
   shortcutNumber?: number;
+  controlCenter?: boolean;
 }) {
   const Icon = routeIcon(entry.id);
   const label = toLabel(entry.id);
@@ -272,21 +276,25 @@ function MiniNavLink({
         data-active={isActive ? "true" : "false"}
         className={cx(
           boardUiSidebar.railRow,
-          isActive
+          controlCenter && controlCenterSidebar.row,
+          controlCenter && isActive && controlCenterSidebar.rowCollapsedActive,
+          !controlCenter && (isActive
             ? "bg-primary/8 text-primary shadow-nav-selected"
-            : "text-text-secondary hover:bg-primary/5 hover:text-primary",
+            : "text-text-secondary hover:bg-primary/5 hover:text-primary"),
         )}
       >
         <Icon
           size={22}
-          strokeWidth={2.4}
+          strokeWidth={2.5}
           aria-hidden="true"
-          className={isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle}
+          className={controlCenter ? controlCenterSidebar.officeIcon : isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle}
         />
         {entry.id === "approvals" && pendingApprovalCount > 0 && (
           <Counter
             data-testid="approval-count-badge"
-            className="absolute -top-1 -right-1 h-4 min-w-4 rounded-full border border-border bg-error text-surface-white"
+            className={controlCenter
+              ? "absolute right-0 top-0 z-10 h-5 min-w-5 rounded-full border-2 border-surface-white bg-error text-surface-white"
+              : "absolute -right-1 -top-1 h-4 min-w-4 rounded-full border border-border bg-error text-surface-white"}
           >
             {pendingApprovalCount > 9 ? "9+" : pendingApprovalCount}
           </Counter>
@@ -336,6 +344,7 @@ function NavLink({
   isMini = false,
   pendingApprovalCount = 0,
   shortcutNumber,
+  controlCenter = false,
 }: {
   entry: RouteRegistryEntry;
   isActive: boolean;
@@ -346,6 +355,7 @@ function NavLink({
   isMini?: boolean;
   pendingApprovalCount?: number;
   shortcutNumber?: number;
+  controlCenter?: boolean;
 }) {
   const Icon = routeIcon(entry.id);
   const label = toLabel(entry.id);
@@ -382,6 +392,7 @@ function NavLink({
         onNavigate={onNavigate}
         pendingApprovalCount={pendingApprovalCount}
         shortcutNumber={shortcutNumber}
+        controlCenter={controlCenter}
       />
     );
   }
@@ -400,22 +411,22 @@ function NavLink({
         // approved 44px target.
         floorText ? "min-h-14 gap-3 py-2" : compact ? "min-h-11 gap-2.5" : "min-h-12 gap-3",
         floorText ? "text-mono-md" : "text-label",
-        isActive ? boardUiSidebar.row.selected : boardUiSidebar.row.idle,
+        isActive ? controlCenter ? controlCenterSidebar.rowActive : boardUiSidebar.row.selected : controlCenter ? controlCenterSidebar.row : boardUiSidebar.row.idle,
       )}
     >
       <span
         className={cx(
           "flex h-8 w-8 shrink-0 items-center justify-center rounded-2lg transition-colors duration-200 ease-out motion-reduce:transition-none",
-          isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle,
+          controlCenter ? controlCenterSidebar.officeIcon : isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle,
         )}
       >
-        <Icon size={18} strokeWidth={2.4} aria-hidden="true" />
+        <Icon size={18} strokeWidth={2.5} aria-hidden="true" />
       </span>
       <span
         className={cx(
           "min-w-0 flex-1 wrap-break-word leading-tight",
           floorText ? "text-mono-md" : "text-label",
-          isActive ? "font-bold text-text-primary" : "font-semibold text-text-primary",
+          isActive ? controlCenter ? "font-bold text-heading" : "font-bold text-text-primary" : controlCenter ? "font-semibold text-white" : "font-semibold text-text-primary",
         )}
       >
         {label}
@@ -447,11 +458,14 @@ function NavLink({
         )}
         <ChevronRight
           size={isActive ? 18 : 16}
-          strokeWidth={isActive ? 2.5 : 2}
+          strokeWidth={2.5}
           aria-hidden="true"
           className={cx(
             "shrink-0",
             isActive && "text-primary",
+            isActive && controlCenter && "text-heading",
+            isActive && controlCenter && controlCenterSidebar.activeChevron,
+            controlCenter && !isActive && "text-white/55",
             // Floor rows are touched, never hovered: the chevron is always
             // visible there (ui-ux-design-plan.md §12).
             !isActive &&
@@ -474,6 +488,7 @@ function GroupedSections({
   isMini = false,
   pendingApprovalCount = 0,
   shortcutNumberById,
+  controlCenter = false,
 }: {
   sections: readonly NavSection[];
   activeId: string | null;
@@ -483,6 +498,7 @@ function GroupedSections({
   isMini?: boolean;
   pendingApprovalCount?: number;
   shortcutNumberById?: ReadonlyMap<string, number>;
+  controlCenter?: boolean;
 }) {
   const floorText = tier === "floor";
 
@@ -503,6 +519,7 @@ function GroupedSections({
                 onNavigate={onNavigate}
                 pendingApprovalCount={pendingApprovalCount}
                 shortcutNumber={shortcutNumberById?.get(entry.id)}
+                controlCenter={controlCenter}
               />
             ))}
           </div>
@@ -521,10 +538,11 @@ function GroupedSections({
               boardUiSidebar.groupLabel,
               compact ? "px-2.5 pb-0.5 pt-0.5" : "px-3 pb-2 pt-3",
               floorText ? "text-mono-md" : "text-mono-sm",
+              controlCenter && controlCenterSidebar.groupLabel,
             )}
           >
             <span>{section.group}</span>
-            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+            <span aria-hidden="true" className={cx("h-px flex-1 bg-border", controlCenter && controlCenterSidebar.groupRule)} />
           </div>
           <div className={`flex flex-col ${compact ? "gap-0.5" : "gap-1"}`}>
             {section.entries.map((entry) => (
@@ -538,6 +556,7 @@ function GroupedSections({
                 compact={compact}
                 pendingApprovalCount={pendingApprovalCount}
                 shortcutNumber={shortcutNumberById?.get(entry.id)}
+                controlCenter={controlCenter}
               />
             ))}
           </div>
@@ -741,10 +760,12 @@ export function ShellNavigation({
         aria-hidden={false}
         className={cx(
           boardUiSidebar.panel,
-          "print:hidden hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-[76px] lg:z-40 lg:flex",
-          desktopOpen ? "lg:w-[272px]" : "lg:w-[72px]",
+          controlCenterSidebar.panel,
+          "print:hidden hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-0 lg:z-40 lg:flex",
+          desktopOpen ? "lg:w-[264px]" : "lg:w-[88px]",
         )}
       >
+        <span aria-hidden="true" data-testid="desktop-sidebar-top-corner" className={controlCenterSidebar.topCornerFill} />
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50
@@ -754,24 +775,67 @@ export function ShellNavigation({
           Skip to content
         </a>
 
+        <div
+          data-testid="desktop-brand-panel"
+          className={cx(
+            "hidden h-[76px] shrink-0 items-center lg:flex",
+            controlCenterSidebar.brandPanel,
+            desktopOpen ? "justify-start px-5" : "justify-center px-0",
+          )}
+        >
+          <Link
+            href="/"
+            aria-label="Dyna-Serv WIMS home"
+            className={cx(
+              "flex h-full min-w-0 items-center focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
+              desktopOpen ? "gap-3" : "w-full justify-center",
+            )}
+          >
+            <span className={controlCenterSidebar.logoBadge}>
+              <Image
+                src="/logo-hd.png"
+                alt=""
+                width={40}
+                height={40}
+                priority
+                className="h-10 w-10 shrink-0 object-contain"
+              />
+            </span>
+            <SidebarCollapsible collapsed={!desktopOpen} className="shrink-0">
+              <span className="whitespace-nowrap font-heading text-[18px] leading-6 font-bold tracking-tight text-white">
+                Dyna-Serv WIMS
+              </span>
+            </SidebarCollapsible>
+          </Link>
+        </div>
+
         {/* Navigation Section List */}
-        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-1.5"}`}>
-          <GroupedSections
-            sections={sections}
-            activeId={activeId}
-            tier={tier}
-            compact
-            isMini={!desktopOpen}
-            pendingApprovalCount={pendingApprovalCount}
-            shortcutNumberById={shortcutNumberById}
-          />
+        <div
+          data-testid="desktop-sidebar-scroll"
+          role="region"
+          aria-label="Sidebar navigation links"
+          tabIndex={0}
+          className={`py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-0"} ${controlCenterSidebar.navScroll}`}
+        >
+          <div key={desktopOpen ? "expanded" : "collapsed"} className={controlCenterSidebar.navContent}>
+            <GroupedSections
+              sections={sections}
+              activeId={activeId}
+              tier={tier}
+              compact
+              isMini={!desktopOpen}
+              pendingApprovalCount={pendingApprovalCount}
+              shortcutNumberById={shortcutNumberById}
+              controlCenter
+            />
+          </div>
         </div>
 
         {/* User Footer Card */}
-        <div className={`border-t border-border bg-background transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "p-3" : "p-2 text-center"}`}>
-          <div className={`flex items-center transition-[gap,padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "gap-3 rounded-2lg border border-border bg-surface p-3 shadow-sidebar" : "justify-center p-1"}`}>
+        <div className={cx("border-t border-border bg-background transition-[padding] duration-300 ease-in-out motion-reduce:transition-none", controlCenterSidebar.userFooter, desktopOpen ? "p-3" : "p-2 text-center")}>
+          <div className={cx("flex items-center transition-[gap,padding] duration-300 ease-in-out motion-reduce:transition-none", controlCenterSidebar.userCard, desktopOpen ? "gap-3 rounded-2lg border border-border bg-surface p-3 shadow-sidebar" : "justify-center p-1")}>
             <span
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-primary/10 font-heading text-label font-bold text-primary"
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 font-heading text-label font-bold text-white"
               title={`${displayName ?? "admin"} (${roleLabel})`}
             >
               {initials(displayName)}
@@ -779,8 +843,8 @@ export function ShellNavigation({
             </span>
             <SidebarCollapsible collapsed={!desktopOpen} className="min-w-0 flex-1">
               <span className="block min-w-0 whitespace-nowrap">
-                <span className="block truncate font-heading text-label font-bold text-text-primary">{displayName ?? "admin"}</span>
-                <span className="block truncate font-body text-body-xs text-text-secondary">{roleLabel}</span>
+                <span className={cx("block truncate font-heading text-label font-bold text-text-primary", controlCenterSidebar.userName)}>{displayName ?? "admin"}</span>
+                <span className={cx("block truncate font-body text-body-xs text-text-secondary", controlCenterSidebar.userRole)}>{roleLabel}</span>
               </span>
             </SidebarCollapsible>
           </div>

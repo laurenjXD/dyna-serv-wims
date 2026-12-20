@@ -1,20 +1,20 @@
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const source = readFileSync(
-  "app/(authenticated)/receiving/[wrrId]/receive/page.tsx",
-  "utf8",
-);
+const navigation = vi.hoisted(() => ({ redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: navigation.redirect }));
 
-describe("legacy WRR receive route", () => {
-  it("redirects into the pallet-only receiving workflow", () => {
-    expect(source).toContain("redirect(`/receiving/${wrrId}/receive/pallet/new${suffix}`)");
-    expect(source).toContain("new URLSearchParams()");
+describe("legacy Receiving route", () => {
+  beforeEach(() => navigation.redirect.mockReset());
+
+  it("routes into the approved pallet contents workflow", async () => {
+    const { default: route } = await import("../receive/page");
+    await route({ params: Promise.resolve({ wrrId: "wrr-123" }), searchParams: Promise.resolve({}) });
+    expect(navigation.redirect).toHaveBeenCalledWith("/receiving/wrr-123/receive/pallet/new");
   });
 
-  it("does not implement carton identity or carton scan instructions", () => {
-    expect(source).not.toContain("cartonId");
-    expect(source).not.toContain("carton QR");
-    expect(source).not.toContain("Scan carton");
+  it("preserves scalar and repeated query parameters when routing", async () => {
+    const { default: route } = await import("../receive/page");
+    await route({ params: Promise.resolve({ wrrId: "wrr-123" }), searchParams: Promise.resolve({ editDraftId: "draft-1", tag: ["a", "b"] }) });
+    expect(navigation.redirect).toHaveBeenCalledWith("/receiving/wrr-123/receive/pallet/new?editDraftId=draft-1&tag=a&tag=b");
   });
 });

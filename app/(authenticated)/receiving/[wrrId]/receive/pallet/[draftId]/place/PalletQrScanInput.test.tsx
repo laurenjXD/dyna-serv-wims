@@ -46,4 +46,16 @@ describe("PalletQrScanInput", () => {
     expect(screen.getByRole("textbox", { name: "Pallet" })).toHaveValue("PAL-20261215-000001");
     return waitFor(() => expect(submit).toHaveBeenCalledOnce());
   });
+
+  it("accepts the correct pallet ID when the scanner changes letter case", () => {
+    render(<PalletQrScanInput palletId="DSGC-PLT-20261215-000001" initialValue="dsgc-plt-20261215-000001" />);
+    expect(screen.getByText(/pallet.*verified/i)).toBeInTheDocument();
+  });
+
+  it("keeps the Pallet ID emphasized without overpowering the item details", () => {
+    render(<PalletQrScanInput palletId="DSGC-PLT-20261215-000001" placementLines={[
+      { itemName: "Carrier Tape", lotNumber: "LOT-1", locationLabel: "A1-01", cartonCount: 4 },
+    ]} />);
+    expect(screen.getByText("DSGC-PLT-20261215-000001")).toHaveClass("text-lg", "sm:text-xl");
+  });
 });

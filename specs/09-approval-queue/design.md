@@ -231,3 +231,7 @@ Approval requests, review, approval/rejection, cancellation, and consumption are
 - [ ] Confirm notification/RealtIme scope and fallback with `04`/`14` if notifications are split out.
 - [ ] Confirm queue routes and office responsive/error patterns with `05`.
 - [ ] Run `rbac-rls-reviewer` and `design-system-auditor` before approval.
+
+## Superseded amendment — Receiving physical-fit approval (2026-12-19)
+
+Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. Receiving physical-fit checks and supervisor approvals are not part of the approval queue design. This does not remove unrelated approval workflows or historical `receiving_physical_fit` records/permissions.

@@ -283,7 +283,9 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 
     const sidebar = screen.getByTestId("desktop-sidebar");
     expect(sidebar).toHaveClass("lg:fixed");
-    expect(sidebar.querySelector(".overflow-y-auto")).not.toBeNull();
+    const scrollRegion = within(sidebar).getByRole("region", { name: "Sidebar navigation links" });
+    expect(scrollRegion).toHaveAttribute("tabindex", "0");
+    expect(scrollRegion).toHaveAttribute("data-testid", "desktop-sidebar-scroll");
   });
 
   it("renders the desktop sidebar (office composition) for tier='party', per design.md §3.3", () => {
@@ -304,12 +306,12 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
     );
     const sidebar = screen.getByTestId("desktop-sidebar");
     expect(sidebar.className).toContain("lg:flex");
-    expect(sidebar.className).toContain("lg:w-[72px]");
+    expect(sidebar.className).toContain("lg:w-[88px]");
     expect(sidebar.className).not.toContain("lg:hidden");
     expect(sidebar).not.toHaveAttribute("aria-hidden", "true");
   });
 
-  it("desktop sidebar switches to mini icon-rail (lg:w-[72px]) when desktopOpen=false (collapsed icon mode)", () => {
+  it("desktop sidebar switches to the 88px mini icon rail when desktopOpen=false", () => {
     render(
       <ShellNavigation
         tier="office"
@@ -319,7 +321,7 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
       />,
     );
     const sidebar = screen.getByTestId("desktop-sidebar");
-    expect(sidebar.className).toContain("lg:w-[72px]");
+    expect(sidebar.className).toContain("lg:w-[88px]");
   });
 
   it("omits nav entries the context has no grant for (R3.4 — hidden, not disabled)", () => {
@@ -367,13 +369,14 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 
     expect(active).toHaveAttribute("aria-current", "page");
     expect(active).toHaveAttribute("data-active", "true");
-    expect(active.className).toContain("bg-primary/8");
-    expect(active.className).toContain("before:bg-primary");
-    expect(within(active).getByText("Master Inventory").previousElementSibling?.className).toContain("text-primary");
+    expect(active.className).toContain("rowActive");
+    expect(within(active).getByText("Master Inventory").previousElementSibling?.className).toContain("officeIcon");
+    expect(active.querySelector("span svg")).toHaveAttribute("stroke-width", "2.5");
+    expect(Array.from(active.querySelectorAll("svg")).at(-1)?.getAttribute("class")).toContain("activeChevron");
 
     expect(inactive).not.toHaveAttribute("aria-current");
     expect(inactive).toHaveAttribute("data-active", "false");
-    expect(inactive.className).toContain("hover:bg-primary/5");
+    expect(inactive.className).toContain("row");
   });
 
   it("keeps compact desktop navigation rows at the approved 44px office target", () => {
@@ -702,29 +705,18 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 });
 
 // -----------------------------------------------------------------------
-// RED TEST (tasks.md §4 / requirements.md R4.1, R5.5): real letter-mark
-// logo asset in the desktop sidebar.
-//
-// requirements.md R4.1 ("Office screens SHALL provide the approved desktop
-// sidebar using White or Cream White background, Deep Navy (#0F172A) active
-// text, Slate (#64748B) inactive text, Vibrant Blue (#2563EB) active
-// indicator, and real letter-mark logo asset (no diagonal-cut motif)."),
-// tasks.md §4 ("Implement desktop sidebar using ... and real letter-mark
-// logo asset (no diagonal cut).").
-//
-// Branding now lives once in the connected full-width header. The sidebar
-// begins directly below it and must not duplicate the logo or brand label.
+// Desktop Control Center branding belongs to the full-height navy sidebar.
 // -----------------------------------------------------------------------
 describe("ShellNavigation connected desktop frame", () => {
-  it("starts below the header without duplicating header branding", () => {
+  it("starts at the viewport top and contains its brand header", () => {
     render(
-      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" />,
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
     );
 
     const sidebar = screen.getByTestId("desktop-sidebar");
-    expect(sidebar.className).toContain("lg:top-[76px]");
-    expect(within(sidebar).queryByRole("img", { name: /dyna-serv wims/i })).not.toBeInTheDocument();
-    expect(within(sidebar).queryByText("Dyna-Serv WIMS")).not.toBeInTheDocument();
+    expect(sidebar.className).toContain("lg:top-0");
+    expect(within(sidebar).getByTestId("desktop-brand-panel")).toBeInTheDocument();
+    expect(within(sidebar).getByText("Dyna-Serv WIMS")).toBeInTheDocument();
   });
 
   it("renders floating portal tooltip on hover in collapsed mini sidebar mode", async () => {

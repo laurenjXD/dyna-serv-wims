@@ -179,3 +179,7 @@ Testing: Full matrix below.
 - [x] Design-system review passes.
 - [x] Product owner approval — Name: Lauren Date: 2026-08-05
 - [x] Second approver approval — Name/Role: Lauren Date: 2026-08-05
+
+## Superseded amendment — Receiving physical-fit approval (2026-12-19)
+
+Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. No approval-queue implementation or tests are required for Receiving physical-fit checks. This does not remove unrelated approval workflows or historical `receiving_physical_fit` records/permissions.

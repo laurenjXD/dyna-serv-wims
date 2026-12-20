@@ -84,6 +84,15 @@ Testing: component tests for dirty state, focus, keyboard movement, modal
 selection, settings visibility, and collision prevention; Playwright tests for
 the complete edit flow at 375px, 430px, 768px, and 1280px.
 
+## Dashboard view-mode responsive implementation review
+
+Reviewed Apple Human Interface Guidelines for Layout, Accessibility, and
+Typography on 2026-12-19. The compact view reflows by available dashboard and
+widget width, preserves readable text wrapping and accessible control targets,
+and keeps unavailable data distinct from empty values. Browser checks covered
+320px, 375px, 430px, 768px, 1024px, 1280px, 1440px, and 1920px viewports, plus
+Current Work container widths of 300px, 400px, 550px, 700px, and 900px.
+
 ## E. Persistence and release verification
 
 - [ ] Verify refresh, logout/login, second-browser/device persistence, reset,
@@ -106,3 +115,24 @@ does not change widget data sources, role/capability gates, the financial-data
 exclusion on `/`, or the separate `/reports` surface. RGL is presentation-only;
 server authorization remains authoritative. Runtime compatibility and
 accessibility validation remain release work.
+
+## Control Center presentation amendment — 2026-12-19
+
+- [x] Set the new recommended default widget positions and featured-widget
+  reading order while preserving all existing widget sources and permissions.
+- [x] Migrate only the exact untouched previous recommended default; preserve
+  customized and pinned layouts.
+- [x] Restyle Current Work, Calendar, Needs Attention, dashboard cards, and the
+  desktop shell sidebar using the existing design tokens and Inter typography.
+- [x] Keep floor navigation, saved-view behavior, dashboard controls, original
+  logo asset, and user-authored layouts intact.
+- [x] Add regression coverage for the default grid, unavailable KPI values,
+  old-default migration, and customized-layout preservation.
+- [x] Review Apple HIG Layout, Sidebars, Typography, and Accessibility and the
+  local `/ui-ux-pro-max` responsive/accessibility/motion guidance.
+- [ ] Complete screenshot/manual viewport verification at the listed widths
+  before release.
+
+Approval: Product Owner requested implementation of the attached final
+Dashboard & Sidebar UI design on 2026-12-19; second approval follows the
+standing User / System auto-sign-off convention recorded above.

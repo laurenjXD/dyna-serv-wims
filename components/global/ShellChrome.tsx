@@ -5,7 +5,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, ChevronDown, ChevronLeft, Keyboard, PanelLeftClose, PanelLeftOpen, Settings, Wifi, WifiOff } from "@/components/ui/icons";
 import { resolveSessionPresentationTier } from "@/lib/shell/surface";
@@ -329,7 +328,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <header
-        className="print:hidden fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 lg:h-[76px] lg:px-0 lg:gap-0"
+        className={`print:hidden fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 transition-[left] duration-300 ease-in-out motion-reduce:transition-none lg:h-[76px] lg:px-0 lg:gap-0 ${isDesktopOpen ? "lg:left-[264px]" : "lg:left-[88px]"}`}
       >
         {tier !== "floor" && (
           <button
@@ -402,38 +401,6 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               </span>
             )}
           </button>
-        </div>
-
-        {/* Desktop Header Left Brand Area (matches sidebar width and line exactly) */}
-        <div
-          className={`hidden h-full shrink-0 items-center border-r border-primary/15 transition-[width] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:flex ${
-            isDesktopOpen ? "w-[272px] px-5 justify-start" : "w-[72px] justify-center px-0"
-          }`}
-        >
-          {isDesktopOpen ? (
-            <Link
-              href="/"
-              aria-label="Dyna-Serv WIMS home"
-              className="flex shrink-0 items-center gap-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <span className="brand-logo-badge flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
-                <Image src="/logo-hd.png" alt="" width={32} height={32} priority />
-              </span>
-              <span className="font-heading text-[22px] leading-7 font-bold tracking-tight text-text-primary">
-                Dyna-Serv WIMS
-              </span>
-            </Link>
-          ) : (
-            <Link
-              href="/"
-              aria-label="Dyna-Serv WIMS home"
-              className="flex h-full w-full items-center justify-center focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <span className="brand-logo-badge flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
-                <Image src="/logo-hd.png" alt="" width={28} height={28} priority />
-              </span>
-            </Link>
-          )}
         </div>
 
         {/* Desktop Header Main Content (Page title, alerts, shortcuts, user profile) */}
@@ -751,8 +718,8 @@ export function ShellChrome({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         data-surface={tier}
-        className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:pt-[76px] print:min-h-0! print:p-0! print:m-0! ${
-          isDesktopOpen ? "lg:pl-[272px]" : "lg:pl-[72px]"
+        className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] duration-300 ease-in-out motion-reduce:transition-none lg:pt-[76px] print:min-h-0! print:p-0! print:m-0! ${
+          isDesktopOpen ? "lg:pl-[264px]" : "lg:pl-[88px]"
         } ${showFloorTabBar ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : "lg:pb-6"} ${
           tier === "floor" ? "bg-surface" : "bg-background"
         }`}

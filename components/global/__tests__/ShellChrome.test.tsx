@@ -1030,6 +1030,26 @@ describe("ShellChrome mobile header logo (requirements.md R4.1, tasks.md §4 rea
 // ---------------------------------------------------------------------------
 
 describe("ShellChrome desktop sidebar toggle (2026-08-17)", () => {
+  it("moves the desktop header and content offset with the sidebar width", async () => {
+    const user = userEvent.setup();
+    render(
+      <ShellChrome>
+        <div>page</div>
+      </ShellChrome>,
+    );
+
+    const header = screen.getByRole("banner");
+    const main = screen.getByRole("main");
+    expect(header.className).toContain("lg:left-[88px]");
+    expect(main.className).toContain("lg:pl-[88px]");
+    expect(header.className).toContain("transition-[left] duration-300 ease-in-out");
+    expect(main.className).toContain("transition-[padding-left] duration-300 ease-in-out");
+
+    await user.click(screen.getByRole("button", { name: /expand navigation/i }));
+    expect(header.className).toContain("lg:left-[264px]");
+    expect(main.className).toContain("lg:pl-[264px]");
+  });
+
   it("renders a desktop navigation toggle button, collapsed by default", () => {
     render(
       <ShellChrome>

@@ -322,6 +322,19 @@ RED → GREEN → VERIFY evidence before it is checked off.
 - [ ] Add unit, real-Postgres/RLS, browser/scanner, and concurrency tests for
   single-location and multi-location pallets.
 
+### Pallet label gallery sizing and centering amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit request in conversation.
+- [x] Second approval — System standing auto-sign-off convention.
+- [x] Show up to three constrained label cards per row on wide screens; center one- and two-label groups.
+- [x] Reduce the screen QR preview while preserving the dedicated 50mm one-label-per-page print output.
+- [x] Verify responsive breakpoints, TypeScript, and targeted lint.
+
+Verification: single-label mode uses a centered max-width card; two-label mode
+uses a centered two-column group; batches of three or more use up to three
+columns at `xl`, with one column on narrow screens. TypeScript and targeted
+ESLint pass. Print CSS retains one 50mm label per page and a 15mm printed QR.
+
 **Sign-offs for this amendment:**
 
 - [x] Storage-only location-split amendment approval — Product Owner: User,
@@ -332,6 +345,14 @@ RED → GREEN → VERIFY evidence before it is checked off.
 ## Approved amendment — Receiving and Inventory integration + mobile refinement (2026-12-17)
 
 See [Receiving and Inventory Integration + Mobile Refinement](amendment-receiving-inventory-integration-mobile-refinement-2026-12-17.md). Both parties' approval was confirmed by the user. Runtime tasks require recorded verification before completion.
+
+Receiving typography follow-up (2026-12-19): reviewed current Apple Human
+Interface Guidelines Typography and Accessibility guidance alongside the local
+`/ui-ux-pro-max` hierarchy and legibility rules. The shared four-step workspace
+uses 24px page titles, 20px section titles, 18px group titles, and 14px
+breadcrumbs. The completion state uses concise 14px supporting text and keeps
+its action touch target at least 44px high. Confirmed with TypeScript, targeted
+ESLint, and a production build; mobile browser visual review remains open.
 
 - [x] Reproduce the reported Step 4 failure against PostgreSQL with migrations 0132–0133 applied; capture SQLSTATE/constraint and fix the underlying failing statement or trigger contract. — Found missing UPDATE RLS permission on `wrr_item_putaway_allocations` plus JSONB parameters incorrectly encoded as strings. Added migration 0134 and passed structured JSON values; forced-rollback replay of the actual application transaction now passes all deferred constraints.
 - [ ] Verify a multi-item, multi-lot, split-location placement atomically creates the original pallet, contents, location allocations, balances, transactions, and event; retry produces no duplicates and creates no carton identities.
@@ -357,6 +378,15 @@ See [Step 4 pallet scan and continue](amendment-step4-scan-and-continue-2026-12-
 - [x] Second specification approval — System standing auto-sign-off
   convention, 2026-12-17.
 
+## Approved amendment — shared Storage position capacity (2026-12-18)
+
+- [ ] Estimate mixed pallet CBM and gross weight from frozen item-master carton snapshots; support optional measured dimensions/weight overrides.
+- [ ] Update Step 2 suggestions and allocation validation for max pallet count, effective m³, weight, position dimensions, and stacking policy. Aggregate repeated location rows for the same pallet.
+- [ ] Replace staged single-location reservations with transactional combined capacity checks; preserve default-one behavior on existing positions.
+- [ ] Verify physical-fit unverified state, capacity errors, concurrent allocations, split-location allocations, and retry/idempotency against PostgreSQL and browser/scanner flows.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
+
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - ~~[ ] Stale: line 43 "putaway is a post-commit handoff"~~ — superseded by placement-confirmation commit (see requirements reconciliation).
@@ -379,3 +409,7 @@ For new receiving workflows, the physical handling identity is one ID-only QR pe
 - [ ] Reconcile runtime, scanner, and legacy data paths with this pallet-only contract; preserve historical audit rows and do not add physical carton identity.
 - [x] Product Owner approval: User, 2026-12-17.
 - [x] Second approver: System standing approval convention, 2026-12-17.
+
+## Superseded amendment — Receiving physical-fit approval (2026-12-19)
+
+Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. No Receiving approval adapter, approval state, or supervisor decision is required. Missing location dimensions and weight limits do not block Receiving. Preserve active Storage location, CBM capacity, pallet-count, carton conservation, expiry, identity, authorization, and transaction safeguards. Historical approval records and permissions remain intact; this correction does not alter physical-fit controls for unrelated workflows.

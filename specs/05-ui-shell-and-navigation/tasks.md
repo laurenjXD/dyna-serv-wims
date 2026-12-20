@@ -210,6 +210,101 @@ Testing: Playwright at 375px and 430px for each listed surface; design-system-au
 - [ ] Warehouse-staff routes (`/inventory`, `/receiving`, `/outgoing`, `/profile`): floor text sizes, touch targets and layout per `ui-ux-design-plan.md` §3.
 - [ ] Order the work using `specs/00-steering/per-page-status-2026-12-10.md`.
 
+## Office desktop Control Center visual amendment — 2026-12-19
+
+- [x] Apply the approved navy desktop sidebar, connected active-route surface,
+  semantic icon colors, and consistent expanded/collapsed sizing.
+- [x] Keep the floor navigation, routes, capability filtering, counters, and
+  persisted sidebar preference behavior unchanged.
+- [x] Review Apple HIG Layout, Sidebars, Typography, and Accessibility plus
+  local `/ui-ux-pro-max` responsive, contrast, and reduced-motion guidance.
+- [x] Verify focused shell tests, TypeScript, and targeted ESLint; record the
+  remaining existing lint warning if it is outside the changed visual code.
+- [x] Place the logo inside the full-height sidebar; synchronize the desktop
+  header with the expanded/collapsed rail; keep the shared page surface
+  continuous through the active-row curves without shifting the collapsed icon.
+- [x] Capture Dashboard and Receiving in expanded/collapsed states at 375,
+  768, 1280, and 1440px; inspect the exact background token and row geometry.
+
+Approval: The Product Owner requested implementation of the attached approved
+Control Center design on 2026-12-19. The second approval follows the standing
+User / System auto-sign-off convention already recorded in this feature.
+
+Visual verification continuation (2026-12-19): corrected the brand header to
+live inside the full-height navy rail and synchronized the desktop header's
+left edge with the rail width. The collapsed active route now reaches the rail
+edge while retaining the icon's center point; both concave transitions use
+`--color-background`. Checked the actual ShellNavigation in a temporary local
+preview at all four requested widths and both route/state combinations; the
+preview route was removed after screenshots were captured. The dashboard
+content and behavior were not changed.
+
+### Final sidebar highlight and logo badge amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit attached implementation request.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Replace the connected active-route effect with a contained outlined navy/blue pill in expanded and collapsed desktop modes; remove its pseudo-element and negative-margin extensions.
+- [x] Add the unchanged logo inside a padded 1:1 pure-white circular badge; keep the surrounding brand header navy and center the badge when collapsed.
+- [x] Preserve the active route, chevron behavior, icons, labels, badges, permissions, profile behavior, sidebar widths, and page geometry.
+- [x] Verify the logo badge and active pill in both states; check viewport widths 375px, 768px, 1024px, 1440px, and 1920px for overflow and corner artifacts.
+- [x] Run focused shell tests, TypeScript, and targeted ESLint; record the results.
+
+Verification (2026-12-19): focused ShellNavigation suites pass (59/59); TypeScript
+passes after clearing stale generated `.next/types`; full ESLint exits 0 with 126
+pre-existing warnings and no errors. Browser geometry checks at 375, 768, 1024,
+1440, and 1920px show no horizontal overflow; expanded/collapsed sidebar widths,
+48px white circular badge, contained active pill, and square top-right panel corner
+were confirmed. The active label contrast and one-line branding were corrected in
+the final visual pass. Temporary preview route removed.
+
+### Collapsed sidebar icon and alignment amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit request in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Use consistent white 2.5px navigation icon strokes and a 2px active-pill outline.
+- [x] Widen the collapsed rail to 88px and keep icons centered; synchronize header and content offsets.
+- [x] Preserve navigation behavior and verify the collapsed and expanded rail geometry.
+
+Verification (2026-12-19): ShellNavigation, ShellChrome, and BoardUI-focused tests
+pass (93/93); TypeScript passes; targeted ESLint exits 0 with one existing
+`<img>` optimization warning in `ShellChrome.tsx`. The 44px collapsed icon row
+uses flex centering and automatic horizontal margins inside the 88px rail; the
+active pill uses the same centered 44px box. Header and page offsets both use
+88px while expanded width remains 264px.
+
+### D-shaped desktop sidebar edge amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit reference and direction in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Round both exposed right corners equally while keeping the viewport-attached left edge straight and the navy surface continuous.
+- [x] Preserve rail width, icon alignment, header/content offsets, navigation behavior, and floor navigation.
+
+Verification: `ShellNavigationBoardUi.test.tsx` passes (15/15); `git diff --check`
+passes. The panel uses a straight left edge with matching 24px top-right and
+bottom-right radii.
+
+### Desktop sidebar navigation scrolling amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit request in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Make the navigation list explicitly vertically scrollable and keyboard-focusable; keep the logo and account footer fixed.
+- [x] Contain overscroll and preserve existing links, ordering, active state, and responsive widths.
+- [x] Verify focused shell tests, TypeScript, and lint.
+
+Verification (2026-12-19): ShellNavigation and BoardUI sidebar suites pass
+(59/59), TypeScript passes, and targeted ESLint passes. The scroll region is
+bounded between the fixed header and footer, uses contained vertical overscroll,
+and exposes a keyboard focus indicator.
+
+Sidebar corner and motion follow-up (2026-12-19): reviewed the current Apple
+Human Interface Guidelines topics for Sidebars, Motion, and Reduced Motion,
+alongside the local `/ui-ux-pro-max` animation guidance. The exposed upper-right
+corner uses the header surface while the lower-right corner keeps the page
+surface. Sidebar width, header position, and content offset share a 300 ms
+transition; navigation content changes with a short fade. Reduced-motion
+preferences disable the navigation fade and the existing shell transitions.
+Focused shell tests pass (94/94), and TypeScript passes.
+
 ### Sign-off — screen fixes amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10
 - [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)

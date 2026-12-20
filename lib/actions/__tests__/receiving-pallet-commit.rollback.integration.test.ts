@@ -2,13 +2,17 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
+import { normalizeDatabaseConnectionString } from "@/lib/db/connection-string";
 
 vi.mock("@/app/(authenticated)/settings/security/actions", () => ({
   verifyFloorNetworkAccess: vi.fn(async () => ({ allowed: true })),
 }));
 
-const databaseUrl = process.env.DATABASE_URL_RUNTIME;
+const databaseUrl = process.env.DATABASE_URL_RUNTIME
+  ? normalizeDatabaseConnectionString(process.env.DATABASE_URL_RUNTIME, process.env.RECEIVING_TEST_POOLER === "transaction")
+  : undefined;
 const draftId = process.env.RECEIVING_TEST_DRAFT_ID ?? "";
+const keepAllocations = process.env.RECEIVING_TEST_KEEP_ALLOCATIONS === "1";
 const sql = databaseUrl ? postgres(databaseUrl, { prepare: false, max: 1, connect_timeout: 10 }) : null;
 
 afterAll(async () => {
@@ -16,6 +20,28 @@ afterAll(async () => {
 });
 
 describe("receiving pallet commit rollback integration", () => {
+  it.skipIf(!sql || !draftId || process.env.RECEIVING_TEST_REAL_POOL !== "1")("runs the deployed transaction adapter but rolls back instead of posting", async () => {
+    const { commitReceivingPalletDraft } = await import("../receiving-pallet-drafts");
+    const { rlsPool } = await import("@/lib/db/rls-pool");
+    const seed = (await sql!`SELECT id,pallet_id,created_by FROM public.receiving_pallet_drafts WHERE id=${draftId} AND status='staged'`)[0];
+    expect(seed).toBeTruthy();
+    const allocations = await sql!`SELECT a.draft_content_id,a.location_id,a.carton_count,l.label
+      FROM public.receiving_pallet_draft_allocations a JOIN public.locations l ON l.id=a.location_id WHERE a.draft_id=${draftId}`;
+    const resolver: RequestAuthorizationResolver = { getContext: async () => ({ kind: "authorized", context: {
+      userId: String(seed.created_by), profileStatus: "active", activeRoleKeys: ["warehouse_staff"],
+      grants: [{ resource: "receiving", action: "confirm", scopeKind: "global" }, { resource: "items", action: "read", scopeKind: "global" }], partyScopes: [],
+    } }) };
+    const result = await commitReceivingPalletDraft(resolver, {
+      draftId, scannedPalletId: String(seed.pallet_id), idempotencyKey: "d5b6a852-b31f-4e9f-8a2f-ec237cfb3ac0", placementConfirmed: true,
+      verifiedAllocations: allocations.map(a => ({ draftContentId: String(a.draft_content_id), locationId: String(a.location_id), locationLabel: String(a.label), cartonCount: Number(a.carton_count) })),
+    }, {
+      getAuthenticatedSession: async () => ({ userId: String(seed.created_by) }),
+      pool: { connect: async () => { const conn = await rlsPool.connect(); return { ...conn, commit: async () => conn.rollback() }; } },
+    });
+    expect(result).toMatchObject({ ok: true, palletId: seed.pallet_id });
+    const after = (await sql!`SELECT status FROM public.receiving_pallet_drafts WHERE id=${draftId}`)[0];
+    expect(after.status).toBe("staged");
+  });
   it.skipIf(!sql || !draftId)("commits and replays a staged pallet inside a rolled-back transaction", async () => {
     const { commitReceivingPalletDraft } = await import("../receiving-pallet-drafts");
     const seed = (await sql!`
@@ -58,7 +84,7 @@ describe("receiving pallet commit rollback integration", () => {
         )
       ORDER BY l.label LIMIT 1
     `)[0];
-    expect(target, "development database must have a free storage location").toBeTruthy();
+    if (!keepAllocations) expect(target, "development database must have a free storage location").toBeTruthy();
 
     await sql!.begin(async (outer) => {
       let savepoint = 0;
@@ -90,7 +116,7 @@ describe("receiving pallet commit rollback integration", () => {
         "SELECT set_config('request.jwt.claims', $1, true)",
         [JSON.stringify({ sub: seed.created_by })],
       );
-      await outer`
+      if (!keepAllocations) await outer`
         UPDATE public.receiving_pallet_draft_allocations
         SET location_id = ${target.id}, updated_at = now()
         WHERE draft_id = ${draftId}
@@ -148,6 +174,9 @@ describe("receiving pallet commit rollback integration", () => {
 
       const first = await commitReceivingPalletDraft(resolver, input, rollbackOnlyDeps);
       expect(first).toMatchObject({ ok: true, replayed: false, palletId: seed.pallet_id, cartons: Number(seed.cartons) });
+      // Nested savepoint release does not fire deferred constraint triggers.
+      // Force the checks that a real outer COMMIT would run before rollback.
+      await outer.unsafe("SET CONSTRAINTS ALL IMMEDIATE");
 
       const replay = await commitReceivingPalletDraft(resolver, input, rollbackOnlyDeps);
       expect(replay).toMatchObject({ ok: true, replayed: true, palletId: seed.pallet_id });

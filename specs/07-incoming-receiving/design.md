@@ -12,12 +12,29 @@ Status: Approved
 
 ## Storage-only pallet location splits (approved 2026-12-17)
 
+**Capacity supersession (2026-12-18):** staged pallets and active pallets may
+share one Storage position within the approved per-position count, volume,
+weight, dimensional, and stacking limits. Same-pallet rows are aggregated and
+counted once. The one-pallet-per-position reservation is superseded by the
+[shared pallet capacity amendment](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
+
 The storage-only split model retains one physical pallet identity while making
 its digital destination allocations explicit. A new draft allocation relation
 is keyed by receiving pallet draft, WRR item/lot, and destination location and
 stores carton quantity and the unit-CBM snapshot. Its rows are persisted in
 Step 2 and are the only planned-location source; the existing location/capacity
 query remains the canonical candidate provider.
+
+## Approved pallet label gallery layout amendment — 2026-12-19
+
+Step 3 uses a responsive label gallery capped at three columns on wide screens.
+Single-label and two-label groups are centered in the available page width;
+each card has a constrained width so QR labels do not expand with the viewport.
+The QR preview is 112px on screen. The print stylesheet continues to produce
+one 50mm label per page with its existing 15mm printed QR; screen layout changes
+do not alter physical label output. Apple HIG Layout and Accessibility guidance
+was reviewed for responsive grouping, centered single-item layout, and
+readability; this is web guidance, not a claim of Apple-platform conformance.
 
 At commit, allocation rows are validated under lock, conserved against the
 draft contents, and posted atomically. The server creates one `pallets` row and
@@ -89,6 +106,15 @@ allocation workspace, so returning from Step 3 leaves a clear path forward.
 For each item/lot, carton counts are conserved across location rows: each row's
 maximum is the total cartons minus the cartons already assigned to other
 locations, and edits are capped to that remaining quantity.
+
+When Step 1 has allocated every expected carton and staged pallets remain, the
+grouping route shows Step 2 as current and provides “Proceed to Step 2” to the
+first staged pallet's location editor. After all allocations are saved, Step 3
+opens the pallet label batch; Step 4 scans and confirms placement. This lets
+staff resume without opening an empty pallet form. Apple HIG Design Principles
+and Accessibility were reviewed on 2026-12-18 for predictable next actions,
+accessible status cues, and clear keyboard/touch navigation; platform-only
+patterns do not apply to this web workflow.
 
 Apple HIG review (2026-12-17): Feedback informed visible, contextual status and
 clear next actions; Accessibility informed concise, predictable controls and
@@ -850,3 +876,7 @@ For new receiving workflows, the physical handling identity is one ID-only QR pe
 
 - Product Owner: User, approved in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
+
+## Superseded amendment — Receiving physical-fit approval (2026-12-19)
+
+Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. Receiving does not require physical-fit checks or supervisor approval. Missing location dimensions or weight limits cannot block location assignment, saving, or confirmation. Preserve active Storage location, CBM capacity, pallet-count, carton conservation, expiry, identity, authorization, and transaction safeguards. This does not change physical-fit controls for unrelated workflows.

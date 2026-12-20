@@ -149,6 +149,49 @@ Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounde
 3. Text copy (headings, body, labels) SHALL use Text Primary (`#33414F`) or Text Secondary (`#64748B`), NEVER Primary or Secondary brand colors.
 4. Design tokens SHALL be defined in `tailwind.config.ts`. No arbitrary or undocumented hex colors are permitted in markup.
 
+### R13. Office desktop Control Center visual amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL use the approved brand-navy treatment with a subtle existing-palette gradient, soft right-edge shadow, and curved right boundary; it SHALL remain attached to the viewport edge.
+2. The expanded and collapsed widths SHALL be approximately 264px and 78px. The original Dyna-Serv logo, route labels, navigation groups, badges, accessible tooltip labels, and profile area SHALL remain available as appropriate to each state.
+3. The current-route highlight SHALL use the exact main-content background token and visually connect to the content edge with a curved transition. It SHALL follow the active route and SHALL NOT show an active-row chevron.
+4. Desktop navigation icons SHALL use the existing semantic brand/status colors directly on the navy surface, without decorative icon tiles.
+5. The amendment is office-desktop-only. Floor navigation, route and permission behavior, navigation state, and persisted sidebar preferences SHALL remain unchanged.
+6. The visual changes SHALL preserve keyboard operation, visible focus, readable contrast, and reduced-motion support.
+
+### R14. Office desktop sidebar highlight and logo badge amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL retain its Midnight Navy background. The original red-and-blue Dyna-Serv logo SHALL remain unchanged and appear inside a small pure-white circular badge, using a 1:1 aspect ratio, internal padding, contained image sizing, and a subtle border or shadow. The badge SHALL be white only within its circle.
+2. The expanded header SHALL align the circular logo with the “Dyna-Serv WIMS” branding. The collapsed header SHALL center the same badge horizontally and hide the branding text. Badge sizing SHALL remain consistent across both states.
+3. The active desktop navigation item SHALL use the contained rounded-pill highlight with a subtle blue outline and a slightly lighter existing-palette navy/blue fill. The highlight SHALL remain entirely within the sidebar in expanded and collapsed modes.
+4. The active highlight SHALL NOT use masks, curves, pseudo-element extensions, negative-margin extensions, or other decorative shapes that connect it to the page. It SHALL follow the active route and remain distinguishable without relying on color alone.
+5. The sidebar SHALL retain its Midnight Navy background through both outer right corners. The top-left and bottom-left edges SHALL remain square and attached to the viewport. No light background or overlay may extend beyond the circular logo badge.
+6. Navigation structure, routes, permissions, counters, collapse behavior, profile behavior, fonts, and established palette SHALL remain unchanged.
+
+### R15. Collapsed sidebar icon and alignment amendment (2026-12-19)
+
+1. Office desktop navigation icons SHALL use white strokes with a consistent 2.5px stroke width in expanded and collapsed states.
+2. The active pill SHALL have a consistent, more prominent 2px outline in expanded and collapsed states.
+3. The collapsed sidebar SHALL be 88px wide, with navigation icons centered horizontally in the rail. The header and main-content offsets SHALL match the rail width.
+4. Navigation destinations, order, labels, active state, permissions, counters, profile behavior, and expanded width SHALL remain unchanged.
+
+### R16. D-shaped desktop sidebar edge amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL keep its left edge straight and attached to the viewport.
+2. The exposed top-right and bottom-right corners SHALL both use the same rounded radius, forming a D-shaped sidebar silhouette.
+3. The navy background SHALL fill the sidebar through both rounded corners without light gaps or overlays.
+4. The sidebar width, icon alignment, header/page offsets, navigation behavior, and floor navigation SHALL remain unchanged.
+
+### R17. Desktop sidebar navigation scrolling amendment (2026-12-19)
+
+1. The desktop sidebar navigation list SHALL scroll vertically when its content exceeds the available space.
+2. The brand header and account footer SHALL remain stationary while the navigation list scrolls.
+3. Scroll boundaries SHALL be contained within the navigation list, and the scroll area SHALL be keyboard-focusable with a visible focus indicator.
+4. Scrolling SHALL work with wheel, touchpad, touch, and keyboard input without changing navigation destinations or selection behavior.
+
+This approved visual amendment supersedes the earlier white desktop sidebar
+appearance criterion in R12 acceptance while retaining the established
+typography, semantic color palette, and token-only styling rules.
+
 ## 4. Acceptance criteria
 
 - [ ] A protected deep link redirects safely to sign-in when unauthenticated and returns only when valid and authorized.

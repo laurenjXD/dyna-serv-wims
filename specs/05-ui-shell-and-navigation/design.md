@@ -3,6 +3,86 @@
 Status: Approved
 Updated: 2026-08-23 (Sidebar interaction and visual-hierarchy amendment)
 
+## Approved desktop Control Center visual amendment (2026-12-19)
+
+For the office desktop shell only, the Product Owner's approved Logistics
+Control Center direction supersedes the earlier white desktop sidebar surface
+criteria. Use a full-height brand-navy gradient sidebar with a soft right edge,
+264px expanded and 78px collapsed widths, the unchanged company logo, semantic
+icon colors, accessible labels/tooltips, and a connected active-route surface
+that exactly matches the main content background. Do not show a chevron on the
+active row. Floor navigation, route visibility, badges, authorization,
+navigation state, and persisted preferences retain their existing behavior.
+The expanded and collapsed desktop states must remain keyboard accessible and
+work without hover; motion respects reduced-motion settings.
+
+Apple HIG topics reviewed for this amendment: Layout, Sidebars, Typography,
+and Accessibility. Apply their hierarchy, responsive-adaptation, legibility,
+and navigation principles through accessible web patterns; this does not claim
+Apple-platform conformance. Also apply `.claude/skills/ui-ux-pro-max/SKILL.md`
+priority guidance for contrast, responsive layout, touch/keyboard feedback,
+and reduced motion. Existing Dyna-Serv fonts and brand tokens remain canonical.
+
+### R14 sidebar highlight and logo badge amendment (2026-12-19)
+
+The Product Owner's final sidebar polish supersedes R13 item 3's connected
+active-route surface. Keep the full-height navy Control Center panel, but render
+the selected route as a fully contained rounded pill with a subtle blue outline
+and a slightly lighter navy/blue fill from the existing palette. Do not use
+curve shadows, masks, pseudo-elements, negative margins, or other extensions
+for this active state. The pill follows the current route in expanded and
+collapsed modes; the active-row chevron remains hidden.
+
+Place the unchanged original logo inside a 1:1 pure-white circle with internal
+padding, `object-fit: contain`, and a subtle border or shadow. The badge alone
+has a white background; the surrounding header remains navy. Keep the same
+badge dimensions in both sidebar states, aligned to the brand text when
+expanded and centered when collapsed. Keep the viewport-attached left edge
+square and retain the approved right-side panel curves.
+
+Apple HIG Sidebars, Layout, and Accessibility guidance was reviewed for this
+amendment. Apply adaptable layout, clear selection, and perceivable focus using
+accessible web patterns; this does not claim Apple-platform conformance.
+
+### R15 collapsed icon and alignment amendment (2026-12-19)
+
+The office desktop navigation uses white 2.5px icon strokes consistently in
+expanded and collapsed states. The selected pill uses a 2px outline in both
+states. Widen the collapsed rail from 78px to 88px and keep its 44px icon
+targets centered; synchronize the header and main-content offsets to the new
+rail width. The expanded width and all navigation behavior remain unchanged.
+
+Apple HIG Sidebars, Layout, and Accessibility were reviewed for icon legibility,
+consistent hierarchy, responsive layout, and perceivable selected state. Apply
+these principles through accessible web patterns; this does not claim
+Apple-platform conformance.
+
+### R16 D-shaped desktop sidebar edge amendment (2026-12-19)
+
+Following the Product Owner's reference, the office sidebar keeps a straight,
+viewport-attached left edge and rounds both exposed right corners equally. The
+Midnight Navy surface fills the complete shape. This supersedes the earlier
+square top-right treatment; rail widths and all navigation behavior remain
+unchanged.
+
+Apple HIG Sidebars and Layout guidance reviewed for consistent shape, clear
+navigation boundaries, and responsive placement. Apply these principles with
+the established web layout and Dyna-Serv visual tokens; this does not claim
+Apple-platform conformance.
+
+### R17 desktop sidebar navigation scrolling amendment (2026-12-19)
+
+The navigation list is an explicit vertical scroll region constrained to the
+space between the fixed brand header and account footer. Contain overscroll in
+that region and make it keyboard-focusable with the shared visible focus style.
+The header, footer, selection, and navigation destinations do not move or
+change while the list scrolls.
+
+Apple HIG Sidebars and Accessibility guidance reviewed for navigation
+continuity, clear focus, and content that remains reachable at shorter viewport
+heights. Apply these principles to the web sidebar without claiming
+Apple-platform conformance.
+
 ## 1. Design intent
 
 The shell is a thin, shared frame that makes feature routes discoverable and safe without owning feature business logic. It provides one authenticated route boundary, a typed navigation registry, responsive shell variants, and shared page-state conventions.

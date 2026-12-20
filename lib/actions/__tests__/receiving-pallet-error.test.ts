@@ -15,6 +15,18 @@ describe("receiving pallet placement database errors", () => {
     expect(classifyReceivingPlacementDatabaseError(error)).toBe("schema_outdated");
   });
 
+  it("identifies a missing receiving migration from a database column error", () => {
+    expect(classifyReceivingPlacementDatabaseError({ code: "42703", message: "column d.estimated_cbm does not exist" })).toBe("schema_outdated");
+  });
+
+  it("identifies the pre-0156 physical-fit trigger as an unapplied receiving migration", () => {
+    expect(classifyReceivingPlacementDatabaseError({
+      code: "23514",
+      constraint: "storage_position_unverified",
+      message: "Storage position capacity is unverified.",
+    })).toBe("schema_outdated");
+  });
+
   it("leaves unrelated database failures on the generic secure error path", () => {
     expect(classifyReceivingPlacementDatabaseError({ code: "08006", message: "connection failure" })).toBeNull();
   });

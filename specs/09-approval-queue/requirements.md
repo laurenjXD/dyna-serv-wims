@@ -69,3 +69,7 @@ Both actions expire after 24 hours and block self-approval. Unknown actions fail
 - [ ] 3-component error feedback is present on all error/rejection prompts.
 - [ ] Visual design system rules (#0A2FAE, #33414F, #64748B, #F3F6FE, #FFFFFF) are fully applied.
 - [ ] Expired requests can be soft-archived into a read-only Deleted tab without deleting approval history.
+
+## Superseded amendment — Receiving physical-fit approval (2026-12-19)
+
+Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. Receiving physical-fit checks and supervisor approvals are not part of the approval queue contract. This does not remove unrelated approval workflows or historical `receiving_physical_fit` records/permissions.

@@ -1,5 +1,41 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-19 — Receiving continuation, shared stage layout, and fit approval handoff
+
+The Step 1 continuation bug came from using the filtered editable-line list as
+the completion signal: committed, malformed, or otherwise non-editable WRR
+lines could make the page look complete without proving that all expected
+cartons were committed. Staged pallets were listed without their carton totals
+or a per-pallet next action. Step 1 also used a narrower page width than
+Location, Pallet QR, and Confirmation.
+
+Step 1 now computes expected, committed, staged, and unallocated cartons
+separately. It only shows Receiving complete when valid WRR lines are fully
+committed and no staged pallets remain. Staged pallet cards show item/lot line
+and carton totals, preserve the distinction between staged and posted stock,
+and resume at Location Assignment or Pallet QR. All four stages and the split
+recovery route use the same 960px responsive receiving shell and aligned
+heading, button, and spacing styles.
+
+Physical-fit review was also presented inline on the worker's placement page,
+mixing the request and supervisor decision actions. Requests now remain staged
+with their pallet, allocations, and scanned Pallet ID; the worker sees
+"Awaiting supervisor verification," while authorized non-requesters use the
+Approval detail route. Pending allocations are locked in both the UI and server
+action so the reviewed snapshot cannot drift. Rejection notes are surfaced with
+a path back to change the location. Unconfigured positions remain selectable when known CBM and
+pallet-slot limits allow, with a clear physical-fit warning and supervisor
+approval requirement.
+
+Reviewed Apple HIG Layout, Typography, Buttons, and Accessibility, and the
+local `/ui-ux-pro-max` skill. Applied adaptive widths, hierarchy, touch-sized
+controls, visible states, and accessible status text as web patterns; no
+Apple-platform conformance is claimed. Targeted Receiving UI/action tests and
+typecheck pass. Wider legacy receiving suites still fail on assertions for
+retired per-line/carton-scan screens; the rollback-only database test could not
+connect because the configured Supabase host failed DNS resolution. Database
+workflow verification remains open.
+
 ## 2026-12-18 — Approved Master Inventory pallet monitoring and digital carton traceability
 
 The Product Owner and second approver approved the attached Master Inventory
@@ -3789,3 +3825,190 @@ evidence-only replay. Validate idempotency, authorization/RLS, quantity
 conservation, actor attribution, and concurrency against real PostgreSQL before
 production migration. Origin/v1's 0137–0140 receiving migrations remain in
 sequence; local pick migrations were renumbered to 0141–0142 to avoid collisions.
+## 2026-12-18 — Approved shared Storage position capacity and Receiving layout
+
+The Product Owner approved multiple active pallets per Storage position when
+configured pallet count, effective CBM, weight, physical dimensions, and
+stacking/clearance rules permit it. Existing positions keep a maximum of one
+pallet until explicitly configured. Receiving estimates mixed-manifest CBM and
+gross weight from item-master outer-carton snapshots, supports optional
+measured pallet overrides, and treats missing physical-fit evidence as
+unverified. Capacity checks must be transactional and include other staged
+allocations without counting the current original pallet more than once.
+Historical pallet and inventory quantities remain unchanged.
+
+Approved cross-feature contract: `storage-position-shared-pallet-capacity-
+amendment-2026-12-18.md`; requirements/design/tasks updated for 01, 06, 07,
+08, 23, 25, and 26. UI guidance reviewed: Apple HIG Layout, Inputs, and
+Accessibility; local `/ui-ux-pro-max` guidance for progressive disclosure,
+compact forms, and clear validation feedback.
+
+## 2026-12-19 — Approved global rack capacity editor and location synchronization
+
+Both parties approved the attached global capacity editor request. Rack
+defaults remain defaults for newly created positions; existing positions now
+have a separate, versioned bulk edit flow that targets all racks, selected
+racks, selected levels, or empty positions. Partial updates preserve unrelated
+fields and existing dimension/CBM overrides unless the user explicitly applies
+the changed fields to overridden positions. Dimension-only edits preserve
+effective CBM; geometric recalculation is explicit. The transaction updates
+canonical `locations` capacity, audits each target, and enforces capacity and
+physical-fit guards. Location-consuming Next.js paths are revalidated after
+the saved transaction.
+
+Receiving recommendations now use current location limits and occupancy,
+including active pallets and other staged allocations, and sort verifiably
+eligible positions first. Known invalid positions remain searchable with a
+specific disabled reason. The migration-backed integration suite is present,
+but real-Postgres verification remains open because no disposable database URL
+or running local PostgreSQL service was available; Docker Desktop's daemon was
+also unavailable. No database migration was applied to a shared or production
+environment.
+
+UI guidance reviewed: Apple HIG Layout, Typography, Buttons, Inputs, and
+Accessibility; `specs/00-steering/ui-ux-design-plan.md`; and
+`.claude/skills/ui-ux-pro-max/SKILL.md` (responsive forms, bulk editing,
+numeric input, touch and keyboard interaction, and accessible feedback).
+These were applied as web patterns; no Apple-platform conformance is claimed.
+
+Verification continuation (2026-12-19): after the user made the local Docker
+daemon available, a clean disposable PostgreSQL 16 replay applied migrations
+0153–0154. Both integration cases passed, covering effective-CBM preservation,
+explicit recalculation, weight-only edits, override preservation/replacement,
+stale layout versions, per-location audit writes, and versioned physical limits.
+Focused Receiving/layout tests passed 27/27; typecheck, targeted ESLint, and
+`git diff --check` passed. The test's audit assertion was corrected to query
+through the privileged fixture connection rather than the authenticated role.
+No shared or production database was changed. Broader legacy regression failures
+and manual device, performance, and consumer-parity review remain open; see
+`specs/28-dynamic-warehouse-locations/tasks.md`.
+
+## 2026-12-19 — Approved dashboard and desktop sidebar Control Center refresh
+
+The Product Owner requested implementation of the attached final Dashboard &
+Sidebar design. The office desktop sidebar now uses the established navy brand
+surface with a connected, main-background active route, semantic icon accents,
+and consistent 264px/78px states. Floor navigation and permission-filtered
+routes are unchanged. The recommended dashboard default now places Current
+Work and Calendar across a 7/5 desktop split, Needs Attention under Calendar,
+and the existing Inventory Overview below Current Work. Mobile ordering is
+defined for only the untouched recommended layout. Current Work uses a compact
+four-card presentation; Calendar and Needs Attention retain their existing
+data sources and behavior.
+
+Only the exact untouched previous default is migrated. Customized layouts and
+pinned order remain intact. Apple HIG Layout, Sidebars, Typography, and
+Accessibility guidance and local `/ui-ux-pro-max` accessibility, responsive,
+token, and motion guidance were reviewed and recorded in specs 05 and 27.
+
+Focused verification: 82 dashboard/shell unit tests passed, TypeScript passed,
+targeted ESLint passed with one pre-existing `<img>` optimization warning in
+`ShellChrome.tsx`, and `git diff --check` passed.
+
+Visual verification continuation (2026-12-19): the original logo now belongs
+to the full-height desktop sidebar, and the main header starts at the sidebar's
+current 78px/264px edge. The collapsed active route reaches the sidebar edge
+without moving its icon off-center. Active fill and both curve shadows resolve
+to the exact `--color-background` token. Verified Dashboard/Receiving ×
+expanded/collapsed at 375px, 768px, 1280px, and 1440px using a temporary local
+preview around the actual ShellNavigation; the temporary route was removed.
+The page background token and active fill both computed to `#f3f6fe`; the
+pseudo-element fills computed to the same RGB value. The current Apple HIG
+Sidebars and Layout guidance and local `/ui-ux-pro-max` responsive/accessibility
+guidance were reviewed. Focused shell tests, typecheck, and targeted ESLint
+passed; ESLint retains the pre-existing mobile `<img>` optimization warning.
+
+## 2026-12-19 — Final desktop sidebar active-pill and logo badge correction
+
+Per the Product Owner's final sidebar brief, `specs/05-ui-shell-and-navigation`
+R14 supersedes R13's connected active-route surface. The active item returns to
+a fully contained rounded navy/blue pill with a subtle blue outline; its
+background curves, pseudo-elements, and negative-margin extensions are removed.
+The unchanged Dyna-Serv logo is enclosed in a token-white, padded circular
+badge in both expanded and collapsed sidebar states. The top-right panel corner
+is squared to remove the light-background leak; the left edge remains square
+and the bottom-right curve remains. Navigation state, routes, permissions,
+counters, profile, and floor navigation are unchanged.
+
+Apple HIG Sidebars, Layout, and Accessibility were reviewed. The attached
+implementation request is recorded as Product Owner approval, with the
+standing User / System second-approval convention. Verification completed:
+focused ShellNavigation suites pass (59/59), TypeScript passes, and full ESLint
+exits 0 with 126 existing warnings and no errors. Browser geometry checks at
+375, 768, 1024, 1440, and 1920px show no horizontal overflow; expanded and
+collapsed sidebar geometry, the 48px pure-white circular badge, contained
+active pill, and panel corners were confirmed. The final visual pass corrected
+active-label contrast and kept the brand title on one line. The temporary
+preview route was removed after review.
+
+## 2026-12-19 — Collapsed sidebar icon and alignment amendment
+
+The Product Owner requested white navigation icons with uniform 2.5px strokes,
+a thicker consistent active-pill outline, and a slightly wider collapsed rail
+with centered icons. R15 records an 88px collapsed rail and matching header/page
+offsets; destinations and navigation behavior remain unchanged. Apple HIG
+Sidebars, Layout, and Accessibility were reviewed for legibility, consistency,
+responsive layout, and selected-state clarity. Implementation and verification
+are in progress.
+
+Implementation verified 2026-12-19: ShellNavigation, ShellChrome, and BoardUI
+focused tests pass (93/93); TypeScript passes; targeted ESLint exits 0 with one
+existing `<img>` optimization warning in `ShellChrome.tsx`. The 44px icon row
+and active pill remain centered in the 88px collapsed rail; the header and page
+offsets match the new rail width. Expanded width and navigation behavior are
+unchanged.
+
+## 2026-12-19 — Receiving Step 2 capacity-only correction
+
+The Product Owner directed removal of physical-fit checks and supervisor
+approval as Receiving blockers. Receiving still checks active Storage status,
+CBM capacity, pallet-count, carton conservation, identity, authorization,
+expiry, and transaction integrity. The prior physical-fit approval amendment
+is superseded; historical approval records and permissions are retained.
+
+Implementation removes the Receiving fit approval UI and gating, preserves
+UUID-based location assignment, and adds migration
+`0156_receiving_capacity_only_placement.sql` to route only staged Receiving
+placements through the existing active-location/CBM/pallet-count reservation
+guard. Other pallet/location writes retain the full capacity guard. Focused
+Receiving tests pass (15/15) and TypeScript passes. The actual database workflow
+remains unverified: the configured `DATABASE_URL_RUNTIME` host failed DNS
+resolution (`ENOTFOUND`) from this environment, so no migration or allocation
+write was attempted.
+
+## 2026-12-19 — D-shaped sidebar edge correction
+
+The Product Owner clarified the desktop sidebar silhouette: keep the viewport
+edge straight and round both exposed right corners to form a D shape. This
+supersedes the prior square top-right corner treatment. The same 24px radius is
+used at top-right and bottom-right; sidebar width, rail alignment, and
+navigation behavior are unchanged. Apple HIG Sidebars and Layout guidance was
+reviewed for the shape and responsive boundary.
+`ShellNavigationBoardUi.test.tsx` passes (15/15), and `git diff --check` passes.
+
+## 2026-12-19 — Scrollable desktop sidebar navigation
+
+The Product Owner requested a scrollable sidebar. The navigation list now has
+an explicit, keyboard-focusable vertical scroll region bounded between the
+stationary brand header and account footer. Scrolling is contained in the list;
+navigation behavior is unchanged. Apple HIG Sidebars and Accessibility guidance
+was reviewed for navigation continuity and focus visibility. ShellNavigation
+and BoardUI sidebar suites pass (59/59), TypeScript passes, and targeted ESLint
+passes.
+
+## 2026-12-19 — Pallet QR gallery sizing and centering
+
+The Product Owner requested smaller QR previews and a centered single-pallet
+label. Step 3 now groups one label in a centered constrained card, centers two
+as a group, and uses up to three columns for larger batches on wide screens.
+The on-screen QR preview is reduced to 112px; dedicated 50mm print labels and
+their existing 15mm QR size remain unchanged. Apple HIG Layout and Accessibility
+guidance was reviewed for responsive grouping and scan readability.
+TypeScript and targeted ESLint pass; responsive breakpoints were checked in the
+layout rules, and print CSS retains its original physical label dimensions.
+
+## 2026-12-19 — Master Inventory Pallet Monitoring consolidation
+
+The Product Owner directed removal of the separate Pallet Monitoring Inventory tab and consolidation of its search, filters, sorting, pagination, metrics, and pallet trace into Stock View. The item → lot grouping remains; original pallets and their split locations are disclosed beneath the relevant lot, with digital carton rows optional. Mixed-item or mixed-lot pallets can appear under each applicable stock grouping, while original-pallet totals count each original Pallet ID once. This supersedes only the separate-tab/standalone presentation language in `01-core-data-model/amendment-master-inventory-pallet-monitoring-2026-12-18.md`; tables, inventory authority, and workflows remain unchanged.
+
+Apple HIG Lists and Tables, Disclosure Controls, and Accessibility were reviewed for semantic grouping, progressive disclosure, and keyboard/focus behavior. Applied as responsive web patterns; no Apple-platform conformance is claimed. Verification coverage includes grouping/reconciliation, legacy tab bookmarks, embedded pallet controls, and original-pallet query filtering. Live cross-module database reconciliation remains subject to the configured database being reachable.

@@ -89,16 +89,72 @@ const SLICE_SOURCE_FILES = [
   "components/ui/Kbd.tsx",
 ];
 
-describe("BoardUI slice 2 — office/party desktop sidebar panel", () => {
-  it("renders the desktop sidebar on the BoardUI panel surface, not the old navy slab", () => {
+describe("desktop control center sidebar", () => {
+  it("contains the unchanged logo in the full-height navy sidebar in both widths", () => {
+    const { rerender } = render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/" desktopOpen />,
+    );
+
+    let sidebar = screen.getByTestId("desktop-sidebar");
+    let brand = within(sidebar).getByTestId("desktop-brand-panel");
+    expect(sidebar.className).toContain("lg:top-0");
+    const expandedBadge = brand.querySelector('[class*="logoBadge"]');
+    expect(expandedBadge).toBeInTheDocument();
+    expect(expandedBadge?.className).toContain("logoBadge");
+    expect(expandedBadge?.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
+    expect(expandedBadge?.querySelector("img")).toHaveClass("object-contain");
+    expect(within(brand).getByText("Dyna-Serv WIMS")).toBeInTheDocument();
+    expect(sourceOf("components/global/ControlCenterSidebar.module.css")).not.toContain("width: calc(100% + 1rem)");
+
+    rerender(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/" desktopOpen={false} />,
+    );
+    sidebar = screen.getByTestId("desktop-sidebar");
+    brand = within(sidebar).getByTestId("desktop-brand-panel");
+    expect(brand.className).toContain("justify-center");
+    const collapsedBadge = brand.querySelector('[class*="logoBadge"]');
+    expect(collapsedBadge).toBeInTheDocument();
+    expect(collapsedBadge?.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
+    expect(collapsedBadge?.querySelector("img")).toHaveClass("object-contain");
+    expect(within(brand).getByText("Dyna-Serv WIMS").closest('[aria-hidden="true"]')).toBeInTheDocument();
+    expect(expandedBadge?.className).toBe(collapsedBadge?.className);
+  });
+
+  it("fills only the exposed top-right corner with the header surface", () => {
+    const { rerender } = render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/" desktopOpen={false} />,
+    );
+    const corner = screen.getByTestId("desktop-sidebar-top-corner");
+    expect(screen.getByTestId("desktop-sidebar")).toContainElement(corner);
+    expect(corner).toHaveAttribute("aria-hidden", "true");
+    const css = sourceOf("components/global/ControlCenterSidebar.module.css");
+    expect(css).toContain("top: 0;");
+    expect(css).toContain("right: 0;");
+    expect(css).toContain("width: 1.5rem;");
+    expect(css).toContain("height: 1.5rem;");
+    expect(css).toContain("background: radial-gradient(circle at bottom left, transparent 1.5rem, var(--color-surface)");
+    rerender(<ShellNavigation tier="office" context={officeContext} currentPath="/" desktopOpen />);
+    expect(screen.getByTestId("desktop-sidebar")).toContainElement(corner);
+  });
+
+  it("renders the office sidebar with the navy control-center panel treatment", () => {
     render(
       <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
     );
 
     const sidebar = screen.getByTestId("desktop-sidebar");
-    expect(sidebar.className).toContain("bg-surface");
-    expect(sidebar.className).toContain("shadow-sidebar");
-    expect(sidebar.className).not.toContain("bg-brand-navy");
+    expect(sidebar.className).toContain("panel");
+    const sidebarCss = sourceOf("components/global/ControlCenterSidebar.module.css");
+    expect(sidebarCss).toContain("linear-gradient");
+    expect(sidebarCss).toContain("border-radius: 0 1.5rem 1.5rem 0");
+    expect(sidebarCss).toContain("aspect-ratio: 1 / 1");
+    expect(sidebarCss).toContain("border-radius: 50%");
+    expect(sidebarCss).toContain("background-color: var(--color-surface-white)");
+    expect(sidebarCss).toContain("color: white !important");
+    expect(sidebarCss.match(/border: 2px solid/g)).toHaveLength(2);
+    expect(sidebarCss).toContain("overflow-y: auto");
+    expect(sidebarCss).toContain("overscroll-behavior-y: contain");
+    expect(sidebarCss).toContain(".navScroll:focus-visible");
   });
 
   it("keeps the same entries per role after the restyle (registry filtering is untouched)", () => {
@@ -113,20 +169,42 @@ describe("BoardUI slice 2 — office/party desktop sidebar panel", () => {
     expect(screen.queryByTestId("nav-entry-receiving")).not.toBeInTheDocument();
   });
 
-  it("gives the selected row the BoardUI selected-row treatment and keeps aria-current", () => {
+  it("keeps the selected rounded pill inside the navy sidebar and hides its chevron", () => {
     render(
       <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
     );
 
     const active = screen.getByTestId("nav-entry-inventory");
     expect(active).toHaveAttribute("aria-current", "page");
-    expect(active.className).toContain("rounded-2lg");
-    expect(active.className).toContain("shadow-nav-selected");
+    expect(active.className).toContain("rowActive");
+    expect(Array.from(active.querySelectorAll("svg")).at(-1)?.getAttribute("class")).toContain("activeChevron");
 
     const inactive = screen.getByTestId("nav-entry-root");
     expect(inactive).not.toHaveAttribute("aria-current");
-    expect(inactive.className).toContain("rounded-2lg");
-    expect(inactive.className).not.toContain("shadow-nav-selected");
+    expect(inactive.className).toContain("row");
+    expect(inactive.className).not.toContain("rowActive");
+    const sidebarCss = sourceOf("components/global/ControlCenterSidebar.module.css");
+    expect(sidebarCss).toContain("border-radius: 9999px !important");
+    expect(sidebarCss).toContain("color-mix(in srgb, var(--color-primary) 28%, var(--color-brand-navy))");
+    expect(sidebarCss).not.toContain("::before");
+    expect(sidebarCss).not.toContain("::after");
+    expect(sidebarCss).not.toContain("margin-right: calc(");
+    expect(sidebarCss).not.toContain("background: var(--color-background)");
+  });
+
+  it("centers the contained active pill around the collapsed icon", () => {
+    render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen={false} />,
+    );
+
+    const active = screen.getByTestId("nav-entry-inventory");
+    expect(active).toHaveAttribute("aria-current", "page");
+    expect(active.className).toContain("rowCollapsedActive");
+    const sidebarCss = sourceOf("components/global/ControlCenterSidebar.module.css");
+    expect(sidebarCss).toContain("width: 2.75rem !important");
+    expect(sidebarCss).toContain("margin: 0 auto !important");
+    expect(sidebarCss).not.toContain("--control-center-collapsed-row-extension");
+    expect(active).toHaveAccessibleName(/^Master Inventory/);
   });
 
   // The Ctrl+digit hint surfaces in the collapsed rail's tooltip. Slice 2
@@ -175,6 +253,7 @@ describe("BoardUI slice 2 — office/party desktop sidebar panel", () => {
     const badge = screen.getByTestId("approval-count-badge");
     expect(badge).toHaveTextContent("3");
     expect(badge.className).toContain("bg-error");
+    expect(badge.className).toContain("right-0 top-0");
   });
 });
 
