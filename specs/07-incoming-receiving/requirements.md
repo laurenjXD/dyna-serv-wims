@@ -356,7 +356,7 @@ Sources: `00-steering/receiving-lot-groups-and-location-customisation-amendment.
 
 For new receiving workflows, the physical handling identity is one ID-only QR per pallet. Receiving SHALL record item/lot/carton quantities through the receiving manifest; it SHALL not generate, require, accept, or print physical per-carton labels or QR codes. The operator SHALL save item/lot carton allocations to one or more storage locations before printing and applying the Pallet ID QR. The operator SHALL then scan the Pallet ID and confirm placement. The scan SHALL verify pallet identity only; it SHALL NOT require a location QR or carton QR scan. Internal digital inventory-unit/carton records may be created for quantity and audit traceability, but SHALL NOT be rendered as physical QR identities or used as scan requirements.
 
-### Product Owner clarification — ordering of pallet placement (2026-12-21)
+### Product Owner clarification — ordering of pallet placement (2026-12-20)
 
 Preserve the latest `origin/v1` receiving screen order: (1) build the pallet item/lot manifest, (2) choose and save its location allocations, (3) print and attach its Pallet ID QR, and (4) scan the Pallet ID and confirm placement. This supersedes earlier wording in this document that put the pallet scan before location allocation. The location allocation remains authoritative and is validated atomically at confirmation. The Pallet ID scan does not identify or scan a location.
 

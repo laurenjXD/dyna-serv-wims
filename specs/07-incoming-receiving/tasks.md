@@ -3,7 +3,7 @@
 Status: Approved
 Updated: 2026-11-04 (Product Owner carton destination authority amendment) — retires the floor Hold/Store toggle and makes carton placement authoritative.
 
-> **Current pallet-only identity (Product Owner clarification, 2026-12-21):** Receiving records carton quantities on item/lot manifest rows and uses one Pallet ID QR per physical pallet. The operator builds the item/lot manifest, assigns and saves one or more Storage locations, prints and applies the Pallet ID, scans it, then confirms placement. Do not implement physical carton labels/QRs or location scans. Internal digital carton quantity records may remain for audit traceability; they are not scan tokens.
+> **Current pallet-only identity (Product Owner clarification, 2026-12-20):** Receiving records carton quantities on item/lot manifest rows and uses one Pallet ID QR per physical pallet. The operator builds the item/lot manifest, assigns and saves one or more Storage locations, prints and applies the Pallet ID, scans it, then confirms placement. Do not implement physical carton labels/QRs or location scans. Internal digital carton quantity records may remain for audit traceability; they are not scan tokens.
 
 ## Approved pallet handling-unit integration — 2026-12-15
 
@@ -54,7 +54,7 @@ Testing: Documentation/schema review; no implementation tests.
 - [x] Define whether non-conformant quantities can be committed to a non-available state or must remain outside the committed receipt. — Defined: `inspect` disposition commits the quantity as a `quarantined` lot at the `inspection` location (non-available); `returned_to_vendor` action in `wrr_inspection_logs` means the line is not committed at all (design.md §7, §8).
 - [ ] Define party/flow and item activation rules at staging, scanning, and commit time.
 - [x] **Added 2026-10-22, amended 2026-10-27:** Adopt the flow-specific WRR source-Organization matrix: VMI Customer for VMI, Supplier for Trading, and Internal Supplies for Supplies. The WRR inherits the model from the Organization and provides no override; missing or ambiguous relationships block staging with a recovery state.
-- [x] **Historical wording corrected 2026-12-21:** Current operations retain WRR/CIPL base-unit authority and derive carton counts from SPQ. No physical carton QR labels or scans are created. Internal digital inventory-unit rows are still created as quantity/audit trace records and are not physical identity requirements.
+- [x] **Historical wording corrected 2026-12-20:** Current operations retain WRR/CIPL base-unit authority and derive carton counts from SPQ. No physical carton QR labels or scans are created. Internal digital inventory-unit rows are still created as quantity/audit trace records and are not physical identity requirements.
 - [x] **Added 2026-10-27:** Resolve quantity edge cases explicitly: missing/unresolved item or SPQ blocks label generation and commit; a non-divisible total blocks until the total/item packaging is corrected; duplicate labels remain idempotent; under-scan is a shortage; over-scan is rejected; mixed/partial packaging requires separate lines or a future approved packaging override.
 - [x] **Added 2026-10-27:** Test and enforce Organization-derived WRR Inventory Model inheritance, including stale/direct payload tampering, inactive organizations, no relationship, and multiple active model relationships.
 - [ ] Record cross-cutting decisions in `specs/00-steering/revision-log.md`.
@@ -133,7 +133,7 @@ Testing: Unit commit validation; real-Postgres transaction/idempotency/RLS integ
 - [x] **Added 2026-08-10**: implement the flow-type cross-check rejection (design.md §6.1) — a scanned item's `items.flow_type` must match the WRR's `wrr_documents.flow_type`, rejected through the existing wrong-item exception path. Unaffected by the 2026-08-24 batch-model decision.
 - ~~[x] **Added 2026-08-10**: implement the location-first "Hold" sequence for `inspect`-disposition lines (design.md §6.3).~~ **Superseded 2026-11-04:** the floor Hold action is retired; the selected Inspection destination on each carton now creates quarantined stock and opens the inspection case. The legacy line disposition remains only for pre-receiving compatibility.
 - ~~[ ] **Added 2026-08-20, UNRESOLVED, do not implement yet**: the per-unit "Hold" override on an otherwise `store`-disposition line (design.md §6.4, requirements.md R3.12) is explicitly blocked on `01-core-data-model`'s amendment/approval process — see Task 1's 2026-08-20 item.~~ *(Superseded 2026-08-24, same reasoning as Task 1's corresponding item — moot, not merely still-blocked. See design.md §6.4, requirements.md §5a Item 2/4.)*
-- [x] **Historical model, clarified 2026-12-21:** `inventory_units` continue as internal digital carton quantity/audit records for new pallet receipts. Their IDs are not printed as carton QR labels or used for receiving/pick/dispatch scans. Current posting uses pallet item/lot/location quantities and immutable inventory transactions.
+- [x] **Historical model, clarified 2026-12-20:** `inventory_units` continue as internal digital carton quantity/audit records for new pallet receipts. Their IDs are not printed as carton QR labels or used for receiving/pick/dispatch scans. Current posting uses pallet item/lot/location quantities and immutable inventory transactions.
 - [x] **Added 2026-08-24, RESOLVED — Product Owner decision: batch model adopted, per-unit model retired.** The genuine unresolved contradiction between the `fix-it-felix` batch putaway proposal (requirements.md R2a, design.md §9) and the then-current per-unit scan-suggest-commit model has been resolved in favor of the batch model. `lib/actions/receiving.ts`'s prior unresolved merge-conflict markers have been reconciled: `commitWrrLine` is the sole commit function, accepting a single `locationId` or a batch placement (`allocations`/`unitLocationIds`) plus `presenceAttested`. The four batch-specific sub-items originally proposed are resolved as follows:
   - [x] `wrr_item_putaway_allocations` migration/schema/RLS exists and is live (migration `0032_wrr_item_putaway_allocations.sql`): enforces positive `qty` (CHECK constraint), one row per line/location pair (UNIQUE constraint), and RLS gated on `receiving.confirm`/`receiving.view`. Server-side validation of "allocation total equals carton quantity" and per-location CBM fit is enforced in `commitWrrLine` at commit time, not in the migration itself.
   - [x] Batch putaway UI is built: `PutawayLocationSelector.tsx` presents a "Put all N cartons in [location]" single-location quick action plus a collapsible quantity split across locations, a placement summary showing current/projected CBM and stored contents, a required presence-attestation checkbox, and one primary "Store all N cartons" command. No carton label/scan path is available.
@@ -410,12 +410,12 @@ For new receiving workflows, the physical handling identity is one ID-only QR pe
 - [x] Product Owner approval: User, 2026-12-17.
 - [x] Second approver: System standing approval convention, 2026-12-17.
 
-## Product Owner clarification — current v1 placement sequence (2026-12-21)
+## Product Owner clarification — current v1 placement sequence (2026-12-20)
 
 Preserve the latest `origin/v1` UI order: build item/lot pallet contents → assign and save location allocations → print/apply the Pallet ID QR → scan the Pallet ID → confirm placement. The scan verifies pallet identity only; no location QR or carton QR scan is used. This clarifies and supersedes the earlier scan-before-location sentence in the pallet-only amendment above. Implementation remains the current v1 workflow; do not reorder it to match the superseded wording.
 
-- [x] Product Owner approval: User, 2026-12-21.
-- [x] Second approver: System standing approval convention, 2026-12-21.
+- [x] Product Owner approval: User, 2026-12-20.
+- [x] Second approver: System standing approval convention, 2026-12-20.
 
 ## Superseded amendment — Receiving physical-fit approval (2026-12-19)
 

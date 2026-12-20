@@ -4129,7 +4129,12 @@ platform conformance. The Pallet Gallery and detail remain implementation
 work-in-progress pending full cross-screen, real-Postgres, and mobile-device
 verification.
 
-### 2026-12-21 — Latest origin/v1 receiving sequence and carton identity audit
+### 2026-12-20 — Latest origin/v1 receiving sequence and carton identity audit
+
+Fetched and merged the newer `origin/v1` head `a6ebe95a` after the earlier
+receiving merge. The approved Stock View/Pallet Monitoring restoration is now
+implemented in v1: Stock View retains item → lot browsing, and Pallet
+Monitoring is a sibling tab with a compact searchable, expandable table.
 
 The current runtime sequence is build the item/lot pallet manifest, save
 location allocations, print and attach the original Pallet ID label, scan the
@@ -4145,22 +4150,17 @@ Corrected Spec 07's current sequence text and marked the older carton-first
 placement sequence as historical. The selector's step labels are consistent:
 location assignment is Step 2, label printing is Step 3, and scan/confirmation
 is Step 4. Interaction tests query the combobox's semantic `option` role.
-Current Apple HIG Accessibility and Layout topics were reviewed for adaptable
-hierarchy, keyboard interaction, text-based status, and handheld-sized
-controls; applied as web patterns, without claiming Apple-platform
-conformance.
 
-The runtime presents Stock View as an item → lot register with
-pallet/location details nested under each lot. `PalletMonitoringControls`
-exists but is not mounted by the inventory route. By Product Owner direction,
-the pallet content disclosure now hides raw internal carton IDs and the old
-single-carton detail route redirects to the containing Pallet ID detail (or
-Stock View for legacy unlinked records). Underlying digital rows and audit
-history remain intact. The newer
-`amendment-stock-view-restoration-2026-12-20` proposes restoring a sibling
-Pallet Monitoring tab with a compact searchable table; its requirements,
-design, and tasks remain Draft with second approval pending. Recommended row
-hierarchy for that proposed view is Pallet ID, on-hand/available/reserved,
-location count/summary, then an expandable item → lot → location breakdown and
-movement history. This audit did not implement the draft tab or alter stock
-authority.
+The Pallet Monitoring table summarizes Pallet ID, on-hand cartons, locations,
+availability, and reservations. Expanded rows show item/lot contents, their
+location allocations, and movement history; Pallet ID detail remains the QR
+and full-record destination. Raw internal carton IDs are hidden in operator
+screens, and the legacy single-carton route redirects to its parent pallet or
+Stock View. Internal records and audit history remain intact. Pallet counts
+are derived from current records and do not create a second stock authority.
+
+Apple HIG Accessibility and Layout guidance was reviewed and applied as web
+patterns: semantic table/disclosure controls, visible focus, text labels beside
+status cues, readable wrapping, and 44px interactive targets. No Apple-platform
+conformance is claimed. Automated checks and a production build pass; actual
+device-width and assistive-technology review remains outstanding.

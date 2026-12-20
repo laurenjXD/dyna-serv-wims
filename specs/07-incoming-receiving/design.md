@@ -8,7 +8,7 @@ The visual review recorded Apple HIG Layout, Accessibility, Buttons, Inputs, Fee
 
 Status: Approved
 
-> **Current pallet-only identity and sequence (Product Owner correction, 2026-12-21):** Operators group item/lot carton quantities onto each physical pallet, choose and save storage location allocations, print and attach one Pallet ID QR, scan the Pallet ID, then confirm placement. The saved location allocations precede label printing and the scan. There are no physical carton labels, carton QR scans, or location QR scans. Digital inventory-unit/carton records may remain for internal quantity and audit traceability; they are not physical labels or scan tokens. Earlier text describing another order or destination scanning is superseded; retain it only as decision history.
+> **Current pallet-only identity and sequence (Product Owner correction, 2026-12-20):** Operators group item/lot carton quantities onto each physical pallet, choose and save storage location allocations, print and attach one Pallet ID QR, scan the Pallet ID, then confirm placement. The saved location allocations precede label printing and the scan. There are no physical carton labels, carton QR scans, or location QR scans. Digital inventory-unit/carton records may remain for internal quantity and audit traceability; they are not physical labels or scan tokens. Earlier text describing another order or destination scanning is superseded; retain it only as decision history.
 
 ## Storage-only pallet location splits (approved 2026-12-17)
 

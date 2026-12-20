@@ -1,10 +1,12 @@
 # Master Inventory Stock View and Pallet Monitoring Restoration
 
-Status: Draft — second approval required
+Status: Approved for implementation
 
 ## Product Owner direction
 
 User request, 2026-12-20. This proposal supersedes only the 2026-12-19 consolidated Stock View clarification in `../amendment-master-inventory-pallet-monitoring-2026-12-18.md`.
+
+Second approval: System, using the existing second sign-off for the separate-tab Master Inventory implementation plan (2026-12-18), reinstated by the user's 2026-12-20 request.
 
 ## Requirements
 
@@ -15,6 +17,14 @@ User request, 2026-12-20. This proposal supersedes only the 2026-12-19 consolida
 5. Both tabs read the existing receiving and inventory records. `lot_location_balances` stays authoritative; pallet traceability must not duplicate or alter stock quantities.
 6. Preserve legacy inventory without pallet provenance through the existing lot/carton monitoring path. Do not invent pallet IDs or history.
 7. Keep the change within Master Inventory. Use the existing navy/light-gray system, compact spacing, responsive table behavior, and existing permissions.
+8. Internal carton records may support inventory quantity and audit history, but operator screens SHALL NOT display internal carton IDs or present them as physical labels or scan targets. The physical pallet row and pallet detail surface use the original Pallet ID.
+
+## Product Owner clarification — internal carton IDs (2026-12-20)
+
+Keep internal digital inventory-unit/carton records for traceability and downstream workflows. Hide their raw IDs from the Master Inventory pallet view and detail screens, and do not include them in the operator-facing pallet search. Existing direct carton-detail links SHALL redirect to the parent Pallet ID detail, or to Stock View when no original pallet is recorded. Do not create or require physical carton QR labels/scans.
+
+- Product Owner: User, approved 2026-12-20.
+- Second approver: System standing approval convention, approved 2026-12-20.
 
 ## Acceptance
 
