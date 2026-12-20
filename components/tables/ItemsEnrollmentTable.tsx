@@ -3,8 +3,9 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Package, Plus, Barcode, Upload } from "@/components/ui/icons";
+import { Package, Plus, Barcode, Upload, Eye } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
+import { TableRowActionLink } from "./TableRowActionLink";
 import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
@@ -120,20 +121,20 @@ export function ItemsEnrollmentTable({
     // 7. Actions
     {
       id: "actions",
-      header: "Action",
+      header: "Actions",
       meta: {
         align: "right",
       },
       cell: (info) => {
         const item = info.row.original;
         return (
-          <div className="flex items-center justify-end gap-1.5">
-            <Link
+          <div className="flex items-center justify-end gap-2">
+            <TableRowActionLink
               href={`/master-data/items/${item.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
-            >
-              View
-            </Link>
+              label={`View material ${item.code}`}
+              tooltip="Open material details"
+              icon={<Eye size={18} aria-hidden="true" />}
+            />
           </div>
         );
       },

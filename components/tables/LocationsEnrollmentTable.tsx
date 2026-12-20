@@ -3,8 +3,9 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MapPin, MapPinned, Plus, Layers } from "@/components/ui/icons";
+import { MapPin, MapPinned, Plus, Layers, Eye } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
+import { TableRowActionLink } from "./TableRowActionLink";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
@@ -149,31 +150,28 @@ export function LocationsEnrollmentTable({
     // 7. Actions
     {
       id: "actions",
-      header: "Action",
+      header: "Actions",
       meta: {
         align: "right",
       },
       cell: (info) => {
         const loc = info.row.original;
         return (
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center justify-end gap-2">
             {loc.label && loc.isMapped && (
-              <Link
+              <TableRowActionLink
                 href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(loc.id)}`}
-                aria-label={`Locate ${loc.label} on map`}
-                title="Locate on map"
-                className="inline-flex items-center gap-1 rounded bg-blue-50 inline-flex min-h-11 items-center px-3 text-sm font-semibold text-brand-navy transition-colors shadow-xs hover:bg-brand-navy hover:text-white"
-              >
-                <MapPinned size={13} aria-hidden="true" />
-                Map
-              </Link>
+                label={`Locate ${loc.label} on map`}
+                tooltip="Show this location on the warehouse map"
+                icon={<MapPinned size={18} aria-hidden="true" />}
+              />
             )}
-            <Link
+            <TableRowActionLink
               href={`/master-data/locations/${loc.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
-            >
-              View
-            </Link>
+              label={`View location ${loc.label}`}
+              tooltip="Open location details"
+              icon={<Eye size={18} aria-hidden="true" />}
+            />
           </div>
         );
       },

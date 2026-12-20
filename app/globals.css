@@ -1447,7 +1447,7 @@ html[data-theme="dark"] .brand-logo-badge {
  * browser doesn't paint backgrounds or borders set on the <thead> row group. */
 .bui-table thead th {
   height: var(--spacing-table-head);
-  padding-inline: 12px;
+  padding-inline: 16px;
   text-align: start;
   vertical-align: middle;
   font-family: var(--font-label);
@@ -1481,7 +1481,7 @@ html[data-theme="dark"] .brand-logo-badge {
    * undo; everything else a column header gets is scoped to `thead th`. */
   text-align: start;
   font-weight: 400;
-  padding-inline: 12px;
+  padding-inline: 16px;
   padding-block: 4px;
   vertical-align: middle;
   font-family: var(--font-body);

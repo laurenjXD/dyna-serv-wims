@@ -3,8 +3,9 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Building2, Plus } from "@/components/ui/icons";
+import { Building2, Plus, Eye } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
+import { TableRowActionLink } from "./TableRowActionLink";
 import type { PartyListRow } from "@/lib/db/queries/parties";
 
 const ROLE_BADGE_STYLES: Record<string, { label: string; bg: string; text: string; border: string }> = {
@@ -166,20 +167,20 @@ export function OrganizationsEnrollmentTable({
     // 6. Action
     {
       id: "actions",
-      header: "Action",
+      header: "Actions",
       meta: {
         align: "right",
       },
       cell: (info) => {
         const party = info.row.original;
         return (
-          <div className="flex items-center justify-end gap-1.5">
-            <Link
+          <div className="flex items-center justify-end gap-2">
+            <TableRowActionLink
               href={`/master-data/parties/${party.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
-            >
-              View
-            </Link>
+              label={`View organization ${party.code}`}
+              tooltip="Open organization details"
+              icon={<Eye size={18} aria-hidden="true" />}
+            />
           </div>
         );
       },

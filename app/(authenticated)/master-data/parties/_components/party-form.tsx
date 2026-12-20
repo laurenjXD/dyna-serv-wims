@@ -123,11 +123,14 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
     ) : null;
 
   const inputClass = (name: string) =>
-    `mt-1 block min-h-11 w-full rounded-xl border ${
+    `mt-1 block h-11 w-full rounded-xl border ${
       state.fieldErrors?.[name]
         ? "border-brand-red"
         : "border-outline-variant/30"
-    } bg-surface-white px-3.5 font-body text-sm leading-5 text-on-surface placeholder:text-status-neutral focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20`;
+    } bg-surface-white px-3.5 py-0 font-body text-sm leading-5 text-on-surface placeholder:text-status-neutral focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20`;
+
+  const textareaClass = (name: string) =>
+    `${inputClass(name).replace("h-11", "min-h-24")} py-3 leading-6`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -403,7 +406,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             name="address1"
             rows={2}
             {...draft.bind("address1", party?.address1 ?? "")}
-            className={inputClass("address1")}
+            className={textareaClass("address1")}
             {...ariaProps("address1")}
           />
           {fieldError("address1")}
@@ -421,7 +424,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             name="address2"
             rows={2}
             {...draft.bind("address2", party?.address2 ?? "")}
-            className={inputClass("address2")}
+            className={textareaClass("address2")}
             {...ariaProps("address2")}
           />
           {fieldError("address2")}
@@ -460,7 +463,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             name="notes"
             rows={3}
             {...draft.bind("notes", initialCleanNotes)}
-            className={inputClass("notes")}
+            className={textareaClass("notes")}
           />
         </div>
 

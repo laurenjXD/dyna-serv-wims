@@ -93,11 +93,11 @@ export function LocationForm({
     ) : null;
 
   const inputClass = (name: string) =>
-    `mt-1 block w-full rounded border ${
+    `mt-1 block h-11 w-full rounded border ${
       state.fieldErrors?.[name]
         ? "border-brand-red"
         : "border-outline-variant/30"
-    } ${isStorage ? "bg-surface-white" : "cursor-not-allowed bg-slate-100"} px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-navy`;
+    } ${isStorage ? "bg-surface-white" : "cursor-not-allowed bg-slate-100"} px-3 py-0 font-body text-body-md leading-5 text-on-surface placeholder:text-status-neutral disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-navy`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -169,7 +169,7 @@ export function LocationForm({
             onChange={(event) => {
               setLocationType(event.target.value);
             }}
-            className="mt-1 block min-h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+            className="mt-1 block h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-0 font-body text-body-md leading-5 text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             {...ariaProps("locationType")}
           >
             {LOCATION_TYPES.map(({ value, label }) => (
