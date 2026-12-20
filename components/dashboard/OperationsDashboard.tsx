@@ -240,15 +240,16 @@ export function OperationsDashboard({
         <FlowMovementChart initialData={flowData} />
 
         {/* Segmented Toggle Card: [ Delivery OTIF ] | [ Capacity Donut ] */}
-        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-4 shadow-xs backdrop-blur-md">
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 font-label text-xs font-bold mb-4">
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-card">
+          <div className="mb-4 flex items-center gap-1 rounded-xl border border-border bg-surface-light-grey p-1 font-label text-xs font-semibold">
             <button
               type="button"
+              aria-pressed={mobilePerfTab === "otif"}
               onClick={() => setMobilePerfTab("otif")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all ${
+              className={`min-h-11 flex-1 flex items-center justify-center gap-1.5 rounded-lg border py-2 transition-colors ${
                 mobilePerfTab === "otif"
-                  ? "bg-white text-brand-navy font-extrabold"
-                  : "text-slate-600"
+                  ? "border-border bg-surface text-text-primary font-semibold"
+                  : "border-transparent text-text-secondary"
               }`}
             >
               <Activity size={14} />
@@ -257,11 +258,12 @@ export function OperationsDashboard({
 
             <button
               type="button"
+              aria-pressed={mobilePerfTab === "occupancy"}
               onClick={() => setMobilePerfTab("occupancy")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all ${
+              className={`min-h-11 flex-1 flex items-center justify-center gap-1.5 rounded-lg border py-2 transition-colors ${
                 mobilePerfTab === "occupancy"
-                  ? "bg-white text-brand-navy font-extrabold"
-                  : "text-slate-600"
+                  ? "border-border bg-surface text-text-primary font-semibold"
+                  : "border-transparent text-text-secondary"
               }`}
             >
               <PieChart size={14} />

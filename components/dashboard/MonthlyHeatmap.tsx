@@ -94,7 +94,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
     const val = cell.varianceRatePct;
     if (val === 0) return "bg-slate-100 text-slate-500 hover:bg-slate-200";
     if (val < 2.0) return "bg-amber-200 text-amber-950 hover:bg-amber-300";
-    return "bg-rose-500 text-white hover:bg-rose-600 animate-pulse";
+    return "bg-rose-500 text-white hover:bg-rose-600";
   };
 
   const getCellDisplayVal = (cell: HeatmapCellDatum) => {
@@ -237,7 +237,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
                           type="button"
                           onClick={() => setSelectedAuditRecord(cell.auditRecord)}
                           title={`${cell.binRow} · Day ${cell.day}: ${cell.pickActivityCount} picks, ${cell.inventoryAgingDays}d aging, ${cell.varianceRatePct}% var`}
-                          className={`flex-1 h-8 min-w-gutter rounded-md font-mono text-[10px] font-bold flex items-center justify-center transition-transform hover:scale-110 active:scale-95 cursor-pointer ${colorClass}`}
+                          className={`flex-1 h-8 min-w-gutter rounded-md font-mono text-[10px] font-bold flex items-center justify-center transition-colors active:scale-[0.98] cursor-pointer ${colorClass}`}
                         >
                           <span className="truncate">{displayVal}</span>
                         </button>

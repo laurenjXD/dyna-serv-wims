@@ -3288,3 +3288,17 @@ Hosted deployment is outside this work.
   conformance is claimed.
 - Applied the local Impeccable layout and craft-floor guidance and UI/UX Pro
   Max checks for empty-state clarity, responsive behavior, chart accessibility,
+
+## 2026-12-20 — Dashboard dark contrast on preview branch
+
+Applied the metallic charcoal dark palette and desktop sidebar treatment to the
+active dashboard preview branch. The dashboard workspace now has explicit dark
+surface, label, select, and disabled-action colors; unavailable dashboard data
+uses the shared warning tone.
+
+Reviewed Apple HIG Dark Mode, Materials, Color, and Accessibility guidance
+alongside the approved UI shell and dashboard specs. The implementation keeps
+text and control contrast clear in dark appearance, uses a solid neutral
+navigation surface, and presents unavailable status with text and warning
+semantics. Guidance is translated to web patterns; Apple-platform conformance
+is not claimed.
