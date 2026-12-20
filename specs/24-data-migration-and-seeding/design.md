@@ -2,6 +2,15 @@
 
 Status: Approved
 
+## Approved amendment status
+
+The approved
+[amendment-multi-organization-history-and-ux.md](amendment-multi-organization-history-and-ux.md)
+supersedes conflicting UBoT-only and reference-only historical clauses in
+this design. Required Specs 01, 04, 07, and 08 historical-import contract
+amendments are approved and linked from their parent specs. Spec 10 documents
+are not synthesized by the approved ledger-only history contract.
+
 ## Confirmed Initial Profile Decisions
 
 The first simulation seed is for UBoT Incorporated Limited under the VMI
@@ -142,9 +151,10 @@ reference evidence and may be viewed or exported with the migration batch.
 Opening balances represent the state at one explicit date; they are not
 pretended receiving documents. The implementation must use the core model's
 approved transaction/event convention so that stock totals, location balances,
-and audit history agree. Existing carton-level traceability rules remain in
-force: aggregate Excel box counts do not create fabricated individual carton
-identities. The initial UBoT date is `2026-10-09`. `RCV` balances are held as
+and audit history agree. Opening counts do not create fabricated physical
+identities from aggregate quantities. The initial UBoT date is `2026-10-09`.
+The approved Palletize tab records only pallets that physically exist and
+links each manifest to source rows. `RCV` balances are held as
 temporary receiving/holding stock according to the approved location semantics,
 not silently treated as ordinary storage.
 
@@ -165,6 +175,21 @@ server-side and must not rely on a client-only review screen.
 - Authorization tests for upload, review, approval, commit, and override.
 - Playwright coverage for dry-run preview, error review, approval, commit, and
   post-seed inventory verification.
+
+## Approved UX review record
+
+The approved three-step Setup → Review → Confirm flow applies progressive
+disclosure, a compact readiness/reconciliation summary, issue-first drilldown,
+and one primary action per step. Relevant Apple Human Interface Guidelines
+topics reviewed: Layout (visual hierarchy, progressive disclosure, adaptability),
+Accessibility (clear labels and status, information not conveyed by color alone),
+and Feedback (accurate progress and confirmed completion). Local impeccable
+guidance reviewed: distill and operate; reduce simultaneous controls and
+surface only the next useful decision while preserving access to detail. The
+repository `/ui-ux-pro-max` skill was applied: UX search covered visible
+keyboard focus, progress indicators, and inline error placement; Next.js search
+covered server-side validation and authorization. Apply these ideas as
+accessible web patterns; do not claim Apple-platform conformance.
 
 ## Sign-off
 

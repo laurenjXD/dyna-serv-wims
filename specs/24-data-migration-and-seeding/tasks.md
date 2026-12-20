@@ -2,6 +2,17 @@
 
 Status: Approved
 
+## Approved amendment gate
+
+The existing approved tasks below describe the UBoT/current-state baseline.
+Conflicting history/reference-only tasks are superseded by the approved
+[amendment-multi-organization-history-and-ux.md](amendment-multi-organization-history-and-ux.md).
+The required canonical data-contract amendments in Specs 01, 04, 07, and 08
+are approved and linked from their parent specs. No Spec 10 amendment is needed
+because imported history does not synthesize pick lists or acknowledgement
+receipts. Existing approval records below remain unchanged and apply to the
+original baseline.
+
 No migration schema, importer, route, server action, or application code may be
 implemented until `requirements.md`, `design.md`, and this file are Approved
 with both sign-offs. This feature is intentionally a one-time migration and
@@ -74,12 +85,22 @@ simulation-seeding capability, not a live legacy synchronization service.
 
 - [ ] Implement master-data commit in dependency order: parties, items,
       locations, lots, and opening balances.
-- [ ] Implement the approved opening-balance event/transaction boundary without
-      inventing receiving, withdrawal, or carton records.
+- [x] Implement the approved opening-balance event/transaction boundary without
+      inventing receiving/withdrawal documents or unobserved physical units.
+
+- [x] Add the Palletize step to migration batches with physical count,
+      manifest builder, source-row provenance, location, split allocations,
+      and unassigned quantity states.
+- [x] Issue server-generated Pallet IDs for actual opening pallets and commit
+      them with balances, manifest rows, migration source links, and audit
+      events in the approved migration transaction.
+- [x] Add deterministic reconciliation coverage across source totals, physical
+      counts, pallet manifests, and item/lot/location ledger inputs.
 - [ ] Implement optional rates/contracts only after confirming the owning `12` or
       `13` contract model.
-- [ ] Ensure the commit is idempotent and atomic per approved phase.
-- [ ] Link every canonical result to its migration batch and source row.
+- [x] Ensure the commit is idempotent and atomic per approved phase.
+- [x] Link every canonical opening-stock result to its migration batch and
+      source row.
 
 ## Task Group F - Verification and simulation handoff
 
@@ -104,3 +125,49 @@ simulation-seeding capability, not a live legacy synchronization service.
 - [ ] A repeated import cannot duplicate canonical stock.
 - [ ] Blocking errors are visible and explain how they must be resolved.
 - [ ] Required reviewer and verifier checks pass.
+
+## Approved amendment tasks
+
+- [x] Reconcile Specs 01/04/07/08 contracts for historical actor identity,
+      provenance, canonical receiving/withdrawal representation, and unknown
+      legacy approval state; retain incomplete rows as linked evidence until
+      safely representable.
+- [x] Define adapter/profile selection and organization/model resolution for
+      multiple parties, organizations, and inventory models.
+- [x] Define the non-overlapping opening/history cutoff strategy;
+      reconcile totals without replaying movements already represented by the
+      snapshot.
+- [x] Implement the approved Setup → Review → Palletize → Confirm UX
+      approval, with sheet-by-sheet treatment and source-row issue drilldown.
+- [ ] Verify idempotent historical import, actor attribution, per-party/model
+      totals, evidence-only rows, authorization, and rollback in real Postgres.
+- [x] Record Apple HIG Layout, Accessibility, and Feedback topics, local
+      impeccable distill/operate guidance, and repository `/ui-ux-pro-max`
+      searches for focus, progress, inline errors, and Next.js authorization.
+
+## Approved AI-assisted review amendment
+
+The Product/Operations and Technical leads approved
+[amendment-ai-assisted-review.md](amendment-ai-assisted-review.md) on
+2026-12-16. AI assists review but never changes the human approval or
+deterministic commit contract.
+
+- [x] Add a server-only suggestion service for UBoT mapping/exception review,
+  bounded to deterministic stage output and server-produced candidate lists.
+- [x] Add suggestion review UI that identifies AI-originated suggestions and
+  requires an explicit human accept/reject choice.
+- [x] Revalidate accepted choices server-side; prevent model access to resolve,
+  approve, override, or commit actions.
+- [ ] Add prompt-injection, candidate-scope, provider-error, quota, and
+  AI-disabled/manual-fallback coverage.
+- [x] Extend the same suggestion-only pattern to CIPL, DRA, and bulk item
+  enrollment under their owning specs and capabilities.
+- [x] Remove the separate Opening Stock import path; route opening balances
+      through UBoT migration only, per the Product Owner decision on 2026-12-16.
+- [ ] Verify source-row provenance, human decision audit, RLS, and
+  provider-approved data minimization for every supported import surface.
+
+Approval amendment sign-off:
+
+- Technical Lead: User/System — approved in conversation, 2026-12-16
+- Product/Operations Lead: User/System — approved in conversation, 2026-12-16

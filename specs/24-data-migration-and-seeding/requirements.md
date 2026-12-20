@@ -2,6 +2,15 @@
 
 Status: Approved
 
+## Approved amendment notice
+
+The approved [amendment-multi-organization-history-and-ux.md](amendment-multi-organization-history-and-ux.md)
+supersedes conflicting UBoT-only and reference-only historical clauses below.
+The required Specs 01, 04, 07, and 08 historical-import contract amendments
+are approved and linked from their parent specs. Historical pick-list or
+acknowledgement-receipt documents are not synthesized; Spec 10 is not a write
+dependency for the approved ledger-only history contract.
+
 ## Confirmed Initial Migration Decisions
 
 Confirmed 2026-10-17:
@@ -142,6 +151,11 @@ resolution state. Failed rows SHALL not be silently discarded or committed.
    acknowledgement documents that do not exist in the source evidence.
 5. Unresolved ownership, lot, location, or quantity issues SHALL block commit or
    be explicitly approved as migration exceptions by an authorized user.
+6. Each batch SHALL include a Palletize review tab to record real physical pallet manifests after opening-stock counts are reviewed. Every manifest row SHALL link to the migration batch and source workbook row, item-scoped lot, exact location, carton count, and base-unit quantity.
+7. Pallet IDs SHALL be server-generated and committed with opening stock, pallet manifests, source links, and transactions in one idempotent batch. A pallet has one destination; physical splits create child pallet IDs and preserve row-level quantities.
+8. Migration SHALL not create synthetic WRRs. Quantities with no physical pallet remain explicit loose/unassigned values where the inventory model supports them; unresolved quantities block approval.
+
+The detailed batch Palletize flow is specified in [amendment-palletization.md](amendment-palletization.md).
 
 Historical sheets SHALL remain linked to the migration batch as reference
 evidence unless a separate historical-import mode is approved. A historical
@@ -182,7 +196,7 @@ not be treated as an active synchronization source.
 
 - continuous legacy-system synchronization;
 - importing every historical movement by default;
-- reconstructing missing carton identities from aggregate counts;
+- reconstructing individual physical identities from aggregate counts;
 - importing derived Excel billing ledgers as authoritative WIMS balances;
 - automatic invention of missing owners, lots, locations, dates, or prices; and
 - changing the approved receiving, withdrawal, inspection, or billing workflow.
@@ -199,6 +213,13 @@ not be treated as an active synchronization source.
   opening snapshot.
 - Replaying the same committed batch is idempotently rejected or recognized.
 - Subsequent simulation activity is created through normal WIMS workflows.
+
+## Approved amendment acceptance criteria (implementation gated)
+
+See the proposed amendment for multi-organization setup, per-party/model
+mapping, historical movement import boundaries, reconciliation, and the
+Setup → Review → Confirm flow. These criteria are approved by the amendment;
+implementation remains gated by the dependent contract approvals listed in it.
 
 ## Sign-off
 
