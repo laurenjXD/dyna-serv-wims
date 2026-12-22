@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Edit3, Check, DollarSign, Truck, FileText, RefreshCw, Zap } from "lucide-react";
+import { Edit3, Check, DollarSign, Truck, FileText, RefreshCw, Zap } from "@/components/ui/icons";
 import { syncLiveBspRateAction } from "@/lib/actions/forex";
 import {
   VEHICLE_TYPES,
@@ -9,6 +9,8 @@ import {
   lookupEffectiveLogisticsRate,
 } from "@/lib/logistics/rate-matrix";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export type LogisticsDrRow = {
   id: string;
@@ -60,22 +62,36 @@ export function LogisticsLedgerClientTable() {
   const [fxRate, setFxRate] = useState<number>(61.71); // Daily Forex Rate (USD -> PHP)
   const [isSyncingFx, setIsSyncingFx] = useState<boolean>(false);
   const [fxSourceLabel, setFxSourceLabel] = useState<string>("June Baseline Contract Rate");
+  const [fxSyncError, setFxSyncError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pageIndex, setPageIndex] = useState<number>(0);
   const [pageSize, setPageSize] = useState<number>(10);
+  const searchSuggestions = Array.from(new Set(rows.flatMap((row) => [
+    row.drReference,
+    row.consignee,
+    row.vehicleType,
+    row.remarks,
+  ].map((value) => value.trim()).filter(Boolean))))
+    .slice(0, 100)
+    .map((label, index) => ({
+      id: `logistics-search-${index}`,
+      label,
+      description: "Delivery receipt, destination, vehicle, or remarks",
+    }));
 
   const handleSyncLiveBspRate = async () => {
     setIsSyncingFx(true);
+    setFxSyncError(null);
     try {
       const res = await syncLiveBspRateAction();
       if (res.ok && res.rate) {
         setFxRate(res.rate);
         setFxSourceLabel(`BSP Live Market API (${res.date})`);
       } else {
-        alert(`Failed to fetch live BSP rate: ${res.error}`);
+        setFxSyncError("The live BSP exchange rate could not be loaded. The current rate remains in use; retry when the service is available.");
       }
-    } catch (e) {
-      alert("Error contacting live BSP Forex server.");
+    } catch {
+      setFxSyncError("The live BSP exchange rate could not be loaded. The current rate remains in use; retry when the service is available.");
     } finally {
       setIsSyncingFx(false);
     }
@@ -153,7 +169,7 @@ export function LogisticsLedgerClientTable() {
   return (
     <div className="space-y-6">
       {/* Compact Daily Forex Rate Toolbar Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-surface-white px-3.5 py-2 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-surface-white px-3.5 py-2">
         <div className="flex items-center gap-2">
           <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
           <span className="font-heading text-xs font-bold text-brand-navy">
@@ -173,7 +189,7 @@ export function LogisticsLedgerClientTable() {
                 step="0.0001"
                 value={fxRate}
                 onChange={(e) => setFxRate(parseFloat(e.target.value) || 0)}
-                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50 pl-5 pr-2 font-mono text-xs font-bold text-brand-navy focus:bg-white focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy transition-all"
+                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50 pl-5 pr-2 font-mono text-xs font-bold text-brand-navy focus:bg-white focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy transition-all"
                 aria-label="USD to PHP exchange rate"
               />
             </div>
@@ -189,6 +205,7 @@ export function LogisticsLedgerClientTable() {
           </button>
         </div>
       </div>
+      {fxSyncError && <p role="alert" className="mx-4 mt-2 rounded-lg border border-status-held/30 bg-status-held/5 px-3 py-2 text-sm text-status-held">{fxSyncError}</p>}
 
       {/* Summary Widget */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -244,15 +261,21 @@ export function LogisticsLedgerClientTable() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
+            <AutosuggestSearchInput
+              aria-label="Search delivery receipt logistics"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setPageIndex(0);
               }}
+              suggestions={searchSuggestions}
+              suggestionsLabel="Delivery receipt search suggestions"
+              onSuggestionSelect={(suggestion) => {
+                setSearchQuery(suggestion.label);
+                setPageIndex(0);
+              }}
               placeholder="Filter by DR, plant, vehicle…"
-              className="h-8 w-52 rounded-lg border border-outline-variant/40 bg-white px-2.5 font-body text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+              inputClassName="min-h-11 w-52 rounded-lg border border-outline-variant/40 bg-white pl-10 pr-10 font-body text-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
             />
             <span className="inline-flex items-center shrink-0 rounded-full bg-brand-navy/10 px-3 py-1 font-mono text-mono-xs font-bold text-brand-navy">
               Vehicle Rate Matrix Active
@@ -263,7 +286,7 @@ export function LogisticsLedgerClientTable() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-outline-variant/30 bg-surface-light-grey font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <tr className="border-b border-outline-variant/30 bg-surface-light-grey font-label text-label uppercase tracking-wider text-text-grey">
                 <th className="px-3.5 py-3">Date</th>
                 <th className="px-3.5 py-3">DR Reference #</th>
                 <th className="px-3.5 py-3">Consignee / Destination</th>
@@ -308,7 +331,7 @@ export function LogisticsLedgerClientTable() {
 
                       {/* Vehicle Type Dropdown with Auto-Rate */}
                       <td className="px-3 py-2">
-                        <select
+                        <SearchableSelect
                           value={editForm.vehicleType ?? "6-Wheeler Forward"}
                           onChange={(e) => handleVehicleChange(e.target.value as VehicleType)}
                           className="w-full rounded border border-brand-navy px-2 py-1 font-label text-xs font-bold text-brand-navy bg-surface-white"
@@ -318,7 +341,7 @@ export function LogisticsLedgerClientTable() {
                               {vt}
                             </option>
                           ))}
-                        </select>
+                        </SearchableSelect>
                       </td>
 
                       {/* Delivery Charge (PHP) */}

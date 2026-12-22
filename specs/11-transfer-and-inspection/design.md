@@ -171,7 +171,7 @@ All three contexts use the same `inspection_cases`, `inspection_evidence`, and `
 - Created when a `transfer_line` is flagged for inspection during an internal location movement.
 - `context_type = 'transfer'`, `source_ref_type = 'transfer_line'`.
 - Daily Aging Inspection is initiated from the Master Inventory dashboard: the user selects an aging candidate from `master_inventory_tracking`, then starts the inspection transfer from that selected lot/location row. No dedicated Quality Control/Aging page is introduced by this spec.
-- Daily Inspection captures start/end/date range, mandatory reason/remarks, and exact split dispositions. `return_to_stock` uses a system-suggested destination `location`; `reject` requires the designated rejects `location`.
+- Aging Inspection captures start/end/date range, mandatory reason/remarks, and exact split dispositions. `return_to_stock` uses a system-suggested destination `location`; `reject` requires the designated rejects `location`.
 - Returned quantity plus rejected quantity must equal inspected quantity before the transfer can complete.
 
 ### 6.2 Context isolation invariants
@@ -211,10 +211,27 @@ Evidence files use private Supabase Storage and inherit the transfer/party/flow 
 
 ## 7. Physical execution and commit
 
-The floor screen uses a two-step physical verification:
+The floor screen verifies locations and pallet contents separately:
 
-1. source scan confirms the expected item/lot/source location and quantity;
-2. destination scan confirms the expected destination and item/lot before completion.
+1. The operator chooses the source and destination from searchable autosuggest
+   controls containing active storage location labels. Location labels are
+   entered or selected on screen; this warehouse has no location QR codes.
+2. The operator scans one exact source Pallet ID per transfer request.
+3. Every transfer line must match item/lot contents and whole-carton quantity
+   on that pallet at the requested source location. A request may contain
+   multiple item/lot lines from the same pallet. Moving multiple source
+   pallets requires separate transfer requests because one active pallet may
+   occupy a storage position.
+
+The original Pallet ID stays with an intact whole-pallet move. A partial
+physical split creates a child Pallet ID linked to the source pallet. Count or
+location selection alone cannot establish a pallet movement.
+
+UI review (2026-12-21): reviewed Apple HIG topics Search Fields, Entering
+Data, Text Fields, and Writing. Applied as accessible web patterns: labeled
+keyboard-searchable location choices, preselected expected locations, clear
+entry hints, and adjacent corrective feedback. This is not a claim of native
+Apple-platform conformance.
 
 The authoritative completion transaction:
 
@@ -296,3 +313,36 @@ The transfer history reads transfer-owned request/inspection state plus the auth
 - [ ] Confirm evidence Storage, notifications, Realtime, idempotency, and runbooks with `04`.
 - [ ] Confirm floor/office routes and feedback with `05`.
 - [ ] Run `offline-sync-reviewer`, `rbac-rls-reviewer`, `design-system-auditor`, and `db-migration-verifier` before approval.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Preserve held/rejected/quarantined exclusions; record return, reject, hold, or authorized write-off without silently deleting physically present stock or bypassing reservations.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Reconciled design — inspection cases and sampling (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- Case per lot group, linked to the quarantined lot segment and the WRR line.
+- Sampling records a quantity by item-scoped lot and source Pallet ID. It writes a pallet event before the sampled quantity moves to an Inspection position; no individual box identity is created.
+- Outcome transitions update `lot_location_balances` and `lots` status; they do not reopen the receiving line.
+- Open: stored-stock case grain, sampling rule, hold reasons, re-inspection (`amendment-inspection-sampling-and-holds.md` §4).
+
+## Approved outbound pick-damage design clarification (2026-12-21)
+
+Outbound pick damage uses the source allocation as its reconciliation boundary. The worker records cumulative good, damaged, and missing carton counts; good includes already-picked and remaining-good cartons, with picked recorded as a separate sub-count. Their sum must equal the frozen reserved carton count and each quantity is derived from SPQ. No unaccounted remainder is implicitly accepted.
+
+When every affected content and allocation on a physical pallet is moved intact to Inspection, preserve its existing Pallet ID. When only damaged stock is separated onto another physical pallet, create one child Pallet ID and preserve parent lineage. The child is a real physical pallet identity, never a database-only identity. The atomic transaction locks the source pallet/content/allocation/reservation, destination, pick list, and case; updates only conserved source and reservation deltas; and appends movement/audit evidence under one idempotency key. Any stale or incomplete state rolls back and keeps demand open.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.
+
+## Spec 14 quarantine-notice lifecycle contract (2026-12-18)
+
+Opening a quarantine-linked inbound inspection case emits a `quarantine` attention notice to current global `inspection.resolve` capability holders through Spec 14. When the case is resolved, its notice is expired by the linked `wrr_item` source ID. The notice is generic, links to Master Inventory, and never changes the inspection case or disposition.
+
+Approval: Product Owner User and standing second approver, 2026-12-18, under the approved Spec 14 per-user-work-routing amendment.

@@ -1,9 +1,9 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, X, Calendar, Filter } from "lucide-react";
 import { useCallback, useTransition } from "react";
-import { FilterSelect } from "@/components/ui/FilterSelect";
+import { FilterDateInput, FilterSearchInput, FilterSelect } from "@/components/ui";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 
 export interface FilterPartyOption {
   id: string;
@@ -11,25 +11,53 @@ export interface FilterPartyOption {
   code: string;
 }
 
+export function useDocumentsArchiveSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
+  const searchValue = searchParams.get("q") ?? "";
+  const activeFilterCount = ["partyId", "from", "to"].filter((key) => Boolean(searchParams.get(key))).length;
+  const onSearchValueChange = useCallback((value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value.trim()) params.set("q", value);
+    else params.delete("q");
+    params.delete("page");
+    startTransition(() => router.replace(`${pathname}?${params.toString()}`));
+  }, [pathname, router, searchParams]);
+
+  const clearAllFilters = useCallback(() => {
+    const params = new URLSearchParams();
+    const activeTab = searchParams.get("tab");
+    if (activeTab) params.set("tab", activeTab);
+    startTransition(() => router.replace(`${pathname}?${params.toString()}`));
+  }, [pathname, router, searchParams]);
+
+  return { searchValue, onSearchValueChange, activeFilterCount, clearAllFilters };
+}
+
 interface DocumentsFilterBarProps {
   organizations: FilterPartyOption[];
-  statusOptions: { label: string; value: string }[];
   activeTab: string;
+  showOrganizationFilter: boolean;
+  showSearch?: boolean;
+  mode?: "trigger" | "fields";
 }
 
 export function DocumentsFilterBar({
   organizations,
-  statusOptions,
   activeTab,
+  showOrganizationFilter,
+  showSearch = false,
+  mode = "trigger",
 }: DocumentsFilterBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
+  const { searchValue: currentSearch, onSearchValueChange: updateSearch } = useDocumentsArchiveSearch();
 
-  const currentSearch = searchParams.get("q") ?? "";
   const currentParty = searchParams.get("partyId") ?? "";
-  const currentStatus = searchParams.get("status") ?? "";
   const currentFrom = searchParams.get("from") ?? "";
   const currentTo = searchParams.get("to") ?? "";
 
@@ -57,133 +85,51 @@ export function DocumentsFilterBar({
     });
   }, [activeTab, pathname, router]);
 
-  const hasActiveFilters = Boolean(
-    currentSearch || currentParty || currentStatus || currentFrom || currentTo,
+  const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
+  const activeFilterCount = [currentParty, currentFrom, currentTo, showSearch ? currentSearch : ""].filter(Boolean).length;
+
+  const filterFields = (
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+      {showOrganizationFilter && <FilterSelect
+        label="Organization"
+        value={currentParty}
+        onChange={(value) => updateParam("partyId", value)}
+        options={[
+          { value: "", label: "All Organizations" },
+          ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
+        ]}
+        className="w-full min-w-0 sm:!min-w-0"
+      />}
+      <FilterDateInput label="From" value={currentFrom} onChange={(e) => updateParam("from", e.target.value)} aria-label="Filter from date" className="w-full sm:w-full sm:min-w-0" />
+      <FilterDateInput label="To" value={currentTo} onChange={(e) => updateParam("to", e.target.value)} aria-label="Filter to date" className="w-full sm:w-full sm:min-w-0" />
+    </div>
   );
 
+  if (mode === "fields") return filterFields;
+
   return (
-    <div className="mb-4 space-y-2.5 rounded-xl border border-slate-200/80 bg-surface-white p-3 shadow-2xs">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Search input */}
-        <div className="relative min-w-[200px] flex-1">
-          <Search
-            size={15}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            placeholder="Search document #, reference, lot, organization..."
+    <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
+      {showSearch && (
+        <div className="min-w-0 flex-1">
+          <FilterSearchInput
+            aria-label="Search documents, references, lots, or organizations"
+            placeholder="Search document, lot, or organization…"
             value={currentSearch}
-            onChange={(e) => updateParam("q", e.target.value)}
-            className="h-10 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-7 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+            onChange={(event) => updateSearch(event.target.value)}
+            onClear={() => updateSearch("")}
+            suggestions={organizations.slice(0, 20).map((organization) => ({
+              id: organization.id,
+              label: organization.name,
+              description: organization.code,
+            }))}
           />
-          {currentSearch && (
-            <button
-              type="button"
-              onClick={() => updateParam("q", null)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-              aria-label="Clear search"
-            >
-              <X size={13} />
-            </button>
-          )}
-        </div>
-
-        {/* Organization dropdown */}
-        <FilterSelect
-          label="Organization"
-          value={currentParty}
-          onChange={(value) => updateParam("partyId", value)}
-          options={[
-            { value: "", label: "All Organizations" },
-            ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
-          ]}
-          className="sm:w-[320px]"
-        />
-
-        {/* Date Range Inputs */}
-        <div className="flex min-w-0 max-w-full items-center gap-1.5">
-          <div className="relative min-w-0 flex-1 sm:w-[130px] sm:flex-none">
-            <Calendar
-              size={13}
-              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-text-grey"
-              aria-hidden="true"
-            />
-            <input
-              type="date"
-              value={currentFrom}
-              onChange={(e) => updateParam("from", e.target.value)}
-              className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-surface-white px-2 pl-6 font-body !text-sm !leading-5 text-on-surface focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
-              aria-label="Filter from date"
-            />
-          </div>
-          <span className="text-xs text-text-grey font-mono">-</span>
-          <div className="relative min-w-0 flex-1 sm:w-[130px] sm:flex-none">
-            <Calendar
-              size={13}
-              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-text-grey"
-              aria-hidden="true"
-            />
-            <input
-              type="date"
-              value={currentTo}
-              onChange={(e) => updateParam("to", e.target.value)}
-              className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-surface-white px-2 pl-6 font-body !text-sm !leading-5 text-on-surface focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
-              aria-label="Filter to date"
-            />
-          </div>
-        </div>
-
-        {/* Clear Filters CTA */}
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={clearAllFilters}
-            className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-none focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
-          >
-            <X size={13} />
-            Reset
-          </button>
-        )}
-      </div>
-
-      {/* Status filter pills */}
-      {statusOptions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
-          <span className="mr-1 inline-flex items-center gap-1 font-body text-sm font-bold uppercase text-text-grey">
-            <Filter size={11} /> STATUS:
-          </span>
-          <button
-            type="button"
-            onClick={() => updateParam("status", null)}
-            className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-              !currentStatus
-                ? "bg-slate-900 text-surface-white font-bold"
-                : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-            }`}
-          >
-            All
-          </button>
-          {statusOptions.map((opt) => {
-            const isSelected = currentStatus === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => updateParam("status", isSelected ? null : opt.value)}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                  isSelected
-                    ? "bg-brand-navy text-surface-white font-bold"
-                    : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
         </div>
       )}
+      <div className="hidden lg:block">
+        <FilterPopover activeCount={activeFilterCount} onClear={hasActiveFilters ? clearAllFilters : undefined}>
+          {filterFields}
+        </FilterPopover>
+      </div>
     </div>
   );
 }

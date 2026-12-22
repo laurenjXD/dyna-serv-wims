@@ -1,6 +1,15 @@
 # Pick List & Acknowledgement Receipt — Design
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Approved amendment — pallet-only pick/dispatch evidence (2026-12-17)
+
+Pick and dispatch screens resolve a demand line by Customer Part Number, with internal Item Code adjacent and description beneath, and preserve item-scoped lot, exact location, source Pallet ID, and quantity allocations. Source picking is a manual quantity checklist without QR scans. Outbound proof is outbound Pallet ID scan plus manifest row quantity review/attestation. Acknowledgement receipt price/document semantics and final atomic dispatch boundary remain unchanged.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-08-25 — allocated-to-picked queue amendment
 
 ## 1. Design intent
@@ -73,11 +82,11 @@ Generation validates the event and reloads authoritative source data. A repeated
 
 ### 4.1 Pick list snapshot
 
-The pick list snapshot includes operational identity and instructions required by the floor: item code/description, barcode where approved, customer item code, canonical `lot_number`, source location, quantity/UOM, SPQ/boxes, flow, references, and price fields required by the settled document model.
+The pick list snapshot includes operational identity and instructions required by the floor: customer part number, adjacent item code, item description, canonical `lot_number`, source location, quantity/UOM, SPQ/boxes, flow, references, and price fields required by the settled document model. The DRA demand is mapped by customer part number and its requested cartons are split across FIFO/FEFO lots and their available locations by the server.
 
-One snapshot may contain multiple item-code lines and, where stock is distributed, multiple source lot/location rows for an item. It carries one destination Organization and Inventory Model from the committed parent `pick_list`. The PDF table renders every committed row in the same order as the authoritative snapshot; it does not render or depend on the editable pre-commit draft.
+One snapshot may contain multiple demand lines and, where stock is distributed, multiple source lot/location rows for each line. It carries one destination Organization and Inventory Model from the committed parent `pick_list`. The PDF table renders every committed row in the same order as the authoritative snapshot; it does not render or depend on the editable pre-commit draft.
 
-Once generated, the PDF is the physical picking instruction and the parent pick list remains `allocated`. The **To Pick** queue links to **View / PDF** and **Mark as Picked**. The user’s explicit Picked confirmation moves the document to **To Dispatch**, where the explicit **Dispatch** action becomes available; operational QR scanning occurs only at the direct Dispatch route.
+Once generated, the PDF is the physical picking instruction and the parent pick list remains `allocated`. The **To Pick** queue links to **View / PDF** and **Review & Approve**. The reviewer sees Customer Part Number, adjacent Item Code, description, FIFO/FEFO lot and location rows, source Pallet IDs, and committed quantities. Approval begins the manual pick checklist; it does not claim physical picking is complete. Dispatch then creates outbound pallets, verifies each Pallet ID and its physical item/lot quantities against a frozen manifest, and runs the explicit atomic inventory transaction only after all manifests match.
 
 ### 4.2 Acknowledgement receipt snapshot
 
@@ -139,11 +148,12 @@ The pick-list form/detail/print view is a read-only snapshot. Its operational li
 | Party code | `parties.code` snapshot | |
 | Delivery to / address | `parties.name`, `address_1`, and `address_2` snapshot | Organization master data; no pick-list entry field |
 | Flow type | `pick_lists.flow_type` | Displayed as: VMI / Trading / Supplies |
-| *Per line:* item code | `pick_list_items.item_code` | Roboto Mono; first/most-prominent column |
-| *Per line:* item name | `pick_list_items.item_description` snapshot | |
-| *Per line:* lot number | `pick_list_items.lot_number` | Roboto Mono |
-| *Per line:* location code | `pick_list_items.location_label` | Roboto Mono |
-| *Per line:* qty to pick | `pick_list_items.qty` | Roboto Mono |
+| *Per line:* customer part number | Customer item code captured for the recipient on the pick-list snapshot | mono role; first/primary identifier column |
+| *Per line:* item code | `pick_list_items.item_code` | mono role; immediately after Customer Part Number |
+| *Per line:* item name | `pick_list_items.item_description` snapshot | Follows both identifiers |
+| *Per line:* lot number | `pick_list_items.lot_number` | mono role |
+| *Per line:* location code | `pick_list_items.location_label` | mono role |
+| *Per line:* qty to pick | `pick_list_items.qty` | mono role |
 | *Per line:* UOM | `items.uom` snapshot | |
 | *Per line:* unit CBM | `items.volume_cbm` snapshot | 4 decimal places |
 | *Per line:* SPQ | `pick_list_items.spq` | Master Inventory packaging snapshot |
@@ -168,9 +178,10 @@ The pick-list form/detail/print view is a read-only snapshot. Its operational li
 | Party code | `parties.code` snapshot | |
 | Delivery address | `parties.address_1` + `parties.address_2` snapshot (concatenated) | Shown if applicable (VMI/Trading with delivery) |
 | Flow type | `pick_lists.flow_type` | VMI / Trading / Supplies |
-| *Per line:* item code | `pick_list_items.item_code` snapshot | Roboto Mono |
-| *Per line:* item name | `pick_list_items.item_description` snapshot | |
-| *Per line:* lot number | `pick_list_items.lot_number` | Roboto Mono |
+| *Per line:* customer part number | Customer item code captured for the recipient on the pick-list snapshot | mono role; first/primary line identifier |
+| *Per line:* item code | `pick_list_items.item_code` snapshot | mono role; immediately after Customer Part Number |
+| *Per line:* item name | `pick_list_items.item_description` snapshot | Follows both identifiers |
+| *Per line:* lot number | `pick_list_items.lot_number` | mono role |
 | *Per line:* qty dispatched | actual dispatched qty from Stage 2 execution | |
 | *Per line:* UOM | `items.uom` snapshot | |
 | *Per line:* unit price | Trading: `trading_price_snapshots.unit_price`; VMI: `items.selling_price` at generation; Supplies: not shown | |
@@ -204,15 +215,15 @@ A cancelled pick list causes its linked AR to be voided (`status = voided`). A v
 
 - **Paper size:** A4 portrait (210 × 297 mm).
 - **Margins:** 20 mm on all four sides.
-- **Header (every page):** Dyna-Serv logo (left-aligned) + warehouse name and address (right-aligned). `brand-navy` (`#002060`) header background with white text. Epilogue SemiBold labels.
-- **Footer (every page):** "Page n of m" (left) | document number in Roboto Mono (center) | generation timestamp in Asia/Manila time (right). Epilogue SemiBold 9pt.
+- **Header (every page):** Dyna-Serv logo (left-aligned) + warehouse name and address (right-aligned). `brand-navy` (`brand-navy token`) header background with white text. label role SemiBold labels.
+- **Footer (every page):** "Page n of m" (left) | document number in mono role (center) | generation timestamp in Asia/Manila time (right). label role SemiBold 9pt.
 - **Body typefaces** per `ui-ux-design-plan.md §2`:
-  - Fira Sans Bold/SemiBold for section headings and numeric data display.
-  - Outfit Regular for body copy and table cell content.
-  - Epilogue SemiBold for column headers, field labels, and functional labels.
-  - Roboto Mono Regular for item codes, lot numbers, document numbers, and quantity columns.
+  - heading role Bold/SemiBold for section headings and numeric data display.
+  - body role Regular for body copy and table cell content.
+  - label role SemiBold for column headers, field labels, and functional labels.
+  - mono role Regular for item codes, lot numbers, document numbers, and quantity columns.
 - **Document surface:** solid white (`surface-white` `#FFFFFF`) — no translucent or blurred surfaces.
-- **REPRINT watermark:** "REPRINT — [ISO timestamp]" printed in Fira Sans Bold, `status-pending` (`#F59E0B`), overlaid diagonally across the document body at 20% opacity. Present on every page of a reprinted document.
+- **REPRINT watermark:** "REPRINT — [ISO timestamp]" printed in heading role Bold, `status-pending` (`#F59E0B`), overlaid diagonally across the document body at 20% opacity. Present on every page of a reprinted document.
 - No undocumented color tokens. No glassmorphism or backdrop-blur effects.
 
 ### 7.5 Currencies
@@ -329,7 +340,7 @@ The Documents page consumes type-safe query functions that resolve joined metada
    - Validates retry bounds (≤ 3 attempts) and re-executes generation pipeline without altering historical source snapshots.
 
 ### 9.4 Office Visual Standards
-- Adheres strictly to `specs/00-steering/brand-design-system.md` office Level 1 elevation (`bg-surface-white`, border `border-outline-variant/30`, shadow `shadow-elevation-1`).
+- Adheres strictly to `specs/00-steering/ui-ux-design-plan.md` office Level 1 elevation (`bg-surface-white`, border `border-outline-variant/30`, shadow `shadow-elevation-1`).
 - Typography: Headline `font-heading font-extrabold text-headline-xl`, table text `font-body text-body-md`, document numbers/IDs/dates `font-mono text-mono-md`.
 - Status Tokens: `status-available` (green), `status-pending` (amber), `status-held` (red), `status-neutral` (grey).
 - Touch and click targets: Minimum `h-11` (44px) on office controls.
@@ -342,6 +353,10 @@ The Documents page consumes type-safe query functions that resolve joined metada
 - Email/notification delivery is separate from artifact generation and cannot determine inventory success.
 - Realtime may signal document readiness/attention; UI refetches authoritative status and falls back to polling/manual refresh.
 
+### 10a. Approved amendment — recipient snapshot (2026-10-22)
+
+Pick-list and acknowledgement-receipt templates render the immutable `end_customer_party_id` snapshot. The VMI customer/ownership party is rendered separately only when it differs. Reprints never replace historical recipient data from a mutable party master row; a correction creates a superseding document.
+
 ## 11. Design verification before approval
 
 - [ ] Reconcile final pick-list fields/statuses and source snapshot event with `01`/`08`.
@@ -352,3 +367,28 @@ The Documents page consumes type-safe query functions that resolve joined metada
 - [ ] Confirm online-only generation and cached-preview semantics with `03`.
 - [ ] Confirm route/status/error integration with `05`.
 - [ ] Run `design-system-auditor`, `rbac-rls-reviewer`, and `db-migration-verifier` before approval.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Snapshot affected lot expiry warnings and acknowledgement references on pick lists and retain immutable document history after expiry or policy changes.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Documents archive presentation amendment (2026-12-18)
+
+Apply the approved `specs/00-steering/ui-unification-amendment-2026-12-18.md`
+to archive search/date filters, preview/reprint/download feedback, and
+confirmation surfaces. Use shared date, dialog, and toast/inline primitives.
+Preserve server authorization, permanent retention, file contents, PDF renderer
+adapters, and watermark rules. A browser alert is not the standard for routine
+feedback; a success message must follow a confirmed outcome.
+
+Reviewed Apple HIG: Charts (when data is visualized), Layout, Accessibility,
+Feedback, Pickers, Buttons, and Text Fields. Apply to accessible WIMS web UI;
+no Apple-platform conformance is claimed.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

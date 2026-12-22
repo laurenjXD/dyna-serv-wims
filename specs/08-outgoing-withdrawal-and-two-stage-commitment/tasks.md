@@ -1,7 +1,8 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
 Status: Approved
-Updated: 2026-08-25 (allocated-to-picked queue amendment)
+Historical outgoing import tasks are amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original task status/sign-offs remain unchanged.
+Updated: 2026-11-04 (DRA import implementation verification)
 
 ## Implementation gate
 
@@ -37,11 +38,15 @@ Testing: Documentation/schema review; no implementation tests.
 - [x] Reconcile request, pick-list, pick-list-item, reservation/commitment, executed-quantity, and receipt-link fields/statuses with approved `01` and `10`. *(Resolved 2026-08-08: `pick_lists`/`pick_list_items`/`inventory_commitments`/`inventory_commitment_lines` contracts verified consistent across `01`, `08`, and `10`. `pick_list_items.qty` = committed/allocated quantity; `inventory_commitment_lines.qty_committed`/`qty_executed` carry the reservation and dispatch quantities respectively; `inventory_transactions.pick_list_id` (added 2026-08-07) provides the receipt-link to `10`'s `generated_documents` via `pick_lists.customer_party_id`. Note: the `inspection_pending` value in `commitment_status` is a dead value for the outbound context — `08` §7 explicitly states no outbound inspection disposition and `11` §6.2 confirms transfer inspection never modifies outbound commitments; implementers must not transition outbound commitments to `inspection_pending`.)*
 - [x] Reservation data belongs in the dedicated core `inventory_commitments` / `inventory_commitment_lines` relation; define and verify uniqueness, concurrency, expiry, release, and execution constraints there.
 - [x] Define request-to-pick-list ownership and whether a separate request table is required or a feature-level draft structure suffices. (Resolved: no separate request table; users initiate directly from Master Inventory; `pick_list` is created atomically at Stage 1 commitment.)
-- [ ] **Added 2026-08-28**: Implement `lib/parsers/dra-parser.ts` parsing engine and `DraImportModal.tsx` UI component, with unit tests for Excel (`.xlsx`, `.csv`) and PDF (`.pdf`) DRA document parsing. Pre-fills Pick List draft lines and matches against available inventory balances prior to Stage 1 commitment.
-- [ ] Resolve partial pick, shortage, damage, cancellation, expiry, reversal, and reallocation behavior before implementation.
-  - [x] **Partial pick (v1):** Full-quantity pick only. `08/design.md` §7 explicitly states "Keep partial/exception outcomes blocked until their approved resolution is applied." Under-pick is a scan rejection, not a partial approval. *(Resolved 2026-08-08)*
-  - [x] **Shortage (v1):** Same treatment as under-pick — blocked at dispatch. The allocation engine gates on available quantity at Stage 1; a commitment with insufficient confirmed scans cannot proceed. *(Resolved 2026-08-08)*
-  - [x] **Damage:** Stock requiring inspection must be resolved by `11` before selection and commitment. Once scans are accepted, dispatch is direct; no post-scan damage routing exists (`08/design.md` §7 final paragraph). *(Resolved 2026-08-08)*
+- [x] **Added 2026-08-28; implemented 2026-11-04**: Implement `lib/parsers/dra-parser.ts` and the multi-item `DraImportReview.tsx` review surface for Excel (`.xlsx`, `.xls`, `.csv`) and searchable PDF (`.pdf`) import. Supports explicit spreadsheet mapping, retained/correctable/excludable source rows, Organization/model/recipient review, editable Customer item code, enrolled-SPQ quantity review, cumulative FIFO/FEFO suggestions, preserved shortage demand, and confirmed draft replacement before Stage 1 commitment. All 59 DRA-focused tests pass (19 parser, 11 Server Action, 29 UI/draft); allocation regressions, TypeScript, and production build pass. Lint has no errors and three pre-existing warnings. The broad suite was not fully green: its initial run had 2,430 passes and three failures; the DRA failure was subsequently fixed and rechecked, while two untouched dispatch source-string assertions still expect earlier wording. See the 2026-11-04 DRA entry in `revision-log.md` for scope and verification limits.
+- [x] Resolve partial pick, shortage, damage, cancellation, expiry, reversal, and reallocation behavior before implementation. *(Superseded and reconciled by the Product Owner's approved pallet-only pick/recovery decision, 2026-12-20; see `design.md` §17.)*
+  - [x] **Picking is non-scanning:** display customer item code, internal item code, description, FIFO/FEFO lot, location, source Pallet ID, and allocated carton quantity as a route checklist. The worker confirms actual quantity manually; source location/Pallet ID scans and location QR labels are not part of picking.
+  - [x] **Partial pick:** record actual cartons by allocation, preserve remaining cartons and units at the source pallet/location, and keep unmet demand open. A deliberate partial amount may continue through the already-reserved FIFO allocations.
+  - [x] **Short count:** require physical recount and supervisor-approved source adjustment before releasing the missing amount. Then route remaining demand through exact, FIFO/FEFO-ordered alternate allocations with independent supervisor approval. Pending/rejected requests leave demand open and dispatch blocked.
+  - [x] **Damage:** keep good cartons moving. Create a linked Inspection case and isolate damaged quantity at an Inspection location. Create a child Pallet ID only if the damaged quantity is physically placed on a separate pallet.
+  - [x] **Pause/resume:** retain reservations while paused. Resume revalidates current actor, reservation, expiry, pallet/lot/location, and progress. Cancellation is the only other action that releases a paused reservation.
+  - [x] **Cancellation after picking starts:** block cancellation until physical recount and supervisor-approved reconciliation account for all moved, damaged, short, and remaining quantities. Then atomically release only valid remaining reservations and preserve completed evidence.
+  - [x] **Dispatch scan:** scan outbound Pallet IDs only. Compare each physical pallet's item/lot/quantity attestation with its frozen manifest; recount mismatches and block dispatch until the physical contents match confirmed picks.
   - [x] **Post-dispatch reversal:** Out of v1 scope. No spec defines post-dispatch inventory reversal for the outbound context. Do not implement reversal against the immutable `inventory_transactions` record. *(Resolved 2026-08-08)*
   - [x] **Cancellation/release flow:** No cancellation UI in v1. Pick lists that are not executed expire automatically only. The `cancelled`/`released` status values remain in the schema but no application route, server action, or capability check for triggering cancellation is implemented until this is revisited. Floor user sees "Pick list no longer active — return to queue" when expiry is hit at Stage 2. *(Resolved 2026-08-09. See revision-log.md.)*
   - [x] **Expiry enforcement mechanism:** Dual enforcement — Stage 2 dispatch rejects and marks `expired` in real time when `expires_at` is past; a nightly pg_cron sweep marks any unattempted commitments past `expires_at` as `expired` and decrements `qty_committed` on `lot_location_balances`. CRON is the safety net; Stage 2 check is the primary enforcer. *(Resolved 2026-08-09. See revision-log.md.)*
@@ -55,6 +60,7 @@ Testing: Authorization contract tests; real-Postgres integration before sign-off
 
 - [ ] Add candidate withdrawal/allocation/dispatch/document capabilities to the canonical RBAC catalog and obtain `02` approval.
 - [ ] Define party/flow scope for request, pick list, lot/location, document, and ledger reads/mutations.
+- [x] **Added 2026-10-22:** Adopt the context-specific outbound selector matrix: DRA imports identify the requesting Organization first; Stock View may begin with Inventory Model. The valid relationships are VMI Customer + End Customer for VMI, Trading Customer for Trading, and Internal Supplies Organization for Supplies, with strict server validation and compatibility-column recipient snapshots.
 - [ ] Define FIFO override request payload and approval reference contract with `09`; commitment must revalidate current approval.
 - [ ] Define RLS policies and default-deny behavior for pick lists, items, lots, transactions, and document access.
 - [ ] Define server command idempotency, locking/version checks, transaction boundaries, and safe retry behavior with `04`.
@@ -66,6 +72,7 @@ Testing: Unit allocation/validation tests; real-Postgres concurrency/RLS integra
 
 - [ ] Build the office request/list/detail surface through `05`.
 - [ ] Validate party, flow, item, quantity, UOM, SPQ, roll/meter, and destination inputs on client and server.
+- [ ] Implement the approved dependent selector behavior: restricted options, conservative Supplies auto-default, discard-confirmed stale-state clearing, and the same direct-action validation for client, import, deep-link, and retry paths.
 - [ ] Validate `item_code_is_provisional` (per `01`'s `master_inventory_tracking` read model) for every requested line and block generation with a named-item, recoverable error before any reservation/snapshot is created (R1.3; design.md §6 Stage 1 step 4).
 - [ ] Integrate the authoritative FIFO/FEFO allocation engine using available lots and dispersed location quantities.
 - [ ] Account for existing commitments and reject stale/over-available plans.
@@ -93,9 +100,9 @@ Testing: Unit commit-precondition/idempotency tests; real-Postgres transaction/c
 
 Testing: Unit scan/state tests; Playwright simulated scanner and real browser IndexedDB; integration tests for server validation.
 
-- [ ] Build the floor pick/dispatch flow at 375px first: the pick screen is a non-scan staging confirmation; the dispatch screen is scanner-ready and validates exact boxes; both use one task per screen, card/list content, solid surfaces, and a 64px primary action.
-- [ ] Do not render or accept barcode/QR scan input in the pick view. Transition to `picked` only through the explicit non-scan pick-complete confirmation.
-- [ ] Match dispatch scans against committed pick-list item, barcode, lot, location, and quantity.
+- [ ] Build the floor pick/dispatch flow at 375px first: the pick screen is a manual route/checklist and quantity-attestation surface with no scanner controls; the dispatch screen scans outbound Pallet IDs and presents a per-item/lot quantity reconciliation. Both use one task per screen, solid surfaces, and a 64px primary action.
+- [x] Do not render or accept barcode/QR scan input in the pick view. Transition pick progress only through an explicit manual quantity confirmation tied to its frozen allocation.
+- [ ] Match outbound Pallet ID scans to the active pick-list manifest, then require a physical item/lot/carton quantity attestation and recount flow for any missing or extra quantity. No carton barcode/QR scans are accepted.
 - [ ] Reject wrong, duplicate, over-pick, under-pick, stale, and mismatched scans with recoverable feedback.
 - [ ] Define physical `dispatch` movement/handoff behavior with the approved location/transaction design.
 - [ ] Implement the final online dispatch command that rechecks commitment and current domain state.
@@ -152,7 +159,7 @@ Testing: Full applicable matrix below.
 - [ ] FEFO/FIFO selection, available-lot eligibility, dispersed-location allocation, and commitment accounting.
 - [ ] Override-required detection and approval-state validation.
 - [ ] Commitment/release/dispatch state transitions and idempotency result handling.
-- [ ] Scan matching and rejection classifications.
+- [ ] Pallet scan matching and rejection classifications: wrong source/location, wrong-list, duplicate, stale, or unassigned pallet.
 - [ ] Pricing/document contract validation without pricing calculation leakage.
 
 ### Integration tests
@@ -164,6 +171,7 @@ Testing: Full applicable matrix below.
 - [ ] Verify Stage 1 reserves without decrementing and Stage 2 decrements/releases/writes exactly once. *(Unit-level coverage exists; real-Postgres call-through still open — see note above.)*
 - [ ] Verify the Stage 2 `inventory_transactions` row carries `pick_list_id` set to the dispatched pick list's id. *(Unit-level coverage exists; real-Postgres call-through still open — see note above.)*
 - [ ] Verify stale, revoked, out-of-scope, invalid-approval, and cross-party requests fail safely under RLS.
+- [ ] Verify the full Organization matrix: every allowed model/relationship pair; supplier/customer/end-customer/internal-supplies cross-selection; zero/multiple Supplies choices; stale form; inactive relationship; legacy generic relationship; stock-owner mismatch; and direct-action bypass.
 - [ ] Verify duplicate/lost-response commands return one authoritative outcome.
 - [ ] Verify Outgoing Ledger is read-only and scope-filtered.
 
@@ -175,12 +183,37 @@ Testing: Full applicable matrix below.
 - [ ] Verify Stage 1 pick list/reservation without on-hand decrement.
 - [ ] Simulate dispatch-only floor scans and verify wrong/duplicate/over/under/stale handling.
 - [ ] Verify the pick view has no barcode/QR scan control, then proceeds directly to dispatch with no pre-dispatch inspection route, state, or block.
-- [ ] Generate pick lists as `allocated`; show them only in To Pick with View / PDF and Mark as Picked. Verify Mark as Picked is authorized, idempotent, does not alter stock/reservations, and moves exactly one list into To Dispatch, where Dispatch becomes available.
-- [ ] Verify each exact box is scanned and accepted at dispatch before final confirmation; wrong/duplicate/over/under/stale scans are rejected there.
+- [ ] Generate pick lists as `allocated`; show them only in To Pick with View / PDF and Review & Approve. Verify approval is authorized, idempotent, does not alter stock/reservations, and moves exactly one list into To Dispatch before the warehouseman starts picking.
+- [ ] Verify source Pallet ID + location quantity picking and outbound Pallet ID manifest verification, including mixed lots, multiple locations, partial picks, shortages, mismatches, duplicates, stale state, and retries.
 - [ ] Verify final dispatch produces one decrement, one pick transaction, released reservation, and acknowledgement-receipt availability.
+- [ ] Verify source-pallet quantity allocations are reserved atomically and cannot exceed each pallet's current item/lot manifest after concurrent requests.
+- [ ] Verify actual picked quantity and source remainder conservation; short/damaged/unresolved rows block outbound manifest completion.
+- [ ] Verify each outbound Pallet ID manifest equals the approved picked allocations before atomic dispatch and cannot decrement twice.
+- [ ] Verify expiry/release restores reserved pallet quantities without releasing unrelated allocations; verify concurrency and idempotent retries in real Postgres.
 - [ ] Verify document failure/retry does not reverse inventory.
 - [ ] Verify offline observations, reconnect replay, rejection/conflict, and Tier 2 blocking.
 - [ ] Verify floor 375/430px and office 768/1280px layouts, focus, contrast, touch targets, no-hover feedback, and reduced motion.
+
+## Approved pallet-only implementation tasks (2026-12-17)
+
+- [ ] Add schema/RLS for normalized source-pallet allocations and outbound pallet manifests (migration 0131).
+- [ ] Implement atomic Stage 1 reservation by item-scoped lot/location/source Pallet ID/quantity.
+- [ ] Implement location + source pallet pick scans, actual quantity attestation, partial remainder, and short/damaged recovery.
+- [ ] Implement outbound Pallet ID manifest creation/verification and atomic idempotent dispatch.
+- [ ] Add controlled alternate-source approval and one-time revalidation.
+- [ ] Run required real-Postgres, RLS, scanner UI, and quantity-reconciliation verification before marking complete.
+
+## Approved pick-list CRUD and pause/resume tasks (2026-12-17)
+
+- [ ] Define lifecycle permissions and the allowed create/read/update/cancel operations for each pick-list and dispatch state; retain append-only audit evidence.
+- [x] Decide and specify the long-pause reservation policy, including expiry, timeout, release/reallocation, and resume revalidation behavior. *(Approved: keep reservations until resume or authorized cancellation; a paused list is excluded from automatic expiry release. On resume, revalidate current expiry and route stale allocations to recovery before enabling work.)*
+- [ ] Implement revision-safe draft editing and authorized post-commit reallocation without rewriting completed pick observations.
+- [ ] Implement cancellation as an audited lifecycle transition with atomic reservation release; require physical-stock reconciliation when picking has started.
+- [ ] Implement pause/resume for picking and pre-commit dispatch, persisting actor, timestamp, reason, status, and progress; block all further mutation while paused.
+- [ ] Keep posted dispatch and inventory transactions immutable; define and verify linked compensating transactions for post-dispatch corrections.
+- [ ] Add unit, real-Postgres/RLS, concurrency, retry, and UI coverage for CRUD, pause/resume, cancellation, reservation release, resume revalidation failures, and immutable completed dispatch.
+- [x] Product Owner sign-off: User, explicit approval in conversation, 2026-12-17.
+- [x] Second approver sign-off: System standing approval convention, 2026-12-17.
 
 ### Manual QA
 
@@ -206,3 +239,153 @@ Testing: Full applicable matrix below.
 - [x] WRR-style shared-QR dispatch amendment — Second approver approval: Granted in conversation, 2026-08-25
 - [x] Allocated-to-picked queue amendment — Product owner approval: Granted in conversation, 2026-08-25
 - [x] Allocated-to-picked queue amendment — Second approver approval: Granted in conversation, 2026-08-25
+- [x] End-customer recipient workflow amendment — Product owner approval: Granted in conversation, 2026-10-22
+- [x] End-customer recipient workflow amendment — Second approver approval: System standing approval, 2026-10-22
+## Approved clarification — model-specific selectors and recipient compatibility (2026-10-22)
+
+- [x] Product Owner approval: User, 2026-10-22
+- [x] Second approver approval: System standing approval, 2026-10-22
+
+## Approved clarification - flow-specific outbound recipient (2026-10-22)
+
+- [x] Trading pick lists use the selected `trading_customer` as the recipient; no separate end-customer selection is required.
+- [x] VMI pick lists use the selected `vmi_customer` as stock owner/customer and require an active downstream `end_customer` recipient.
+- [x] Server-side commitment normalizes Trading recipient snapshots to `customer_party_id` and validates VMI recipients.
+- [x] Shared queues use neutral `Recipient` wording; print and dispatch surfaces use flow-aware Customer/End Customer wording.
+
+## Approved amendment — derive VMI owner from Organization (2026-10-27)
+
+- [x] Remove the duplicate VMI Customer / Stock Owner selector; the selected Organization is the VMI owner/customer and remains the source for stock validation.
+- [x] Normalize VMI `customer_party_id` server-side from `party_id`, including direct and imported payloads.
+- [x] Keep End Customer / Recipient as the separate downstream destination selector.
+
+Sign-off: Product Owner — approved 2026-10-27.
+Sign-off: Engineering — approved 2026-10-27.
+
+Sign-off: Product Owner — approved 2026-10-22.
+Sign-off: Engineering — approved 2026-10-22.
+
+## Approved amendment — jackwrapped line dispatch scan (2026-11-03)
+
+- [x] Superseded 2026-12-17: the old line/carton-scan proof path is retired. The active contract is a source-location + Pallet ID scan and quantity confirmation, followed by outbound Pallet ID manifest verification.
+- [x] A split lot retains a separate confirmation scan for each committed location line; one scan cannot confirm unrelated lines.
+- [x] The server assigns exactly the committed number of internal inventory-unit rows, rejects completed-line duplicates, and retains the existing final dispatch command as the inventory-decrement boundary.
+- [x] Product Owner sign-off: Lauren, 2026-11-03 (explicit direction in conversation).
+- [x] Second approver sign-off: System standing approval, 2026-11-03.
+
+## Approved amendment — FIFO/FEFO date-group display for pick-list and DRA preview (2026-11-03)
+
+- [x] Share one rank across distinct FIFO lots with the same receipt calendar date, and one rank across distinct FEFO lots with the same expiry calendar date; retain timestamp/sequence ordering within the rank and never merge lots.
+- [x] Show the plan as rank → distinct lot → locations in both the pick-list draft and DRA-import preview.
+- [x] Correct the hierarchy editor per Product Owner feedback: group repeated business lot numbers within a rank, select locations and edit quantities inside the cards, remove the duplicate location editor/dropdown, and preserve underlying stock IDs. Verify manual and DRA edits, current totals, demand preservation, and blocked incomplete allocation.
+- [x] Add coverage for same-date lots, multiple locations per lot, FEFO rank groups, and DRA-imported plan display; focused tests and TypeScript check pass.
+- [x] Product Owner sign-off: Lauren, 2026-11-03 (explicit approval in conversation).
+- [x] Second approver sign-off: System standing approval, 2026-11-03.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+- [ ] Use the shared expiry predicate for manual and DRA allocation; record exact-lot acknowledgements, revalidate at dispatch, and provide reviewed replacement/shortage recovery for affected reservations.
+- [x] Incorporate the approved amendment requirements/design/tasks and canonical storage/security choices.
+- [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
+- [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
+- [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Amendment 2026-12-10 — Receiving lot groups and customisable locations
+
+> **Unblocked 2026-12-10:** both sign-offs recorded below. Each item still needs its own RED → GREEN → VERIFY evidence before it is checked off. Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+
+- [ ] Phase 6 (R-LG-15): allocation ordering by `pick_sequence`, then label, then location ID; FIFO regression suite updated.
+
+Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).
+
+## Reconciled tasks — position-directed picks and breakout (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Phase 5: whole-pallet pick scans the pallet at its position (R-PP-4).
+- [ ] Phase 5: record partial pick quantities against source pallet; retain remainder on source pallet or create child Pallet ID with conserved contents and parent lineage when physically separated.
+- [ ] Phase 5: quarantined stock excluded from allocation (R-IN-9). Verify with a real-Postgres allocation test.
+- [ ] Phase 5: pick sequence uses `pick_sequence`, then label, then location ID (R-LG-15).
+
+## Decisions — partial-pick proof and short-count approval (2026-12-10)
+
+Decision recorded 2026-12-10 (Product Owner, in conversation).
+
+- [x] Superseded 2026-12-17: no `proof_level` or item scan-mode snapshots. The approved proof is source Pallet ID + location + counted item/lot quantity.
+- [ ] Count-level stop: record pallet ID, position, count taken; decrement pallet count in the same transaction as the pick confirmation.
+- [ ] Short stop: record missing quantity; create a `09` approval request with candidate pallets in FIFO/FEFO order.
+- [ ] Alternate pallet reserved to the stop only after approval, in one transaction with release of the unusable reservation.
+- [ ] Rejected or unanswered alternate request keeps the line open; final dispatch rejects a line whose stops do not sum to the line quantity.
+- [ ] Playwright: short count, approval, rejection, and blocked dispatch.
+
+## Approved reconciliation — pallet-only picking, recovery, and dispatch (2026-12-20)
+
+This block supersedes stale checked and unchecked statements above that require picking scans, prohibit manual cancellation, say under-picks are rejected, or prescribe carton scanning. Approval authorizes implementation, not a claim that implementation or validation is complete.
+
+### Contract and data seam
+
+- [x] Reconcile no-source-scan picking, manual quantity attestation, dispatch-only outbound Pallet ID scanning, pause reservation retention, and post-pick cancellation reconciliation across 08 requirements/design/tasks. *(Approved 2026-12-20.)*
+- [ ] Reconcile 01/02/03/07/09/10/11/14/23 schema, capabilities, offline authority, receiving, inspection, generated documents, and notification contracts; update each owner spec and revision log.
+- [ ] Create additive timestamped migration(s) only after canonical schema/RLS owners approve. Never reuse conflicting numeric migration versions or replay historical aliases.
+- [ ] Run migration replay against isolated disposable PostgreSQL in the canonical production order; record baseline and post-migration schemas, grants, RLS tests, and rollback/recovery evidence.
+
+### Pick list lifecycle and quantity integrity
+
+- [ ] Add state-aware create/read/update/cancel operations and UI, append-only actor/time/reason history, permission checks, and optimistic concurrency. Draft removal is allowed; dispatched records are immutable.
+- [ ] Add pause/resume operations and UI for pick work and pre-commit dispatch. Paused lists retain reservations indefinitely until resumed or authorized cancellation; paused work is excluded from stale-release sweep. Resume revalidates authorization, expiry, allocation version, pallet, lot, location, quantity, and progress.
+- [ ] Implement partial actual quantity commit and source remainder conservation atomically; keep unmet demand open and reserve only valid remaining demand.
+- [ ] Implement short-count recount case and supervisor-approved source adjustment with immutable before/after quantity, actor, reason, evidence, and source pallet/lot/location. Adjustment cannot satisfy demand.
+- [ ] Implement a separate supervisor approval request for exact FIFO/FEFO alternate source allocations. Reserve only on approval and successful revalidation; pending/rejected requests leave demand open and dispatch blocked.
+- [ ] Implement damage handling through linked Inspection case, atomic source quantity split, Inspection location isolation, and child Pallet ID only when a different physical pallet is used; preserve lineage and continue good stock.
+- [ ] Implement authorized post-pick cancellation only after physical recount and supervisor reconciliation of picked, damaged, short, moved, and remaining quantities. Atomically release valid reservations; audit every disposition. Keep cancellation blocked on unresolved mismatch.
+
+### Dispatch, labels, and operator screens
+
+- [ ] Implement outbound manifest physical attestation by item, item-scoped lot, and whole-carton quantity for every outbound pallet; require accountable operator and timestamp.
+- [ ] Implement missing/extra/wrong/duplicate/stale/unverified pallet recovery. Require physical recount to match confirmed picks; block dispatch while any discrepancy or open demand exists.
+- [ ] Generate 2×2-inch ID-only outbound Pallet QR labels, bulk print/reprint, and scan each outbound Pallet ID at dispatch. Remove any remaining carton QR output/use from this flow.
+- [ ] Preserve customer part number as leftmost identifier in screen and PDF, followed by internal item code and description; align acknowledgement receipt columns with approved document contract.
+- [ ] Make route-sequence visualization an advisory checklist; allow workers to record a different execution order without losing audit sequence or allocation integrity.
+- [ ] Complete mobile accessibility checks for 375px/430px and handheld scanner, keyboard, screen reader, focus, touch targets, contrast/non-color status, zoom/reflow, offline/online, and all loading/empty/error/pending/paused/partial/blocked/success states. Apply the approved design system, HIG Accessibility/Color/Dark Mode principles as web patterns, and canonical message guide.
+
+### Validation and closeout
+
+- [ ] Add unit and real-Postgres/RLS tests for quantity conservation, concurrency, idempotent retries, pause/resume, short adjustment, alternate approval/rejection, damage split, cancellation reconciliation, manifests, duplicate scans, and exactly-once final dispatch.
+- [ ] Add mobile browser and end-to-end coverage for receive → palletize → place → inventory view → allocate FIFO/FEFO → pick/partial/recovery → outbound palletize/label → scan/attest → dispatch → acknowledgement receipt.
+- [ ] Audit Master Inventory Pallets tab: one pallet gallery/list with location, status, contents by item/lot/carton and quantities, lineage, event history, and links to receiving/pick/dispatch; no raw internal carton IDs or carton QR view.
+- [ ] Run typecheck, focused tests, full suite, migration replay, RLS/security review, production build, and browser checks. Record exact evidence and remaining limits; do not mark production migrated unless hosted migration history confirms it.
+
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-20.
+
+## Approved task amendment — source-specific outbound discrepancy recount (2026-12-21)
+
+- [ ] Add source-linked discrepancy records and append-only events against exact outbound manifest line/source/allocation and freeze source Pallet ID, content, and location.
+- [ ] Implement recount evidence with actor/time/reason; require independent `pick_recovery.approve` and keep count/approval alone from changing stock or closing the case.
+- [ ] Reconcile source quantity and held reservations atomically with an exact, approved FIFO/FEFO alternate; keep unidentified extras blocked pending provenance.
+- [ ] Verify retries, concurrency, rollback, RLS, source quantity conservation, and pause/cancel interactions against disposable PostgreSQL.
+
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-21.
+
+## Approved SPQ withdrawal amendment — model-aware shared capability
+
+- [ ] Add `item_withdrawal_pack_policies` keyed by item and Inventory Model, with model-default resolution: Supplies loose allowed, VMI and Trading required; allow explicit item release policies with appropriate permissions.
+- [ ] Capture pack count, SPQ/policy snapshot, base-unit quantity, and display unit on drafts and committed pick-list/acknowledgement receipt documents.
+- [ ] Implement visible pack/base-unit conversion without rounding; define SPQ 1, missing SPQ, integer quantity, nearest valid quantity feedback, and item-policy changes while drafts exist.
+- [ ] Revalidate SPQ/policy, stock, reservations, and authorization inside the atomic Stage 1 commit. Test concurrent commits and rollback with no partial inventory, reservation, document, or audit writes.
+- [ ] Test all three models, Supplies loose-unit capability enforcement, document pricing/ownership invariants, accessible floor UI, and message states.
+- [ ] Review floor entry at 375px/430px, keyboard/scanner fallback, accessible names, feedback, touch targets, loading/error/empty/offline/success states. Record current HIG guidance as web patterns without claiming Apple-platform conformance.
+
+Approval: Product Owner User, explicit request to design and implement the SPQ withdrawal workflow, 2026-12-21; second approver System standing approval convention, 2026-12-21. The approved choice is a shared pack-to-base-unit experience that preserves existing model rules: Supplies loose-unit issue by default, VMI/Trading full-pack multiples by default, and authorized item-level exceptions.
+
+## Approved task clarification — damage counts and Pallet ID preservation (2026-12-21)
+
+- [ ] Replace ambiguous single-count damage input with cumulative good, damaged, and missing whole-carton counts; include already-picked and remaining-good in good, keep picked as a sub-count, require good + damaged + missing = reserved cartons, and derive base quantities from frozen SPQ.
+- [ ] Preserve the source Pallet ID when its intact complete contents move to Inspection; create a child Pallet ID only for a physical partial split, retaining parent lineage.
+- [ ] Add the additive candidate migration needed to reconcile existing outbound Inspection constraints; keep it outside active migrations until canonical replay is proven.
+- [ ] Test intact whole-pallet and child-pallet paths for RLS, idempotency, rollback, concurrency, and full quantity/reservation conservation.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.

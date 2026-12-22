@@ -22,19 +22,27 @@ export async function getPickListVolumeTrend(range: DateRange, flow: AnalyticsFl
 // actual outgoing quantity and CBM dispatched, joining pick_list_items to
 // items.volume_cbm — the "sales"/$ series named in R11.3 is deliberately
 // excluded (no pricing/billing backend exists yet).
-export async function getPickListQtyAndCbmTrend(range: DateRange, flow: AnalyticsFlow, period: "day" | "week" | "month", executor: AnalyticsExecutor = defaultAnalyticsExecutor) {
+export async function getPickListQtyAndCbmTrend(
+  range: DateRange,
+  flow: AnalyticsFlow,
+  period: "day" | "week" | "month",
+  executor: AnalyticsExecutor = defaultAnalyticsExecutor,
+  filters: { locationId?: string; organizationId?: string } = {},
+) {
   assertDateRange(range);
   const startDate = range.startDate.toISOString();
   const endDate = range.endDate.toISOString();
   return executor.execute(sql`
     SELECT date_trunc(${period}, pl.created_at) AS period,
       COALESCE(SUM(pli.qty), 0) AS total_qty,
-      COALESCE(SUM(pli.qty * i.volume_cbm), 0) AS total_cbm
+      COALESCE(SUM((pli.qty::numeric / NULLIF(i.spq, 0)) * i.volume_cbm), 0) AS total_cbm
     FROM pick_lists pl
     JOIN pick_list_items pli ON pli.pick_list_id = pl.id
     JOIN items i ON i.id = pli.item_id
     WHERE pl.created_at >= ${startDate} AND pl.created_at <= ${endDate}
       AND ${flowPredicate(sql`pl.flow_type`, flow)}
+      AND (${filters.locationId ?? null}::uuid IS NULL OR pli.location_id = ${filters.locationId ?? null}::uuid)
+      AND (${filters.organizationId ?? null}::uuid IS NULL OR pl.customer_party_id = ${filters.organizationId ?? null}::uuid)
     GROUP BY 1 ORDER BY 1 ASC
   `);
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isAutomaticIdentity,
   matchItemAgainstCatalog,
   normalizeCode,
   stripPackagingSuffix,
@@ -164,6 +165,44 @@ describe("item-matcher engine", () => {
       const res = matchItemAgainstCatalog({ itemCode: "TOTALLY-UNKNOWN-99999" }, sampleCatalog);
       expect(res.confidenceLevel).toBe("none");
       expect(res.bestMatch).toBeNull();
+    });
+  });
+
+  // The one predicate both import review surfaces apply, so neither can
+  // commit an identity the other would only suggest.
+  // specs/00-steering/import-pipeline-audit-2026-12-11.md A10 and §C.
+  describe("isAutomaticIdentity", () => {
+    it("accepts a unique exact code match", () => {
+      expect(isAutomaticIdentity(matchItemAgainstCatalog({ itemCode: "DSW-ITM-001" }, sampleCatalog))).toBe(true);
+    });
+
+    it("accepts a canonical match, where only delimiters differ", () => {
+      const res = matchItemAgainstCatalog({ itemCode: "dsw itm 001" }, sampleCatalog);
+      expect(res.bestMatch?.score).toBe(95);
+      expect(isAutomaticIdentity(res)).toBe(true);
+    });
+
+    it("refuses a fuzzy match", () => {
+      const res = matchItemAgainstCatalog({ itemCode: "DSW-ITM-0O1" }, sampleCatalog);
+      expect(res.bestMatch?.tier).toBe("fuzzy");
+      expect(isAutomaticIdentity(res)).toBe(false);
+    });
+
+    it("refuses a description-only match", () => {
+      const res = matchItemAgainstCatalog({ description: "Capacitor 100uF 25V SMD" }, sampleCatalog);
+      expect(res.bestMatch?.matchedField).toBe("name");
+      expect(isAutomaticIdentity(res)).toBe(false);
+    });
+
+    it("refuses a tie between two catalog items carrying the same code", () => {
+      const twin: MatchableItem = { ...sampleCatalog[0], id: "item-1-duplicate" };
+      const res = matchItemAgainstCatalog({ itemCode: "DSW-ITM-001" }, [...sampleCatalog, twin]);
+      expect(res.bestMatch?.score).toBe(100);
+      expect(isAutomaticIdentity(res)).toBe(false);
+    });
+
+    it("refuses a result with no match at all", () => {
+      expect(isAutomaticIdentity(matchItemAgainstCatalog({ itemCode: "TOTALLY-UNKNOWN-99999" }, sampleCatalog))).toBe(false);
     });
   });
 });

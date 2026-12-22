@@ -9,8 +9,10 @@ const allocatedRow: PickListRow = {
   id: "pick-allocated",
   pickListNumber: "PL-ALLOCATED-001",
   status: "allocated",
-  customerPartyId: "organization-1",
-  customerPartyName: "Summit Industrial Supply",
+      customerPartyId: "organization-1",
+      customerPartyName: "Summit Industrial Supply",
+      endCustomerPartyId: "organization-1",
+      endCustomerPartyName: "Summit Industrial Supply",
   flowType: "supplies",
   createdAt: new Date("2026-08-23T08:00:00Z"),
 };
@@ -28,10 +30,12 @@ describe("PickQueueSection", () => {
 
     expect(screen.getByRole("heading", { name: "To Pick" })).toBeInTheDocument();
     expect(screen.getByText("1 waiting")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /start pick/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /review & approve/i })).toHaveAttribute(
       "href",
       "/pick-lists/pick-allocated/pick",
     );
+    expect(screen.queryByRole("link", { name: /^edit$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /create replacement/i })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^dispatch/i })).not.toBeInTheDocument();
   });
 

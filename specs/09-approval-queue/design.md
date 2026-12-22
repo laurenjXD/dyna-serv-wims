@@ -1,7 +1,7 @@
 # Approval Queue — Design
 
 Status: Approved
-Updated: 2026-08-30 (Approved soft-delete monitoring amendment)
+Updated: 2026-11-04 (Product Owner decision: fifo_override expiry extended to 24 hours)
 
 ## 1. Design intent
 
@@ -129,7 +129,7 @@ pending
 
 The queue command uses a server transaction with a `SELECT ... FOR UPDATE` lock on the `approval_requests` row. The behaviors below are mandatory for any command that transitions request or decision state.
 
-**Expiry.** Requests expire 30 minutes after `created_at` (configurable per policy; the `fifo_override` policy uses 30 minutes). An expired request cannot be approved, rejected, or consumed — the reviewer's action is rejected with an expiry error. The requester must submit a fresh request. Expiry evaluation happens at decision time; a background job may also sweep and mark requests `expired` for queue display purposes, but the decision command re-checks expiry independently and does not trust the `expired` status column alone.
+**Expiry.** Requests expire 24 hours after `created_at` (configurable per policy; the `fifo_override` policy uses 24 hours). An expired request cannot be approved, rejected, or consumed — the reviewer's action is rejected with an expiry error. The requester must submit a fresh request. Expiry evaluation happens at decision time; a background job may also sweep and mark requests `expired` for queue display purposes, but the decision command re-checks expiry independently and does not trust the `expired` status column alone.
 
 **One-time consumption.** An approved decision has a `consumed_at` timestamp on the `approval_decisions` row (see §3). The pick-list generation command sets `consumed_at` atomically in the same transaction that creates the Stage 1 commitment. A second generation attempt against the same decision row reads `consumed_at IS NOT NULL` before doing any work and fails with a consumption-conflict error. The `consumed_at` check must run inside the `FOR UPDATE` lock on the decision row to prevent two concurrent consumers from both reading `NULL` before either has written.
 
@@ -183,6 +183,26 @@ The queue is an office surface under `05`:
 
 - desktop may use a list/table plus detail panel;
 - mobile remains a stacked list/detail flow with no required horizontal scrolling;
+
+## Approved adapter amendment — outbound source discrepancy
+
+Register `outbound_source_discrepancy` as a distinct workflow policy. Request
+creation requires `dispatch.execute`; review requires `pick_recovery.approve`.
+The request snapshot is a bounded immutable copy of the discrepancy ID/version,
+manifest line/source, allocation, source pallet/content/location IDs, expected
+and recounted cartons/base quantity, condition, and reason. The request target
+is the discrepancy row. The reviewer decision handler locks the request, checks
+type, target, expiry, current capability, and requester identity, then appends a
+decision. The owning discrepancy resolver separately locks the discrepancy
+and exact source rows, compares the full snapshot/version, and consumes the
+approved decision within its transaction. Approval alone never changes stock.
+
+RLS grants request creation only to the authenticated dispatch executor who
+owns the request. Reviewers with `pick_recovery.approve` can read and decide
+only this approval type; existing FIFO policies and capabilities remain
+unchanged. The floor UI shows Pallet ID, item/lot, location, source allocation,
+expected/recounted quantities, and condition in a stacked mobile layout.
+Unknown approval types and stale snapshots fail closed.
 - one primary decision action is emphasized at a time, with rejection/secondary actions clearly separated;
 - pending/stale/approved/rejected/expired states use text/icon/status semantics, not color alone;
 - loading, empty, stale, forbidden, and error states are recoverable;
@@ -217,3 +237,7 @@ Approval requests, review, approval/rejection, cancellation, and consumption are
 - [ ] Confirm notification/RealtIme scope and fallback with `04`/`14` if notifications are split out.
 - [ ] Confirm queue routes and office responsive/error patterns with `05`.
 - [ ] Run `rbac-rls-reviewer` and `design-system-auditor` before approval.
+
+## Superseded amendment — Receiving physical-fit approval (2026-12-19)
+
+Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. Receiving physical-fit checks and supervisor approvals are not part of the approval queue design. This does not remove unrelated approval workflows or historical `receiving_physical_fit` records/permissions.

@@ -1,9 +1,29 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
-import { commitWithdrawal, markPickListPicked, requestFifoOverride } from "@/lib/actions/withdrawals";
+import { commitWithdrawal, requestFifoOverride } from "@/lib/actions/withdrawals";
+import { approveCycleCount, createCycleCount, postCycleCount, recordCycleCount, rejectCycleCount, requestCycleCountRecount, submitCycleCount } from "@/lib/actions/cycle-count";
+import { db } from "@/lib/db/client";
+import { getPalletMonitoringDetail } from "@/lib/db/queries/pallet-monitoring";
+import { requirePermission } from "@/lib/rbac/guard";
+import { withdrawalValidationMessages } from "@/lib/ui/user-messages";
+
+export async function lookupPalletForScan(palletId: string) {
+  const code = palletId.trim();
+  if (!code || code.length > 100) return { ok: false as const, reason: "invalid_scan" as const };
+  const permission = await requirePermission(await createPageResolver(), "inventory.read");
+  if (permission.kind !== "authorized") return { ok: false as const, reason: "forbidden" as const };
+  try {
+    const pallet = await getPalletMonitoringDetail(db, code);
+    return pallet ? { ok: true as const, pallet } : { ok: false as const, reason: "not_found" as const };
+  } catch (error) {
+    console.error("Pallet scan lookup failed", error);
+    return { ok: false as const, reason: "lookup_failed" as const };
+  }
+}
 
 export async function createPickList(formData: FormData): Promise<void> {
   const raw = formData.get("request");
@@ -11,13 +31,16 @@ export async function createPickList(formData: FormData): Promise<void> {
   let result: Awaited<ReturnType<typeof commitWithdrawal>>;
   try {
     const resolver = await createPageResolver();
-    result = await commitWithdrawal(resolver, JSON.parse(raw));
+    result = await commitWithdrawal(resolver, { ...JSON.parse(raw), expiryAcknowledgement: {
+      acknowledged: formData.get("expiryAcknowledged") === "yes", reason: String(formData.get("expiryReason") ?? ""), reviewKey: String(formData.get("expiryReviewKey") ?? ""),
+    } });
   } catch {
     redirect("/inventory?pickListError=unable_to_reserve_stock");
   }
 
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(result.errors.join(","))}`);
+    const stableCode = result.errors.find((code) => ["no_available_stock", "insufficient_stock", "pallet_traceability_incomplete", "pallet_traceability_conflict"].includes(code));
+    redirect(`/inventory?pickListError=${encodeURIComponent(stableCode ?? withdrawalValidationMessages(result.errors))}`);
   }
 
   // Refresh the queues before returning to the Pick Lists confirmation. The
@@ -46,7 +69,8 @@ export async function requestPickListOverride(formData: FormData): Promise<void>
     redirect("/inventory?pickListError=override_request_failed");
   }
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(result.errors.join(","))}`);
+    const stableCode = result.errors.find((code) => ["no_available_stock", "insufficient_stock", "pallet_traceability_incomplete", "pallet_traceability_conflict"].includes(code));
+    redirect(`/inventory?pickListError=${encodeURIComponent(stableCode ?? withdrawalValidationMessages(result.errors))}`);
   }
 
   revalidatePath("/inventory");
@@ -65,7 +89,8 @@ export async function createApprovedPickList(formData: FormData): Promise<void> 
     redirect("/inventory?pickListError=approval_unavailable");
   }
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(result.errors.join(","))}`);
+    const stableCode = result.errors.find((code) => ["no_available_stock", "insufficient_stock", "pallet_traceability_incomplete", "pallet_traceability_conflict"].includes(code));
+    redirect(`/inventory?pickListError=${encodeURIComponent(stableCode ?? withdrawalValidationMessages(result.errors))}`);
   }
 
   revalidatePath("/inventory");
@@ -80,17 +105,48 @@ export async function markPickListReadyForDispatch(formData: FormData): Promise<
     redirect("/inventory?tab=pick-lists&pickListError=invalid_pick_list");
   }
 
-  const result = await markPickListPicked(
-    await createPageResolver(),
-    pickListId,
-    [],
-  );
-  if (!result.ok) {
-    redirect(`/inventory?tab=pick-lists&pickListError=${encodeURIComponent(result.errors.join(","))}`);
-  }
+  // Kept as a compatibility action for older rendered forms/bookmarks. The
+  // old implementation changed allocated -> picked directly, which bypassed
+  // the approval gate. Approval now owns that transition.
+  redirect(`/pick-lists/${pickListId}/pick`);
+}
 
-  revalidatePath("/inventory");
-  revalidatePath("/outgoing");
-  revalidatePath("/pick-lists");
-  redirect(`/inventory?tab=pick-lists&pickListPicked=${encodeURIComponent(pickListId)}`);
+function cycleCountRedirect(result: { ok: boolean; sessionId?: string; reason?: string }): never {
+  const params = new URLSearchParams({ tab: "stock-count" });
+  if (result.sessionId) params.set("count", result.sessionId);
+  if (!result.ok) params.set("error", result.reason ?? "cycle_count_failed");
+  redirect(`/inventory?${params.toString()}`);
+}
+
+export async function createCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await createCycleCount(await createPageResolver(), String(formData.get("locationId") ?? ""), randomUUID()));
+}
+
+export async function recordCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await recordCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), String(formData.get("lineId") ?? ""), Number(formData.get("countedQty")), String(formData.get("note") ?? ""), formData.get("zeroConfirmed") === "yes"));
+}
+
+export async function submitCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await submitCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), formData.get("missingLinesConfirmed") === "yes"));
+}
+
+export async function approveCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await approveCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? "")));
+}
+
+export async function rejectCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await rejectCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), String(formData.get("reason") ?? "")));
+}
+
+export async function requestCycleCountRecountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await requestCycleCountRecount(
+    await createPageResolver(),
+    String(formData.get("sessionId") ?? ""),
+    String(formData.get("lineId") ?? ""),
+    String(formData.get("reason") ?? ""),
+  ));
+}
+
+export async function postCycleCountAction(formData: FormData): Promise<void> {
+  cycleCountRedirect(await postCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? "")));
 }

@@ -19,7 +19,8 @@
 // v1 resolution (tasks.md 2026-08-08): transfer rows are excluded from the
 // Outgoing Ledger — only movement_type = 'pick' rows are included.
 
-import { eq, asc, desc, sql, and, gte, lte } from "drizzle-orm";
+import { eq, asc, desc, sql, and, gte, lte, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { items } from "@/lib/db/schema/items";
@@ -28,6 +29,12 @@ import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { wrrItems } from "@/lib/db/schema/wrr";
+import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
+import { pallets } from "@/lib/db/schema/pallets";
+import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { palletPickAllocations, outboundPalletManifests, outboundPalletManifestLines, outboundPalletManifestSources, outboundPalletObservations, outboundPalletDiscrepancies } from "@/lib/db/schema/pallet-pick-canonical";
+import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so
@@ -45,12 +52,19 @@ export type PickListRow = {
   status: string;
   customerPartyId: string;
   customerPartyName?: string | null;
+  endCustomerPartyId: string;
+  endCustomerPartyName?: string | null;
   flowType: string;
   createdAt: Date;
   deliveryReceiptPath?: string | null;
   deliveryReceiptStatus?: string;
   deliveryReceiptUploadedAt?: Date | null;
   deletedAt?: Date | null;
+  pausedAt?: Date | null;
+  pausedByUserId?: string | null;
+  pauseReason?: string | null;
+  pausedPhase?: string | null;
+  pauseProgress?: Record<string, unknown> | null;
 };
 
 export type PickListItemRow = {
@@ -69,8 +83,143 @@ export type PickListItemRow = {
   spqMeter?: string | number | null;
   numberOfBoxes: number;
   manufactureDate?: string | null;
+  expiryDate?: string | null;
+  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
+  expiryPolicyVersion?: number;
+  lotStatus?: string;
+  isPerishable?: boolean;
   unitPrice: string | null;
+  currency: string;
 };
+
+export async function getPalletPickBoard(db: DbLike, pickListId: string) {
+  const rows: Array<Record<string, unknown>> = await db.select({
+    allocationId: palletPickAllocations.id,
+    customerItemCode: pickListItems.customerItemCode,
+    internalItemCode: palletPickAllocations.itemCodeSnapshot,
+    itemId: palletPickAllocations.itemId,
+    itemName: items.description,
+    lotId: palletPickAllocations.lotId,
+    lotNumber: palletPickAllocations.lotNumberSnapshot,
+    locationId: palletPickAllocations.sourceLocationId,
+    locationLabel: palletPickAllocations.locationLabelSnapshot,
+    palletId: palletPickAllocations.sourcePalletIdSnapshot,
+    allocatedQty: palletPickAllocations.quantityReserved,
+    cartons: palletPickAllocations.cartonsReserved,
+    spq: palletPickAllocations.spqSnapshot,
+    pickedCartons: palletPickAllocations.cartonsPicked,
+    releasedCartons: palletPickAllocations.cartonsReleased,
+    pickedQty: palletPickAllocations.quantityPicked,
+    status: palletPickAllocations.status,
+    sourceRemaining: palletContents.remainingCartonCount,
+    fifoDate: lots.createdAt,
+    pickSequence: locations.pickSequence,
+  }).from(palletPickAllocations)
+    .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+    .innerJoin(items, eq(items.id, palletPickAllocations.itemId))
+    .innerJoin(lots, eq(lots.id, palletPickAllocations.lotId))
+    .innerJoin(locations, eq(locations.id, palletPickAllocations.sourceLocationId))
+    .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
+    .innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId))
+    .where(eq(pickListItems.pickListId, pickListId))
+    .orderBy(asc(items.id), asc(lots.createdAt), asc(locations.pickSequence), asc(locations.label), asc(pallets.palletId));
+  const rankByItemLot = new Map<string, number>();
+  const nextRankByItem = new Map<string, number>();
+  return rows.map((row: Record<string, unknown>) => {
+    const itemId = String(row.itemId);
+    const lotId = String(row.lotId);
+    const rankKey = `${itemId}:${lotId}`;
+    if (!rankByItemLot.has(rankKey)) {
+      const nextRank = (nextRankByItem.get(itemId) ?? 0) + 1;
+      rankByItemLot.set(rankKey, nextRank);
+      nextRankByItem.set(itemId, nextRank);
+    }
+    return ({
+    allocationId: String(row.allocationId), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"),
+    internalItemCode: String(row.internalItemCode ?? ""), itemName: String(row.itemName ?? ""), fifoRank: rankByItemLot.get(rankKey)!, lotId, lotNumber: String(row.lotNumber),
+    locationId: String(row.locationId), locationLabel: String(row.locationLabel), palletId: String(row.palletId),
+    allocatedCartons: Number(row.cartons), allocatedUnits: Number(row.allocatedQty),
+    pickedCartons: Number(row.pickedCartons ?? 0),
+    releasedCartons: Number(row.releasedCartons ?? 0),
+    sourceRemainingCartons: Number(row.sourceRemaining), status: String(row.status),
+    });
+  });
+}
+
+export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
+  type OutboundSource = { manifestLineId: string; manifestSourceId: string; allocationId: string; sourcePalletId: string; palletContentId: string; sourceLocationId: string; sourcePalletLabel: string; sourceLocationLabel: string; cartons: number; discrepancyId?: string; discrepancyStatus?: string; discrepancyCondition?: string; expectedCartons?: number; observedCartons?: number | null; goodCartons?: number | null; pickedCartons?: number | null; damagedCartons?: number | null; missingCartons?: number | null; physicalDispositionAppliedAt?: Date | null; approvalRequestId?: string | null; discrepancyVersion?: number };
+  type OutboundRow = { id: string; customerItemCode: string; itemCode: string; itemName: string; lotNumber: string; sourceLocation: string; sourcePalletId: string; cartonCount: number; quantity: number; state: "expected" | "matched" | "missing" | "extra"; observedCartons?: number | null; observationState?: "pending" | "matched" | "mismatch"; sources: OutboundSource[] };
+  type OutboundGroup = { palletId: string; status: "waiting" | "verified" | "mismatch"; manifest: OutboundRow[] };
+  const rows: Array<Record<string, unknown>> = await db.select({
+    manifestId: outboundPalletManifests.id, palletId: pallets.palletId, status: outboundPalletManifests.status,
+    rowId: outboundPalletManifestLines.id, customerItemCode: pickListItems.customerItemCode, itemCode: outboundPalletManifestLines.itemCodeSnapshot, itemName: items.description,
+    lotNumber: outboundPalletManifestLines.lotNumberSnapshot, sourceLocation: palletPickAllocations.locationLabelSnapshot,
+    sourcePalletId: palletPickAllocations.sourcePalletIdSnapshot, cartons: outboundPalletManifestLines.cartonsExpected,
+    quantity: outboundPalletManifestLines.quantityExpected, expectedQuantity: outboundPalletManifestLines.quantityExpected,
+    itemId: outboundPalletManifestLines.itemId, lotId: outboundPalletManifestLines.lotId,
+    manifestSourceId: outboundPalletManifestSources.id, allocationId: palletPickAllocations.id,
+    sourcePalletUuid: palletPickAllocations.sourcePalletId, palletContentId: palletPickAllocations.palletContentId,
+    sourceLocationId: palletPickAllocations.sourceLocationId, sourceCartons: outboundPalletManifestSources.cartons,
+    discrepancyId: outboundPalletDiscrepancies.id, discrepancyStatus: outboundPalletDiscrepancies.status,
+    discrepancyCondition: outboundPalletDiscrepancies.condition, discrepancyExpectedCartons: outboundPalletDiscrepancies.expectedCartons,
+    discrepancyObservedCartons: outboundPalletDiscrepancies.observedCartons, approvalRequestId: outboundPalletDiscrepancies.approvalRequestId,
+    discrepancyGoodCartons: outboundPalletDiscrepancies.goodCartons, discrepancyPickedCartons: outboundPalletDiscrepancies.pickedCartons,
+    discrepancyDamagedCartons: outboundPalletDiscrepancies.damagedCartons, discrepancyMissingCartons: outboundPalletDiscrepancies.missingCartons,
+    physicalDispositionAppliedAt: outboundPalletDiscrepancies.physicalDispositionAppliedAt,
+    discrepancyVersion: outboundPalletDiscrepancies.version,
+    observedCartons: outboundPalletObservations.cartonsObserved, observedQuantity: outboundPalletObservations.quantityObserved,
+    observationCondition: outboundPalletObservations.condition,
+  }).from(outboundPalletManifests)
+    .innerJoin(pallets, eq(pallets.id, outboundPalletManifests.palletId))
+    .leftJoin(outboundPalletManifestLines, eq(outboundPalletManifestLines.manifestId, outboundPalletManifests.id))
+    .leftJoin(pickListItems, eq(pickListItems.id, outboundPalletManifestLines.pickListItemId))
+    .leftJoin(items, eq(items.id, outboundPalletManifestLines.itemId))
+    .leftJoin(lots, eq(lots.id, outboundPalletManifestLines.lotId))
+    .leftJoin(outboundPalletManifestSources, eq(outboundPalletManifestSources.manifestLineId, outboundPalletManifestLines.id))
+    .leftJoin(palletPickAllocations, eq(palletPickAllocations.id, outboundPalletManifestSources.palletPickAllocationId))
+    .leftJoin(outboundPalletDiscrepancies, and(eq(outboundPalletDiscrepancies.manifestSourceId, outboundPalletManifestSources.id), ne(outboundPalletDiscrepancies.status, "resolved")))
+    .leftJoin(outboundPalletObservations, and(eq(outboundPalletObservations.manifestId, outboundPalletManifests.id), eq(outboundPalletObservations.itemId, outboundPalletManifestLines.itemId), eq(outboundPalletObservations.lotId, outboundPalletManifestLines.lotId)))
+    .where(and(eq(outboundPalletManifests.pickListId, pickListId), ne(outboundPalletManifests.status, "void")))
+    .orderBy(asc(outboundPalletManifests.createdAt), asc(pickListItems.customerItemCode));
+  const groups = new Map<string, OutboundGroup>();
+  const itemLotRows = new Map<string, { group: OutboundGroup; row: OutboundRow; itemId: string; lotId: string; seenLineIds: Set<string>; observedCartons: number | null; observedQuantity: number | null; condition: string | null }>();
+  for (const row of rows as Array<Record<string, unknown>>) {
+    const id = String(row.manifestId);
+    const group = groups.get(id) ?? { palletId: String(row.palletId), status: row.status === "verified" ? "verified" : "waiting", manifest: [] };
+    if (row.rowId) {
+      const hasObservation = row.observedCartons !== null && row.observedCartons !== undefined;
+      const itemId = String(row.itemId);
+      const lotId = String(row.lotId);
+      const itemLotKey = `${id}:${itemId}:${lotId}`;
+      const current = itemLotRows.get(itemLotKey);
+      if (current) {
+        const lineId = String(row.rowId);
+        if (!current.seenLineIds.has(lineId)) {
+          current.row.cartonCount += Number(row.cartons);
+          current.row.quantity += Number(row.quantity);
+          current.seenLineIds.add(lineId);
+        }
+      } else {
+        itemLotRows.set(itemLotKey, { group, itemId, lotId, seenLineIds: new Set([String(row.rowId)]), observedCartons: hasObservation ? Number(row.observedCartons) : null, observedQuantity: hasObservation ? Number(row.observedQuantity) : null, condition: hasObservation ? String(row.observationCondition) : null, row: { id: String(row.rowId), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"), itemCode: String(row.itemCode ?? ""), itemName: String(row.itemName ?? ""), lotNumber: String(row.lotNumber ?? ""), sourceLocation: String(row.sourceLocation ?? ""), sourcePalletId: String(row.sourcePalletId ?? ""), cartonCount: Number(row.cartons), quantity: Number(row.quantity), state: "expected", observedCartons: null, observationState: "pending", sources: [] } });
+      }
+      const currentEntry = itemLotRows.get(itemLotKey)!;
+      if (row.manifestSourceId && !currentEntry.row.sources.some((source) => source.manifestSourceId === String(row.manifestSourceId))) {
+        currentEntry.row.sources.push({ manifestLineId: String(row.rowId), manifestSourceId: String(row.manifestSourceId), allocationId: String(row.allocationId), sourcePalletId: String(row.sourcePalletUuid), palletContentId: String(row.palletContentId), sourceLocationId: String(row.sourceLocationId), sourcePalletLabel: String(row.sourcePalletId ?? ""), sourceLocationLabel: String(row.sourceLocation ?? ""), cartons: Number(row.sourceCartons), discrepancyId: row.discrepancyId ? String(row.discrepancyId) : undefined, discrepancyStatus: row.discrepancyStatus ? String(row.discrepancyStatus) : undefined, discrepancyCondition: row.discrepancyCondition ? String(row.discrepancyCondition) : undefined, expectedCartons: row.discrepancyExpectedCartons === null || row.discrepancyExpectedCartons === undefined ? undefined : Number(row.discrepancyExpectedCartons), observedCartons: row.discrepancyObservedCartons === null || row.discrepancyObservedCartons === undefined ? null : Number(row.discrepancyObservedCartons), goodCartons: row.discrepancyGoodCartons === null || row.discrepancyGoodCartons === undefined ? null : Number(row.discrepancyGoodCartons), pickedCartons: row.discrepancyPickedCartons === null || row.discrepancyPickedCartons === undefined ? null : Number(row.discrepancyPickedCartons), damagedCartons: row.discrepancyDamagedCartons === null || row.discrepancyDamagedCartons === undefined ? null : Number(row.discrepancyDamagedCartons), missingCartons: row.discrepancyMissingCartons === null || row.discrepancyMissingCartons === undefined ? null : Number(row.discrepancyMissingCartons), physicalDispositionAppliedAt: row.physicalDispositionAppliedAt ? new Date(String(row.physicalDispositionAppliedAt)) : null, approvalRequestId: row.approvalRequestId ? String(row.approvalRequestId) : null, discrepancyVersion: Number(row.discrepancyVersion ?? 0) });
+      }
+    }
+    groups.set(id, group);
+  }
+  for (const entry of itemLotRows.values()) {
+    const matched = entry.observedCartons !== null && entry.observedCartons === entry.row.cartonCount && entry.observedQuantity === entry.row.quantity && entry.condition === "good";
+    const mismatch = entry.observedCartons !== null && !matched;
+    if (mismatch) entry.group.status = "mismatch";
+    entry.row.observedCartons = entry.observedCartons;
+    entry.row.observationState = entry.observedCartons === null ? "pending" : matched ? "matched" : "mismatch";
+    entry.row.state = entry.observedCartons === null ? "expected" : matched ? "matched" : entry.condition === "extra" ? "extra" : "missing";
+    entry.group.manifest.push(entry.row);
+  }
+  return [...groups.values()];
+}
 
 export type PickUnitSelectionRow = {
   pickListItemId: string;
@@ -98,6 +247,7 @@ export type OutgoingLedgerRow = {
   fromLocationLabel: string;
   pickListNumber: string | null;
   customerPartyName: string | null;
+  endCustomerPartyName: string | null;
   performedByUserId: string;
   performedByDisplayName?: string | null;
   pickListId: string | null;
@@ -121,6 +271,7 @@ export async function listPickLists(
   db: DbLike,
   opts: { limit: number; offset: number; status?: string; deleted?: boolean },
 ): Promise<{ rows: PickListRow[]; total: number }> {
+  const endCustomerParties = alias(parties, "pick_list_end_customer_parties");
   const dataBase = db
     .select({
       id: pickLists.id,
@@ -128,12 +279,20 @@ export async function listPickLists(
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
       customerPartyName: parties.name,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
+      endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      pausedAt: pickLists.pausedAt,
+      pausedByUserId: pickLists.pausedByUserId,
+      pauseReason: pickLists.pauseReason,
+      pausedPhase: pickLists.pausedPhase,
+      pauseProgress: pickLists.pauseProgress,
       deletedAt: pickLists.deletedAt,
     })
     .from(pickLists)
-    .leftJoin(parties, eq(parties.id, pickLists.customerPartyId));
+    .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId));
 
   const countBase = db
     .select({ count: sql<string>`count(*)` })
@@ -169,8 +328,16 @@ export async function listPickLists(
 
 export async function listRecentPickLists(
   db: DbLike,
-  opts: { limit: number },
+  opts: Pick<DashboardWidgetFilters, "dateRange" | "timeZone" | "locationId" | "organizationId" | "inventoryModel" | "recordLimit" | "sortOrder"> & { limit?: number },
 ): Promise<PickListRow[]> {
+  const endCustomerParties = alias(parties, "recent_pick_list_end_customer_parties");
+  const filters = [];
+  const dateStart = dashboardDateRangeStart(opts.dateRange, new Date(), opts.timeZone);
+  if (dateStart) filters.push(gte(pickLists.createdAt, dateStart));
+  if (opts.organizationId) filters.push(eq(pickLists.customerPartyId, opts.organizationId));
+  if (opts.inventoryModel && opts.inventoryModel !== "all") filters.push(eq(pickLists.flowType, opts.inventoryModel));
+  if (opts.locationId) filters.push(sql`${pickLists.id} in (select ${pickListItems.pickListId} from ${pickListItems} where ${pickListItems.locationId} = ${opts.locationId})`);
+  const limit = Math.max(1, Math.min(50, opts.recordLimit ?? opts.limit ?? 5));
   return (await db
     .select({
       id: pickLists.id,
@@ -178,13 +345,17 @@ export async function listRecentPickLists(
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
       customerPartyName: parties.name,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
+      endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
     })
     .from(pickLists)
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
-    .orderBy(desc(pickLists.createdAt))
-    .limit(opts.limit)) as PickListRow[];
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(opts.sortOrder === "oldest" ? asc(pickLists.createdAt) : desc(pickLists.createdAt))
+    .limit(limit)) as PickListRow[];
 }
 
 // ---------------------------------------------------------------------------
@@ -260,6 +431,7 @@ export async function getPickList(
       pickListNumber: pickLists.pickListNumber,
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
+      endCustomerPartyId: pickLists.endCustomerPartyId,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
     })
@@ -301,16 +473,34 @@ export async function getPickListItems(
       spq: pickListItems.spq,
       spqMeter: items.spqMeter,
       numberOfBoxes: pickListItems.numberOfBoxes,
-      manufactureDate: lots.manufactureDate,
+      // Preserve dates for legacy receipts whose lot row is blank by reading
+      // the dates originally declared on the linked WRR line.
+      manufactureDate: sql<string | null>`COALESCE(${lots.manufactureDate}, ${wrrItems.manufactureDate})`,
+      expiryDate: lots.expiryDate,
+      expiryPolicy: items.expiryPolicy,
+      expiryPolicyVersion: items.expiryPolicyVersion,
+      lotStatus: lots.status,
+      isPerishable: items.isPerishable,
       unitPrice: pickListItems.unitPrice,
+      currency: items.currency,
     })
     .from(pickListItems)
     .leftJoin(items, eq(items.id, pickListItems.itemId))
     .leftJoin(lots, eq(lots.id, pickListItems.lotId))
+    .leftJoin(wrrItems, eq(lots.wrrItemId, wrrItems.id))
     .where(eq(pickListItems.pickListId, pickListId))
     .orderBy(asc(pickListItems.createdAt))) as PickListItemRow[];
 
   return rows;
+}
+
+export async function getExpiryAcknowledgementLines(
+  db: DbLike, pickListId: string, stage: "generation" | "dispatch",
+): Promise<unknown[]> {
+  const rows = await db.select({ lines: expiryAcknowledgements.lines })
+    .from(expiryAcknowledgements)
+    .where(and(eq(expiryAcknowledgements.sourceId, pickListId), eq(expiryAcknowledgements.stage, stage))) as Array<{ lines: unknown }>;
+  return rows.flatMap((row) => Array.isArray(row.lines) ? row.lines : []);
 }
 
 /** Physical boxes already selected for a pick list, grouped by their exact line. */
@@ -395,6 +585,7 @@ export async function listOutgoingLedger(
   db: DbLike,
   opts: { limit: number; offset: number; dateRange?: LedgerDateRange; deliveryReceiptStatus?: DeliveryReceiptStatus },
 ): Promise<{ rows: OutgoingLedgerRow[]; total: number }> {
+  const endCustomerParties = alias(parties, "outgoing_end_customer_parties");
   // movement_type = 'pick' filter — required by R9.1 and verified by the
   // test suite (where() call is expected on the data chain).
   const pickFilter = buildPickLedgerFilter(opts.dateRange, opts.deliveryReceiptStatus);
@@ -411,6 +602,7 @@ export async function listOutgoingLedger(
       fromLocationLabel: locations.label,
       pickListNumber: pickLists.pickListNumber,
       customerPartyName: parties.name,
+      endCustomerPartyName: endCustomerParties.name,
       performedByUserId: inventoryTransactions.performedByUserId,
       performedByDisplayName: userProfiles.displayName,
       pickListId: inventoryTransactions.pickListId,
@@ -424,6 +616,7 @@ export async function listOutgoingLedger(
     .leftJoin(locations, eq(locations.id, inventoryTransactions.fromLocationId))
     .leftJoin(pickLists, eq(pickLists.id, inventoryTransactions.pickListId))
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
     .leftJoin(userProfiles, eq(userProfiles.id, inventoryTransactions.performedByUserId))
     .where(pickFilter)
     .orderBy(asc(inventoryTransactions.createdAt))

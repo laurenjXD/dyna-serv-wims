@@ -9,8 +9,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
+import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-messages";
 import { db as _db } from "@/lib/db/client";
 import { createItem, updateItem, deactivateItem } from "@/lib/actions/items";
+import { loadWrrCreationDraft } from "../../receiving/new/_actions";
 import { getItemOperationalRecords } from "@/lib/db/queries/items";
 
 // ---------------------------------------------------------------------------
@@ -71,6 +73,8 @@ function parseItemFormData(formData: FormData) {
     weightKg: nullableString(formData.get("weightKg")),
     minReorderLevel: minReorderLevelRaw ?? 0,
     isPerishable: formData.get("isPerishable") === "true",
+    expiryPolicy: formData.get("expiryPolicy") ?? "block_release",
+    expiryPolicyReason: nullableString(formData.get("expiryPolicyReason")) ?? undefined,
     isActive: formData.get("isActive") !== "false",
     buyingPrice: nullableString(formData.get("buyingPrice")),
     sellingPrice: nullableString(formData.get("sellingPrice")),
@@ -94,8 +98,7 @@ export async function createItemAction(
   } catch (error) {
     console.error("Item enrollment failed", error);
     return {
-      error:
-        "The item could not be saved. Verify the selected Organization and required item fields, then try again.",
+      error: enrollmentSaveFailure("material"),
     };
   }
 
@@ -103,12 +106,50 @@ export async function createItemAction(
     if ("fieldErrors" in result) {
       return { fieldErrors: result.fieldErrors };
     }
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "material") };
   }
 
   revalidatePath("/master-data/items");
   revalidatePath("/enrollment");
-  redirect(`/master-data/items/${result.data.id}`);
+  redirect(`/master-data/items/${result.data.id}?notice=created`);
+}
+
+/** Create an item through the canonical Master Data command for WRR mapping. */
+export async function createWrrItemAction(
+  _prevState: ItemFormState,
+  formData: FormData,
+): Promise<ItemFormState> {
+  if (!String(formData.get("spq") ?? "").trim()) {
+    return { fieldErrors: { spq: "Enter the verified standard package quantity (SPQ)." } };
+  }
+
+  const resolver = await createPageResolver();
+  const wrrDraftId = String(formData.get("wrrDraftId") ?? "").trim();
+  const wrrLineKey = String(formData.get("wrrLineKey") ?? "").trim();
+  if (!wrrDraftId || !/^line-\d+$/.test(wrrLineKey)) {
+    return { error: "The WRR line context is invalid. Return to the WRR and open item enrollment again." };
+  }
+  const input = parseItemFormData(formData);
+  const draft = await loadWrrCreationDraft(wrrDraftId);
+  if (!draft || draft.targetLineKey !== wrrLineKey || draft.vendorPartyId !== input.defaultSupplierPartyId) {
+    return { error: "This WRR draft or source Organization is no longer available. Return to the WRR and open item enrollment again." };
+  }
+  let result: Awaited<ReturnType<typeof createItem>>;
+  try {
+    result = await createItem(resolver, input);
+  } catch (error) {
+    console.error("WRR item enrollment failed", error);
+    return { error: enrollmentSaveFailure("material") };
+  }
+
+  if (!result.ok) {
+    if ("fieldErrors" in result) return { fieldErrors: result.fieldErrors };
+    return { error: enrollmentResultMessage(result.error, "material") };
+  }
+
+  revalidatePath("/master-data/items");
+  revalidatePath("/enrollment");
+  redirect(`/receiving/new?resumeDraftId=${encodeURIComponent(wrrDraftId)}&lineKey=${encodeURIComponent(wrrLineKey)}&itemId=${encodeURIComponent(result.data.id)}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -139,13 +180,13 @@ export async function updateItemAction(
           "This record was updated by someone else after you opened the form. Please reload to see the latest version before editing.",
       };
     }
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "material") };
   }
 
   revalidatePath("/master-data/items");
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/items/${id}`);
-  redirect(`/master-data/items/${id}`);
+  redirect(`/master-data/items/${id}?notice=updated`);
 }
 
 // ---------------------------------------------------------------------------
@@ -156,110 +197,23 @@ export async function deactivateItemAction(
   _prevState: ItemFormState,
   formData: FormData,
 ): Promise<ItemFormState> {
-  const resolver = await createPageResolver();
   const id = formData.get("id") as string;
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { error: "This record is no longer available. Return to Data Management and refresh the list." };
 
-  const result = await deactivateItem(resolver, id);
+  let result: Awaited<ReturnType<typeof deactivateItem>>;
+  try {
+    const resolver = await createPageResolver();
+    result = await deactivateItem(resolver, id);
+  } catch {
+    return { error: "The material could not be deactivated. Check your connection and try again." };
+  }
 
   if (!result.ok) {
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "material") };
   }
 
   revalidatePath("/master-data/items");
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/items/${id}`);
-  return { ok: true };
-}
-
-// ---------------------------------------------------------------------------
-// Category Management Actions (Add & Edit on the fly)
-// ---------------------------------------------------------------------------
-
-export async function createCategoryAction(data: {
-  name: string;
-  flowType?: string | null;
-  parentId?: string | null;
-  description?: string | null;
-}) {
-  const resolver = await createPageResolver();
-  const { requirePermission } = await import("@/lib/rbac/guard");
-  const perm = await requirePermission(resolver, "items.manage");
-  if (perm.kind !== "authorized") {
-    return { ok: false, error: "You do not have permission to manage categories." };
-  }
-
-  const trimmed = data.name.trim();
-  if (!trimmed) {
-    return { ok: false, error: "Category name is required." };
-  }
-
-  try {
-    const { itemCategories } = await import("@/lib/db/schema/items");
-    const [created] = await _db
-      .insert(itemCategories)
-      .values({
-        name: trimmed,
-        flowType: (data.flowType as "vmi" | "trading" | "supplies" | null) || null,
-        parentId: data.parentId || null,
-        description: data.description || null,
-      })
-      .returning({
-        id: itemCategories.id,
-        name: itemCategories.name,
-        flowType: itemCategories.flowType,
-        parentId: itemCategories.parentId,
-      });
-
-    revalidatePath("/master-data/items");
-    revalidatePath("/enrollment");
-
-    return { ok: true, category: created };
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: `Failed to create category: ${errorMsg}` };
-  }
-}
-
-export async function updateCategoryAction(data: {
-  id: string;
-  name: string;
-  flowType?: string | null;
-}) {
-  const resolver = await createPageResolver();
-  const { requirePermission } = await import("@/lib/rbac/guard");
-  const perm = await requirePermission(resolver, "items.manage");
-  if (perm.kind !== "authorized") {
-    return { ok: false, error: "You do not have permission to manage categories." };
-  }
-
-  const trimmed = data.name.trim();
-  if (!trimmed) {
-    return { ok: false, error: "Category name is required." };
-  }
-
-  try {
-    const { itemCategories } = await import("@/lib/db/schema/items");
-    const { eq } = await import("drizzle-orm");
-    const [updated] = await _db
-      .update(itemCategories)
-      .set({
-        name: trimmed,
-        flowType: (data.flowType as "vmi" | "trading" | "supplies" | null) || null,
-      })
-      .where(eq(itemCategories.id, data.id))
-      .returning({
-        id: itemCategories.id,
-        name: itemCategories.name,
-        flowType: itemCategories.flowType,
-        parentId: itemCategories.parentId,
-      });
-
-    revalidatePath("/master-data/items");
-    revalidatePath("/enrollment");
-
-    return { ok: true, category: updated };
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: `Failed to update category: ${errorMsg}` };
-  }
+  redirect(`/master-data/items/${id}?notice=deactivated`);
 }

@@ -2,10 +2,52 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { OwnProfile } from "@/app/(authenticated)/profile/actions";
+import type { PasswordExpiryStatus } from "@/lib/user-settings/password-expiry";
 import { changePassword } from "@/app/(authenticated)/profile/actions";
 import { changePasswordSchema } from "@/lib/user-settings/schemas";
 import { createClient } from "@/lib/supabase/client";
-import { KeyRound, ShieldCheck, Smartphone, CheckCircle2, AlertCircle, QrCode, Lock, Check } from "lucide-react";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { KeyRound, ShieldCheck, Smartphone, CheckCircle2, AlertCircle, QrCode, Lock, Check } from "@/components/ui/icons";
+
+/**
+ * Surfaces the Settings > Security "Password Expiry Interval" policy to the
+ * person who can act on it. Renders nothing when the policy is off ("Never
+ * Expire"), when this account has no recorded password change (migration
+ * 0083's NULL case), or when the credential is comfortably inside the window.
+ */
+function PasswordExpiryNotice({ status }: { status?: PasswordExpiryStatus }) {
+  if (!status || (!status.expired && !status.expiringSoon)) return null;
+
+  const expired = status.expired;
+  const days = status.daysRemaining ?? 0;
+
+  return (
+    <div
+      role={expired ? "alert" : "status"}
+      data-testid="password-expiry-notice"
+      className={`flex items-start gap-3 rounded-lg border p-4 ${
+        expired
+          ? "border-status-held/30 bg-status-held/5"
+          : "border-status-pending/30 bg-status-pending/5"
+      }`}
+    >
+      <AlertCircle
+        className={`mt-0.5 h-5 w-5 shrink-0 ${expired ? "text-status-held" : "text-status-pending"}`}
+      />
+      <div className="min-w-0">
+        <p className="font-heading text-body-md font-bold text-heading">
+          {expired ? "Your password has expired" : "Your password expires soon"}
+        </p>
+        <p className="mt-1 font-body text-body-sm text-text-primary">
+          {expired
+            ? "Set a new password below to stay within your warehouse's password policy."
+            : `Set a new password below within ${days} day${days === 1 ? "" : "s"} to stay within your warehouse's password policy.`}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function ChangePasswordForm() {
   const [newPassword, setNewPassword] = useState("");
@@ -38,25 +80,22 @@ function ChangePasswordForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+        <h3 className="font-heading text-subgroup-title text-text-primary flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-brand-navy" />
           Change Password
         </h3>
-        <p className="mt-0.5 font-body text-xs text-slate-500">
+        <p className="mt-0.5 font-body text-body-sm text-text-secondary">
           Must be at least 8 characters. Ensure passwords contain mixed casing and numbers.
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label
-            htmlFor="new-password"
-            className="block font-label text-xs font-bold text-slate-700 mb-1"
-          >
-            New Password
-          </label>
-          <input
+          <Input
             id="new-password"
+            label="New Password"
+            surface="floor"
+            sizeVariant="floor"
             data-testid="new-password-input"
             type="password"
             autoComplete="new-password"
@@ -66,19 +105,15 @@ function ChangePasswordForm() {
               setStatus("idle");
             }}
             placeholder="Enter new password"
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
           />
         </div>
 
         <div>
-          <label
-            htmlFor="confirm-password"
-            className="block font-label text-xs font-bold text-slate-700 mb-1"
-          >
-            Confirm New Password
-          </label>
-          <input
+          <Input
             id="confirm-password"
+            label="Confirm New Password"
+            surface="floor"
+            sizeVariant="floor"
             data-testid="confirm-password-input"
             type="password"
             autoComplete="new-password"
@@ -88,34 +123,35 @@ function ChangePasswordForm() {
               setStatus("idle");
             }}
             placeholder="Confirm new password"
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 shadow-2xs outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
           />
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-800 border border-rose-200">
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+        <div role="alert" className="flex items-center gap-2 rounded-xl bg-error/5 p-3 text-body-sm font-medium text-error border border-error/25">
+          <AlertCircle className="h-4 w-4 shrink-0 text-error" />
           <span>{error}</span>
         </div>
       )}
       {status === "saved" && (
-        <div role="status" className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-medium text-emerald-800 border border-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>Password updated successfully.</span>
+        <div role="status" className="flex items-center gap-2 rounded-xl bg-success/5 p-3 text-body-sm font-medium text-status-success-strong border border-success/25">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+          <span>Password updated.</span>
         </div>
       )}
 
       <div className="flex justify-end pt-1">
-        <button
+        <Button
           type="submit"
+          variant="primary"
+          size="lg"
+          surface="floor"
           disabled={status === "saving"}
           data-testid="save-password"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
         >
           <KeyRound className="h-4 w-4" />
           {status === "saving" ? "Updating..." : "Update Password"}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -126,7 +162,7 @@ interface MfaFactor {
   status: string;
 }
 
-function MfaSection() {
+function MfaSection({ mfaRequiredByPolicy }: { mfaRequiredByPolicy: boolean }) {
   const [factors, setFactors] = useState<MfaFactor[]>([]);
   const [enrolling, setEnrolling] = useState(false);
   const [qrCode, setQrCode] = useState<string | null>(null);
@@ -134,8 +170,6 @@ function MfaSection() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
-
-  const mfaRequiredByPolicy = false;
 
   useEffect(() => {
     const supabase = createClient();
@@ -193,13 +227,13 @@ function MfaSection() {
   }
 
   return (
-    <div className="border-t border-slate-100 pt-6 space-y-4">
+    <div className="border-t border-border pt-6 space-y-4">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-emerald-600" />
+        <h3 className="font-heading text-subgroup-title text-text-primary flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-success" />
           Two-Factor Authentication (2FA)
         </h3>
-        <p className="mt-0.5 font-body text-xs text-slate-500">
+        <p className="mt-0.5 font-body text-body-sm text-text-secondary">
           Enhance account protection with time-based one-time passwords (TOTP Authenticator app).
         </p>
       </div>
@@ -209,25 +243,27 @@ function MfaSection() {
           {factors.map((factor) => (
             <li
               key={factor.id}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs"
+              className="flex items-center justify-between rounded-xl border border-border bg-background p-3 text-body-sm"
             >
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                <span className="font-heading font-bold text-slate-900">
+                <ShieldCheck className="h-4 w-4 text-success" />
+                <span className="font-heading font-bold text-text-primary">
                   Authenticator App
                 </span>
-                <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                <span className="rounded-md bg-success/10 px-1.5 py-0.5 font-mono text-body-sm font-bold text-status-success-strong">
                   {factor.status.toUpperCase()}
                 </span>
               </div>
               {!mfaRequiredByPolicy && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => handleRemove(factor.id)}
-                  className="rounded-lg px-2.5 py-1 font-label text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                  className="text-error hover:bg-error/5"
                 >
                   Remove
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -235,66 +271,66 @@ function MfaSection() {
       )}
 
       {factors.length === 0 && !qrCode && (
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="md"
           onClick={handleEnroll}
           disabled={enrolling}
           data-testid="mfa-enroll"
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 font-label text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors disabled:opacity-60"
         >
-          <ShieldCheck className="h-4 w-4 text-emerald-600" />
+          <ShieldCheck className="h-4 w-4 text-success" />
           {enrolling ? "Starting..." : "Set Up Two-Factor Authentication"}
-        </button>
+        </Button>
       )}
 
       {qrCode && (
-        <form onSubmit={handleVerify} className="space-y-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 max-w-md">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-800 font-heading">
+        <form onSubmit={handleVerify} className="space-y-4 rounded-xl border border-border bg-background p-4 max-w-md">
+          <div className="flex items-center gap-2 text-body-sm font-bold text-text-primary font-heading">
             <QrCode className="h-4 w-4 text-brand-navy" />
             Scan QR Code in Authenticator App
           </div>
-          <div className="p-2 bg-white rounded-lg border border-slate-200 inline-block shadow-2xs">
+          <div className="p-2 bg-surface rounded-lg border border-border inline-block">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qrCode} alt="Scan with your authenticator app" className="h-36 w-36" />
           </div>
           <div>
-            <label
-              htmlFor="mfa-code"
-              className="block font-label text-xs font-bold text-slate-700 mb-1"
-            >
-              Enter the 6-Digit Code
-            </label>
-            <input
+            <Input
               id="mfa-code"
+              label="Enter the 6-digit code"
+              surface="floor"
+              sizeVariant="floor"
               data-testid="mfa-code-input"
               type="text"
               inputMode="numeric"
               placeholder="000000"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm tracking-widest text-slate-900 shadow-2xs outline-none focus:border-brand-navy"
             />
           </div>
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="lg"
+            surface="floor"
             data-testid="mfa-verify"
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 transition-colors"
+            fullWidth
           >
             <Check className="h-4 w-4" />
             Verify and Enable
-          </button>
+          </Button>
         </form>
       )}
 
       {verified && (
-        <div role="status" className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-medium text-emerald-800 border border-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>Two-factor authentication enabled successfully.</span>
+        <div role="status" className="flex items-center gap-2 rounded-xl bg-success/5 p-3 text-body-sm font-medium text-status-success-strong border border-success/25">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+          <span>Two-factor authentication is on.</span>
         </div>
       )}
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-800 border border-rose-200">
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+        <div role="alert" className="flex items-center gap-2 rounded-xl bg-error/5 p-3 text-body-sm font-medium text-error border border-error/25">
+          <AlertCircle className="h-4 w-4 shrink-0 text-error" />
           <span>{error}</span>
         </div>
       )}
@@ -304,28 +340,28 @@ function MfaSection() {
 
 function ActiveSessionsList({ profile }: { profile: OwnProfile }) {
   return (
-    <div className="border-t border-slate-100 pt-6 space-y-3">
+    <div className="border-t border-border pt-6 space-y-3">
       <div>
-        <h3 className="font-heading text-sm font-bold text-slate-900 flex items-center gap-2">
+        <h3 className="font-heading text-subgroup-title text-text-primary flex items-center gap-2">
           <Smartphone className="h-4 w-4 text-primary" />
           Active Device Session
         </h3>
-        <p className="mt-0.5 font-body text-xs text-slate-500">
+        <p className="mt-0.5 font-body text-body-sm text-text-secondary">
           Current authenticated client and floor hardware binding status.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4 text-body-sm">
         <div className="space-y-0.5">
-          <span className="font-heading font-bold text-slate-900 block">
+          <span className="font-heading font-bold text-text-primary block">
             This Device — Current Session
           </span>
-          <p className="font-mono text-[11px] text-slate-500">
+          <p className="font-mono text-body-sm text-text-secondary">
             Last sign-in: {profile.lastSignInAt ? new Date(profile.lastSignInAt).toLocaleString() : "Active Now"}
           </p>
         </div>
-        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        <span className="rounded-full bg-success/5 px-2.5 py-0.5 font-mono text-body-sm font-bold text-status-success-strong border border-success/25 flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-success/50" />
           CONNECTED
         </span>
       </div>
@@ -333,11 +369,20 @@ function ActiveSessionsList({ profile }: { profile: OwnProfile }) {
   );
 }
 
-export function SecurityTab({ profile }: { profile: OwnProfile }) {
+export function SecurityTab({
+  profile,
+  mfaRequiredByPolicy = false,
+  passwordExpiry,
+}: {
+  profile: OwnProfile;
+  mfaRequiredByPolicy?: boolean;
+  passwordExpiry?: PasswordExpiryStatus;
+}) {
   return (
     <div className="space-y-6">
+      <PasswordExpiryNotice status={passwordExpiry} />
       <ChangePasswordForm />
-      <MfaSection />
+      <MfaSection mfaRequiredByPolicy={mfaRequiredByPolicy} />
       <ActiveSessionsList profile={profile} />
     </div>
   );

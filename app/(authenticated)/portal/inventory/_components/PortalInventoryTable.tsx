@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Package } from "lucide-react";
+import { Package } from "@/components/ui/icons";
 import { TablePagination } from "@/components/ui/TablePagination";
 
 export type LotStatus = "staged" | "available" | "quarantined" | "depleted" | "expired";
@@ -10,9 +10,12 @@ export interface InventoryRow {
   id: string;
   itemCode: string;
   itemName: string;
+  categoryName?: string | null;
   lotNumber: string;
   location: string;
   qtyOnHand: number;
+  spq: number;
+  boxesOnHand: number;
   status: LotStatus;
 }
 
@@ -63,25 +66,25 @@ export function PortalInventoryTable({ rows }: PortalInventoryTableProps) {
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Item Code
               </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Item Name
               </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Lot #
               </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Location
               </th>
-              <th className="px-4 py-3 text-right font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
                 Qty on Hand
               </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Flow
               </th>
-              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-[0.05em] text-text-grey">
+              <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
                 Status
               </th>
             </tr>
@@ -102,16 +105,17 @@ export function PortalInventoryTable({ rows }: PortalInventoryTableProps) {
                   {row.location}
                 </td>
                 <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">
-                  {row.qtyOnHand.toLocaleString()}
+                  <div>{row.qtyOnHand.toLocaleString()} pcs</div>
+                  <div className="mt-0.5 text-xs text-text-grey">{row.boxesOnHand.toLocaleString(undefined, { maximumFractionDigits: 2 })} boxes</div>
                 </td>
                 <td className="px-4 py-3">
-                  <span className="inline-flex items-center rounded-full bg-brand-royal-blue/10 px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] text-brand-royal-blue">
+                  <span className="inline-flex items-center rounded-full bg-brand-royal-blue/10 px-2 py-0.5 font-label text-label uppercase tracking-wider text-brand-royal-blue">
                     VMI
                   </span>
                 </td>
                 <td className="px-4 py-3">
                   <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${STATUS_CLASSES[row.status]}`}
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[row.status]}`}
                   >
                     {STATUS_LABELS[row.status]}
                   </span>

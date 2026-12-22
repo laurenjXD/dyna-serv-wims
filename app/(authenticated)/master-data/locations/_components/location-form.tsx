@@ -12,8 +12,12 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { locationEditVersion } from "@/lib/enrollment/location-version";
 import type { LocationFormState } from "../_actions";
 import type { LocationDetail } from "@/lib/db/queries/locations";
+import { MASTER_DATA_FORM_ACTION_ROW, MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
 
 const LOCATION_TYPES = [
   { value: "receiving_bay", label: "Receiving Bay" },
@@ -22,6 +26,15 @@ const LOCATION_TYPES = [
   { value: "picking", label: "Picking" },
   { value: "dispatch", label: "Dispatch" },
 ] as const;
+
+const ZONES = [
+  { value: "storage", label: "Storage" },
+  { value: "rcv", label: "RCV" },
+  { value: "hold", label: "Hold" },
+] as const;
+
+const RACKS = ["A", "B", "C", "D", "E", "F", "G", "H", "I"] as const;
+const LEVELS = ["1", "2", "3", "4"] as const;
 
 type LocationFormAction = (
   prevState: LocationFormState,
@@ -32,12 +45,7 @@ interface LocationFormProps {
   action: LocationFormAction;
   location?: LocationDetail;
   cancelHref: string;
-  suggestions?: {
-    zones: string[];
-    racks: string[];
-    levels: string[];
-    positions: string[];
-  };
+  capacityManagedByLayout?: boolean;
 }
 
 function previewLabel(rack: string, level: string, position: string): string {
@@ -45,18 +53,34 @@ function previewLabel(rack: string, level: string, position: string): string {
   return `${rack.trim()}${level.trim()}-${position.trim()}`;
 }
 
+function positionOptions(rack: string): string[] {
+  const max = rack === "A" ? 30 : 15;
+  return Array.from({ length: max }, (_, index) => String(index + 1).padStart(2, "0"));
+}
+
+function initialZone(location?: LocationDetail): "storage" | "rcv" | "hold" {
+  if (location?.zone === "rcv" || location?.zone === "hold") return location.zone;
+  return "storage";
+}
+
 export function LocationForm({
   action,
   location,
   cancelHref,
-  suggestions,
+  capacityManagedByLayout = false,
 }: LocationFormProps) {
   const [state, formAction, isPending] = useActionState(action, {});
   const isEdit = !!location;
+  const [isActive, setIsActive] = useState(location?.isActive ?? true);
 
+  const [zone, setZone] = useState(initialZone(location));
   const [rack, setRack] = useState(location?.rack ?? "");
   const [level, setLevel] = useState(location?.level ?? "");
   const [position, setPosition] = useState(location?.position ?? "");
+  const [maxCbmCapacity, setMaxCbmCapacity] = useState(location?.maxCbmCapacity ?? "");
+  const [locationType, setLocationType] = useState(location?.locationType ?? "storage");
+  const isStorage = zone === "storage";
+  const positions = positionOptions(rack);
 
   const labelPreview = previewLabel(rack, level, position);
 
@@ -72,11 +96,11 @@ export function LocationForm({
     ) : null;
 
   const inputClass = (name: string) =>
-    `mt-1 block w-full rounded border ${
+    `mt-1 block min-h-11 w-full rounded-lg border px-3.5 py-2 font-body text-sm leading-5 text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy/30 disabled:cursor-not-allowed disabled:bg-surface-variant disabled:text-text-grey ${
       state.fieldErrors?.[name]
         ? "border-brand-red"
-        : "border-outline-variant/30"
-    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy`;
+        : "border-outline-variant"
+    } ${isStorage ? "bg-surface-white" : "cursor-not-allowed bg-surface-variant"}`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -84,27 +108,20 @@ export function LocationForm({
       : {};
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} noValidate onReset={(event) => event.preventDefault()} className="space-y-6 pb-6">
       {isEdit && (
         <>
           <input type="hidden" name="id" value={location.id} />
-          {/* locations has no updated_at; createdAt is used as the stale-edit token */}
+          {/* Locations use the editable fields as their version token. */}
           <input
             type="hidden"
             name="updatedAt"
-            value={location.createdAt.toISOString()}
+            value={locationEditVersion(location)}
           />
         </>
       )}
 
-      {state.error && (
-        <div
-          role="alert"
-          className="mb-6 rounded border border-brand-red/30 bg-brand-red/5 px-4 py-3 font-body text-body-md text-brand-red"
-        >
-          {state.error}
-        </div>
-      )}
+      <EnrollmentFormFeedback error={state.error} fieldErrors={state.fieldErrors} pending={isPending} />
 
       <div className="grid gap-4 md:grid-cols-2">
         {/* Zone */}
@@ -116,19 +133,26 @@ export function LocationForm({
             Zone{" "}
             <span aria-hidden="true" className="text-brand-red">*</span>
           </label>
-          <input
+          <SearchableSelect
             id="zone"
             name="zone"
-            type="text"
             required
-            maxLength={50}
-            defaultValue={location?.zone ?? ""}
-            placeholder="e.g. A"
-            list="location-zone-suggestions"
+            value={zone}
+            onChange={(event) => {
+              const nextZone = event.target.value as "storage" | "rcv" | "hold";
+              setZone(nextZone);
+              if (nextZone !== "storage") {
+                setRack(""); setLevel(""); setPosition(""); setMaxCbmCapacity("");
+                if (locationType === "storage") setLocationType(nextZone === "rcv" ? "receiving_bay" : "inspection");
+              }
+            }}
             className={inputClass("zone")}
             {...ariaProps("zone")}
-          />
-          <datalist id="location-zone-suggestions">{suggestions?.zones.map((value) => <option key={value} value={value} />)}</datalist>
+          >
+            {ZONES.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </SearchableSelect>
           {fieldError("zone")}
         </div>
 
@@ -141,18 +165,22 @@ export function LocationForm({
             Location Type{" "}
             <span aria-hidden="true" className="text-brand-red">*</span>
           </label>
-          <select
+          <SearchableSelect
             id="locationType"
             name="locationType"
-            defaultValue={location?.locationType ?? "storage"}
-            className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            value={locationType}
+            onChange={(event) => {
+              setLocationType(event.target.value);
+            }}
+            className="mt-1 block min-h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+            {...ariaProps("locationType")}
           >
             {LOCATION_TYPES.map(({ value, label }) => (
-              <option key={value} value={value}>
+              <option key={value} value={value} disabled={!isStorage && value === "storage"}>
                 {label}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
           {fieldError("locationType")}
         </div>
 
@@ -163,23 +191,26 @@ export function LocationForm({
             className="block font-label text-label text-on-surface"
           >
             Rack{" "}
-            <span aria-hidden="true" className="text-brand-red">*</span>
+            {isStorage && <span aria-hidden="true" className="text-brand-red">*</span>}
           </label>
-          <input
+          <SearchableSelect
             id="rack"
             name="rack"
-            type="text"
-            required
-            maxLength={50}
+            required={isStorage}
+            disabled={!isStorage}
             value={rack}
-            onChange={(e) => setRack(e.target.value)}
-            placeholder="e.g. A"
-            list="location-rack-suggestions"
+            onChange={(e) => {
+              const nextRack = e.target.value;
+              setRack(nextRack);
+              if (Number(position) > (nextRack === "A" ? 30 : 15)) setPosition("");
+            }}
             className={inputClass("rack")}
             {...ariaProps("rack")}
-          />
+          >
+            <option value="">Select rack</option>
+            {RACKS.map((value) => <option key={value} value={value}>Rack {value}</option>)}
+          </SearchableSelect>
           {fieldError("rack")}
-          <datalist id="location-rack-suggestions">{suggestions?.racks.map((value) => <option key={value} value={value} />)}</datalist>
         </div>
 
         {/* Level */}
@@ -189,23 +220,22 @@ export function LocationForm({
             className="block font-label text-label text-on-surface"
           >
             Level{" "}
-            <span aria-hidden="true" className="text-brand-red">*</span>
+            {isStorage && <span aria-hidden="true" className="text-brand-red">*</span>}
           </label>
-          <input
+          <SearchableSelect
             id="level"
             name="level"
-            type="text"
-            required
-            maxLength={50}
+            required={isStorage}
+            disabled={!isStorage}
             value={level}
             onChange={(e) => setLevel(e.target.value)}
-            placeholder="e.g. 1"
-            list="location-level-suggestions"
             className={inputClass("level")}
             {...ariaProps("level")}
-          />
+          >
+            <option value="">Select level</option>
+            {LEVELS.map((value) => <option key={value} value={value}>Level {value}</option>)}
+          </SearchableSelect>
           {fieldError("level")}
-          <datalist id="location-level-suggestions">{suggestions?.levels.map((value) => <option key={value} value={value} />)}</datalist>
         </div>
 
         {/* Position */}
@@ -215,33 +245,36 @@ export function LocationForm({
             className="block font-label text-label text-on-surface"
           >
             Position{" "}
-            <span aria-hidden="true" className="text-brand-red">*</span>
+            {isStorage && <span aria-hidden="true" className="text-brand-red">*</span>}
           </label>
-          <input
+          <SearchableSelect
             id="position"
             name="position"
-            type="text"
-            required
-            maxLength={50}
+            required={isStorage}
+            disabled={!isStorage}
             value={position}
             onChange={(e) => setPosition(e.target.value)}
-            placeholder="e.g. 01"
-            list="location-position-suggestions"
             className={inputClass("position")}
             {...ariaProps("position")}
-          />
+          >
+            <option value="">Select position</option>
+            {positions.map((value) => <option key={value} value={value}>Position {value}</option>)}
+          </SearchableSelect>
           {fieldError("position")}
-          <datalist id="location-position-suggestions">{suggestions?.positions.map((value) => <option key={value} value={value} />)}</datalist>
         </div>
 
-        {/* Max CBM Capacity */}
-        <div>
+        {/* Storage capacity for existing positions is edited through the shared
+            Map View capacity editor so Receiving and Dispatch use its guarded
+            canonical update path. */}
+        {capacityManagedByLayout && isStorage && location?.zone === "storage" ? (
+          <input type="hidden" name="maxCbmCapacity" value={maxCbmCapacity} />
+        ) : <div>
           <label
             htmlFor="maxCbmCapacity"
             className="block font-label text-label text-on-surface"
           >
             Max CBM Capacity{" "}
-            <span aria-hidden="true" className="text-brand-red">*</span>
+            {isStorage && <span aria-hidden="true" className="text-brand-red">*</span>}
           </label>
           <input
             id="maxCbmCapacity"
@@ -249,33 +282,25 @@ export function LocationForm({
             type="number"
             min="0.0001"
             step="0.0001"
-            required
-            defaultValue={location?.maxCbmCapacity ?? ""}
+            required={isStorage}
+            disabled={!isStorage}
+            value={maxCbmCapacity}
+            onChange={(event) => setMaxCbmCapacity(event.target.value)}
             placeholder="e.g. 10.0000"
             className={inputClass("maxCbmCapacity")}
             {...ariaProps("maxCbmCapacity")}
           />
           {fieldError("maxCbmCapacity")}
-        </div>
+        </div>}
 
         {/* Active */}
         <div className="flex items-center gap-3">
           <input
             id="isActive"
-            name="isActive"
+
             type="checkbox"
-            defaultChecked={location?.isActive ?? true}
-            value="true"
-            onChange={(e) => {
-              const hiddenInput = e.currentTarget
-                .closest("form")
-                ?.querySelector<HTMLInputElement>(
-                  'input[name="isActive"][type="hidden"]',
-                );
-              if (hiddenInput) {
-                hiddenInput.value = e.currentTarget.checked ? "true" : "false";
-              }
-            }}
+            checked={isActive}
+            onChange={(event) => setIsActive(event.target.checked)}
             className="h-5 w-5 rounded border-outline-variant/30 text-brand-navy focus:ring-2 focus:ring-brand-navy"
           />
           <label
@@ -287,7 +312,7 @@ export function LocationForm({
           <input
             type="hidden"
             name="isActive"
-            value={location?.isActive ?? true ? "true" : "false"}
+            value={isActive ? "true" : "false"}
           />
         </div>
       </div>
@@ -300,7 +325,11 @@ export function LocationForm({
             (server-computed, shown for confirmation)
           </span>
         </p>
-        {labelPreview ? (
+        {!isStorage ? (
+          <p className="mt-1 font-body text-body-md text-status-neutral">
+            {zone === "rcv" ? "RCV" : "Hold"} is a tracking-only zone. Rack, level, position, and max CBM are not required.
+          </p>
+        ) : labelPreview ? (
           <p className="mt-1 font-mono text-mono-md font-bold text-brand-navy">
             {labelPreview}
           </p>
@@ -314,25 +343,27 @@ export function LocationForm({
             {state.fieldErrors.label}
           </p>
         )}
-        <p className="mt-2 font-body text-body-sm text-text-grey">
-          Format: Rack + Level + &quot;-&quot; + Position (e.g. rack A, level 1,
-          position 01 → <span className="font-mono">A1-01</span>). The server
-          always re-computes and re-validates this value at write time.
-        </p>
+        {isStorage && (
+          <p className="mt-2 font-body text-body-sm text-text-grey">
+            Format: Rack + Level + &quot;-&quot; + Position (e.g. rack A, level 1,
+            position 01 → <span className="font-mono">A1-01</span>). The server
+            always re-computes and re-validates this value at write time.
+          </p>
+        )}
       </div>
 
       {/* Form actions */}
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
+      <div className={MASTER_DATA_FORM_ACTION_ROW}>
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-red"
+          className={MASTER_DATA_SECONDARY_ACTION}
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className={MASTER_DATA_PRIMARY_ACTION}
         >
           {isPending
             ? "Saving…"

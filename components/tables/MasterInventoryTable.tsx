@@ -2,7 +2,7 @@
 
 import React, { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Package, Building2 } from "lucide-react";
+import { Package, Building2 } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 
 export type MasterInventoryRow = {
@@ -226,6 +226,7 @@ export function MasterInventoryTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["itemCode"]}
       title="Master Inventory Table"
       subtitle="Google Sheets-style per-column filtering with category hierarchy volume aggregation"
       icon={<Package size={18} />}

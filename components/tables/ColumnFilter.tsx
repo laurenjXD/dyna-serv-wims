@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import type { Column, Table, RowData } from "@tanstack/react-table";
 import {
   Filter,
   X,
   Check,
-  Search,
   Calendar,
   AlertCircle,
-} from "lucide-react";
+} from "@/components/ui/icons";
+import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 
 // Extend TanStack Table types with Dyna-Serv filterVariant metadata
 declare module "@tanstack/react-table" {
@@ -26,8 +28,13 @@ declare module "@tanstack/react-table" {
     filterOptions?: Array<{ label: string; value: string | number | boolean; count?: number }>;
     parentColumnId?: string;
     filterLabel?: string;
+    /** Short term definition rendered beside the column title, outside its sort button. */
+    helpTerm?: string;
+    helpContent?: string;
     textMode?: "contains" | "startsWith" | "equals";
     align?: "left" | "center" | "right";
+    /** Keep one high-value action visible in compact record cards. */
+    mobileActionDisclosure?: boolean;
   }
 }
 
@@ -40,25 +47,50 @@ export function ColumnFilter<TData extends RowData>({
   table: Table<TData>;
 }) {
   const meta = column.columnDef.meta;
-  const filterVariant = meta?.filterVariant || "text";
   const columnHeader = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;
   const filterLabel = meta?.filterLabel || columnHeader;
 
   const [isOpen, setIsOpen] = useState(false);
-  const [placement, setPlacement] = useState<"left" | "right">("left");
+  const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  // Dynamically calculate whether popover should open left or right based on viewport & column position
+  // Render the popover against the document viewport rather than inside the
+  // horizontally scrolling table wrapper. That wrapper clips vertical
+  // overflow, which otherwise hides lower filter options.
   useEffect(() => {
-    if (isOpen && popoverRef.current) {
-      const rect = popoverRef.current.getBoundingClientRect();
-      const spaceRight = window.innerWidth - rect.right;
-      if (spaceRight < 300 || meta?.align === "right") {
-        setPlacement("right");
-      } else {
-        setPlacement("left");
-      }
+    if (!isOpen) {
+      setPopoverPosition(null);
+      return;
     }
+
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+
+      const rect = trigger.getBoundingClientRect();
+      const width = 280;
+      const margin = 16;
+      const preferredHeight = 360;
+      const alignRight = meta?.align === "right" || rect.left + width > window.innerWidth - margin;
+      const left = alignRight
+        ? Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin))
+        : Math.max(margin, rect.left);
+      const opensBelow = rect.bottom + 8 + preferredHeight <= window.innerHeight - margin;
+      const top = opensBelow
+        ? rect.bottom + 8
+        : Math.max(margin, rect.top - preferredHeight - 8);
+
+      setPopoverPosition({ top, left });
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
   }, [isOpen, meta?.align]);
 
   // Determine if column currently has an active filter
@@ -77,7 +109,11 @@ export function ColumnFilter<TData extends RowData>({
   // Click outside listener
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        !popoverRef.current?.contains(target) &&
+        !triggerRef.current?.contains(target)
+      ) {
         setIsOpen(false);
       }
     }
@@ -95,33 +131,39 @@ export function ColumnFilter<TData extends RowData>({
   };
 
   return (
-    <div className="relative inline-flex items-center ml-1.5" ref={popoverRef}>
+    <div className="relative inline-flex items-center ml-1.5">
       {/* Funnel Trigger Button */}
       <button
         type="button"
+        ref={triggerRef}
         onClick={(e) => {
           e.stopPropagation();
           setIsOpen(!isOpen);
         }}
         aria-label={`Filter by ${filterLabel}`}
         title={`Filter by ${filterLabel}`}
-        className={`flex h-6 w-6 items-center justify-center rounded-md transition-all ${
+        className={`flex h-11 w-11 items-center justify-center rounded-md transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue ${
           isActive
-            ? "bg-brand-navy text-surface-white shadow-sm ring-1 ring-brand-navy/30"
+            ? "bg-brand-navy text-surface-white shadow-xs ring-1 ring-brand-navy/30"
             : "text-text-grey hover:bg-slate-200/80 hover:text-on-surface"
         }`}
       >
         <Filter size={11} className={isActive ? "fill-current stroke-current" : ""} />
       </button>
 
-      {/* Glassmorphic Popover Menu */}
-      {isOpen && (
+      {/* Filter popover. It is a menu, so it sits on the slice 9 ladder's
+          --z-menu rung with the dropdown and select panels — it used to float
+          at a bare z-1000, which put it above every menu in the app and made a
+          dropdown opened over it render underneath. See app/globals.css,
+          "BoardUI slice 9". The backdrop blur went with it: §10 retires glass. */}
+      {isOpen && popoverPosition && typeof document !== "undefined" && createPortal(
         <div
+          ref={popoverRef}
           onClick={(e) => e.stopPropagation()}
-          className={`absolute top-full mt-2 z-[999] w-[280px] max-w-[calc(100vw-32px)] rounded-2xl border border-slate-200/90 bg-surface-white p-4 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100 ${
-            placement === "right" ? "right-0" : "left-0"
-          }`}
+          className="fixed z-(--z-menu) w-[280px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 bg-surface-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
           style={{
+            top: popoverPosition.top,
+            left: popoverPosition.left,
             boxShadow:
               "0 20px 25px -5px rgba(0, 32, 96, 0.12), 0 8px 10px -6px rgba(0, 32, 96, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.9)",
           }}
@@ -143,38 +185,36 @@ export function ColumnFilter<TData extends RowData>({
             )}
           </div>
 
-          {/* Context-Specific Filter Controls based on meta.filterVariant */}
-          <div className="max-w-full overflow-hidden">
-            {filterVariant === "text" && (
-              <TextFilterContent column={column} filterLabel={filterLabel} />
-            )}
-
-            {filterVariant === "numeric-range" && (
-              <NumericRangeFilterContent column={column} />
-            )}
-
-            {filterVariant === "date-range" && (
-              <DateRangeFilterContent column={column} />
-            )}
-
-            {filterVariant === "multi-select" && (
-              <MultiSelectFilterContent column={column} table={table} />
-            )}
-
-            {filterVariant === "dependent-multi-select" && (
-              <DependentMultiSelectFilterContent column={column} table={table} />
-            )}
-
-            {filterVariant === "status-pill" && (
-              <StatusPillFilterContent column={column} />
-            )}
-
-            {filterVariant === "boolean" && (
-              <BooleanFilterContent column={column} filterLabel={filterLabel} />
-            )}
-          </div>
-        </div>
+          <ColumnFilterControl column={column} table={table} />
+        </div>,
+        document.body,
       )}
+    </div>
+  );
+}
+
+/** Filter fields without an individual trigger, for the table-wide Filters panel. */
+export function ColumnFilterControl<TData extends RowData>({
+  column,
+  table,
+}: {
+  column: Column<TData, unknown>;
+  table: Table<TData>;
+}) {
+  const meta = column.columnDef.meta;
+  const filterVariant = meta?.filterVariant || "text";
+  const columnHeader = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;
+  const filterLabel = meta?.filterLabel || columnHeader;
+
+  return (
+    <div className="min-w-0">
+      {filterVariant === "text" && <TextFilterContent column={column} filterLabel={filterLabel} />}
+      {filterVariant === "numeric-range" && <NumericRangeFilterContent column={column} />}
+      {filterVariant === "date-range" && <DateRangeFilterContent column={column} />}
+      {filterVariant === "multi-select" && <MultiSelectFilterContent column={column} table={table} />}
+      {filterVariant === "dependent-multi-select" && <DependentMultiSelectFilterContent column={column} table={table} />}
+      {filterVariant === "status-pill" && <StatusPillFilterContent column={column} />}
+      {filterVariant === "boolean" && <BooleanFilterContent column={column} filterLabel={filterLabel} />}
     </div>
   );
 }
@@ -191,6 +231,13 @@ function TextFilterContent<TData extends RowData>({
   const [mode, setMode] = useState<"contains" | "startsWith" | "equals">(
     column.columnDef.meta?.textMode || "contains"
   );
+  const suggestions = useMemo<SearchSuggestion[]>(() => {
+    const values = Array.from(column.getFacetedUniqueValues().keys())
+      .filter((item) => typeof item === "string" || typeof item === "number")
+      .map((item) => String(item).trim())
+      .filter(Boolean);
+    return [...new Set(values)].slice(0, 8).map((item) => ({ id: item, label: item }));
+  }, [column]);
 
   const handleInputChange = (val: string) => {
     column.setFilterValue(val || undefined);
@@ -205,24 +252,25 @@ function TextFilterContent<TData extends RowData>({
             type="button"
             onClick={() => setMode(m)}
             className={`flex-1 rounded-md py-1 capitalize transition-all ${
-              mode === m ? "bg-surface-white font-bold text-brand-navy shadow-sm" : "hover:text-on-surface"
+              mode === m ? "bg-surface-white font-bold text-brand-navy shadow-xs" : "hover:text-on-surface"
             }`}
           >
             {m === "startsWith" ? "Starts with" : m}
           </button>
         ))}
       </div>
-      <div className="relative">
-        <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey" />
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => handleInputChange(e.target.value)}
-          placeholder={`Search ${filterLabel}…`}
-          className="h-8 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-2.5 text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
-          autoFocus
-        />
-      </div>
+      <AutosuggestSearchInput
+        value={value}
+        onSearch={handleInputChange}
+        onClear={() => handleInputChange("")}
+        suggestions={suggestions}
+        onSuggestionSelect={(suggestion) => handleInputChange(suggestion.label)}
+        aria-label={`Search ${filterLabel}`}
+        placeholder={`Search ${filterLabel}…`}
+        suggestionsLabel={`${filterLabel} suggestions`}
+        emptySuggestionsText={`No matching ${filterLabel.toLowerCase()} values.`}
+        inputClassName="h-11 min-h-11 w-full rounded-lg border border-slate-200 bg-surface-white pl-10 pr-10 text-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+      />
     </div>
   );
 }
@@ -255,7 +303,7 @@ function NumericRangeFilterContent<TData extends RowData>({
             value={min}
             onChange={(e) => handleMinChange(e.target.value)}
             placeholder="0"
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
         <div>
@@ -265,7 +313,7 @@ function NumericRangeFilterContent<TData extends RowData>({
             value={max}
             onChange={(e) => handleMaxChange(e.target.value)}
             placeholder="Max"
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
           />
         </div>
       </div>
@@ -324,25 +372,19 @@ function DateRangeFilterContent<TData extends RowData>({
       </div>
       <div className="space-y-1.5">
         <div>
-          <label className="text-[10px] font-bold uppercase text-text-grey flex items-center gap-1">
-            <Calendar size={10} /> Start Date
-          </label>
-          <input
-            type="date"
+          <FilterDateInput
+            label="Start date"
             value={startDate}
             onChange={(e) => handleStartChange(e.target.value)}
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="text-[10px]"
           />
         </div>
         <div>
-          <label className="text-[10px] font-bold uppercase text-text-grey flex items-center gap-1">
-            <Calendar size={10} /> End Date
-          </label>
-          <input
-            type="date"
+          <FilterDateInput
+            label="End date"
             value={endDate}
             onChange={(e) => handleEndChange(e.target.value)}
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-none"
+            className="text-[10px]"
           />
         </div>
       </div>
@@ -368,8 +410,12 @@ function MultiSelectFilterContent<TData extends RowData>({
     }
     const counts = new Map<string, number>();
     table.getCoreRowModel().rows.forEach((row) => {
-      const val = String(row.getValue(column.id) || "");
-      if (val) counts.set(val, (counts.get(val) || 0) + 1);
+      const rawValue = row.getValue(column.id);
+      const values = Array.isArray(rawValue) ? rawValue : [rawValue];
+      for (const value of values) {
+        const val = String(value || "");
+        if (val) counts.set(val, (counts.get(val) || 0) + 1);
+      }
     });
     return Array.from(counts.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
@@ -392,15 +438,18 @@ function MultiSelectFilterContent<TData extends RowData>({
 
   return (
     <div className="space-y-2">
-      {options.length > 5 && (
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search items…"
-          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-none"
-        />
-      )}
+      <AutosuggestSearchInput
+        value={search}
+        onSearch={setSearch}
+        onClear={() => setSearch("")}
+        suggestions={filteredOptions.map((option) => ({ id: String(option.value), label: String(option.label), description: option.count === undefined ? undefined : `${option.count} records` }))}
+        onSuggestionSelect={(suggestion) => toggleOption(suggestion.id)}
+        aria-label="Search filter options"
+        placeholder="Search items…"
+        suggestionsLabel="Filter value suggestions"
+        emptySuggestionsText="No matching filter values."
+        inputClassName="h-11 min-h-11 w-full rounded-md border border-slate-200 bg-slate-50/50 pl-10 pr-10 text-sm text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
+      />
       <div className="flex justify-between text-[10px] font-bold text-brand-navy">
         <button type="button" onClick={selectAll} className="hover:underline">
           Select All ({options.length})
@@ -497,15 +546,18 @@ function DependentMultiSelectFilterContent<TData extends RowData>({
         </div>
       )}
 
-      {options.length > 5 && (
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search subcategories…"
-          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-none"
-        />
-      )}
+      <AutosuggestSearchInput
+        value={search}
+        onSearch={setSearch}
+        onClear={() => setSearch("")}
+        suggestions={filteredOptions.map((option) => ({ id: String(option.value), label: String(option.label), description: option.count === undefined ? undefined : `${option.count} records` }))}
+        onSuggestionSelect={(suggestion) => toggleOption(suggestion.id)}
+        aria-label="Search subcategory filter options"
+        placeholder="Search subcategories…"
+        suggestionsLabel="Subcategory suggestions"
+        emptySuggestionsText="No matching subcategories."
+        inputClassName="h-11 min-h-11 w-full rounded-md border border-slate-200 bg-slate-50/50 pl-10 pr-10 text-sm text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
+      />
 
       <div className="flex justify-between text-[10px] font-bold text-brand-navy">
         <button type="button" onClick={selectAll} className="hover:underline">
@@ -563,21 +615,23 @@ function StatusPillFilterContent<TData extends RowData>({
 
   const options = [
     { value: "all", label: "All Statuses" },
-    { value: "in_stock", label: "In-Stock" },
-    { value: "low_stock", label: "Low Stock" },
-    { value: "out_of_stock", label: "Out of Stock" },
+    ...(column.columnDef.meta?.filterOptions ?? [
+      { value: "in_stock", label: "In-Stock" },
+      { value: "low_stock", label: "Low Stock" },
+      { value: "out_of_stock", label: "Out of Stock" },
+    ]),
   ];
 
   return (
     <div className="flex flex-col gap-1.5">
       {options.map((opt) => (
         <button
-          key={opt.value}
+          key={String(opt.value)}
           type="button"
           onClick={() => column.setFilterValue(opt.value === "all" ? undefined : opt.value)}
           className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
             current === opt.value
-              ? "bg-brand-navy text-surface-white shadow-sm"
+              ? "bg-brand-navy text-surface-white shadow-xs"
               : "hover:bg-slate-100 text-slate-700"
           }`}
         >

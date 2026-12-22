@@ -2,7 +2,7 @@
 //
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §7 (list, search, pagination)
-//   specs/00-steering/brand-design-system.md §3 (office tab pattern), §6
+//   specs/00-steering/ui-ux-design-plan.md §3 (office tab pattern), §6
 //     (office surface, Level 1 elevation)
 //   lib/shell/registry.ts — id: "enrollment", surface: "office",
 //     capability: "parties.read"
@@ -19,15 +19,16 @@
 // Office styling: bg-surface-white shadow-elevation-1
 
 import Link from "next/link";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { listParties } from "@/lib/db/queries/parties";
-import type { PartyListRow } from "@/lib/db/queries/parties";
+import { listParties, listPartyOrganizationNames } from "@/lib/db/queries/parties";
 import { listItems } from "@/lib/db/queries/items";
-import type { ItemListRow } from "@/lib/db/queries/items";
-import { listLocations } from "@/lib/db/queries/locations";
-import type { LocationListRow } from "@/lib/db/queries/locations";
+import { listLocationMapRows } from "@/lib/db/queries/locations";
+import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
+import type { LocationMapRow } from "@/lib/db/queries/locations";
+import { LocationMapView } from "./_components/LocationMapView";
 import {
   OrganizationsEnrollmentTable,
   ItemsEnrollmentTable,
@@ -51,6 +52,9 @@ interface PageProps {
     tab?: string;
     search?: string;
     page?: string;
+    view?: string;
+    label?: string;
+    id?: string;
   }>;
 }
 
@@ -59,6 +63,9 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
     tab: tabParam,
     search,
     page: pageParam,
+    view: viewParam,
+    label: selectedLabel,
+    id: selectedLocationId,
   } = await searchParams;
 
   const activeTab: TabKey =
@@ -78,66 +85,57 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         <p className="font-body text-body-md text-text-grey">
           You do not have permission to access this Data Management section.
         </p>
-        <p className="mt-2 font-body text-body-sm text-text-grey">
-          This page requires the{" "}
-          <span className="font-mono text-mono-md">{readCapability}</span>{" "}
-          capability.
-        </p>
+        <Link href="/" className="mt-3 inline-flex min-h-11 items-center text-primary underline">Return to Dashboard</Link>
       </div>
     );
   }
 
-  const currentPage = Math.max(1, parseInt(pageParam ?? "1", 10));
+  const parsedPage = Number(pageParam ?? 1);
+  const currentPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const offset = (currentPage - 1) * PAGE_SIZE;
   return (
-    <div className="mx-auto max-w-container">
+    <div className="mx-auto max-w-container space-y-5">
       {/* Page header */}
-      <div>
-        <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
-          Data Management
-        </h1>
-        <p className="mt-1 font-body text-body-md text-text-grey">
-          Configure, manage, and export core system data.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
+            Data Management
+          </h1>
+          <p className="mt-1 font-body text-body-md text-text-grey">
+            Configure, manage, and export core system data.
+          </p>
+        </div>
         <Link
           href={`/api/enrollment/export?tab=${activeTab}`}
-          className="mt-3 inline-flex h-11 items-center rounded bg-brand-navy px-4 font-label text-label text-white hover:bg-brand-navy/90"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 font-label text-label text-on-surface transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           Export current data
         </Link>
       </div>
 
-      {/* Tab switcher — office pattern per brand-design-system.md §3 */}
-      <div
-        role="tablist"
+      {/* Tab switcher — office pattern per ui-ux-design-plan.md §3 */}
+      <nav
         aria-label="Data Management sections"
-        className="mt-6 flex gap-2 border-b border-outline-variant/30"
+        className={tabListClassName}
       >
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
           const params = new URLSearchParams();
           if (tab.key !== "parties") params.set("tab", tab.key);
-          if (search) params.set("search", search);
-          if (pageParam) params.set("page", pageParam);
           const query = params.toString();
           const href = query ? `/enrollment?${query}` : "/enrollment";
           return (
             <Link
               key={tab.key}
               href={href}
-              role="tab"
-              aria-selected={isActive}
-              className={`flex h-11 items-center border-b-2 px-4 font-label text-label uppercase tracking-[0.05em] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${
-                isActive
-                  ? "border-on-surface text-on-surface"
-                  : "border-transparent text-text-grey hover:text-on-surface"
-              }`}
+              aria-current={isActive ? "page" : undefined}
+              className={tabTriggerClassName(isActive, "uppercase tracking-wider")}
             >
               {tab.label}
             </Link>
           );
         })}
-      </div>
+      </nav>
 
       {activeTab === "parties" ? (
         <PartiesTab
@@ -157,8 +155,9 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         <LocationsTab
           resolver={resolver}
           search={search}
-          currentPage={currentPage}
-          offset={offset}
+          view={viewParam}
+          selectedLabel={selectedLabel}
+          selectedLocationId={selectedLocationId}
         />
       )}
     </div>
@@ -177,7 +176,7 @@ async function PartiesTab({
   currentPage: number;
   offset: number;
 }) {
-  const [canManage, { rows }] = await Promise.all([
+  const [canManage, { rows, total }] = await Promise.all([
     requirePermission(resolver, "parties.manage").then(
       (r) => r.kind === "authorized",
     ),
@@ -186,7 +185,8 @@ async function PartiesTab({
 
   return (
     <div className="mt-4">
-      <OrganizationsEnrollmentTable data={rows} canManage={canManage} />
+      <OrganizationsEnrollmentTable data={rows} canManage={canManage} search={search} />
+      <EnrollmentPages tab="parties" page={currentPage} total={total} search={search} />
     </div>
   );
 }
@@ -220,12 +220,32 @@ async function ItemsTab({
     );
   }
 
-  const { rows } = await listItems(db, { search, limit: PAGE_SIZE, offset });
+  const { rows, total } = await listItems(db, { search, limit: PAGE_SIZE, offset });
 
   return (
     <div className="mt-4">
-      <ItemsEnrollmentTable data={rows} canManage={canManage} />
+      <ItemsEnrollmentTable data={rows} canManage={canManage} search={search} />
+      <EnrollmentPages tab="items" page={currentPage} total={total} search={search} />
     </div>
+  );
+}
+
+function EnrollmentPages({ tab, page, total, search }: {
+  tab: "parties" | "items"; page: number; total: number; search?: string;
+}) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const href = (next: number) => {
+    const params = new URLSearchParams({ tab, page: String(next) });
+    if (search) params.set("search", search);
+    return `/enrollment?${params}`;
+  };
+  if (pages === 1 && page === 1) return null;
+  return (
+    <nav aria-label="Directory pages" className="mt-4 flex flex-wrap items-center gap-3">
+      {page > 1 && <Link href={href(page - 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-4 text-primary">Previous</Link>}
+      <span className="text-body-sm text-text-grey">Page {page} of {pages} · {total} records</span>
+      {page < pages && <Link href={href(page + 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-4 text-primary">Next</Link>}
+    </nav>
   );
 }
 
@@ -233,13 +253,15 @@ async function ItemsTab({
 async function LocationsTab({
   resolver,
   search,
-  currentPage,
-  offset,
+  view,
+  selectedLabel,
+  selectedLocationId,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
-  currentPage: number;
-  offset: number;
+  view?: string;
+  selectedLabel?: string;
+  selectedLocationId?: string;
 }) {
   const [canManage, locReadResult] = await Promise.all([
     requirePermission(resolver, "locations.manage").then(
@@ -258,11 +280,112 @@ async function LocationsTab({
     );
   }
 
-  const { rows } = await listLocations(db, { search, limit: PAGE_SIZE, offset });
+  const isMapView = view === "map";
+
+  if (isMapView) {
+    const savedLayout = await getSavedWarehouseLayout(db);
+    const [rawMapRows, organizationNames] = await Promise.all([
+      listLocationMapRows(db, savedLayout.version === 0 ? undefined : new Set(savedLayout.cells.map((cell) => cell.locationId).filter((id): id is string => Boolean(id)))),
+      requirePermission(resolver, "parties.read").then((result) =>
+        result.kind === "authorized" ? listPartyOrganizationNames(db) : [],
+      ),
+    ]);
+    const mapRows = withWarehouseMapCoordinates(rawMapRows, savedLayout);
+    return (
+      <div className="mt-4">
+        <LocationViewSwitcher view="map" search={search} selectedLabel={selectedLabel} selectedLocationId={selectedLocationId} canManage={canManage} />
+        <div className="mt-4">
+          <LocationMapView
+            rows={mapRows}
+            layout={savedLayout}
+            canManage={canManage}
+            organizationOptions={organizationNames}
+            initialSelectedLabel={selectedLabel}
+            initialSelectedLocationId={selectedLocationId}
+            initialSearch={search}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // Table View includes every canonical location, including RCV/Hold tracking
+  // rows that intentionally have no rack-map cell.
+  const savedLayout = await getSavedWarehouseLayout(db);
+  const rawMapRows = await listLocationMapRows(db, savedLayout.version === 0 ? undefined : new Set(savedLayout.cells.map((cell) => cell.locationId).filter((id): id is string => Boolean(id))));
+  const mapRows = withWarehouseMapCoordinates(rawMapRows, savedLayout);
+  const rows = mapRows.filter((row) => matchesLocationSearch(row, search));
 
   return (
     <div className="mt-4">
-      <LocationsEnrollmentTable data={rows} canManage={canManage} />
+      <LocationViewSwitcher view="table" search={search} selectedLocationId={selectedLocationId} canManage={canManage} />
+      <div className="mt-4">
+      <LocationsEnrollmentTable data={rows} canManage={canManage} search={search} />
+      </div>
+    </div>
+  );
+}
+
+function matchesLocationSearch(row: LocationMapRow, search?: string): boolean {
+  const normalizedSearch = search?.trim().toLowerCase();
+  if (!normalizedSearch) return true;
+
+  return [
+    row.label,
+    row.zone,
+    row.mapRack,
+    row.mapLevel,
+    row.mapPosition,
+    row.rack,
+    row.level,
+    row.position,
+    row.locationType,
+    ...row.itemCodes,
+    ...row.lotNumbers,
+    ...row.organizationNames,
+  ].join(" ").toLowerCase().includes(normalizedSearch);
+}
+
+function LocationViewSwitcher({
+  view,
+  search,
+  selectedLabel,
+  selectedLocationId,
+  canManage,
+}: {
+  view: "table" | "map";
+  search?: string;
+  selectedLabel?: string;
+  selectedLocationId?: string;
+  canManage: boolean;
+}) {
+  function href(nextView: "table" | "map") {
+    const params = new URLSearchParams({ tab: "locations", view: nextView });
+    if (search) params.set("search", search);
+    if (selectedLocationId) params.set("id", selectedLocationId);
+    else if (nextView === "map" && selectedLabel) params.set("label", selectedLabel);
+    return `/enrollment?${params.toString()}`;
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-xl border border-outline-variant bg-surface-white p-1 shadow-xs" aria-label="Location view">
+          <Link href={href("table")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "table" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "table" ? "page" : undefined}>
+            Table View
+          </Link>
+          <Link href={href("map")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "map" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "map" ? "page" : undefined}>
+            Map View
+          </Link>
+        </div>
+        {canManage && <Link
+          href="/enrollment/locations/edit"
+          title="Edit rack and storage position configuration"
+          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-outline-variant bg-surface-white px-4 font-label text-label font-semibold text-brand-navy transition-colors hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+        >
+          Edit locations
+        </Link>}
+      </div>
     </div>
   );
 }

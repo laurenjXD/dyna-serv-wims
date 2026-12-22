@@ -15,6 +15,7 @@
 //   - No location mutation may enter the offline queue (requirements.md R7.3, design.md §9)
 
 import { eq, and, ne, inArray } from "drizzle-orm";
+import { locationEditVersion } from "@/lib/enrollment/location-version";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import {
@@ -102,7 +103,9 @@ export async function createLocation(
   const data = parsed.data;
 
   // Server-compute the canonical label (design.md §6a Create step 3)
-  const label = generateLocationLabel(data.rack, data.level, data.position);
+  const label = data.rack && data.level && data.position
+    ? generateLocationLabel(data.rack, data.level, data.position)
+    : null;
 
   try {
     const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
@@ -112,7 +115,7 @@ export async function createLocation(
       const existing = await db
         .select({ id: locations.id })
         .from(locations)
-        .where(eq(locations.label, label));
+        .where(label ? eq(locations.label, label) : eq(locations.id, "00000000-0000-0000-0000-000000000000"));
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       if ((existing as any[]).length > 0) {
@@ -136,11 +139,11 @@ export async function createLocation(
         })
         .returning({ id: locations.id, label: locations.label });
 
-      const row = inserted as { id: string; label: string };
+      const row = inserted as { id: string; label: string | null };
 
       return {
         ok: true,
-        data: { id: row.id, label: row.label },
+        data: { id: row.id, label: row.label ?? "" },
       } satisfies ActionCreateLocationResult;
     });
 
@@ -205,31 +208,41 @@ export async function updateLocation(
       .select({
         id: locations.id,
         label: locations.label,
-        created_at: locations.createdAt,
+        zone: locations.zone,
+        rack: locations.rack,
+        level: locations.level,
+        position: locations.position,
+        locationType: locations.locationType,
+        maxCbmCapacity: locations.maxCbmCapacity,
+        isActive: locations.isActive,
       })
       .from(locations)
       .where(eq(locations.id, id))
-      .limit(1);
+      .limit(1)
+      .for("update");
 
     if (!currentRow) {
       return { ok: false, error: "Not found" } satisfies ActionResult;
     }
 
-    const row = currentRow as { id: string; label: string; created_at: Date };
-
-    // Stale-edit guard (created_at used as version token for locations)
-    const dbTimestamp = row.created_at.getTime();
-    const submittedTimestamp = new Date(submittedUpdatedAt).getTime();
-    if (dbTimestamp !== submittedTimestamp) {
+    const row = currentRow as Parameters<typeof locationEditVersion>[0] & { id: string; label: string | null };
+    if (!["storage", "rcv", "hold"].includes(row.zone)) {
+      return { ok: false, error: "Edit this location in Warehouse Layout." } satisfies ActionResult;
+    }
+    if (locationEditVersion(row) !== submittedUpdatedAt) {
       return { ok: false, error: "Conflict" } satisfies ActionResult;
     }
 
     // Recompute label and re-validate uniqueness, excluding current row's id
-    const newLabel = generateLocationLabel(data.rack, data.level, data.position);
-    const collision = await db
-      .select({ id: locations.id })
-      .from(locations)
-      .where(and(eq(locations.label, newLabel), ne(locations.id, id)));
+    const newLabel = data.rack && data.level && data.position
+      ? generateLocationLabel(data.rack, data.level, data.position)
+      : null;
+    const collision = newLabel
+      ? await db
+          .select({ id: locations.id })
+          .from(locations)
+          .where(and(eq(locations.label, newLabel), ne(locations.id, id)))
+      : [];
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if ((collision as any[]).length > 0) {
@@ -239,7 +252,7 @@ export async function updateLocation(
       } satisfies ActionResult;
     }
 
-    await db
+    const updated = await db
       .update(locations)
       .set({
         zone: data.zone,
@@ -254,6 +267,7 @@ export async function updateLocation(
       .where(eq(locations.id, id))
       .returning({ id: locations.id });
 
+    if (!updated.length) return { ok: false, error: "Not found" } satisfies ActionResult;
     return { ok: true } satisfies ActionResult;
   });
 
@@ -401,12 +415,13 @@ export async function deactivateLocation(
       await deps.locationHasOperationalRecords(db, id);
     }
 
-    await db
+    const updated = await db
       .update(locations)
       .set({ isActive: false })
       .where(eq(locations.id, id))
       .returning({ id: locations.id });
 
+    if (updated.length === 0) return { ok: false, error: "Not found" } satisfies ActionSimpleResult;
     return { ok: true } satisfies ActionSimpleResult;
   });
 

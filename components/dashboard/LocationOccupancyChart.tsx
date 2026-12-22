@@ -1,111 +1,84 @@
 "use client";
 
-import React from "react";
-import {
-  PieChart,
-  Pie,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "@/components/analytics/chart-primitives";
+import { ChartFrame } from "@/components/analytics/ChartFrame";
+import { ChartState } from "@/components/analytics/ChartState";
 import type { LocationOccupancyDatum } from "./types";
 
 interface LocationOccupancyChartProps {
   initialData?: LocationOccupancyDatum[];
+  format?: "bar" | "donut";
+  title?: string;
 }
 
-export function LocationOccupancyChart({ initialData }: LocationOccupancyChartProps) {
-  const defaultOccupancy: LocationOccupancyDatum[] = [];
+export function LocationOccupancyChart({ initialData, format = "donut", title = "Warehouse Occupancy" }: LocationOccupancyChartProps) {
+  const data = initialData ?? [];
+  const totalUsed = data.reduce((sum, zone) => sum + zone.cbmUsed, 0);
+  const totalCapacity = data.reduce((sum, zone) => sum + zone.cbmTotal, 0);
+  const percentage = totalCapacity > 0 ? (totalUsed / totalCapacity) * 100 : null;
+  const percentageLabel = percentage === null ? "—" : percentage > 0 && percentage < 1 ? "<1%" : `${Math.round(percentage)}%`;
+  const sorted = [...data].sort((a, b) => b.cbmUsed - a.cbmUsed || a.name.localeCompare(b.name));
+  const positive = sorted.filter((zone) => zone.cbmUsed > 0);
+  const top = positive.slice(0, 5);
+  // The ring represents capacity. Zone volumes are listed separately so a
+  // nearly empty warehouse never appears full.
+  const slices = totalCapacity > 0 ? [
+    { name: "Allocated", volume: totalUsed, color: "var(--color-brand-navy)" },
+    { name: "Available", volume: Math.max(0, totalCapacity - totalUsed), color: "var(--color-surface-light-grey)" },
+  ].filter((slice) => slice.volume > 0) : [];
+  const number = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-  const data = initialData && initialData.length > 0 ? initialData : defaultOccupancy;
-  const totalCbmUsed = data.reduce((sum, d) => sum + d.cbmUsed, 0);
-  const totalCbmCapacity = data.reduce((sum, d) => sum + (d.cbmTotal || 0), 0);
-  const overallPct = totalCbmCapacity > 0 ? Math.round((totalCbmUsed / totalCbmCapacity) * 100) : 0;
-
-  return (
-    <div className="h-full rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-sm flex flex-col justify-between">
-      {/* Header */}
-      <div>
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div>
-            <h2 className="font-heading text-title-md font-bold text-brand-navy">
-              Warehouse Occupancy
-            </h2>
-            <p className="mt-0.5 font-body text-xs text-text-grey">
-              Storage allocation by warehouse zone
-            </p>
-          </div>
-          <span className="rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-brand-navy border border-blue-200/80">
-            {totalCbmUsed.toLocaleString()} / {totalCbmCapacity.toLocaleString()} m³
-          </span>
-        </div>
-
-        {/* Donut Chart with Center Metric */}
-        <div className="relative mt-2 min-h-44 w-full flex-1">
-          <ResponsiveContainer width="100%" height="100%">
+  return <ChartFrame title={title} description="Allocated and remaining warehouse capacity by zone, shown in cubic meters." action={
+      <span className="rounded-full bg-surface-light-grey px-3 py-1 text-[12px] font-semibold tabular-nums text-brand-navy">
+        {number(totalUsed)} / {number(totalCapacity)} m³
+      </span>
+    }>
+    {initialData === undefined ? <ChartState kind="unavailable" title="Location capacity is unavailable" description="Refresh the dashboard to try again." /> : !data.length ? <ChartState kind="empty" title="No warehouse locations available" description="Add or activate warehouse locations to view capacity." /> :
+      format === "bar" ? <div className="mt-3 h-[clamp(9rem,24vh,14rem)] min-h-36 min-w-0 flex-1">
+        {positive.length ? <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={top} layout="vertical" margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <CartesianGrid horizontal={false} stroke="var(--color-border)" />
+            <XAxis type="number" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+            <YAxis type="category" dataKey="name" width={76} tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+            <Tooltip formatter={(value) => [`${number(Number(value))} m³`, "Allocated volume"]} />
+            <Bar isAnimationActive={false} dataKey="cbmUsed" fill="var(--color-primary)" radius={[0, 4, 4, 0]} maxBarSize={22} />
+          </BarChart>
+        </ResponsiveContainer> : <p className="py-8 text-center text-[14px] text-text-grey">No allocated volume in these zones.</p>}
+      </div> : <div className="mt-3 flex min-w-0 flex-1 flex-wrap items-center gap-4">
+        <div className="relative h-32 w-32 shrink-0">
+          {slices.length ? <ResponsiveContainer width="100%" height="100%">
             <PieChart>
-              <Pie
-                data={data}
-                cx="50%"
-                cy="50%"
-                innerRadius={50}
-                outerRadius={70}
-                paddingAngle={3}
-                dataKey="value"
-              >
-                {data.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} stroke="#FFFFFF" strokeWidth={2} />
-                ))}
+              <Pie isAnimationActive={false} data={slices} dataKey="volume" nameKey="name" cx="50%" cy="50%" innerRadius={39} outerRadius={56}>
+                {slices.map((slice) => <Cell key={slice.name} fill={slice.color} />)}
               </Pie>
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (active && payload && payload.length) {
-                    const d = payload[0].payload;
-                    return (
-                      <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-elevation-2 font-body text-xs">
-                        <p className="font-bold text-slate-900 mb-1">{d.name}</p>
-                        <div className="space-y-0.5">
-                          <p className="text-brand-navy font-bold">{d.value}% of capacity</p>
-                          <p className="text-text-grey">{d.cbmUsed} m³ allocated</p>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return null;
-                }}
-              />
+              <Tooltip formatter={(value, name) => [`${number(Number(value))} m³`, String(name)]} />
             </PieChart>
-          </ResponsiveContainer>
-
-            {/* Center Metric */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="font-mono text-xl font-black text-brand-navy leading-none">
-              {overallPct}%
-            </span>
-            <span className="text-[10px] font-label font-bold uppercase tracking-wider text-text-grey mt-0.5">
-              UTILIZED
-            </span>
+          </ResponsiveContainer> : <div className="absolute inset-4 rounded-full border-[18px] border-surface-light-grey" />}
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-[20px] font-semibold leading-6 tabular-nums text-brand-navy">{percentageLabel}</span>
+            <span className="text-[12px] font-medium text-text-grey">Utilized</span>
           </div>
         </div>
-      </div>
-
-      {/* Breakdown Legend Grid */}
-      <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
-        {data.map((zone) => (
-          <div
-            key={zone.name}
-            className="flex items-center justify-between rounded-lg bg-slate-50/80 px-2.5 py-1.5 border border-slate-200/60"
-          >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: zone.color }}></span>
-              <span className="font-medium text-slate-800 truncate text-[11px]">{zone.name}</span>
-            </div>
-            <span className="font-mono font-bold text-brand-navy text-[11px] shrink-0">
-              {zone.value}%
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+        <div className="min-w-0 flex-1 basis-36">
+          <p className="mb-2 text-[12px] font-semibold leading-4 text-text-grey">Largest zone allocations</p>
+          {top.length ? <ul aria-label="Largest zone allocations" className="space-y-1.5 text-[12px] leading-4 text-text-grey">
+            {top.map((zone) => <li key={zone.name}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 break-words">{zone.name}</span>
+                <span className="shrink-0 tabular-nums">{number(zone.cbmUsed)} m³</span>
+              </div>
+              <div aria-hidden="true" className="mt-1 h-1.5 rounded-full bg-surface-light-grey">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${(zone.cbmUsed / top[0].cbmUsed) * 100}%` }} />
+              </div>
+            </li>)}
+          </ul> : <p className="text-[12px] text-text-grey">No allocated volume in these zones.</p>}
+        </div>
+      </div>}
+    {data.length > 0 && <details className="mt-3 border-t border-border pt-2 text-[12px] text-text-grey">
+      <summary className="cursor-pointer font-semibold text-brand-navy">All zones ({data.length})</summary>
+      <ul className="mt-2 space-y-1">
+        {sorted.map((zone) => <li key={zone.name} className="flex flex-wrap justify-between gap-2"><span>{zone.name}</span><span className="tabular-nums">{number(zone.cbmUsed)} / {number(zone.cbmTotal)} m³</span></li>)}
+      </ul>
+    </details>}
+  </ChartFrame>;
 }

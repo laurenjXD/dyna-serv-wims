@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, CheckSquare, Square } from "lucide-react";
+import { CheckCircle2, CheckSquare, Square } from "@/components/ui/icons";
 import type { PickListItemRow } from "@/lib/db/queries/withdrawals";
 import { reportPickListShortage } from "../../../_actions";
 
@@ -47,22 +47,22 @@ export function PickListInteractiveChecklist({
     <div className="space-y-4">
       {/* Floor Checklist Progress Header */}
       {!alreadyDispatched && totalLines > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#EDF2FF] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-light-grey p-3">
           <div className="flex items-center gap-2">
-            <span className="font-label text-label-xs font-bold uppercase text-brand-navy">
-              Floor Picking Checklist:
+            <span className="font-label text-body-md font-bold text-on-surface">
+              Picking checklist
             </span>
-            <span className="font-mono text-body-sm font-bold text-on-surface">
+            <span className="font-mono text-body-md font-bold text-on-surface">
               {physicallyCheckedCount} of {totalLines} items picked
             </span>
           </div>
           <button
             type="button"
             onClick={markAllChecked}
-            className="inline-flex items-center gap-1 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-1 font-label text-label-xs font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-none"
+            className="inline-flex min-h-14 items-center gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 font-label text-body-md font-bold text-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]"
           >
-            <CheckSquare size={14} />
-            Check All Items
+            <CheckSquare size={20} aria-hidden="true" />
+            Mark all picked
           </button>
         </div>
       )}
@@ -79,36 +79,38 @@ export function PickListInteractiveChecklist({
               key={item.id}
               className={`flex items-start gap-3.5 rounded-xl border p-4 transition-all ${
                 scanComplete
-                  ? "border-status-available bg-status-available/10 shadow-sm"
+                  ? "border-status-available bg-status-available/10 shadow-xs"
                   : isPhysicallyChecked
                   ? "border-brand-royal-blue/30 bg-brand-royal-blue/5"
-                  : "border-outline-variant/30 bg-surface-white hover:bg-surface-light-grey/40"
+                  : "border-outline-variant/30 bg-surface-white"
               }`}
             >
-              {/* Interactive Checkbox for floor operators (48px minimum touch target for gloves) */}
+              {/* Interactive Checkbox for floor operators (56px minimum touch target for gloves) */}
               {!alreadyDispatched ? (
                 <button
                   type="button"
                   onClick={() => toggleCheck(item.id)}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
-                  aria-label={`Mark ${item.itemCode} as picked`}
+                  disabled={scanComplete}
+                  aria-pressed={isPhysicallyChecked}
+                  className="flex min-h-14 min-w-14 shrink-0 items-center justify-center rounded-xl focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]"
+                  aria-label={`Mark ${item.itemCode}, lot ${item.lotNumber}, at ${item.locationLabel} as picked`}
                 >
                   {scanComplete ? (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-available text-surface-white shadow-sm">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-available text-surface-white shadow-xs">
                       <CheckCircle2 size={22} className="stroke-[2.5]" />
                     </div>
                   ) : isPhysicallyChecked ? (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-royal-blue text-surface-white shadow-sm">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-royal-blue text-surface-white shadow-xs">
                       <CheckSquare size={22} className="stroke-[2.5]" />
                     </div>
                   ) : (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-outline-variant/80 bg-surface-white hover:border-brand-navy/60">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-outline-variant/80 bg-surface-white">
                       <Square size={20} className="text-text-grey/40" />
                     </div>
                   )}
                 </button>
               ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center">
+                <div className="flex min-h-14 min-w-14 shrink-0 items-center justify-center">
                   <CheckCircle2 size={26} className="text-status-available" />
                 </div>
               )}
@@ -116,18 +118,17 @@ export function PickListInteractiveChecklist({
               {/* Line Details */}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-title-md font-bold text-on-surface">
-                      {item.itemCode}
+                  <div className="flex min-w-0 flex-col items-start gap-1 break-words">
+                    <span className="font-mono text-headline-sm font-bold text-on-surface">
+                      {item.customerItemCode || "Customer part number not recorded"}
                     </span>
-                    {item.customerItemCode && (
-                      <span className="font-mono text-body-sm text-text-grey">
-                        (Cust: {item.customerItemCode})
-                      </span>
-                    )}
+                    <span className="font-body text-body-md text-text-grey">
+                      Internal item code · <span className="font-mono font-semibold">{item.itemCode}</span>
+                    </span>
+                    <span className="font-body text-body-md text-on-surface">{item.itemDescription ?? "Description not recorded"}</span>
                   </div>
                   <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-label text-label-xs font-bold uppercase tracking-wide ${
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-label text-body-md font-bold uppercase tracking-wide ${
                       scanComplete
                         ? "bg-status-available/15 text-status-available"
                         : scannedCount > 0
@@ -152,29 +153,37 @@ export function PickListInteractiveChecklist({
                 </p>
 
                 {/* Lot, Qty & Location Grid */}
-                <div className="mt-2.5 grid grid-cols-2 gap-2 font-mono text-body-sm sm:grid-cols-4">
+                <div className="mt-2.5 grid min-w-0 grid-cols-1 gap-2 break-words font-mono text-body-md min-[430px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
                   <div className="rounded-lg bg-surface-light-grey/60 px-2.5 py-1.5">
-                    <span className="text-text-grey block font-label text-mono-xs uppercase">Lot Number</span>
+                    <span className="text-text-grey block font-label text-label-xs uppercase">Lot Number</span>
                     <span className="font-bold text-on-surface">{item.lotNumber}</span>
                   </div>
                   <div className="rounded-lg bg-surface-light-grey/60 px-2.5 py-1.5">
-                    <span className="text-text-grey block font-label text-mono-xs uppercase">Location</span>
+                    <span className="text-text-grey block font-label text-label-xs uppercase">Location</span>
                     <span className="font-bold text-brand-navy">{item.locationLabel}</span>
                   </div>
                   <div className="rounded-lg bg-surface-light-grey/60 px-2.5 py-1.5">
-                    <span className="text-text-grey block font-label text-mono-xs uppercase">Pick Qty</span>
+                    <span className="text-text-grey block font-label text-label-xs uppercase">Pick Qty</span>
                     <span className="font-bold text-on-surface">{item.qty.toLocaleString()} PCS</span>
                   </div>
                   <div className="rounded-lg bg-surface-light-grey/60 px-2.5 py-1.5">
-                    <span className="text-text-grey block font-label text-mono-xs uppercase">Boxes</span>
+                    <span className="text-text-grey block font-label text-label-xs uppercase">Boxes</span>
                     <span className="font-bold text-on-surface">{scannedCount} / {item.numberOfBoxes} verified</span>
+                  </div>
+                  <div className="rounded-lg bg-surface-light-grey/60 px-2.5 py-1.5">
+                    <span className="text-text-grey block font-label text-label-xs uppercase">Mfg. Date</span>
+                    <span className="font-bold text-on-surface">{item.manufactureDate ?? "—"}</span>
+                  </div>
+                  <div className="rounded-lg bg-surface-light-grey/60 px-2.5 py-1.5">
+                    <span className="text-text-grey block font-label text-label-xs uppercase">Expiry Date</span>
+                    <span className="font-bold text-on-surface">{item.expiryDate ?? "—"}</span>
                   </div>
                 </div>
 
                 {/* Shortage Reporting Form */}
                 {!alreadyDispatched && scannedCount < item.numberOfBoxes && (
-                  <details className="mt-2 text-body-xs text-text-grey">
-                    <summary className="cursor-pointer text-status-held hover:underline">
+                  <details className="mt-2 text-body-md text-text-grey">
+                    <summary className="flex min-h-14 cursor-pointer items-center font-semibold text-on-surface underline focus-visible:outline-2 focus-visible:outline-primary">
                       Report missing physical stock at location
                     </summary>
                     <form
@@ -183,20 +192,21 @@ export function PickListInteractiveChecklist({
                     >
                       {pickListId && <input type="hidden" name="pickListId" value={pickListId} />}
                       <input type="hidden" name="shortageLineId" value={item.id} />
-                      <label className="text-body-xs font-semibold text-on-surface">
+                      <label htmlFor={`actual-found-${item.id}`} className="text-body-md font-semibold text-on-surface">
                         Actual units found:
                       </label>
                       <input
+                        id={`actual-found-${item.id}`}
                         type="number"
                         name="actualFoundQty"
                         defaultValue={scannedCount * (item.spq ?? 1)}
                         min={0}
                         max={item.qty}
-                        className="h-9 w-24 rounded border border-outline-variant/60 bg-surface-white px-2 font-mono text-body-sm text-on-surface"
+                        className="min-h-14 w-full rounded border border-outline-variant bg-surface-white px-2 font-mono text-body-md text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
                       />
                       <button
                         type="submit"
-                        className="h-9 rounded-lg bg-status-held px-3 font-label text-body-xs font-bold text-surface-white hover:bg-status-held/90"
+                        className="min-h-14 w-full rounded-lg bg-primary px-3 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-primary motion-safe:active:scale-[0.97]"
                       >
                         Update Pick Qty
                       </button>

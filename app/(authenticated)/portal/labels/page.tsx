@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // `/portal/labels` — Party Portal: Supplier-initiated barcode pre-labeling.
 //
 // Traceability:
@@ -10,7 +11,7 @@
 //     any hybrid party that also holds a customer/end_customer role).
 //   specs/02-rbac-roles/design.md §3.2/§7.4 (shipment_labels.generate
 //     catalog addition, 2026-08-06 — the four-condition RLS pattern).
-//   specs/00-steering/brand-design-system.md §9 (office forms: Inter Regular,
+//   specs/00-steering/ui-ux-design-plan.md §9 (office forms: Inter Regular,
 //     brand-navy focus ring, 44px touch targets), §1.1a (left-accent-bar
 //     pattern for the non-authoritative-quantity and eligibility notices).
 //
@@ -31,7 +32,7 @@
 //   it submits nothing (no server action exists to call).
 // Offline: explicitly online-only (Tier 2) once implemented — design.md §9.
 
-import { Tag, AlertTriangle, Info } from "lucide-react";
+import { Tag, AlertTriangle, Info } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { resolveActivePartyScope } from "@/lib/portal/resolve-party-scope";
@@ -104,7 +105,7 @@ function LabelForm() {
     <div className="mt-6 max-w-xl">
       {/* Non-authoritative quantity disclaimer — design.md §7c: "The UI
           states this non-authority explicitly and prominently." */}
-      <div className="mb-5 flex gap-3 rounded-lg border border-status-pending/40 bg-status-pending/5 p-4 shadow-sm">
+      <div className="mb-5 flex gap-3 rounded-lg border border-status-pending/40 bg-status-pending/5 p-4 shadow-xs">
         <Info size={20} className="mt-0.5 shrink-0 text-status-pending" aria-hidden="true" />
         <p className="font-body text-body-sm text-on-surface">
           The quantity you declare here is for labeling purposes only and is{" "}
@@ -121,18 +122,18 @@ function LabelForm() {
           >
             Item
           </label>
-          <select
+          <SearchableSelect
             id="label-item"
             name="item"
             disabled
-            className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:bg-surface-light-grey"
+            className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:bg-surface-light-grey"
           >
             {MOCK_VISIBLE_ITEMS.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.code} — {item.name}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -149,7 +150,7 @@ function LabelForm() {
             min={1}
             disabled
             placeholder="e.g. 50"
-            className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:bg-surface-light-grey"
+            className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:bg-surface-light-grey"
           />
         </div>
 
@@ -166,7 +167,7 @@ function LabelForm() {
             type="text"
             disabled
             placeholder="Your own shipment lot reference"
-            className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:bg-surface-light-grey"
+            className="h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:bg-surface-light-grey"
           />
         </div>
 
@@ -175,7 +176,7 @@ function LabelForm() {
         <button
           type="button"
           disabled
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-surface-white focus:outline-none focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Tag size={18} aria-hidden="true" />
           Generate Label

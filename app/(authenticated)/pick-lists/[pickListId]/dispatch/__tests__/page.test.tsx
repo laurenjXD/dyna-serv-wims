@@ -1,4 +1,4 @@
-// RED test — DispatchConfirmationPage does not exist yet.
+// DispatchConfirmationPage contract tests.
 //
 // Traceability:
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/requirements.md
@@ -17,7 +17,7 @@
 //             direct and has no pre-dispatch inspection route or state."
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/design.md §3 (route),
 //     §7 (Stage 2 dispatch disposition)
-//   specs/00-steering/brand-design-system.md §3 (floor surface: 64px primary CTA,
+//   specs/00-steering/ui-ux-design-plan.md §3 (floor surface: 64px primary CTA,
 //     active: press, no glassmorphism, solid bg-brand-red for primary action,
 //     one primary action per screen)
 //
@@ -31,6 +31,7 @@ import { dirname, resolve } from "node:path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pageSource = () => readFileSync(resolve(__dirname, "../page.tsx"), "utf8");
+const checklistSource = () => readFileSync(resolve(__dirname, "../_components/PickListInteractiveChecklist.tsx"), "utf8");
 
 describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/dispatch/page.tsx)", () => {
   // R7.5, R7.8 — page must exist as a module and export a default component
@@ -56,9 +57,36 @@ describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).toContain("CameraScanBridge");
     expect(source).toContain("selectPickUnit");
     expect(source).toContain("Scan QR for dispatch");
-    expect(source).toContain("Scan item or lot QR");
-    expect(source).toContain("matching unfinished line is counted automatically");
+    // Current approved design (specs/08 §Dispatch; screen plan F4): one matching
+    // QR verifies one committed location line. Repeated shared-QR counting was
+    // superseded by per-line verification, so the copy asserts the per-line rule.
+    expect(source).toContain("Scan one matching QR for each committed location line");
+    expect(source).toContain("Each scan confirms that line&apos;s full box quantity");
     expect(source).not.toContain('name="pickListItemId"');
     expect(source).toContain("Confirm Dispatch");
+  });
+
+  it("keeps allocated approval out of the dispatch surface", () => {
+    const source = pageSource();
+    expect(source).toContain('const scanReady = pickList.status === "picked";');
+    // Renamed from allBoxesScanned: dispatch is gated on every committed line being verified.
+    expect(source).toContain("const allLinesVerified = scanReady && items.length > 0 && remainingLineCount === 0;");
+    expect(source).toContain('if (pickList.status === "allocated")');
+    expect(source).toContain('redirect(`/pick-lists/${pickListId}/pick`)');
+    expect(source).not.toContain("Line Items Locked After Reservation");
+    expect(source).not.toContain("Approve Pick List Before Scanning");
+  });
+
+  it("uses a direct floor back action instead of an office breadcrumb trail", () => {
+    const source = pageSource();
+    expect(source).toContain('aria-label="Back to Outgoing"');
+    expect(source).not.toContain("PageBreadcrumb");
+  });
+
+  it("keeps dispatch checklist copy and controls at the floor minimum", () => {
+    const source = `${pageSource()}\n${checklistSource()}`;
+    expect(source).not.toMatch(/text-(?:xs|sm|body-xs|body-sm|mono-xs)/);
+    expect(source).not.toMatch(/\b(?:h|min-h)-(?:9|10|11|12)\b/);
+    expect(source).toContain("min-h-14");
   });
 });

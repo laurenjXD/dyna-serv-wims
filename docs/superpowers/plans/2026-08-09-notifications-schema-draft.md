@@ -1,3 +1,5 @@
+> **Historical record — superseded 2026-12-10.** This plan predates the current steering decisions (fonts, palette, route names, and the missing `brand-design-system.md`). Do not use it as an instruction. Current sources: `specs/00-steering/ui-ux-design-plan.md`, `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md`, and `specs/00-steering/implementation-brief-2026-12-10.md`.
+
 # Notifications schema draft — for Track 3 to land at `lib/db/schema/notifications.ts`
 
 Traceability: specs/14-notifications-and-alerts/design.md §3, requirements.md R1/R1-A/R2.

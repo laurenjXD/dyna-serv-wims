@@ -100,6 +100,7 @@ import type {
 import {
   createTransfer,
   updateTransferStatus,
+  completeTransfer,
   openInspectionCase,
   resolveInspectionCase,
 } from "../transfers";
@@ -198,7 +199,7 @@ function makeSelectChain(rows: unknown[]) {
   const resolved = Promise.resolve(rows);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const chain: Record<string, any> = {};
-  for (const method of ["from", "where", "leftJoin", "orderBy", "limit", "offset"]) {
+  for (const method of ["from", "where", "leftJoin", "innerJoin", "orderBy", "limit", "offset", "for"]) {
     chain[method] = vi.fn(() => chain);
   }
   chain["then"] = resolved.then.bind(resolved);
@@ -211,24 +212,41 @@ function makeSelectChain(rows: unknown[]) {
 function makeTransferDb(
   transferRows: AnyRecord[],
   inspectionCaseRows: AnyRecord[] = [],
+  rowsByTable: Record<string, AnyRecord[] | AnyRecord[][]> = {},
 ) {
   const inserted: unknown[] = [];
   const updated: unknown[] = [];
+  const tableReadCounts = new Map<string, number>();
 
   return {
     _inserted: inserted,
     _updated: updated,
+    execute: vi.fn().mockResolvedValue(undefined),
 
     select: vi.fn().mockImplementation(() => {
       // Return transfer rows first, then inspection case rows.
       const allRows = [...transferRows, ...inspectionCaseRows];
-      return makeSelectChain(allRows);
+      const chain = makeSelectChain(allRows);
+      chain.from.mockImplementation((table: Record<PropertyKey, unknown>) => {
+        const name = table[Symbol.for("drizzle:Name")];
+        const tableName = String(name);
+        const configured = rowsByTable[tableName];
+        if (!configured) return makeSelectChain(allRows);
+        if (Array.isArray(configured[0])) {
+          const readIndex = tableReadCounts.get(tableName) ?? 0;
+          tableReadCounts.set(tableName, readIndex + 1);
+          return makeSelectChain((configured as unknown as AnyRecord[][])[readIndex] ?? []);
+        }
+        return makeSelectChain(configured as AnyRecord[]);
+      });
+      return chain;
     }),
 
     insert: vi.fn().mockImplementation(() => ({
       values: vi.fn().mockImplementation((row: unknown) => {
         inserted.push(row);
         return {
+          onConflictDoUpdate: vi.fn().mockResolvedValue(undefined),
           returning: vi.fn().mockResolvedValue([{ id: "new-uuid-generated" }]),
         };
       }),
@@ -238,7 +256,9 @@ function makeTransferDb(
       set: vi.fn().mockImplementation((vals: unknown) => {
         updated.push(vals);
         return {
-          where: vi.fn().mockResolvedValue(undefined),
+          where: vi.fn().mockImplementation(() => ({
+            returning: vi.fn().mockResolvedValue([{ id: "transfer-uuid-existing" }]),
+          })),
         };
       }),
     })),
@@ -425,6 +445,122 @@ describe("updateTransferStatus — no transfer.execute permission (R8.1, design.
     }
     // DB must NOT have been updated when forbidden.
     expect(db.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateTransferStatus — completion requires an atomic movement command", () => {
+  it("cannot mark a transfer complete by changing status alone", async () => {
+    const db = makeTransferDb([transferRequestRow()]);
+
+    const result = await updateTransferStatus(
+      transferExecuteResolver(),
+      "transfer-uuid-existing",
+      "completed",
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "completion_requires_scan_commit" });
+    expect(db.select).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("completeTransfer — source and destination verification with pallet provenance", () => {
+  it("requires the exact source Pallet ID before opening the movement transaction", async () => {
+    const db = makeTransferDb([]);
+    const result = await completeTransfer(
+      transferExecuteResolver(),
+      "transfer-uuid-existing",
+      { sourceLocation: "A1-01", destinationLocation: "B1-01", sourcePalletId: "  " },
+      mockRlsDeps(db).deps,
+    );
+    expect(result).toEqual({ ok: false, reason: "source_pallet_required" });
+    expect(db.select).not.toHaveBeenCalled();
+  });
+
+  it("returns the posted result after a retry of an already completed transfer", async () => {
+    const db = makeTransferDb([transferRequestRow({ status: "completed" })], [], {
+      transfer_lines: [{ qtyTransferred: "20" }],
+    });
+    const result = await completeTransfer(
+      transferExecuteResolver(),
+      "transfer-uuid-existing",
+      { sourceLocation: "A1-01", destinationLocation: "B1-01", sourcePalletId: "DSGC-PLT-2026-000001" },
+      mockRlsDeps(db).deps,
+    );
+    expect(result).toEqual({ ok: true, movedLines: 1, movedQuantity: 20 });
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+
+  it("moves exact available cartons and leaves their original pallet reference unchanged", async () => {
+    const sourceBalance = {
+      id: "source-balance", lotId: "lot-uuid-1", locationId: "loc-uuid-from",
+      qtyRemaining: 50, qtyCommitted: 10, qtyReceived: 50, version: 1,
+    };
+    const db = makeTransferDb([], [], {
+      transfer_requests: [transferRequestRow({ status: "in_progress" })],
+      locations: [{
+        id: "loc-uuid-from", label: "A1-01", isActive: true,
+        locationType: "storage", maxCbmCapacity: "100",
+      }, {
+        id: "loc-uuid-to", label: "B1-01", isActive: true,
+        locationType: "storage", maxCbmCapacity: "100",
+      }],
+      transfer_lines: [{
+        id: "line-uuid-1", lotId: "lot-uuid-1", itemId: "item-uuid-1",
+        qtyRequested: "20", status: "pending", spqSnapshot: 10,
+        volumeCbm: "0.01", lotStatus: "available",
+      }],
+      pallets: [[{
+        id: "pallet-uuid-1", palletId: "DSGC-PLT-2026-000001", status: "active",
+        locationId: "loc-uuid-from", cartonCount: 2,
+      }], []],
+      pallet_location_allocations: [{
+        id: "source-allocation-1", palletUuid: "pallet-uuid-1", palletContentId: "pallet-content-1",
+        itemId: "item-uuid-1", itemCode: "ITEM-1", lotId: "lot-uuid-1", lotNumber: "LOT-1",
+        locationId: "loc-uuid-from", cartonCount: 2, quantity: 20, looseQuantity: 0, spqSnapshot: 10,
+        unitCbm: "0.01", wrrItemId: "wrr-item-1", migrationBatchId: null, migrationSourceRowId: null,
+      }],
+      pallet_contents: [{
+        id: "pallet-content-1", palletId: "pallet-uuid-1", itemId: "item-uuid-1", lotId: "lot-uuid-1",
+        cartonCount: 2, quantity: 20, remainingCartonCount: 2, remainingQuantity: 20, spqSnapshot: 10,
+      }],
+      lot_location_balances: [[], [], [sourceBalance], [sourceBalance]],
+      inventory_units: [[
+        { id: "iu-1", cartonId: "CTN-1", unitIndex: 1, palletRef: "pallet-uuid-1", currentHu: null },
+        { id: "iu-2", cartonId: "CTN-2", unitIndex: 2, palletRef: "pallet-uuid-1", currentHu: null },
+      ]],
+    });
+
+    const result = await completeTransfer(
+      transferExecuteResolver(),
+      "transfer-uuid-existing",
+      { sourceLocation: "A1-01", destinationLocation: "B1-01", sourcePalletId: "DSGC-PLT-2026-000001" },
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: true, movedLines: 1, movedQuantity: 20 });
+    expect(db._updated).toContainEqual(expect.objectContaining({
+      locationId: "loc-uuid-to",
+      currentHandlingUnitRef: null,
+    }));
+    expect(db._updated).not.toContainEqual(expect.objectContaining({ palletRef: expect.anything() }));
+    expect(db._inserted).toContainEqual(expect.objectContaining({
+      movementType: "transfer",
+      fromLocationId: "loc-uuid-from",
+      toLocationId: "loc-uuid-to",
+      qty: 20,
+    }));
+    expect(db._inserted).toContainEqual(expect.objectContaining({
+      transferLineId: "line-uuid-1",
+      sourcePalletId: "pallet-uuid-1",
+      destinationPalletId: "pallet-uuid-1",
+      sourceContentId: "pallet-content-1",
+      destinationContentId: "pallet-content-1",
+      cartonCount: 2,
+      quantity: 20,
+    }));
   });
 });
 

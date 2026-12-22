@@ -1,16 +1,14 @@
 "use client";
 
-import React, { useState, useMemo, useTransition } from "react";
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import React, { useState, useMemo } from "react";
+import { useFormStatus } from "react-dom";
 import Link from "next/link";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import {
-  Search,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   X,
-  Clock,
   CheckCircle2,
-  AlertTriangle,
   FileCheck,
   XCircle,
   Archive,
@@ -18,15 +16,15 @@ import {
   ArrowRight,
   ShieldAlert,
   Layers,
-  Sparkles,
-  Info,
   ChevronRight,
-  Trash2,
-  Filter,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { ApprovalRequestRow } from "@/lib/db/queries/approvals";
 import type { StockViewRow } from "@/lib/db/queries/inventory";
-import { FilterSelect } from "@/components/ui/FilterSelect";
+import { FilterSearchInput } from "@/components/ui";
+import { Modal } from "@/components/ui/Modal";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable } from "@/components/tables/DataTable";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 
 type ApprovalStatus =
   | "pending"
@@ -65,9 +63,29 @@ const REASON_CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   REASON_CATEGORIES.map((c) => [c.value, c.label]),
 );
 
+function ApprovalSubmitButton({
+  children,
+  pendingText,
+  disabled = false,
+  className,
+}: {
+  children: React.ReactNode;
+  pendingText: string;
+  disabled?: boolean;
+  className: string;
+}) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={disabled || pending} aria-busy={pending} className={className}>
+      <span aria-live="polite">{pending ? pendingText : children}</span>
+    </button>
+  );
+}
+
 interface SnapshotData {
   item_id?: string;
   item_code?: string;
+  customer_item_code?: string | null;
   lot_id?: string;
   lot_number?: string;
   location_id?: string;
@@ -89,8 +107,9 @@ function getSnapshotData(snapshot: unknown): SnapshotData {
 
 function getSnapshotItemLotRef(snapshot: unknown): string {
   const s = getSnapshotData(snapshot);
-  if (s.item_code && s.lot_number) return `${s.item_code} / ${s.lot_number}`;
-  if (s.item_code) return s.item_code;
+  const primaryCode = s.customer_item_code || s.item_code;
+  if (primaryCode && s.lot_number) return `${primaryCode} / ${s.lot_number}`;
+  if (primaryCode) return primaryCode;
   if (s.lot_number) return s.lot_number;
   return "—";
 }
@@ -114,16 +133,6 @@ function expiryCountdown(expiryAt: Date, now: Date = new Date()): { label: strin
   const diffHours = Math.floor(diffMins / 60);
   return { label: `${diffHours}h left`, isExpired: false, isUrgent: diffHours <= 2 };
 }
-
-type SortField =
-  | "requestNumber"
-  | "approvalType"
-  | "requesterUserId"
-  | "reason"
-  | "createdAt"
-  | "expiryAt"
-  | "status";
-type SortDirection = "asc" | "desc";
 
 interface ApprovalsFilterableTableProps {
   rows: ApprovalRequestRow[];
@@ -157,16 +166,16 @@ export function ApprovalsFilterableTable({
   rejectAction,
   createOverrideAction,
 }: ApprovalsFilterableTableProps) {
+  const { formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedReason, setSelectedReason] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "expired" | "self">("all");
-  const [sortField, setSortField] = useState<SortField>("createdAt");
-  const [sortDir, setSortDir] = useState<SortDirection>("desc");
 
   // Modal / Drawer states
   const [reviewModalRequest, setReviewModalRequest] = useState<ApprovalRequestRow | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isPendingTransition, startTransition] = useTransition();
+  const [isArchiveAllConfirmOpen, setIsArchiveAllConfirmOpen] = useState(false);
+  const [archiveRequest, setArchiveRequest] = useState<ApprovalRequestRow | null>(null);
 
   // Create Request form states
   const [selectedItemId, setSelectedItemId] = useState<string>("");
@@ -201,14 +210,7 @@ export function ApprovalsFilterableTable({
     return availableLotsForItem.find((r) => r.lotId === selectedLotId);
   }, [availableLotsForItem, selectedLotId]);
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDir(sortDir === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDir("asc");
-    }
-  };
+  const hasActiveSearchOrFilters = Boolean(searchQuery.trim()) || selectedReason !== "all" || statusFilter !== "all";
 
   const filteredAndSorted = useMemo(() => {
     return rows
@@ -233,27 +235,121 @@ export function ApprovalsFilterableTable({
         const snapshot = getSnapshotData(req.targetSnapshot);
         const corpus = `${req.requestNumber} ${req.approvalType} ${req.requesterDisplayName ?? ""} ${req.requesterUserId} ${itemLot} ${snapshot.location_code ?? ""} ${req.reason ?? ""} ${effectiveStatus}`.toLowerCase();
         return corpus.includes(q);
-      })
-      .sort((a, b) => {
-        if (sortField === "createdAt") {
-          return sortDir === "asc"
-            ? a.createdAt.getTime() - b.createdAt.getTime()
-            : b.createdAt.getTime() - a.createdAt.getTime();
-        }
-        if (sortField === "expiryAt") {
-          return sortDir === "asc"
-            ? a.expiryAt.getTime() - b.expiryAt.getTime()
-            : b.expiryAt.getTime() - a.expiryAt.getTime();
-        }
-        const valA = ((a[sortField] as string) || "").toLowerCase();
-        const valB = ((b[sortField] as string) || "").toLowerCase();
-        return sortDir === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
       });
-  }, [rows, searchQuery, selectedReason, statusFilter, sortField, sortDir, currentUserId]);
+  }, [rows, searchQuery, selectedReason, statusFilter, currentUserId]);
 
-  const hasActiveFilters = Boolean(
-    searchQuery || selectedReason !== "all" || statusFilter !== "all"
-  );
+  const approvalColumns = useMemo<ColumnDef<ApprovalRequestRow, unknown>[]>(() => [
+    {
+      accessorKey: "requestNumber",
+      header: "Request ID",
+      enableColumnFilter: false,
+      cell: ({ row }) => (
+        <div className="flex flex-col">
+          <span className="font-mono text-xs font-bold text-brand-navy">{row.original.requestNumber}</span>
+          <span className="text-[11px] text-text-grey capitalize">{row.original.approvalType.replace(/_/g, " ")}</span>
+        </div>
+      ),
+    },
+    {
+      id: "requester",
+      accessorFn: (request) => request.requesterDisplayName ?? request.requesterUserId,
+      header: "Requester",
+      enableColumnFilter: false,
+      cell: ({ row }) => {
+        const request = row.original;
+        const isSelf = request.requesterUserId === currentUserId;
+        return (
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-navy/10 text-brand-navy font-bold text-xs" aria-hidden="true">
+              {(request.requesterDisplayName || request.requesterUserId).substring(0, 2).toUpperCase()}
+            </div>
+            <div className="flex flex-col">
+              <span className="font-medium text-on-surface text-xs" title={request.requesterUserId}>{request.requesterDisplayName ?? "Operator"}</span>
+              {isSelf && <span className="text-[10px] font-bold text-brand-royal-blue uppercase">You</span>}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      id: "itemTarget",
+      accessorFn: (request) => getSnapshotItemLotRef(request.targetSnapshot),
+      header: "Customer Part Number / Item Code",
+      enableColumnFilter: false,
+      cell: ({ row }) => {
+        const snapshot = getSnapshotData(row.original.targetSnapshot);
+        return (
+          <div className="flex flex-col">
+            <span className="font-mono text-xs font-bold text-on-surface">{snapshot.customer_item_code || getSnapshotItemLotRef(row.original.targetSnapshot)}</span>
+            {snapshot.customer_item_code && <span className="font-mono text-[11px] text-text-grey">Internal item code · {snapshot.item_code ?? "—"}</span>}
+            {snapshot.customer_item_code && snapshot.lot_number && <span className="text-[11px] text-text-grey">Lot {snapshot.lot_number}</span>}
+            {snapshot.location_code && <span className="text-[11px] text-text-grey">Loc: <strong className="text-on-surface font-mono">{snapshot.location_code}</strong> (Qty: {snapshot.requested_qty ?? "Not recorded"})</span>}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "reason",
+      header: "Deviation Reason",
+      enableColumnFilter: false,
+      cell: ({ row }) => {
+        const reason = row.original.reason;
+        const snapshot = getSnapshotData(row.original.targetSnapshot);
+        return (
+          <div className="flex min-w-0 max-w-[240px] flex-col gap-1">
+            <span className="inline-flex max-w-full items-center whitespace-normal break-words rounded-md bg-surface-light-grey px-2 py-1 font-label text-[10px] font-bold text-on-surface uppercase tracking-wider">{REASON_CATEGORY_LABELS[reason] ?? reason}</span>
+            {snapshot.reason_note && <span className="break-words text-xs text-text-grey">{snapshot.reason_note}</span>}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "expiryAt",
+      header: "Expiry Countdown",
+      enableColumnFilter: false,
+      cell: ({ row }) => {
+        const info = expiryCountdown(row.original.expiryAt, now);
+        return info.isExpired
+          ? <span className="font-bold text-status-held">Expired</span>
+          : info.isUrgent
+            ? <span className="font-bold text-status-pending">{info.label}</span>
+            : <span className="text-text-grey font-medium">{info.label}</span>;
+      },
+    },
+    {
+      id: "status",
+      accessorFn: (request) => request.status === "pending" && request.expiryAt.getTime() <= now.getTime() ? "expired" : request.status,
+      header: "Status",
+      enableColumnFilter: false,
+      cell: ({ row }) => {
+        const status = (row.original.status === "pending" && row.original.expiryAt.getTime() <= now.getTime() ? "expired" : row.original.status) as ApprovalStatus;
+        return <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-label font-bold uppercase tracking-wider ${STATUS_CLASSES[status] ?? "bg-surface-light-grey text-text-grey"}`}>{STATUS_LABELS[status] ?? status}</span>;
+      },
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      enableSorting: false,
+      enableColumnFilter: false,
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const request = row.original;
+        const effectiveStatus = (request.status === "pending" && request.expiryAt.getTime() <= now.getTime() ? "expired" : request.status) as ApprovalStatus;
+        return (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => setReviewModalRequest(request)} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-royal-blue active:scale-95 transition-all">
+              <span>{showDeleted ? "View" : "Review"}</span><ChevronRight size={13} />
+            </button>
+            {!showDeleted && effectiveStatus === "expired" && (
+              <button type="button" onClick={() => setArchiveRequest(request)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">
+                <Archive size={13} aria-hidden="true" /><span>Archive</span>
+              </button>
+            )}
+          </div>
+        );
+      },
+    },
+  ], [currentUserId, now, showDeleted]);
 
   const resetAllFilters = () => {
     setSearchQuery("");
@@ -261,528 +357,160 @@ export function ApprovalsFilterableTable({
     setStatusFilter("all");
   };
 
-  const renderSortIcon = (field: SortField) => {
-    if (sortField !== field) return <ArrowUpDown size={13} className="opacity-40" />;
-    return sortDir === "asc" ? (
-      <ArrowUp size={13} className="text-brand-navy font-bold" />
-    ) : (
-      <ArrowDown size={13} className="text-brand-navy font-bold" />
-    );
-  };
+  const approvalToolbar = (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-[220px] flex-1">
+          <FilterSearchInput
+            aria-label="Search approvals"
+            placeholder="Search approval requests"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onClear={() => setSearchQuery("")}
+            suggestions={rows.slice(0, 20).map((request) => ({
+              id: request.id,
+              label: request.requestNumber,
+              description: [request.requesterDisplayName ?? request.requesterUserId, request.approvalType, getSnapshotItemLotRef(request.targetSnapshot), request.reason].filter(Boolean).join(" · "),
+            }))}
+          />
+        </div>
+
+        <FilterPopover activeCount={Number(selectedReason !== "all") + Number(statusFilter !== "all")} onClear={resetAllFilters}>
+          <div className="space-y-4">
+            <label className="grid gap-2 font-label text-body-md font-semibold text-on-surface">
+              Reason
+              <select
+                aria-label="Reason"
+                value={selectedReason}
+                onChange={(event) => setSelectedReason(event.target.value)}
+                className="min-h-14 w-full rounded-lg border border-border bg-surface px-3 font-body text-body-md text-on-surface focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              >
+                <option value="all">All reasons</option>
+                {REASON_CATEGORIES.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
+              </select>
+            </label>
+            <fieldset className="space-y-2 border-t border-border pt-3">
+              <legend className="font-label text-body-md font-semibold text-on-surface">Status</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["all", "pending", "approved", "rejected", "expired", "self"] as const).map((value) => {
+                  const label = value === "all" ? "All" : value === "pending" ? "Pending review" : value === "self" ? "Requested by me" : value[0].toUpperCase() + value.slice(1);
+                  return <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)} className={`min-h-14 rounded-lg border px-3 text-left font-label text-body-md font-semibold transition-colors ${statusFilter === value ? "border-primary bg-primary/10 text-on-surface" : "border-border bg-surface text-text-secondary hover:text-on-surface"}`}>{label}</button>;
+                })}
+              </div>
+            </fieldset>
+          </div>
+        </FilterPopover>
+
+        {!showDeleted && metrics.expired > 0 && (
+          <button
+            type="button"
+            onClick={() => setIsArchiveAllConfirmOpen(true)}
+            className="inline-flex min-h-14 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 font-body text-body-sm font-bold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700 cursor-pointer"
+          >
+            <Archive size={14} aria-hidden="true" />
+            <span>Archive expired ({metrics.expired})</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setIsCreateModalOpen(true)}
+          className="inline-flex min-h-14 items-center gap-1.5 rounded-lg bg-brand-navy px-4 font-body text-body-sm font-bold text-surface-white hover:bg-brand-royal-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy cursor-pointer shrink-0"
+        >
+          <Plus size={15} />
+          <span>Request Override</span>
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-5">
-      {/* ── Metric Summary Cards ───────────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {/* Pending Card */}
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter(statusFilter === "pending" ? "all" : "pending");
-          }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all shadow-2xs hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 cursor-pointer ${
-            statusFilter === "pending"
-              ? "border-amber-400 bg-surface ring-2 ring-amber-400/30"
-              : "border-border bg-surface hover:border-amber-300"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
-              Pending Review
-            </span>
-            <span className="flex h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+      {/* Compact counts stay informational; every status filter lives in Filters. */}
+      <div role="group" aria-label="Approval request counts" className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-outline-variant/40 bg-surface-white px-4 py-3">
+        {([
+          ["Pending review", metrics.pending],
+          ["Approved", metrics.approved],
+          ["Expired", metrics.expired],
+        ] as const).map(([label, count]) => (
+          <div key={label} className="inline-flex min-h-11 items-center gap-2">
+            <span className="font-mono text-body-md font-bold tabular-nums text-on-surface">{count}</span>
+            <span className="font-body text-body-sm text-text-grey">{label}</span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-heading text-title-xl font-black text-on-surface">
-              {metrics.pending}
-            </span>
-            <span className="font-body text-xs text-amber-700 font-semibold">Active Queue</span>
-          </div>
-        </button>
-
-        {/* Approved Card */}
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter(statusFilter === "approved" ? "all" : "approved");
-          }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all shadow-2xs hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 cursor-pointer ${
-            statusFilter === "approved"
-              ? "border-emerald-400 bg-surface ring-2 ring-emerald-400/30"
-              : "border-border bg-surface hover:border-emerald-300"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
-              Approved
-            </span>
-            <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-heading text-title-xl font-black text-emerald-700">
-              {metrics.approved}
-            </span>
-            <span className="font-body text-xs font-semibold text-emerald-600">Authorized</span>
-          </div>
-        </button>
-
-        {/* Expired / Stale Card */}
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter(statusFilter === "expired" ? "all" : "expired");
-          }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all shadow-2xs hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50 cursor-pointer ${
-            statusFilter === "expired"
-              ? "border-rose-400 bg-surface ring-2 ring-rose-400/30"
-              : "border-border bg-surface hover:border-rose-300"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
-              Expired Requests
-            </span>
-            <span className="flex h-2 w-2 rounded-full bg-rose-500" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-heading text-title-xl font-black text-rose-700">
-              {metrics.expired}
-            </span>
-            <span className="font-body text-xs text-rose-600 font-semibold">Needs Archive</span>
-          </div>
-        </button>
-
-        {/* Archived Audit Card */}
-        <Link
-          href="/approvals?tab=deleted"
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 transition-all shadow-2xs hover:shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/50 ${
-            showDeleted
-              ? "border-brand-navy bg-brand-navy/5 ring-2 ring-brand-navy/30"
-              : "border-border bg-surface hover:border-brand-navy/40"
-          }`}
-        >
-          <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
-            Archived Logs
-          </span>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-heading text-title-xl font-black text-on-surface">
-              {metrics.archived}
-            </span>
-            <span className="font-body text-xs text-text-grey font-medium">Permanent Tier</span>
-          </div>
-        </Link>
+        ))}
       </div>
 
-      {/* ── Toolbar & Filter Bar ───────────────────────────────────────── */}
-      <div className="mb-4 space-y-2.5 rounded-xl border border-slate-200/80 bg-surface-white p-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Omni Search */}
-          <div className="relative min-w-[200px] flex-1">
-            <Search
-              size={15}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Request #, Item, Lot, Requester, Reason…"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-7 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-                aria-label="Clear search"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          {/* Reason Filter Dropdown */}
-          <FilterSelect
-            label="Reason"
-            value={selectedReason}
-            onChange={setSelectedReason}
-            options={[
-              { value: "all", label: "All Reasons" },
-              ...REASON_CATEGORIES,
-            ]}
-            className="sm:w-[260px]"
-          />
-
-          {/* Reset Filters CTA */}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-none focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
-            >
-              <X size={13} />
-              Reset
-            </button>
-          )}
-
-          {/* Bulk Archive Expired Button */}
-          {!showDeleted && metrics.expired > 0 && (
-            <form action={archiveAllAction} className="inline-block">
-              <button
-                type="submit"
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 font-body text-body-sm font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all shadow-2xs cursor-pointer"
-                title="Move all expired requests to archived records"
-              >
-                <Archive size={14} />
-                <span>Archive Expired ({metrics.expired})</span>
-              </button>
-            </form>
-          )}
-
-          {/* + Request FIFO Override Modal Trigger */}
-          <button
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-navy px-4 font-body text-body-sm font-bold text-surface-white hover:bg-brand-royal-blue active:scale-95 shadow-xs transition-all cursor-pointer shrink-0"
-          >
-            <Plus size={15} />
-            <span>Request Override</span>
-          </button>
+      <DataTable
+        columns={approvalColumns}
+        data={filteredAndSorted}
+        title="Approval Requests"
+        enableGlobalSearch={false}
+        enablePagination={false}
+        headerContent={approvalToolbar}
+        headerToolbarPlacement="below-title"
+        initialSorting={[{ id: "expiryAt", desc: false }]}
+        stickyColumnIds={["requestNumber"]}
+        tableBreakpoint="lg"
+        renderMobileCard={({ row }) => {
+          const request = row.original;
+          const effectiveStatus = (request.status === "pending" && request.expiryAt.getTime() <= now.getTime() ? "expired" : request.status) as ApprovalStatus;
+          const snapshot = getSnapshotData(request.targetSnapshot);
+          const expiry = expiryCountdown(request.expiryAt, now);
+          return (
+            <article key={request.id} className="rounded-xl border border-outline-variant/50 bg-surface-white p-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-mono text-body-sm font-bold text-brand-navy">{request.requestNumber}</p>
+                  <p className="mt-0.5 text-body-xs capitalize text-text-grey">{request.approvalType.replace(/_/g, " ")}</p>
+                </div>
+                <span className={`inline-flex min-h-7 shrink-0 items-center rounded-full border px-2.5 py-1 font-label text-label-xs font-bold ${STATUS_CLASSES[effectiveStatus]}`}>
+                  {STATUS_LABELS[effectiveStatus]}
+                </span>
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-outline-variant/40 pt-3 text-body-sm">
+                <div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Requester</dt><dd className="mt-0.5 break-words text-on-surface">{request.requesterDisplayName ?? "Operator"}{request.requesterUserId === currentUserId ? " (you)" : ""}</dd></div>
+                <div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Item / lot</dt><dd className="mt-0.5 break-words font-mono text-label-sm text-on-surface">{getSnapshotItemLotRef(request.targetSnapshot)}</dd></div>
+                <div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Reason</dt><dd className="mt-0.5 break-words text-on-surface">{REASON_CATEGORY_LABELS[request.reason] ?? request.reason}</dd></div>
+                <div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Expires</dt><dd className={`mt-0.5 ${expiry.isExpired ? "font-semibold text-status-held" : expiry.isUrgent ? "font-semibold text-status-pending" : "text-on-surface"}`}>{expiry.label}</dd></div>
+                {snapshot.location_code && <div className="col-span-2 min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Target location · quantity</dt><dd className="mt-0.5 break-words text-on-surface">{snapshot.location_code} · {snapshot.requested_qty ?? "Not recorded"}</dd></div>}
+              </dl>
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-outline-variant/40 pt-3">
+                <button type="button" onClick={() => setReviewModalRequest(request)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                  {showDeleted ? "View request" : "Review request"}<ChevronRight size={15} aria-hidden="true" />
+                </button>
+                {!showDeleted && effectiveStatus === "expired" && <button type="button" onClick={() => setArchiveRequest(request)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-sm font-bold text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"><Archive size={14} aria-hidden="true" />Archive</button>}
+              </div>
+            </article>
+          );
+        }}
+        emptyMessage={showDeleted ? "There are no archived approval requests to show." : hasActiveSearchOrFilters ? "No approval requests match the current search and filters. Clear the search or open Filters and choose Clear all." : "There are no approval requests to show."}
+      />
+      <Modal isOpen={isArchiveAllConfirmOpen} onClose={() => setIsArchiveAllConfirmOpen(false)} title="Archive expired requests?" description="This removes expired requests from the active queue but keeps their records available in Archived." size="sm">
+        <div className="px-6 py-4 font-body text-body-sm text-text-grey">You’re archiving {metrics.expired} expired {metrics.expired === 1 ? "request" : "requests"}. This action preserves the approval history.</div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border/70 bg-slate-50 p-4 sm:px-6">
+          <button type="button" onClick={() => setIsArchiveAllConfirmOpen(false)} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface-white px-4 font-label text-label-sm font-semibold text-on-surface">Cancel</button>
+          <form action={archiveAllAction}><button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-status-held px-4 font-label text-label-sm font-bold text-white"><Archive size={15} aria-hidden="true" />Archive expired requests</button></form>
         </div>
-
-        {/* Status filter pills */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 inline-flex items-center gap-1 font-body text-sm font-bold uppercase text-text-grey">
-              <Filter size={11} /> STATUS:
-            </span>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("all")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "all"
-                  ? "bg-slate-900 text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "pending"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Pending Review
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "approved" ? "all" : "approved")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "approved"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Approved
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "rejected" ? "all" : "rejected")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "rejected"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Rejected
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "expired" ? "all" : "expired")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "expired"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Expired
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "self" ? "all" : "self")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "self"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Requested By Me
-            </button>
+      </Modal>
+      <Modal isOpen={Boolean(archiveRequest)} onClose={() => setArchiveRequest(null)} title="Archive this expired request?" description="The request and its decision history will remain available in Archived." size="sm">
+        {archiveRequest && <>
+          <div className="px-6 py-4 font-body text-body-sm text-text-grey">Archive <span className="font-mono font-semibold text-on-surface">{archiveRequest.requestNumber}</span> from the active queue?</div>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border/70 bg-slate-50 p-4 sm:px-6">
+            <button type="button" onClick={() => setArchiveRequest(null)} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface-white px-4 font-label text-label-sm font-semibold text-on-surface">Cancel</button>
+            <form action={archiveAction}><input type="hidden" name="requestId" value={archiveRequest.id} /><button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-status-held px-4 font-label text-label-sm font-bold text-white"><Archive size={15} aria-hidden="true" />Archive request</button></form>
           </div>
-
-          <span className="font-body text-xs text-text-grey">
-            Showing <strong className="text-on-surface">{filteredAndSorted.length}</strong> entries
-          </span>
-        </div>
-      </div>
-
-      {/* ── Table Container ────────────────────────────────────────────── */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-2xs">
-        {filteredAndSorted.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-              <CheckCircle2 size={28} />
-            </div>
-            <div>
-              <h3 className="font-heading text-title-md font-bold text-on-surface">
-                No Approval Requests Found
-              </h3>
-              <p className="mt-1 font-body text-body-xs text-text-grey max-w-sm mx-auto">
-                There are no approval queue requests matching your current filter criteria.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="mt-2 inline-flex h-9 items-center rounded-lg border border-border bg-surface px-4 font-label text-label-xs font-bold text-on-surface hover:bg-surface-light-grey cursor-pointer"
-            >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-border bg-surface-light-grey/60 text-[11px] font-label font-bold uppercase tracking-wider text-text-grey">
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("requestNumber")}
-                      className="flex items-center gap-1 hover:text-on-surface"
-                    >
-                      <span>Request ID</span>
-                      {renderSortIcon("requestNumber")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("requesterUserId")}
-                      className="flex items-center gap-1 hover:text-on-surface"
-                    >
-                      <span>Requester</span>
-                      {renderSortIcon("requesterUserId")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">Item &amp; Target Lot</th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("reason")}
-                      className="flex items-center gap-1 hover:text-on-surface"
-                    >
-                      <span>Deviation Reason</span>
-                      {renderSortIcon("reason")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("createdAt")}
-                      className="flex items-center gap-1 hover:text-on-surface"
-                    >
-                      <span>Age</span>
-                      {renderSortIcon("createdAt")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("expiryAt")}
-                      className="flex items-center gap-1 hover:text-on-surface"
-                    >
-                      <span>Expiry Countdown</span>
-                      {renderSortIcon("expiryAt")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("status")}
-                      className="flex items-center gap-1 hover:text-on-surface"
-                    >
-                      <span>Status</span>
-                      {renderSortIcon("status")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border font-body text-body-sm">
-                {filteredAndSorted.map((req) => {
-                  const nowTime = now.getTime();
-                  const isExp = req.expiryAt.getTime() <= nowTime;
-                  const effectiveStatus = (req.status === "pending" && isExp ? "expired" : req.status) as ApprovalStatus;
-                  const itemLotRef = getSnapshotItemLotRef(req.targetSnapshot);
-                  const snapshot = getSnapshotData(req.targetSnapshot);
-                  const reasonLabel = REASON_CATEGORY_LABELS[req.reason] ?? req.reason;
-                  const age = relativeTime(req.createdAt, now);
-                  const expiryInfo = expiryCountdown(req.expiryAt, now);
-                  const isSelf = req.requesterUserId === currentUserId;
-
-                  return (
-                    <tr
-                      key={req.id}
-                      className="group hover:bg-surface-light-grey/40 transition-colors"
-                    >
-                      {/* Request ID */}
-                      <td className="px-4 py-3.5">
-                        <div className="flex flex-col">
-                          <span className="font-mono text-xs font-bold text-brand-navy">
-                            {req.requestNumber}
-                          </span>
-                          <span className="text-[11px] text-text-grey capitalize">
-                            {req.approvalType.replace(/_/g, " ")}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Requester */}
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-navy/10 text-brand-navy font-bold text-xs">
-                            {(req.requesterDisplayName || req.requesterUserId).substring(0, 2).toUpperCase()}
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="font-medium text-on-surface text-xs" title={req.requesterUserId}>
-                              {req.requesterDisplayName ?? "Operator"}
-                            </span>
-                            {isSelf && (
-                              <span className="text-[10px] font-bold text-brand-royal-blue uppercase">
-                                You
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Item & Target Lot */}
-                      <td className="px-4 py-3.5">
-                        <div className="flex flex-col">
-                          <span className="font-mono text-xs font-bold text-on-surface">
-                            {itemLotRef}
-                          </span>
-                          {snapshot.location_code && (
-                            <span className="text-[11px] text-text-grey">
-                              Loc: <strong className="text-on-surface font-mono">{snapshot.location_code}</strong> (Qty: {snapshot.requested_qty ?? "—"})
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Reason */}
-                      <td className="px-4 py-3.5 max-w-[200px]">
-                        <div className="flex flex-col gap-0.5">
-                          <span className="inline-flex w-fit items-center rounded-md bg-surface-light-grey px-2 py-0.5 font-label text-[10px] font-bold text-on-surface uppercase tracking-wider">
-                            {reasonLabel}
-                          </span>
-                          {snapshot.reason_note && (
-                            <span className="truncate text-xs text-text-grey" title={snapshot.reason_note}>
-                              {snapshot.reason_note}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Age */}
-                      <td className="px-4 py-3.5 text-text-grey text-xs">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock size={13} className="shrink-0" />
-                          {age}
-                        </span>
-                      </td>
-
-                      {/* Expiry Countdown */}
-                      <td className="px-4 py-3.5 text-xs">
-                        {expiryInfo.isExpired ? (
-                          <span className="font-bold text-rose-600">Expired</span>
-                        ) : expiryInfo.isUrgent ? (
-                          <span className="font-bold text-amber-600 animate-pulse">
-                            {expiryInfo.label}
-                          </span>
-                        ) : (
-                          <span className="text-text-grey font-medium">{expiryInfo.label}</span>
-                        )}
-                      </td>
-
-                      {/* Status */}
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-label font-bold uppercase tracking-wider ${
-                            STATUS_CLASSES[effectiveStatus] ?? "bg-surface-light-grey text-text-grey"
-                          }`}
-                        >
-                          {STATUS_LABELS[effectiveStatus] ?? effectiveStatus}
-                        </span>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-4 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setReviewModalRequest(req)}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-royal-blue active:scale-95 transition-all shadow-2xs"
-                          >
-                            <span>{showDeleted ? "View" : "Review"}</span>
-                            <ChevronRight size={13} />
-                          </button>
-
-                          {!showDeleted && effectiveStatus === "expired" && (
-                            <form action={archiveAction}>
-                              <input type="hidden" name="requestId" value={req.id} />
-                              <button
-                                type="submit"
-                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all"
-                                title="Archive expired request"
-                              >
-                                <Archive size={13} />
-                                <span>Archive</span>
-                              </button>
-                            </form>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
+        </>}
+      </Modal>
       {/* ── Modal 1: Interactive Review & Decision Modal ───────────────── */}
       {reviewModalRequest && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in"
-          onClick={() => setReviewModalRequest(null)}
-        >
+        <Modal isOpen onClose={() => setReviewModalRequest(null)} ariaLabel={`Review approval request ${reviewModalRequest.requestNumber}`} showCloseButton={false} size="lg" className="max-h-[92dvh]">
           <div
-            className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-border bg-surface shadow-elevation-3 overflow-hidden animate-in zoom-in-95"
-            onClick={(e) => e.stopPropagation()}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border bg-surface-light-grey/40 px-6 py-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
                   <FileCheck size={20} />
                 </div>
                 <div>
@@ -813,7 +541,8 @@ export function ApprovalsFilterableTable({
               <button
                 type="button"
                 onClick={() => setReviewModalRequest(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
+                aria-label="Close approval request"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy"
               >
                 <X size={18} />
               </button>
@@ -831,7 +560,7 @@ export function ApprovalsFilterableTable({
                     {reviewModalRequest.requesterDisplayName ?? reviewModalRequest.requesterUserId}
                   </span>
                   <span className="text-text-grey block text-[11px]">
-                    {reviewModalRequest.createdAt.toLocaleString()} ({relativeTime(reviewModalRequest.createdAt, now)})
+                    {formatDateTime(reviewModalRequest.createdAt)} ({relativeTime(reviewModalRequest.createdAt, now)})
                   </span>
                 </div>
                 <div>
@@ -839,7 +568,7 @@ export function ApprovalsFilterableTable({
                     Expiry Window:
                   </span>
                   <span className="font-medium text-on-surface font-heading">
-                    {reviewModalRequest.expiryAt.toLocaleString()}
+                    {formatDateTime(reviewModalRequest.expiryAt)}
                   </span>
                   <span
                     className={`block text-[11px] font-bold ${
@@ -866,7 +595,11 @@ export function ApprovalsFilterableTable({
                     <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                         <div>
-                          <span className="text-text-grey block text-[10px] uppercase font-bold">Item Code</span>
+                          <span className="text-text-grey block text-[10px] uppercase font-bold">Customer Part Number</span>
+                          <span className="font-mono font-bold text-on-surface">{s.customer_item_code || "Not recorded"}</span>
+                        </div>
+                        <div>
+                          <span className="text-text-grey block text-[10px] uppercase font-bold">Internal Item Code</span>
                           <span className="font-mono font-bold text-on-surface">{s.item_code ?? "—"}</span>
                         </div>
                         <div>
@@ -934,16 +667,16 @@ export function ApprovalsFilterableTable({
                       value={approveNote}
                       onChange={(e) => setApproveNote(e.target.value)}
                       placeholder="Optional approval note or condition (e.g. Approved per QA inspection)..."
-                      className="h-9 w-full rounded-lg border border-emerald-200 bg-white px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="h-9 w-full rounded-lg border border-emerald-200 bg-white px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                     />
-                    <button
-                      type="submit"
+                    <ApprovalSubmitButton
+                      pendingText="Recording approval…"
                       disabled={reviewModalRequest.requesterUserId === currentUserId}
-                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 font-label text-xs font-bold text-white hover:bg-emerald-800 active:scale-95 transition-all disabled:opacity-40"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 font-label text-label-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-40"
                     >
                       <CheckCircle2 size={16} />
                       <span>Authorize &amp; Approve Override</span>
-                    </button>
+                    </ApprovalSubmitButton>
                   </form>
 
                   {/* Reject Form */}
@@ -953,34 +686,35 @@ export function ApprovalsFilterableTable({
                       Disallow &amp; Reject Request
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <select
+                      <SearchableSelect
                         name="reason_category"
                         value={rejectCategory}
                         onChange={(e) => setRejectCategory(e.target.value)}
-                        className="h-9 rounded-lg border border-rose-200 bg-white px-2.5 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        className="h-9 rounded-lg border border-rose-200 bg-white px-2.5 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-rose-500"
                       >
                         {REASON_CATEGORIES.map((c) => (
                           <option key={c.value} value={c.value}>
                             {c.label}
                           </option>
                         ))}
-                      </select>
+                      </SearchableSelect>
                       <input
                         type="text"
                         name="reason_note"
                         value={rejectNote}
                         onChange={(e) => setRejectNote(e.target.value)}
                         placeholder="Rejection explanation..."
-                        className="h-9 rounded-lg border border-rose-200 bg-white px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        className="h-9 rounded-lg border border-rose-200 bg-white px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-rose-500"
                       />
                     </div>
-                    <button
-                      type="submit"
-                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all"
+                    <ApprovalSubmitButton
+                      pendingText="Recording rejection…"
+                      disabled={reviewModalRequest.requesterUserId === currentUserId}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-5 font-label text-label-sm font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
                     >
                       <XCircle size={16} />
                       <span>Reject Request</span>
-                    </button>
+                    </ApprovalSubmitButton>
                   </form>
                 </div>
               )}
@@ -993,7 +727,7 @@ export function ApprovalsFilterableTable({
                     Expired Request Maintenance
                   </span>
                   <p className="text-xs text-text-grey">
-                    This request has passed its 30-minute validity window and can be moved to the permanent archive queue.
+                    This request has passed its 24-hour validity window and can be moved to the permanent archive queue.
                   </p>
                   <button
                     type="submit"
@@ -1018,30 +752,24 @@ export function ApprovalsFilterableTable({
               <button
                 type="button"
                 onClick={() => setReviewModalRequest(null)}
-                className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-4 font-label text-xs font-bold text-on-surface hover:bg-surface-light-grey"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-4 font-label text-label-sm font-bold text-on-surface hover:bg-surface-light-grey"
               >
                 Close
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* ── Modal 2: Submit New FIFO Override Request ───────────────────── */}
       {isCreateModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in"
-          onClick={() => setIsCreateModalOpen(false)}
-        >
+        <Modal isOpen onClose={() => setIsCreateModalOpen(false)} ariaLabel="Request FIFO allocation override" showCloseButton={false} size="md" className="max-h-[92dvh]">
           <div
-            className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-2xl border border-border bg-surface shadow-elevation-3 overflow-hidden animate-in zoom-in-95"
-            onClick={(e) => e.stopPropagation()}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             <div className="flex items-center justify-between border-b border-border bg-surface-light-grey/40 px-6 py-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
                   <Plus size={20} />
                 </div>
                 <div>
@@ -1056,14 +784,15 @@ export function ApprovalsFilterableTable({
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
+                aria-label="Close override request form"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy"
               >
                 <X size={18} />
               </button>
             </div>
 
             <form
-              action={(formData) => {
+              action={async (formData) => {
                 const selectedItem = uniqueItems.find((i) => i.id === selectedItemId);
                 formData.set("itemId", selectedItemId);
                 formData.set("itemCode", selectedItem?.code || "");
@@ -1075,7 +804,7 @@ export function ApprovalsFilterableTable({
                 formData.set("reasonCategory", reasonCategory);
                 formData.set("reasonNote", reasonNote);
 
-                createOverrideAction(formData);
+                await createOverrideAction(formData);
                 setIsCreateModalOpen(false);
               }}
               className="flex-1 overflow-y-auto p-6 space-y-4"
@@ -1085,14 +814,14 @@ export function ApprovalsFilterableTable({
                 <label className="block font-label text-xs font-bold uppercase tracking-wider text-text-grey mb-1">
                   Target Stock Item <span className="text-brand-red">*</span>
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={selectedItemId}
                   onChange={(e) => {
                     setSelectedItemId(e.target.value);
                     setSelectedLotId("");
                   }}
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   <option value="">Select an active item in inventory…</option>
                   {uniqueItems.map((item) => (
@@ -1100,7 +829,7 @@ export function ApprovalsFilterableTable({
                       {item.code} — {item.name}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Select Specific Lot / Location */}
@@ -1109,11 +838,11 @@ export function ApprovalsFilterableTable({
                   <label className="block font-label text-xs font-bold uppercase tracking-wider text-text-grey mb-1">
                     Specific Target Lot &amp; Location <span className="text-brand-red">*</span>
                   </label>
-                  <select
+                  <SearchableSelect
                     required
                     value={selectedLotId}
                     onChange={(e) => setSelectedLotId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                    className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   >
                     <option value="">Choose lot number &amp; location…</option>
                     {availableLotsForItem.map((lot) => (
@@ -1121,7 +850,7 @@ export function ApprovalsFilterableTable({
                         Lot: {lot.lotNumber} @ {lot.locationLabel} (Avail: {lot.qtyRemaining - lot.qtyCommitted} {lot.uom})
                       </option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
               )}
 
@@ -1139,7 +868,7 @@ export function ApprovalsFilterableTable({
                       max={selectedLotRow.qtyRemaining - selectedLotRow.qtyCommitted}
                       value={requestedQty}
                       onChange={(e) => setRequestedQty(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                      className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs font-bold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                     />
                   </div>
                   <div>
@@ -1158,33 +887,31 @@ export function ApprovalsFilterableTable({
                 <label className="block font-label text-xs font-bold uppercase tracking-wider text-text-grey mb-1">
                   Deviation Category <span className="text-brand-red">*</span>
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={reasonCategory}
                   onChange={(e) => setReasonCategory(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   {REASON_CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.label}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
-              {/* Justification Note */}
+              {/* Optional Justification Note */}
               <div>
                 <label className="block font-label text-xs font-bold uppercase tracking-wider text-text-grey mb-1">
-                  Justification Note <span className="text-brand-red">*</span>
+                  Justification Note <span className="font-body text-[10px] font-normal normal-case text-text-grey">(optional)</span>
                 </label>
                 <textarea
-                  required
                   rows={3}
-                  minLength={5}
                   value={reasonNote}
                   onChange={(e) => setReasonNote(e.target.value)}
                   placeholder="Explain why this lot is being picked instead of standard FIFO order…"
-                  className="w-full rounded-xl border border-border bg-surface p-3 font-body text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="w-full rounded-xl border border-border bg-surface p-3 font-body text-xs text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
 
@@ -1192,22 +919,22 @@ export function ApprovalsFilterableTable({
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-surface px-4 font-label text-xs font-bold text-on-surface hover:bg-surface-light-grey"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface px-4 font-label text-label-sm font-bold text-on-surface hover:bg-surface-light-grey"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={!selectedItemId || !selectedLotId || !requestedQty || !reasonNote}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white hover:bg-brand-royal-blue active:scale-95 transition-all shadow-xs disabled:opacity-50"
+                <ApprovalSubmitButton
+                  pendingText="Submitting request…"
+                  disabled={!selectedItemId || !selectedLotId || !requestedQty}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-label-sm font-bold text-white hover:bg-brand-royal-blue disabled:opacity-50"
                 >
                   <span>Submit Override Request</span>
                   <ArrowRight size={14} />
-                </button>
+                </ApprovalSubmitButton>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

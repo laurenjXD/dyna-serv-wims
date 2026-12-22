@@ -79,14 +79,29 @@ Testing: Unit inspection state/validation tests; real-Postgres constraints/RLS i
 Testing: Unit scan/commit tests; Playwright simulated scanner/real IndexedDB; real-Postgres transaction/idempotency/RLS integration.
 
 - [ ] Build floor execution/inspection at 375px first with source scan, destination scan, one task per screen, full-width primary action, and solid high-contrast surfaces.
-- [ ] Match source scans against expected item/barcode/lot/location/quantity.
-- [ ] Match destination scans against approved destination/item/lot context.
+- [ ] Resolve source and destination from searchable active-storage location
+  labels; do not assume location QR codes exist.
+- [ ] Scan one exact source Pallet ID per request and bind each line to the
+  matching pallet content, item, lot, location, and whole-carton quantity.
+- [ ] Preserve the Pallet ID for an intact whole-pallet move; create a child
+  Pallet ID with parent lineage only for a physical split.
+- [ ] Require separate requests when several source pallets must move to a
+  storage position; allow multiple lines only when they match the one source
+  pallet scanned for that request.
 - [ ] Reject wrong, duplicate, over-quantity, stale, insufficient-source, and invalid-destination scans recoverably.
 - [ ] Define and implement the approved physical-observation Tier 1 policy with `03`.
 - [ ] Implement final online completion command with current Auth/capability/scope, approval, inspection, quantity, capacity, scan, version, and idempotency checks.
 - [ ] Atomically update approved lot/location state, insert one immutable `transfer` transaction, and complete the request.
 - [ ] Ensure duplicate/lost-response completion returns one result and never moves stock twice.
 - [ ] Implement explicit failure/reversal path; never edit/delete the original transaction.
+
+Safety status (2026-12-14): the generic status action is fail-closed for
+`in_progress → completed`; the floor screen no longer exposes a status-only
+completion control. Migration 0117 also blocks direct authenticated table updates
+from setting `completed`; disposable Postgres verifies the RLS rejection. The
+atomic scan, balance movement, capacity, ledger,
+idempotency, and reversal workflow above remains unimplemented and required
+before transfers can be completed in the application.
 
 ### 6. Implement transfer history and review
 
@@ -134,6 +149,22 @@ Testing: Full matrix below.
 - [ ] Verify failed completion rolls back and reversal creates a new transaction.
 - [ ] Verify evidence access is private and scope-bound.
 
+## Approved pallet transfer clarification (2026-12-21)
+
+- [ ] Require one exact source Pallet ID scan per transfer request; every line
+  must match content on that pallet. Multiple source pallets require separate
+  requests.
+- [ ] Use searchable autosuggest for source/destination location labels. This
+  warehouse has no location QR codes.
+- [ ] Keep the original Pallet ID when an intact pallet moves; issue a child ID
+  only when stock is physically split, with parent lineage.
+- [ ] Record pallet allocation movement and conservation atomically and
+  idempotently under approved authorization/RLS; verify only after disposable
+  PostgreSQL replay.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21;
+second approver System standing approval convention.
+
 ### E2E tests (Playwright)
 
 - [ ] Create a transfer request and route approval-required requests to `09`.
@@ -141,7 +172,7 @@ Testing: Full matrix below.
 - [ ] Execute source/destination scans and verify mismatch feedback.
 - [ ] Complete a conformant transfer and verify transaction/history state.
 - [ ] Verify failed inspection blocks completion and resolution unblocks only when authorized.
-- [ ] Verify Daily Inspection lot-number aging initiated from the Master Inventory dashboard, duration/reasons/remarks, and exact split return/reject accounting.
+- [ ] Verify aging Inspection lot-number aging initiated from the Master Inventory dashboard, duration/reasons/remarks, and exact split return/reject accounting.
 - [ ] Verify offline scan observation, reconnect replay, rejection/conflict, and online-only completion.
 - [ ] Verify office mobile/desktop and floor 375/430px layouts, focus, contrast, touch targets, no-hover feedback, and reduced motion.
 
@@ -161,3 +192,44 @@ Testing: Full matrix below.
 - [x] Design-system and physical workflow review pass.
 - [x] Product owner approval — Name: Lauren Date: 2026-08-05
 - [x] Second approver approval — Name/Role: Lauren Date: 2026-08-05
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+- [ ] Preserve held/rejected/quarantined exclusions; record return, reject, hold, or authorized write-off without silently deleting physically present stock or bypassing reservations.
+- [x] Incorporate the approved amendment requirements/design/tasks and canonical storage/security choices.
+- [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
+- [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
+- [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Reconciled tasks — inspection cases and sampling (2026-12-10)
+
+Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
+
+- [ ] Phase 6: inspection case per lot group, real-Postgres verified.
+- [ ] Phase 6: sampling records item/lot quantity against the source Pallet ID and moves only the sampled quantity to an Inspection position with a conserved pallet/child manifest.
+- [ ] Phase 6: whole-pallet hold to an Inspection position.
+- [ ] Phase 6: pass, fail, and hold outcomes with rejects and return-to-vendor linkage.
+- [ ] Phase 6: quarantined stock blocked from picks and moves until a pass.
+## Approved amendment — pick damage inspection integration (2026-12-20)
+
+- [ ] Add linked inspection case initiation from pick discrepancy with item/lot/source pallet/location and damaged carton quantity.
+- [ ] Isolate damaged stock from pickable balance atomically; create child Pallet ID only for separate physical pallet and preserve lineage.
+- [ ] Add supervisor disposition and alternate recovery links; keep demand open until approved exact FIFO/FEFO alternate is reserved.
+- [ ] Support offline evidence-only queue per 03; all quantity changes and resolution remain online-only.
+- [ ] Verify permission/RLS, conservation, retries, mobile accessibility, and audit history.
+
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-20.
+
+## Approved implementation clarification — outbound count and Pallet ID contract (2026-12-21)
+
+- [ ] Reconcile cumulative good/damaged/missing whole-carton counts to reserved cartons and frozen SPQ; reject unaccounted quantities.
+- [ ] Preserve the original Pallet ID for an intact whole-pallet Inspection move; create a child ID only for a physically separated damaged pallet, with parent lineage.
+- [ ] Keep source allocation, reservations, Inspection case, pallet/location movement, and audit evidence atomic and idempotent under RLS.
+- [ ] Reconcile the existing outbound Inspection constraints through an additive candidate migration and replay on disposable PostgreSQL before wiring actions.
+- [ ] Verify rollback, retries, concurrent pick/dispatch, RLS, and conservation for whole-pallet and partial-split cases.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.

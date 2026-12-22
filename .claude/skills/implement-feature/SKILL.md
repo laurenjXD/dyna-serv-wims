@@ -10,7 +10,7 @@ This repo runs Spec-Driven Development (`CLAUDE.md`'s one rule): no application 
 ## Step 0 — Gate check (always, no exceptions)
 
 1. Read `specs/NN-<feature>/tasks.md`. Confirm `Status: Approved` and both sign-offs are filled in.
-2. Cross-check `specs/00-steering/gantt-mapping.md` and `specs/00-steering/implementation-kickoff.md` for build order — don't implement a feature whose dependencies aren't built yet, even if its own spec is approved.
+2. Cross-check `specs/00-steering/gantt-mapping.md` for build order — don't implement a feature whose dependencies aren't built yet, even if its own spec is approved.
 3. If not approved: stop. Say so. Do not proceed, even for "just scaffolding" or "just the UI."
 
 ## Step 1 — Read the spec chain
@@ -48,11 +48,11 @@ After a batch of checklist items (not necessarily every single one — use judgm
 
 ## Step 4 — Update tracking
 
-Update `specs/00-steering/gantt-mapping.md` and `implementation-kickoff.md`'s Implementation Status for the row(s) this work covers. A stale row is a bug, per that file's own standing rule.
+Update `specs/00-steering/gantt-mapping.md`'s Implementation Status for the row(s) this work covers. A stale row is a bug, per that file's own standing rule.
 
 ## Notes
 
 - **Never let a builder agent write its own tests for the checklist item it's implementing.** That inverts TDD into "write code, then write a test that agrees with whatever the code does" — which certifies nothing. `test-writer` and the builder agents are different agents specifically so this can't happen by accident.
 - Skip layers that don't apply (a pure schema task has no Playwright layer) — but don't skip a layer because it's inconvenient, only because `tasks.md`'s own Testing Requirements section says it doesn't apply.
 - If a reviewer agent reports a finding, route it back to the owning builder, then re-run RED (if the finding reveals a missing test case) or just GREEN+VERIFY again — don't mark the item done with an open finding.
-- For build order across features, see `specs/00-steering/implementation-kickoff.md`.
+- For build order across features, see `specs/00-steering/gantt-mapping.md`.

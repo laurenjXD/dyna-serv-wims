@@ -28,8 +28,11 @@ import { listOutgoingLedger } from "@/lib/actions/withdrawals";
 import { listPickLists, type OutgoingLedgerRow } from "@/lib/db/queries/withdrawals";
 import { PickQueueSection } from "./_components/PickQueueSection";
 import { OutgoingLedgerClientTable } from "./_components/OutgoingLedgerClientTable";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
+import { ReceiptUploadNotice } from "./_components/ReceiptUploadNotice";
 import { removeDeliveryReceipt, uploadDeliveryReceipt } from "../pick-lists/_actions";
 import { getStorageClient } from "@/lib/supabase/storage";
+import { PageContainer, PageHeader } from "@/components/ui/Page";
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -54,28 +57,18 @@ export default async function OutgoingPage({
   const activeTab: TabKey = tab === "ledger" ? "ledger" : "dispatch";
 
   return (
-    <div className="mx-auto max-w-container pb-10">
-      <div>
-        <div>
-          <h1 className="font-heading text-headline-lg font-bold tracking-tight text-on-surface">
-            Outgoing Dispatches
-          </h1>
-          <p className="mt-1 font-body text-body-md text-text-grey">
-            Release completed picks for dispatch, upload signed delivery receipts (POD), and review outbound inventory.
-          </p>
-        </div>
-      </div>
+    <PageContainer className="pb-10">
+      <PageHeader
+        title="Outgoing Dispatches"
+        description="Release completed picks for dispatch, upload signed delivery receipts (POD), and review outbound inventory."
+      />
 
-      <div className="mt-6 flex gap-1 border-b border-outline-variant/30" role="tablist" aria-label="Outgoing sections">
+      <div className={`mt-6 ${tabListClassName}`} role="tablist" aria-label="Outgoing sections">
         <Link
           href="/outgoing"
           role="tab"
           aria-selected={activeTab === "dispatch"}
-          className={`border-b-2 px-4 py-3 font-label text-label font-bold transition-colors ${
-            activeTab === "dispatch"
-              ? "border-brand-navy text-brand-navy"
-              : "border-transparent text-text-grey hover:text-on-surface"
-          }`}
+          className={tabTriggerClassName(activeTab === "dispatch", "py-3")}
         >
           Dispatch
         </Link>
@@ -83,11 +76,7 @@ export default async function OutgoingPage({
           href="/outgoing?tab=ledger"
           role="tab"
           aria-selected={activeTab === "ledger"}
-          className={`border-b-2 px-4 py-3 font-label text-label font-bold transition-colors ${
-            activeTab === "ledger"
-              ? "border-brand-navy text-brand-navy"
-              : "border-transparent text-text-grey hover:text-on-surface"
-          }`}
+          className={tabTriggerClassName(activeTab === "ledger", "py-3")}
         >
           Outgoing Ledger
         </Link>
@@ -98,7 +87,7 @@ export default async function OutgoingPage({
       ) : (
         <OutgoingLedgerTab resolver={resolver} receiptStatus={receiptStatus} receiptUpload={receiptUpload} />
       )}
-    </div>
+    </PageContainer>
   );
 }
 
@@ -150,12 +139,12 @@ async function OutgoingLedgerTab({
   }));
 
   return (
-    <div className="mt-6">
+    <div className="mt-6 space-y-6">
       <p className="font-body text-body-md text-text-grey">
         Read-only record of outgoing inventory transactions (picks). No edits
         or deletions — corrections use new approved transactions.
       </p>
-      {receiptUpload && <p role="status" className="mt-3 rounded border border-status-available/30 bg-status-available/10 px-4 py-3 font-body text-body-sm text-on-surface">{receiptUpload === "success" ? "Delivery Receipt uploaded." : receiptUpload === "removed" ? "Delivery Receipt removed." : receiptUpload === "invalid" ? "Upload a PDF, PNG, or JPEG up to 10 MB." : receiptUpload === "forbidden" ? "You do not have permission to manage Delivery Receipts." : "Delivery Receipt action failed. Please try again."}</p>}
+      {receiptUpload && <ReceiptUploadNotice status={receiptUpload} />}
 
       <OutgoingLedgerClientTable
         rows={rowsWithReceiptUrls}

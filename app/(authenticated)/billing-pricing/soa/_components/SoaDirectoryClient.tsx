@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
 import Link from "next/link";
-import { Building2, ChevronRight } from "lucide-react";
-import { SoaStatusSelect, type SoaStatus } from "@/components/billing/SoaStatusSelect";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Building2, ChevronRight } from "@/components/ui/icons";
+import { DataTable } from "@/components/tables/DataTable";
 
 interface PartySummary {
   id: string;
@@ -33,6 +33,20 @@ interface SoaDirectoryClientProps {
   monthName: string;
   selectedParty?: PartySummary;
   initialHistoricalPeriods?: HistoricalPeriod[];
+  activePeriodStatuses?: Record<string, string>;
+}
+
+function formatPeriodStatus(status?: string): string {
+  if (!status) return "Not generated";
+  if (status === "voided") return "Voided";
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+function statusClasses(status?: string): string {
+  if (status === "issued") return "bg-blue-50 text-blue-800 border-blue-300";
+  if (status === "voided") return "bg-slate-100 text-slate-700 border-slate-300";
+  if (status === "draft") return "bg-amber-50 text-amber-800 border-amber-300";
+  return "bg-slate-50 text-slate-600 border-slate-200";
 }
 
 export function SoaDirectoryClient({
@@ -42,48 +56,71 @@ export function SoaDirectoryClient({
   selectedYear,
   monthName,
   selectedParty,
-  initialHistoricalPeriods = [
-    { month: "August 2026", monthIdx: 7, year: 2026, status: "Draft", tier: "Hot Tier (Active)" },
-    { month: "July 2026", monthIdx: 6, year: 2026, status: "Issued", tier: "Hot Tier (Active)" },
-    { month: "June 2026", monthIdx: 5, year: 2026, status: "Paid", tier: "Hot Tier (Active)" },
-    { month: "May 2026", monthIdx: 4, year: 2026, status: "Paid", tier: "Hot Tier (Active)" },
-    { month: "April 2026", monthIdx: 3, year: 2026, status: "Paid", tier: "Hot Tier (Active)" },
-    { month: "March 2026", monthIdx: 2, year: 2026, status: "Paid", tier: "Hot Tier (Active)" },
-    { month: "February 2026", monthIdx: 1, year: 2026, status: "Paid", tier: "Hot Tier (Active)" },
-    { month: "January 2026", monthIdx: 0, year: 2026, status: "Paid", tier: "Hot Tier (Active)" },
-    { month: "December 2025", monthIdx: 11, year: 2025, status: "Archived", tier: "Hot Tier (1 Year)" },
-    { month: "November 2025", monthIdx: 10, year: 2025, status: "Archived", tier: "Hot Tier (1 Year)" },
-    { month: "October 2025", monthIdx: 9, year: 2025, status: "Archived", tier: "Hot Tier (1 Year)" },
-    { month: "September 2025", monthIdx: 8, year: 2025, status: "Archived", tier: "Hot Tier (1 Year)" },
-  ],
+  initialHistoricalPeriods = [],
+  activePeriodStatuses = {},
 }: SoaDirectoryClientProps) {
-  // State for active customer statement statuses
-  const [activeStatuses, setActiveStatuses] = useState<Record<string, SoaStatus>>(() => {
-    const initial: Record<string, SoaStatus> = {};
-    displayedParties.forEach((p) => {
-      initial[p.id] = "Issued";
-    });
-    return initial;
-  });
-
-  // State for historical archive statuses
-  const [historyStatuses, setHistoryStatuses] = useState<Record<string, SoaStatus>>(() => {
-    const initial: Record<string, SoaStatus> = {};
-    initialHistoricalPeriods.forEach((row) => {
-      const key = `${row.year}-${row.monthIdx}`;
-      initial[key] = (row.status as SoaStatus) || "Paid";
-    });
-    return initial;
-  });
-
-  const handleActiveStatusChange = (partyId: string, newStatus: SoaStatus) => {
-    setActiveStatuses((prev) => ({ ...prev, [partyId]: newStatus }));
-  };
-
-  const handleHistoryStatusChange = (key: string, newStatus: SoaStatus) => {
-    setHistoryStatuses((prev) => ({ ...prev, [key]: newStatus }));
-  };
-
+  const partyColumns: ColumnDef<PartySummary>[] = [
+    {
+      accessorKey: "name",
+      header: "Customer Organization",
+      cell: ({ row }) => <span className="flex items-center gap-2 font-semibold text-brand-navy"><Building2 size={16} aria-hidden="true" />{row.original.name}</span>,
+    },
+    { accessorKey: "code", header: "Account Code", cell: ({ getValue }) => getValue<string | null>() || "Not assigned" },
+    { id: "currency", header: "Billing Currency", accessorFn: () => "USD / PHP" },
+    {
+      id: "avgDailyCbm",
+      header: "Avg Daily CBM",
+      meta: { align: "right" },
+      accessorFn: (party) => vmiSummaries.find((summary) => summary.id === party.id)?.avgDailyCbm ?? null,
+      cell: ({ getValue }) => getValue<number | null>() == null ? "Not available" : `${getValue<number>().toFixed(2)} CBM`,
+    },
+    {
+      id: "estStorageUsd",
+      header: "Est. Storage USD",
+      meta: { align: "right" },
+      accessorFn: (party) => vmiSummaries.find((summary) => summary.id === party.id)?.subtotal ?? null,
+      cell: ({ getValue }) => getValue<number | null>() == null ? "Not available" : `$${getValue<number>().toFixed(2)}`,
+    },
+    {
+      id: "periodStatus",
+      header: "Period Status",
+      accessorFn: (party) => activePeriodStatuses[party.id] ?? "not_generated",
+      cell: ({ getValue }) => {
+        const status = getValue<string>();
+        return <span className={`inline-flex rounded-full border px-2.5 py-1 text-label font-semibold ${statusClasses(status === "not_generated" ? undefined : status)}`}>{formatPeriodStatus(status === "not_generated" ? undefined : status)}</span>;
+      },
+    },
+    {
+      id: "actions",
+      header: "Action",
+      enableSorting: false,
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const party = row.original;
+        const href = `/billing-pricing/soa/${party.id}?partyId=${party.id}&month=${selectedMonth}&year=${selectedYear}`;
+        return <Link href={href} className="inline-flex min-h-11 items-center gap-1 font-body text-body-sm font-bold text-brand-blue hover:underline">View Full SOA Package <ChevronRight size={14} /></Link>;
+      },
+    },
+  ];
+  const historyColumns: ColumnDef<HistoricalPeriod>[] = [
+    { accessorKey: "month", header: "Billing Period" },
+    { id: "reference", header: "SOA Reference #", accessorFn: (row) => `SOA-${row.year}-${String(row.monthIdx + 1).padStart(2, "0")}-${selectedParty?.code || "VMI"}` },
+    { accessorKey: "tier", header: "Retention Tier" },
+    { accessorKey: "status", header: "Status", cell: ({ getValue }) => {
+      const status = getValue<string>();
+      return <span className={`inline-flex rounded-full border px-2.5 py-1 text-label font-semibold ${statusClasses(status)}`}>{formatPeriodStatus(status)}</span>;
+    } },
+    {
+      id: "actions",
+      header: "Actions",
+      enableSorting: false,
+      meta: { align: "right" },
+      cell: ({ row }) => <div className="flex flex-wrap justify-end gap-3">
+        <Link href={`/billing-pricing?partyId=${selectedParty?.id}&month=${row.original.monthIdx}&year=${row.original.year}`} className="inline-flex min-h-11 items-center font-body text-body-sm font-semibold text-text-grey hover:underline">Ledger</Link>
+        <Link href={`/billing-pricing/soa/${selectedParty?.id}?partyId=${selectedParty?.id}&month=${row.original.monthIdx}&year=${row.original.year}`} className="inline-flex min-h-11 items-center gap-1 font-body text-body-sm font-bold text-brand-blue hover:underline">View SOA <ChevronRight size={14} /></Link>
+      </div>,
+    },
+  ];
   return (
     <div className="space-y-6">
       {/* Customer Statements Grid / Table */}
@@ -97,73 +134,15 @@ export function SoaDirectoryClient({
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-border-light bg-surface-background/60 text-text-grey font-body text-body-xs uppercase tracking-wider">
-                <th className="py-3 px-4">Customer Organization</th>
-                <th className="py-3 px-4">Account Code</th>
-                <th className="py-3 px-4">Billing Currency</th>
-                <th className="py-3 px-4 text-right">Avg Daily CBM</th>
-                <th className="py-3 px-4 text-right">Est. Storage USD</th>
-                <th className="py-3 px-4">Period Status</th>
-                <th className="py-3 px-4 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-light font-body text-body-sm text-text-dark">
-              {displayedParties.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-text-grey">
-                    No customer accounts found.
-                  </td>
-                </tr>
-              ) : (
-                displayedParties.map((p) => {
-                  const vmiSummary = vmiSummaries.find((s) => s.id === p.id);
-                  const soaUrl = `/billing-pricing/soa/${p.id}?partyId=${p.id}&month=${selectedMonth}&year=${selectedYear}`;
-                  const currentStatus = activeStatuses[p.id] ?? "Issued";
-
-                  return (
-                    <tr key={p.id} className="hover:bg-surface-background/40 transition-colors">
-                      <td className="py-3.5 px-4 font-semibold text-brand-navy">
-                        <div className="flex items-center gap-2">
-                          <Building2 size={16} className="text-text-grey flex-shrink-0" />
-                          <span>{p.name}</span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-mono-sm text-text-grey">
-                        {p.code || "—"}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-mono-sm">
-                        USD / PHP
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono text-mono-sm">
-                        {vmiSummary ? `${vmiSummary.avgDailyCbm.toFixed(2)} CBM` : "—"}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono text-mono-sm font-bold text-brand-navy">
-                        {vmiSummary ? `$${vmiSummary.subtotal.toFixed(2)}` : "—"}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <SoaStatusSelect
-                          value={currentStatus}
-                          onChange={(next) => handleActiveStatusChange(p.id, next)}
-                        />
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <Link
-                          href={soaUrl}
-                          className="inline-flex items-center gap-1 font-body text-body-xs font-bold text-brand-blue hover:text-brand-blue-hover hover:underline"
-                        >
-                          View Full SOA Package <ChevronRight size={14} />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          title={`Customer Billing Statements — ${monthName} ${selectedYear}`}
+          columns={partyColumns}
+          data={displayedParties}
+          stickyColumnIds={["name"]}
+          enableGlobalSearch={false}
+          initialPageSize={10}
+          emptyMessage="No customer accounts found."
+        />
       </div>
 
       {/* Multi-Period Historical Archive for Selected Organization */}
@@ -183,63 +162,15 @@ export function SoaDirectoryClient({
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-border-light bg-surface-background/60 text-text-grey font-body text-body-xs uppercase tracking-wider">
-                  <th className="py-3 px-4">Billing Period</th>
-                  <th className="py-3 px-4">SOA Reference #</th>
-                  <th className="py-3 px-4">Retention Tier</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-light font-body text-body-sm text-text-dark">
-                {initialHistoricalPeriods.map((row) => {
-                  const key = `${row.year}-${row.monthIdx}`;
-                  const currentStatus = historyStatuses[key] ?? row.status;
-
-                  return (
-                    <tr key={key} className="hover:bg-surface-background/40 transition-colors">
-                      <td className="py-3 px-4 font-semibold text-text-dark">
-                        {row.month}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-mono-sm text-text-grey">
-                        SOA-{row.year}-{String(row.monthIdx + 1).padStart(2, "0")}-{selectedParty.code || "VMI"}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center rounded bg-brand-navy/10 px-2 py-0.5 font-mono text-body-xs text-brand-navy">
-                          {row.tier}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <SoaStatusSelect
-                          value={currentStatus}
-                          onChange={(next) => handleHistoryStatusChange(key, next)}
-                        />
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex justify-end gap-3">
-                          <Link
-                            href={`/billing-pricing?partyId=${selectedParty.id}&month=${row.monthIdx}&year=${row.year}`}
-                            className="text-body-xs font-semibold text-text-grey hover:text-text-dark hover:underline"
-                          >
-                            Ledger
-                          </Link>
-                          <Link
-                            href={`/billing-pricing/soa/${selectedParty.id}?partyId=${selectedParty.id}&month=${row.monthIdx}&year=${row.year}`}
-                            className="inline-flex items-center gap-1 text-body-xs font-bold text-brand-blue hover:text-brand-blue-hover hover:underline"
-                          >
-                            View SOA <ChevronRight size={14} />
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            title={`Historical Statements — ${selectedParty.name}`}
+            columns={historyColumns}
+            data={initialHistoricalPeriods}
+            stickyColumnIds={["month"]}
+            enableGlobalSearch={false}
+            initialPageSize={10}
+            emptyMessage="No historical statements are available for this Organization."
+          />
         </div>
       )}
     </div>

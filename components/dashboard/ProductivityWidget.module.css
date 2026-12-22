@@ -1,0 +1,54 @@
+.workQueueCard {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-primary) 5%, var(--color-surface-white)),
+    var(--color-surface-white) 72%
+  );
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand-navy) 8%, transparent);
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.currentWorkGrid {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.workQueueWidget {
+  container: current-work / inline-size;
+}
+
+.workQueueHeading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container current-work (min-width: 540px) {
+  .currentWorkGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.workQueueCard:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 24%, var(--color-border));
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--color-brand-navy) 9%, transparent);
+}
+
+html[data-theme="dark"] .workQueueCard {
+  background: linear-gradient(145deg, var(--dark-surface-raised), var(--dark-surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workQueueCard { transition: none; }
+}

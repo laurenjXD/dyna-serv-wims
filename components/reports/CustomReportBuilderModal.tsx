@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState, useMemo } from "react";
 import {
   X,
@@ -15,7 +17,7 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import {
   ResponsiveContainer,
   BarChart,
@@ -28,7 +30,11 @@ import {
   Legend,
   CartesianGrid,
 } from "recharts";
-import type { ReportCategory, ReportFormat } from "./types";
+import type { CustomReportPreviewRow, ReportCategory, ReportFormat } from "./types";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Tooltip as SharedTooltip } from "@/components/ui/Tooltip";
+import { DataTable } from "@/components/tables/DataTable";
 
 interface CustomReportBuilderModalProps {
   isOpen: boolean;
@@ -40,62 +46,25 @@ interface CustomReportBuilderModalProps {
     metrics: string[];
     dimensions: string[];
   }) => void;
+  previewData?: Record<string, CustomReportPreviewRow[]>;
 }
-
-// ── Dimension-based Mock/Live Data Sets ──────────────────────────────────────
-const DIMENSION_DATA: Record<
-  string,
-  Array<{
-    name: string;
-    flow: string;
-    cbm: number;
-    valuation: number;
-    marginPct: number;
-    volumeQty: number;
-    otifPct: number;
-    dwellDays: number;
-    accrualUsd: number;
-  }>
-> = {
-  "Item Category": [
-    { name: "Semiconductors & Microelectronics", flow: "VMI", cbm: 310.5, valuation: 1420500, marginPct: 24.5, volumeQty: 4820, otifPct: 98.2, dwellDays: 14, accrualUsd: 4850 },
-    { name: "Industrial Motors & Precision Drives", flow: "Trading", cbm: 425.0, valuation: 890000, marginPct: 22.8, volumeQty: 1650, otifPct: 96.5, dwellDays: 22, accrualUsd: 0 },
-    { name: "Hydraulic Valves & Pneumatics", flow: "VMI", cbm: 185.2, valuation: 412000, marginPct: 19.4, volumeQty: 2900, otifPct: 97.0, dwellDays: 18, accrualUsd: 2640 },
-    { name: "Precision Fasteners & Structural Parts", flow: "Trading", cbm: 140.8, valuation: 275000, marginPct: 26.1, volumeQty: 11200, otifPct: 99.1, dwellDays: 9, accrualUsd: 0 },
-    { name: "Industrial Electrical Switchgear", flow: "VMI", cbm: 260.0, valuation: 685000, marginPct: 21.0, volumeQty: 940, otifPct: 95.8, dwellDays: 28, accrualUsd: 3980 },
-  ],
-  "Consignor / Vendor Organization": [
-    { name: "United Philippine Industrial (UPI)", flow: "VMI", cbm: 382.0, valuation: 920000, marginPct: 23.0, volumeQty: 5400, otifPct: 98.5, dwellDays: 15, accrualUsd: 5684 },
-    { name: "Siemens AG Industrial Systems", flow: "VMI", cbm: 215.0, valuation: 610000, marginPct: 21.5, volumeQty: 2100, otifPct: 96.2, dwellDays: 19, accrualUsd: 3332 },
-    { name: "ABB Power & Distribution", flow: "VMI", cbm: 198.0, valuation: 540000, marginPct: 20.0, volumeQty: 1800, otifPct: 95.0, dwellDays: 24, accrualUsd: 2823 },
-    { name: "Industrial Bearings & Transmission Hub", flow: "Trading", cbm: 420.0, valuation: 1150000, marginPct: 25.4, volumeQty: 8900, otifPct: 97.8, dwellDays: 12, accrualUsd: 0 },
-    { name: "Schneider Electric Logistics", flow: "VMI", cbm: 164.0, valuation: 462500, marginPct: 22.0, volumeQty: 3310, otifPct: 97.4, dwellDays: 16, accrualUsd: 2214 },
-  ],
-  "Warehouse Zone": [
-    { name: "Zone A — High-Bay Pallet Racks (Aisle 1-12)", flow: "Mixed", cbm: 680.0, valuation: 1680000, marginPct: 23.5, volumeQty: 9800, otifPct: 97.5, dwellDays: 18, accrualUsd: 7420 },
-    { name: "Zone B — Bulk Staging & Floor Stacking", flow: "Trading", cbm: 420.0, valuation: 940000, marginPct: 21.8, volumeQty: 6200, otifPct: 98.0, dwellDays: 11, accrualUsd: 0 },
-    { name: "Zone C — Temperature Controlled Cleanroom", flow: "VMI", cbm: 145.0, valuation: 762500, marginPct: 26.4, volumeQty: 3100, otifPct: 99.4, dwellDays: 14, accrualUsd: 4620 },
-    { name: "Zone D — Fast-Pick & Cross-Dock Staging", flow: "Mixed", cbm: 134.5, valuation: 300000, marginPct: 20.2, volumeQty: 2410, otifPct: 96.0, dwellDays: 6, accrualUsd: 2010 },
-  ],
-  "Inventory Model (VMI vs Trading)": [
-    { name: "VMI Consignment Storage Flow", flow: "VMI", cbm: 879.0, valuation: 2215000, marginPct: 22.0, volumeQty: 11650, otifPct: 97.6, dwellDays: 19, accrualUsd: 14050 },
-    { name: "Direct Trading Commercial Flow", flow: "Trading", cbm: 500.5, valuation: 1467500, marginPct: 24.2, volumeQty: 9860, otifPct: 97.2, dwellDays: 12, accrualUsd: 0 },
-  ],
-};
 
 export function CustomReportBuilderModal({
   isOpen,
   onClose,
   onBuildComplete,
+  previewData = {},
 }: CustomReportBuilderModalProps) {
+  const { formatDateTime } = useFormatSettings();
+
   // Configuration State
   const [reportTitle, setReportTitle] = useState(
     "Custom Warehouse Analytics & Operational Position Report"
   );
   const [category, setCategory] = useState<ReportCategory>("Financial");
-  const [horizon, setHorizon] = useState("Last 30 Days (Aug 15 - Sep 12, 2026)");
-  const [facilityZone, setFacilityZone] = useState("Warehouse 1 — All Logistics Zones");
-  const [selectedDimension, setSelectedDimension] = useState<string>("Item Category");
+  const [horizon, setHorizon] = useState("Last 30 Days");
+  const [facilityZone, setFacilityZone] = useState("All active locations");
+  const [selectedDimension, setSelectedDimension] = useState<string>("Consignor / Vendor Organization");
   const [chartType, setChartType] = useState<"bar" | "line" | "area" | "none">("bar");
   const [includeAuditSeal, setIncludeAuditSeal] = useState(true);
   const [includeSignatures, setIncludeSignatures] = useState(true);
@@ -110,12 +79,13 @@ export function CustomReportBuilderModal({
   ]);
 
   const reportRefNumber = useMemo(() => {
-    return `DS-CUST-${category.slice(0, 3).toUpperCase()}-2026-${Date.now().toString().slice(-4)}`;
+    return `DS-CUST-${category.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-6)}`;
   }, [category]);
 
-  const generationTimestamp = useMemo(() => {
-    return "2026-09-12 17:00:00 PST";
-  }, []);
+  // Pinned when the builder mounts, then rendered in the facility's zone and
+  // clock format rather than the viewer's browser locale.
+  const generatedAt = useMemo(() => new Date(), []);
+  const generationTimestamp = formatDateTime(generatedAt);
 
   if (!isOpen) return null;
 
@@ -129,19 +99,76 @@ export function CustomReportBuilderModal({
     });
   };
 
-  const activeDataset = DIMENSION_DATA[selectedDimension] || DIMENSION_DATA["Item Category"];
+  const activeDataset = previewData[selectedDimension] ?? [];
 
-  // Totals calculations
-  const totalCbm = activeDataset.reduce((acc, row) => acc + row.cbm, 0);
-  const totalValuation = activeDataset.reduce((acc, row) => acc + row.valuation, 0);
-  const avgMargin = (
-    activeDataset.reduce((acc, row) => acc + row.marginPct, 0) / activeDataset.length
-  ).toFixed(1);
-  const totalVolume = activeDataset.reduce((acc, row) => acc + row.volumeQty, 0);
-  const avgOtif = (
-    activeDataset.reduce((acc, row) => acc + row.otifPct, 0) / activeDataset.length
-  ).toFixed(1);
-  const totalAccrual = activeDataset.reduce((acc, row) => acc + row.accrualUsd, 0);
+  const sumMetric = (metric: keyof Pick<CustomReportPreviewRow, "cbm" | "valuation" | "volumeQty" | "accrualUsd">) => {
+    const values = activeDataset.map((row) => row[metric]).filter((value): value is number => value !== null);
+    return values.length > 0 ? values.reduce((sum, value) => sum + value, 0) : null;
+  };
+  const averageMetric = (metric: keyof Pick<CustomReportPreviewRow, "marginPct" | "otifPct">) => {
+    const values = activeDataset.map((row) => row[metric]).filter((value): value is number => value !== null);
+    return values.length > 0 ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(1) : "—";
+  };
+
+  const totalCbm = sumMetric("cbm");
+  const totalValuation = sumMetric("valuation");
+  const avgMargin = averageMetric("marginPct");
+  const totalVolume = sumMetric("volumeQty");
+  const avgOtif = averageMetric("otifPct");
+  const totalAccrual = sumMetric("accrualUsd");
+
+  const previewColumns: ColumnDef<CustomReportPreviewRow>[] = [
+    { accessorKey: "name", header: selectedDimension, enableSorting: false },
+    { accessorKey: "flow", header: "Flow", enableSorting: false, cell: ({ getValue }) => {
+      const flow = getValue<string>();
+      return <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${flow === "VMI" ? "bg-blue-100 text-blue-800" : flow === "Trading" ? "bg-purple-100 text-purple-800" : "bg-slate-100 text-slate-800"}`}>{flow}</span>;
+    } },
+    { accessorKey: "cbm", header: "Occupied CBM", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : `${value.toFixed(1)} m³`;
+    } },
+    { accessorKey: "valuation", header: "Valuation ($)", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : `$${value.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+    } },
+    { accessorKey: "marginPct", header: "Margin %", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : `${value}%`;
+    } },
+    { accessorKey: "volumeQty", header: "Volume", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : value.toLocaleString();
+    } },
+    { accessorKey: "otifPct", header: "OTIF %", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : `${value}%`;
+    } },
+  ];
+
+  const previewFooter = (
+    <tr className="border-t-2 border-slate-900 bg-slate-100 font-mono text-xs font-bold text-slate-900">
+      <td className="font-body">TOTALS / COMPOSITE AVERAGE</td>
+      <td className="text-center">—</td>
+      <td className="text-right">{totalCbm === null ? "—" : `${totalCbm.toFixed(1)} m³`}</td>
+      <td className="text-right">{totalValuation === null ? "—" : `$${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}</td>
+      <td className="text-right text-emerald-800">{avgMargin}%</td>
+      <td className="text-right">{totalVolume === null ? "—" : totalVolume.toLocaleString()}</td>
+      <td className="text-right text-blue-800">{avgOtif}%</td>
+    </tr>
+  );
+
+  const previewMobileFooter = (
+    <div className="rounded-xl border border-slate-300 bg-slate-100 p-3 font-mono text-xs font-bold text-slate-900">
+      <p className="mb-2 font-body">TOTALS / COMPOSITE AVERAGE</p>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+        <dt>Occupied CBM</dt><dd className="text-right">{totalCbm === null ? "—" : `${totalCbm.toFixed(1)} m³`}</dd>
+        <dt>Valuation ($)</dt><dd className="text-right">{totalValuation === null ? "—" : `$${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}</dd>
+        <dt>Margin %</dt><dd className="text-right text-emerald-800">{avgMargin}%</dd>
+        <dt>Volume</dt><dd className="text-right">{totalVolume === null ? "—" : totalVolume.toLocaleString()}</dd>
+        <dt>OTIF %</dt><dd className="text-right text-blue-800">{avgOtif}%</dd>
+      </dl>
+    </div>
+  );
 
   const handlePrint = () => {
     window.print();
@@ -163,11 +190,11 @@ export function CustomReportBuilderModal({
         [
           `"${row.name}"`,
           `"${row.flow}"`,
-          row.cbm.toFixed(1),
-          row.valuation.toFixed(2),
-          `${row.marginPct}%`,
-          row.volumeQty,
-          `${row.otifPct}%`,
+          row.cbm === null ? "" : row.cbm.toFixed(1),
+          row.valuation === null ? "" : row.valuation.toFixed(2),
+          row.marginPct === null ? "" : `${row.marginPct}%`,
+          row.volumeQty === null ? "" : row.volumeQty,
+          row.otifPct === null ? "" : `${row.otifPct}%`,
         ].join(",")
       );
     });
@@ -236,7 +263,7 @@ export function CustomReportBuilderModal({
         {/* ── Studio Header Bar ───────────────────────────────────────── */}
         <div className="modal-header-bar flex items-center justify-between border-b border-outline-variant/30 bg-surface px-6 py-3.5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs">
+            <div data-icon-tile className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white">
               <Sparkles size={20} />
             </div>
             <div>
@@ -255,6 +282,7 @@ export function CustomReportBuilderModal({
           </div>
 
           <div className="flex items-center gap-2">
+            <SharedTooltip content="Close custom report studio">
             <button
               type="button"
               onClick={onClose}
@@ -263,6 +291,7 @@ export function CustomReportBuilderModal({
             >
               <X size={18} />
             </button>
+            </SharedTooltip>
           </div>
         </div>
 
@@ -285,7 +314,7 @@ export function CustomReportBuilderModal({
                   type="text"
                   value={reportTitle}
                   onChange={(e) => setReportTitle(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-heading text-xs font-bold text-brand-navy shadow-2xs focus:border-brand-navy focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-heading text-xs font-bold text-brand-navy focus:border-brand-navy focus:outline-hidden"
                 />
               </div>
 
@@ -294,32 +323,32 @@ export function CustomReportBuilderModal({
                   <label className="font-label text-[11px] font-bold text-slate-700">
                     Category
                   </label>
-                  <select
+                  <SearchableSelect
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ReportCategory)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                   >
                     <option value="Financial">Financial</option>
                     <option value="Inventory">Inventory</option>
                     <option value="Operations">Operations</option>
                     <option value="Settlement">Settlement</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div>
                   <label className="font-label text-[11px] font-bold text-slate-700">
                     Time Horizon
                   </label>
-                  <select
+                  <SearchableSelect
                     value={horizon}
                     onChange={(e) => setHorizon(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                   >
-                    <option value="Last 7 Days (Sep 05 - Sep 12, 2026)">Last 7 Days</option>
-                    <option value="Last 30 Days (Aug 15 - Sep 12, 2026)">Last 30 Days</option>
-                    <option value="Current Quarter (Q3 2026)">Current Quarter</option>
-                    <option value="Year-to-Date (FY 2026)">Year-to-Date</option>
-                  </select>
+                    <option value="Last 7 Days">Last 7 Days</option>
+                    <option value="Last 30 Days">Last 30 Days</option>
+                    <option value="Current Quarter">Current Quarter</option>
+                    <option value="Year-to-Date">Year-to-Date</option>
+                  </SearchableSelect>
                 </div>
               </div>
 
@@ -327,16 +356,13 @@ export function CustomReportBuilderModal({
                 <label className="font-label text-[11px] font-bold text-slate-700">
                   Logistics Facility Scope
                 </label>
-                <select
+                <SearchableSelect
                   value={facilityZone}
                   onChange={(e) => setFacilityZone(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                 >
-                  <option value="Warehouse 1 — All Logistics Zones">Warehouse 1 — All Zones</option>
-                  <option value="Zone A — High-Bay Pallet Racks">Zone A — High-Bay Racks</option>
-                  <option value="Zone B — Bulk Staging & Floor Stacks">Zone B — Bulk Staging</option>
-                  <option value="Zone C — Cold Chain Cleanroom">Zone C — Cold Chain</option>
-                </select>
+                  <option value="All active locations">All active locations</option>
+                </SearchableSelect>
               </div>
             </div>
 
@@ -371,7 +397,7 @@ export function CustomReportBuilderModal({
                       onClick={() => toggleMetric(metric)}
                       className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition-all ${
                         isChecked
-                          ? "border-blue-600 bg-blue-50/80 font-bold text-brand-navy shadow-2xs"
+                          ? "border-blue-600 bg-blue-50/80 font-bold text-brand-navy"
                           : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/60"
                       }`}
                     >
@@ -417,7 +443,7 @@ export function CustomReportBuilderModal({
                       onClick={() => setSelectedDimension(dim)}
                       className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition-all ${
                         selectedDimension === dim
-                          ? "border-indigo-600 bg-indigo-50/80 font-bold text-indigo-950 shadow-2xs"
+                          ? "border-indigo-600 bg-indigo-50/80 font-bold text-indigo-950"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100/60"
                       }`}
                     >
@@ -446,7 +472,7 @@ export function CustomReportBuilderModal({
                        onClick={() => setChartType(ct.id as "bar" | "line" | "none")}
                       className={`rounded-xl border py-1.5 text-center text-xs font-bold transition-all ${
                         chartType === ct.id
-                          ? "border-brand-navy bg-brand-navy text-white shadow-2xs"
+                          ? "border-brand-navy bg-brand-navy text-white"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                       }`}
                     >
@@ -486,9 +512,10 @@ export function CustomReportBuilderModal({
           {/* ── Right Panel: Live Document Canvas ────────────────────────── */}
           <div className="flex-1 min-w-0 bg-slate-200/80 p-4 sm:p-6 overflow-y-auto flex flex-col items-center">
             {/* Canvas Toolbar */}
-            <div className="builder-toolbar mb-4 flex w-full max-w-[850px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-300 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur-md">
+            <div className="builder-toolbar mb-4 flex w-full max-w-[850px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-300 bg-white/95 px-4 py-2.5 shadow-xs backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <span className="font-label text-xs font-bold text-brand-navy">Preview Zoom:</span>
+                <SharedTooltip content="Zoom Out">
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.max(70, z - 10))}
@@ -497,9 +524,11 @@ export function CustomReportBuilderModal({
                 >
                   <ZoomOut size={14} />
                 </button>
+                </SharedTooltip>
                 <span className="w-10 text-center font-mono text-xs font-bold text-slate-800">
                   {zoomLevel}%
                 </span>
+                <SharedTooltip content="Zoom In">
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.min(130, z + 10))}
@@ -508,6 +537,8 @@ export function CustomReportBuilderModal({
                 >
                   <ZoomIn size={14} />
                 </button>
+                </SharedTooltip>
+                <SharedTooltip content="Reset Zoom">
                 <button
                   type="button"
                   onClick={() => setZoomLevel(100)}
@@ -516,6 +547,7 @@ export function CustomReportBuilderModal({
                 >
                   <RotateCcw size={14} />
                 </button>
+                </SharedTooltip>
               </div>
 
               {/* Action Buttons */}
@@ -523,7 +555,7 @@ export function CustomReportBuilderModal({
                 <button
                   type="button"
                   onClick={handleDownloadCsv}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   <Download size={13} className="text-emerald-700" />
                   <span>Export CSV</span>
@@ -532,7 +564,7 @@ export function CustomReportBuilderModal({
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors shadow-2xs"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-xs font-bold text-white hover:bg-brand-navy/90 transition-colors"
                 >
                   <Printer size={13} />
                   <span>Print / PDF Document</span>
@@ -541,7 +573,7 @@ export function CustomReportBuilderModal({
                 <button
                   type="button"
                   onClick={handleSaveAndArchive}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 font-label text-xs font-bold text-white hover:bg-emerald-800 transition-colors shadow-2xs"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 font-label text-xs font-bold text-white hover:bg-emerald-800 transition-colors"
                 >
                   <CheckCircle2 size={13} />
                   <span>Save &amp; Archive Report</span>
@@ -610,10 +642,7 @@ export function CustomReportBuilderModal({
                         Total Valuation
                       </p>
                       <p className="mt-1 font-heading text-base font-black text-brand-navy">
-                        ${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                      </p>
-                      <p className="mt-0.5 text-[10px] font-semibold text-emerald-700">
-                        +5.2% vs baseline
+                        {totalValuation === null ? "—" : `$${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
                       </p>
                     </div>
                   )}
@@ -624,10 +653,7 @@ export function CustomReportBuilderModal({
                         Occupied Space
                       </p>
                       <p className="mt-1 font-heading text-base font-black text-brand-navy">
-                        {totalCbm.toFixed(1)} m³
-                      </p>
-                      <p className="mt-0.5 text-[10px] font-semibold text-blue-700">
-                        84.2% Utilization
+                        {totalCbm === null ? "—" : `${totalCbm.toFixed(1)} m³`}
                       </p>
                     </div>
                   )}
@@ -640,9 +666,6 @@ export function CustomReportBuilderModal({
                       <p className="mt-1 font-heading text-base font-black text-brand-navy">
                         {avgMargin}%
                       </p>
-                      <p className="mt-0.5 text-[10px] font-semibold text-emerald-700">
-                        &gt; 20.0% Target
-                      </p>
                     </div>
                   )}
 
@@ -652,7 +675,7 @@ export function CustomReportBuilderModal({
                         Throughput Volume
                       </p>
                       <p className="mt-1 font-heading text-base font-black text-brand-navy">
-                        {totalVolume.toLocaleString()} units
+                        {totalVolume === null ? "—" : `${totalVolume.toLocaleString()} units`}
                       </p>
                       <p className="mt-0.5 text-[10px] font-semibold text-slate-600">
                         Consolidated flow
@@ -680,7 +703,7 @@ export function CustomReportBuilderModal({
                         VMI Storage Accruals
                       </p>
                       <p className="mt-1 font-heading text-base font-black text-brand-navy">
-                        ${totalAccrual.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                        {totalAccrual === null ? "—" : `$${totalAccrual.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
                       </p>
                       <p className="mt-0.5 text-[10px] font-semibold text-amber-700">
                         Pending Period Close
@@ -703,6 +726,11 @@ export function CustomReportBuilderModal({
                   </div>
 
                   <div className="h-44 w-full">
+                    {activeDataset.length === 0 ? (
+                      <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-4 text-center text-xs text-slate-500">
+                        No live records are available for this dimension and scope.
+                      </div>
+                    ) : (
                     <ResponsiveContainer width="100%" height="100%">
                       {chartType === "bar" ? (
                         <BarChart
@@ -712,33 +740,33 @@ export function CustomReportBuilderModal({
                           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 9, fill: "#475569" }}
+                            tick={{ fontSize: 12, fill: "#475569" }}
                             interval={0}
                             tickFormatter={(val) =>
                               val.length > 16 ? `${val.slice(0, 14)}...` : val
                             }
                           />
-                          <YAxis tick={{ fontSize: 9, fill: "#475569" }} />
+                          <YAxis tick={{ fontSize: 12, fill: "#475569" }} />
                           <Tooltip
                             contentStyle={{
-                              fontSize: "11px",
+                              fontSize: "14px",
                               borderRadius: "8px",
                               backgroundColor: "#0f172a",
                               color: "#fff",
                               border: "none",
                             }}
                           />
-                          <Legend wrapperStyle={{ fontSize: "10px", paddingTop: "4px" }} />
+                          <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "4px" }} />
                           <Bar
                             dataKey="cbm"
                             name="Occupied CBM (m³)"
-                            fill="#1e3a8a"
+                            fill="var(--chart-series-one)"
                             radius={[4, 4, 0, 0]}
                           />
                           <Bar
                             dataKey="marginPct"
                             name="Margin %"
-                            fill="#059669"
+                            fill="var(--chart-series-two)"
                             radius={[4, 4, 0, 0]}
                           />
                         </BarChart>
@@ -750,28 +778,28 @@ export function CustomReportBuilderModal({
                           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 9, fill: "#475569" }}
+                            tick={{ fontSize: 12, fill: "#475569" }}
                             interval={0}
                             tickFormatter={(val) =>
                               val.length > 16 ? `${val.slice(0, 14)}...` : val
                             }
                           />
-                          <YAxis tick={{ fontSize: 9, fill: "#475569" }} />
+                          <YAxis tick={{ fontSize: 12, fill: "#475569" }} />
                           <Tooltip
                             contentStyle={{
-                              fontSize: "11px",
+                              fontSize: "14px",
                               borderRadius: "8px",
                               backgroundColor: "#0f172a",
                               color: "#fff",
                               border: "none",
                             }}
                           />
-                          <Legend wrapperStyle={{ fontSize: "10px", paddingTop: "4px" }} />
+                          <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "4px" }} />
                           <Line
                             type="monotone"
                             dataKey="cbm"
                             name="Occupied CBM (m³)"
-                            stroke="#1e3a8a"
+                            stroke="var(--chart-series-one)"
                             strokeWidth={2}
                             dot={{ r: 3 }}
                           />
@@ -779,13 +807,15 @@ export function CustomReportBuilderModal({
                             type="monotone"
                             dataKey="otifPct"
                             name="OTIF %"
-                            stroke="#059669"
+                            stroke="var(--chart-series-two)"
                             strokeWidth={2}
+                            strokeDasharray="6 3"
                             dot={{ r: 3 }}
                           />
                         </LineChart>
                       )}
                     </ResponsiveContainer>
+                    )}
                   </div>
                 </div>
               )}
@@ -801,71 +831,30 @@ export function CustomReportBuilderModal({
                   </span>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-slate-200">
-                  <table className="w-full border-collapse text-left text-xs font-body">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-100 font-label text-[11px] font-bold text-slate-800">
-                        <th className="px-3.5 py-2.5">{selectedDimension}</th>
-                        <th className="px-3 py-2.5 text-center">Flow</th>
-                        <th className="px-3 py-2.5 text-right">Occupied CBM</th>
-                        <th className="px-3 py-2.5 text-right">Valuation ($)</th>
-                        <th className="px-3 py-2.5 text-right">Margin %</th>
-                        <th className="px-3 py-2.5 text-right">Volume</th>
-                        <th className="px-3 py-2.5 text-right">OTIF %</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                      {activeDataset.map((row, idx) => (
-                        <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"}>
-                          <td className="px-3.5 py-2 font-body font-semibold text-slate-900">
-                            {row.name}
-                          </td>
-                          <td className="px-3 py-2 text-center font-label">
-                            <span
-                              className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                                row.flow === "VMI"
-                                  ? "bg-blue-100 text-blue-800"
-                                  : row.flow === "Trading"
-                                  ? "bg-purple-100 text-purple-800"
-                                  : "bg-slate-100 text-slate-800"
-                              }`}
-                            >
-                              {row.flow}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2 text-right text-slate-700">
-                            {row.cbm.toFixed(1)} m³
-                          </td>
-                          <td className="px-3 py-2 text-right font-bold text-slate-900">
-                            ${row.valuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="px-3 py-2 text-right text-emerald-700 font-bold">
-                            {row.marginPct}%
-                          </td>
-                          <td className="px-3 py-2 text-right text-slate-700">
-                            {row.volumeQty.toLocaleString()}
-                          </td>
-                          <td className="px-3 py-2 text-right text-blue-700 font-bold">
-                            {row.otifPct}%
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-900 bg-slate-100 font-mono text-xs font-bold text-slate-900">
-                        <td className="px-3.5 py-2.5 font-body">TOTALS / COMPOSITE AVERAGE</td>
-                        <td className="px-3 py-2.5 text-center">—</td>
-                        <td className="px-3 py-2.5 text-right">{totalCbm.toFixed(1)} m³</td>
-                        <td className="px-3 py-2.5 text-right">
-                          ${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="px-3 py-2.5 text-right text-emerald-800">{avgMargin}%</td>
-                        <td className="px-3 py-2.5 text-right">{totalVolume.toLocaleString()}</td>
-                        <td className="px-3 py-2.5 text-right text-blue-800">{avgOtif}%</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                <DataTable
+                  columns={previewColumns}
+                  data={activeDataset}
+                  showHeader={false}
+                  enableGlobalSearch={false}
+                  enablePagination={false}
+                  emptyMessage="No live records are available for this dimension and scope."
+                  stickyColumnIds={["name"]}
+                  renderFooter={previewFooter}
+                  renderMobileFooter={previewMobileFooter}
+                  renderMobileCard={({ row }) => (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 font-mono text-[11px]">
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+                        <dt className="font-body font-semibold text-slate-600">{selectedDimension}</dt><dd className="text-right font-body font-semibold text-slate-900">{row.original.name}</dd>
+                        <dt className="font-body text-slate-600">Flow</dt><dd className="text-right">{row.original.flow}</dd>
+                        <dt className="font-body text-slate-600">Occupied CBM</dt><dd className="text-right">{row.original.cbm === null ? "—" : `${row.original.cbm.toFixed(1)} m³`}</dd>
+                        <dt className="font-body text-slate-600">Valuation ($)</dt><dd className="text-right">{row.original.valuation === null ? "—" : `$${row.original.valuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}</dd>
+                        <dt className="font-body text-slate-600">Margin %</dt><dd className="text-right">{row.original.marginPct === null ? "—" : `${row.original.marginPct}%`}</dd>
+                        <dt className="font-body text-slate-600">Volume</dt><dd className="text-right">{row.original.volumeQty === null ? "—" : row.original.volumeQty.toLocaleString()}</dd>
+                        <dt className="font-body text-slate-600">OTIF %</dt><dd className="text-right">{row.original.otifPct === null ? "—" : `${row.original.otifPct}%`}</dd>
+                      </dl>
+                    </div>
+                  )}
+                />
               </div>
 
               {/* ── Tri-Sign-off Authorization Block ───────────────────── */}

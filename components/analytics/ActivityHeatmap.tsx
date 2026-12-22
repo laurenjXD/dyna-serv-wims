@@ -10,6 +10,7 @@
 // are unaffected beyond their title string.
 
 import { useState } from "react";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import type { FlowType } from "./types";
 import { heatmapLegend, heatmapLevel } from "./utils";
 
@@ -57,9 +58,9 @@ export function ActivityHeatmap({ data, flowFilter, onFilterChange, title }: {
   const weeks = buildWeeks(values);
 
   return <section className="rounded-xl bg-surface-white p-6 shadow-elevation-1">
-    <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Heatmap flow filter">
+    <div className={`mb-4 ${tabListClassName} flex-wrap`} role="tablist" aria-label="Heatmap flow filter">
       {filters.map((filter) => <button key={filter.value} type="button" role="tab" aria-selected={flowFilter === filter.value}
-        onClick={() => onFilterChange(filter.value)} className={`rounded-full px-4 py-2 font-label text-label font-semibold ${flowFilter === filter.value ? "bg-primary text-surface-white" : "bg-surface-light-grey text-on-surface"}`}>
+        onClick={() => onFilterChange(filter.value)} className={tabTriggerClassName(flowFilter === filter.value, "px-3 py-2")}>
         {filter.label}
       </button>)}
     </div>
@@ -81,7 +82,7 @@ export function ActivityHeatmap({ data, flowFilter, onFilterChange, title }: {
               aria-label={`${item.date}: ${item.count} transactions`}
               onFocus={() => setActiveDate(item.date)} onBlur={() => setActiveDate(null)}
               onClick={() => setActiveDate((current) => (current === item.date ? null : item.date))}
-              className={`relative flex aspect-square min-h-10 w-full items-center justify-center rounded-lg font-mono text-mono-sm font-semibold ${levelClasses[level]} ${levelTextClasses[level]} transition-transform duration-150 hover:scale-105 focus:z-10 focus:outline-none focus:ring-2 focus:ring-brand-navy`}>
+              className={`relative flex aspect-square min-h-10 w-full items-center justify-center rounded-lg font-mono text-mono-sm font-semibold ${levelClasses[level]} ${levelTextClasses[level]} transition-transform duration-150 hover:scale-105 focus:z-10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy`}>
               {item.dayOfMonth}
               {activeDate === item.date && <span role="status"
                 className="absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-on-surface px-2 py-1 font-body text-body-sm text-surface-white shadow-elevation-2">

@@ -34,6 +34,8 @@ export interface RouteRegistryEntry {
   path: string;
   surface: ShellSurface;
   capability: string;
+  /** Additional capabilities that can make the route visible in navigation. */
+  alternateCapabilities?: readonly string[];
   featureSpecs: readonly string[];
   launchStatus: RouteLaunchStatus;
   group: NavGroup;
@@ -64,6 +66,17 @@ export const ROUTE_REGISTRY: readonly RouteRegistryEntry[] = [
     path: "/receiving/[wrr_id]",
     surface: "floor",
     capability: "receiving.view",
+    featureSpecs: ["07-incoming-receiving"],
+    launchStatus: "launch",
+    group: "Main",
+  },
+  {
+    // Gap G2 (2026-12-10): the floor receive loop and putaway step live on
+    // their own route so navigation can hide during the scan flow.
+    id: "receiving-receive",
+    path: "/receiving/[wrr_id]/receive",
+    surface: "floor",
+    capability: "receiving.scan",
     featureSpecs: ["07-incoming-receiving"],
     launchStatus: "launch",
     group: "Main",
@@ -116,8 +129,9 @@ export const ROUTE_REGISTRY: readonly RouteRegistryEntry[] = [
   {
     id: "approvals",
     path: "/approvals",
-    surface: "office",
-    capability: "fifo_override.approve",
+    surface: "shared",
+    capability: "fifo_override.request",
+    alternateCapabilities: ["fifo_override.approve"],
     featureSpecs: ["09-approval-queue"],
     launchStatus: "launch",
     group: "Main",
@@ -147,7 +161,10 @@ export const ROUTE_REGISTRY: readonly RouteRegistryEntry[] = [
     id: "migration",
     path: "/migration",
     surface: "office",
-    capability: "users.read",
+    // Keep the route discoverable to administrators with the migration's
+    // operational master-data grant. The page and server actions perform the
+    // stricter administrator + item/location/rate-card checks themselves.
+    capability: "parties.manage",
     featureSpecs: ["24-data-migration-and-seeding"],
     launchStatus: "launch",
     group: "Master Data",

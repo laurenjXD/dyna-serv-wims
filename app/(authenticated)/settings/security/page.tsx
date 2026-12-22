@@ -1,6 +1,8 @@
 import { getSecuritySettings, listActiveSessions, getSystemAuditEvents } from "./actions";
 import { SecuritySettingsView } from "@/components/settings/SecuritySettingsView";
 import { ShellStateView } from "@/components/global/ShellStateView";
+import { createPageResolver } from "@/lib/auth/page-resolver";
+import { requirePermission } from "@/lib/rbac/guard";
 
 export default async function SettingsSecurityPage() {
   const [settingsRes, sessionsRes, eventsRes] = await Promise.all([
@@ -13,22 +15,19 @@ export default async function SettingsSecurityPage() {
     return <ShellStateView state={{ kind: "forbidden" }} />;
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-heading text-headline-md font-extrabold text-on-surface">
-          Security &amp; BYOD Governance
-        </h1>
-        <p className="font-body text-body-md text-text-grey mt-1">
-          Configure warehouse network isolation, authentication rules, BYOD floor sessions, and immutable system audit ledger.
-        </p>
-      </div>
+  const resolver = await createPageResolver();
+  const securityPermission = await requirePermission(resolver, "settings.security_manage");
 
-      <SecuritySettingsView
-        initialSettings={settingsRes.data}
-        initialSessions={sessionsRes.data}
-        initialEvents={eventsRes.data}
-      />
-    </div>
+  // The page header now lives in SecuritySettingsView, alongside every other
+  // tab's header, so the settings area has one consistent heading hierarchy
+  // (specs/00-steering/settings-page-audit-2026-12-11.md finding X2).
+  return (
+    <SecuritySettingsView
+      initialSettings={settingsRes.data}
+      initialSessions={sessionsRes.data}
+      initialEvents={eventsRes.data}
+      initialEventTotal={eventsRes.total}
+      canManageSecurity={securityPermission.kind === "authorized"}
+    />
   );
 }

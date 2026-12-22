@@ -1,5 +1,8 @@
 # Reporting & Analytics — Tasks
 
+The [report workspace amendment](report-workspace-amendment.md) records the
+approved customization scope and its implementation checks.
+
 Status: Approved
 Updated: 2026-08-06
 
@@ -97,10 +100,10 @@ Dependency on spec `04` (scheduled infrastructure) is partial: the `daily_transa
 1. Create `components/analytics/KpiCard.tsx` — props interface per `design.md` §4.1; `data-display` typography for value; `label` typography for label; trend arrow + color + text (never color alone); `aria-label` in the format `"{label}: {value}, {direction} {pct}% from prior period"`.
 2. Create `components/analytics/KpiCardGroup.tsx` — responsive CSS grid wrapper; `grid-cols-1` → `md:grid-cols-2` → `lg:grid-cols-3`.
 3. Create `components/analytics/ActivityHeatmap.tsx` — 52-col × 7-row CSS Grid; five `brand-navy` opacity tiers (not arbitrary Tailwind blue shades); legend strip with text labels alongside each swatch; keyboard navigation with `role="grid"` and `role="gridcell"`; tooltip on hover/focus showing date and count in `body-sm` + `mono`; flow filter tabs.
-4. Create `components/analytics/TrendLineChart.tsx` — `brand-royal-blue` line on `surface-white`; Roboto Mono x-axis labels; Epilogue y-axis labels; `role="img"` with `aria-label`; hidden `role="table"` for screen reader data.
+4. Create `components/analytics/TrendLineChart.tsx` — `brand-royal-blue` line on `surface-white`; mono role x-axis labels; label role y-axis labels; `role="img"` with `aria-label`; hidden `role="table"` for screen reader data.
 5. Create `components/analytics/BarChart.tsx` — categorical bars; status color tokens for status-partitioned breakdowns; value label on every bar; `role="img"` + hidden data table.
 6. Create `components/analytics/DonutChart.tsx` — uses canonical `lot_status` tokens (`status-available`, `status-pending`, `status-held`, `status-neutral`, `brand-royal-blue` at 50% opacity for `expired`); legend with text label + count + percentage; center value display; `role="img"` + hidden data table.
-7. Create `components/analytics/StockLevelTable.tsx` — Epilogue SemiBold uppercase headers; Outfit body; Roboto Mono for quantities and codes; `radius-full` status badges with text; `aria-sort` on sortable headers; expiry-imminent warning icon; horizontal scroll container at `md`/base.
+7. Create `components/analytics/StockLevelTable.tsx` — label role SemiBold uppercase headers; body role body; mono role for quantities and codes; `radius-full` status badges with text; `aria-sort` on sortable headers; expiry-imminent warning icon; horizontal scroll container at `md`/base.
 8. Create `components/analytics/AlertBanner.tsx` — severity icon + message + CTA link; `status-pending` / `status-held` color paired with icon; keyboard-focusable link.
 9. Create `components/analytics/RecentActivityFeed.tsx` — movement type badges; `mono` for codes and quantities; `body-sm` timestamp.
 10. Create `components/analytics/FlowPartitionSummary.tsx` — three equal panels at `lg`, stacked at `md`/base; Supplies panel hidden for `party_user` callers; flow accent colors per `design.md` §4.10.
@@ -248,3 +251,125 @@ Before setting `Status: Approved`, both signatories must confirm all items below
 - [x] `db-migration-verifier` reports PASS on all migrations introduced by this spec.
 - [x] `rbac-rls-reviewer` reports no findings on analytics pages and export handlers.
 - [x] `stock_entries` does not appear anywhere in this feature's code or queries.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+- [ ] Distinguish physically present, date-expired, blocked, and permitted-with-acknowledgement quantities using the shared eligibility contract without double counting or changing billing.
+- [x] Incorporate the approved amendment requirements/design/tasks and canonical storage/security choices.
+- [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
+- [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
+- [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Chart motion and colour amendment (WP11) — 2026-12-10
+
+Scope: decision U3 (reduced-motion-aware chart animation on office dashboards only), decision U2 (own components plus Recharts; no admin template), and decision F2 (chart colours from the D2 palette tokens). Source: `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md`. This amendment does not change `Status` and is not approved for code until both sign-offs below are complete.
+
+Open, not part of this scope: status colours `status-held` (`#EF4444`) and `status-neutral` (`#64748B`). They are not changed until the Product Owner decides.
+
+### 17. Chart motion and colour (WP11)
+Testing: component tests for `prefers-reduced-motion` handling per `design.md` §8.3; axe-core on `/reports` and `/reports/inventory`.
+- [ ] Add a short animation (300–500ms) to office dashboard charts, with `isAnimationActive` set from a `prefers-reduced-motion` check.
+- [ ] Keep floor screens animation-free. Only office dashboards are in scope.
+- [ ] Review `components/analytics/WaterfallChart.tsx`: it currently disables animation only on a helper bar; apply the same reduced-motion rule to its visible series.
+- [ ] Replace legacy colour literals in `components/analytics/*`, `components/dashboard/*`, `components/reporting/*`, and `components/reports/*` with D2 palette token values.
+- [ ] Keep the no-colour-alone rule: each chart series also uses a pattern, label, or text value.
+- [ ] Use own components plus Recharts; do not introduce an admin template.
+
+### Sign-off — chart motion and colour amendment (2026-12-10)
+- [x] Product Owner approval — Name/Role: User, 2026-12-10
+- [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)
+
+## Visualization and chart-system amendment (2026-12-18)
+
+Status: Approved. Product Owner approval: User, explicit instruction to
+implement, 2026-12-18. Technical/design sign-off: System after source and HIG
+reconciliation, 2026-12-18.
+
+- [ ] Reorder Reports around period/model context, summary, movement, and
+  exceptions; preserve all existing authorization and financial gates.
+- [ ] Create/reuse shared chart frame and formatting primitives; migrate the
+  Reports and office dashboard charts to shared titles, summaries, units,
+  legends, data alternatives, reduced motion, and loading/empty/unavailable
+  states.
+- [ ] Correct delivery conformance labels/target semantics to match the
+  available receipt-presence source; do not label it OTIF or on-time.
+- [ ] Hide or clearly mark report-builder actions/templates unavailable until
+  generation and preview data are genuinely supported; avoid sample values.
+- [ ] Review rendered Reports at 375px, 768px, and 1280px; obtain
+  `design-system-auditor` review.
+
+Testing: no analytics calculations or query contracts change. Do not mark
+runtime/accessibility/PDF validation complete until the specified evidence is
+actually recorded.
+
+## Card typography amendment (2026-12-20)
+
+Status: Approved by both required leads, as reported by the user on
+2026-12-20.
+
+- [ ] Apply 20px/28px primary card headings and 16px/24px nested card headings
+  across Reports and Analytics, preserving page title, KPI, body, axis, legend,
+  and floor typography (requirements R8; design Pending amendment).
+- [ ] Verify card headings at 375px, 768px, 1280px, and browser zoom for
+  wrapping, contrast, keyboard/assistive structure, and no overlap.
+- [ ] Run focused tests, typecheck, lint, and build; obtain
+  `design-system-auditor` review.
+
+### Required amendment sign-offs
+
+- [x] Technical Lead: User-reported approval, 2026-12-20.
+- [x] Product/Operations Lead: User-reported approval, 2026-12-20.
+
+## Approved amendment — Model-specific value and monetization (2026-12-20)
+
+Implementation is authorized by the Product Owner and standing System
+second-approver sign-off recorded in
+`amendment-model-specific-value-and-monetization.md`.
+
+1. Add a financial value and monetization panel to `/reports`, gated by
+   `reporting.financial_read` in both page loading and query projection. Add
+   VMI and Trading model selection and preserve date/model selection in URL
+   parameters. Leave Supplies unavailable until its valuation basis is
+   approved.
+2. VMI metrics must reuse `vmi_daily_balance_ledger`, VMI billing-period,
+   charge-line, and payment records as appropriate. Report occupied/billed
+   CBM-days, accrued charges, and distinct issued/paid/outstanding measures
+   only when their canonical records support them. Use existing period bounds
+   and contract-calculated storage amounts. Do not calculate from current CBM
+   times rate. Link to `/billing-pricing` with supported month/year, section,
+   subtab, and party parameters.
+3. Trading period flows must use immutable `trading_invoice_lines` sale
+   snapshots and canonical dispatched pick-list associations, matching the
+   Billing & Pricing ledger. Current owned stock value and aged stock are
+   separate snapshots using remaining canonical lot balances, cost basis, and
+   confirmed receiving history. Do not use current item price as a historical
+   sale price, arbitrary defaults, or an age-only claim that an item is unsold.
+   Link sales/margin to the Trading ledger with supported period parameters.
+4. Render separate VMI CBM/charge trends and Trading sales/COGS/margin plus
+   owned/aged stock value trends. Provide text summaries and an accessible data
+   table. Label currency, source period, snapshot as-of date, and valuation
+   basis. Do not combine currencies.
+5. Reuse source semantics from `lib/billing/queries/vmi-ledger.ts` and
+   `lib/billing/queries/trading-margin.ts`; keep billing page edits out of
+   scope. Report any data-source gap with an unavailable state instead of a
+   fabricated zero.
+6. Preserve existing local changes in reports components and query modules;
+   integrate through minimal scoped additions or new files.
+7. Verify query authorization, period/model filtering, ledger reconciliation,
+   empty/unavailable state, chart accessibility, and direct destination links.
+   Record all verification evidence before marking implementation complete.
+
+Implementation dependencies: Specs 12 and 13 remain the billing source owners;
+this report consumes their canonical data and does not change their pricing,
+posting, or settlement behavior.
+
+## Office dashboard and reports visual refresh (2026-12-21)
+
+See `office-visual-refresh-amendment/tasks.md` for the approved hierarchy,
+comparison, motion, chart-selection, state, and customization checklist. Keep
+both this checklist and the linked amendment open until runtime and browser
+verification evidence is recorded.

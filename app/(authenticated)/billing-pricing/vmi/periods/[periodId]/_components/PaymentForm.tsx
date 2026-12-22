@@ -1,5 +1,8 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { useActionState } from "react";
 import { recordVmiPaymentAction, type VmiPaymentState } from "../../_actions";
 
@@ -28,7 +31,7 @@ export function PaymentForm({ partyId, periodId }: Props) {
       )}
       {state.ok && (
         <div className="rounded-lg bg-status-available/10 p-3 font-body text-body-sm text-status-available">
-          Payment recorded successfully.
+          Payment recorded for this period.
         </div>
       )}
       <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -40,15 +43,15 @@ export function PaymentForm({ partyId, periodId }: Props) {
         </div>
         <div>
           <label htmlFor="period-payment-date" className="block font-label text-label font-bold text-on-surface">Date</label>
-          <input id="period-payment-date" name="paymentDate" required type="date" className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-md" />
+          <FilterDateInput id="period-payment-date" name="paymentDate" label="Date" required />
         </div>
         <div>
           <label htmlFor="period-payment-type" className="block font-label text-label font-bold text-on-surface">Type</label>
-          <select id="period-payment-type" name="type" defaultValue="payment" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md">
+          <SearchableSelect id="period-payment-type" name="type" defaultValue="payment" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md">
             <option value="payment">Payment</option>
             <option value="credit_memo">Credit memo</option>
             <option value="adjustment">Adjustment</option>
-          </select>
+          </SearchableSelect>
         </div>
         <div>
           <label htmlFor="period-payment-notes" className="block font-label text-label font-bold text-on-surface">Notes</label>

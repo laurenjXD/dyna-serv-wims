@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // Approval Queue — request detail, target snapshot, and approve/reject controls.
 //
 // Traceability:
@@ -6,7 +7,7 @@
 //     §7 (queue UI — office surface, one primary action, rejection secondary)
 //   specs/09-approval-queue/requirements.md R4 (decision recording), R4.5
 //     (self-approval prohibition), R5 (consumption), R8 (offline: Tier 2 only)
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation:
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation:
 //     bg-surface-white), §9 (buttons: h-11 office target, brand-red
 //     primary, diagonal-cut motif), §10 (motion: motion-safe: prefix always)
 //
@@ -17,7 +18,7 @@
 
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronLeft, User, Clock, AlertTriangle } from "lucide-react";
+import { User, Clock, AlertTriangle } from "@/components/ui/icons";
 import { eq, and } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -26,6 +27,12 @@ import { getApprovalRequest } from "@/lib/db/queries/approvals";
 import { approveRequest, rejectRequest, archiveExpiredApprovalRequest } from "@/lib/actions/approvals";
 import { listStockView, buildStockAllocationPreview } from "@/lib/db/queries/inventory";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateTime } from "@/lib/user-settings/format";
+import { withRlsTransaction } from "@/lib/db/rls-transaction";
+import { rlsPool } from "@/lib/db/rls-pool";
+import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -42,6 +49,7 @@ type ApprovalStatus =
 interface FifoOverrideSnapshot {
   item_id: string;
   item_code: string;
+  customer_item_code?: string | null;
   lot_id: string;
   lot_number: string;
   location_id: string;
@@ -148,32 +156,105 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   const { error: decisionError } = await searchParams;
   const resolver = await createPageResolver();
 
-  // Gate on fifo_override.approve — reviewers only.
+  // Approval detail supports FIFO reviewers and physical-fit supervisors.
   // notFound rather than forbidden: existence of a specific approval ID should
   // not be disclosed to non-reviewers (design.md §7, requirements.md R7.5).
-  const permResult = await requirePermission(resolver, "fifo_override.approve");
-  if (permResult.kind !== "authorized") {
-    notFound();
-  }
+  const [fifoPermission, fitPermission, recoveryPermission] = await Promise.all([
+    requirePermission(resolver, "fifo_override.approve"),
+    requirePermission(resolver, "receiving_physical_fit.approve"),
+    requirePermission(resolver, "pick_recovery.approve"),
+  ]);
+  const requesterPermission = await requirePermission(resolver, "fifo_override.request");
 
-  // Reviewer's userId — used for self-approval UI guard.
-  // The server actions re-check this independently (design.md §5; 02 §3.4).
-  const reviewerUserId = permResult.context.userId;
+  const hasReviewerAccess = fifoPermission.kind === "authorized" || fitPermission.kind === "authorized" || recoveryPermission.kind === "authorized";
+  const canLoadRequesterRecord = requesterPermission.kind === "authorized" && !hasReviewerAccess;
+  if (!hasReviewerAccess && !canLoadRequesterRecord) notFound();
 
   // Load request with decisions.
-  const request = await getApprovalRequest(db, approvalId);
+  const requestResult = canLoadRequesterRecord
+    ? await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) => {
+        if (!tx.db) return null;
+        return getApprovalRequest(tx.db as typeof db, approvalId);
+      })
+    : null;
+  const request = canLoadRequesterRecord
+    ? requestResult?.kind === "ok" ? requestResult.value : null
+    : await getApprovalRequest(db, approvalId);
   if (!request) {
     notFound();
   }
 
+  const isPhysicalFit = request.approvalType === "receiving_physical_fit";
+  const isOutboundDiscrepancy = request.approvalType === "outbound_source_discrepancy";
+  const canReview = isPhysicalFit
+    ? fitPermission.kind === "authorized"
+    : isOutboundDiscrepancy ? recoveryPermission.kind === "authorized" : fifoPermission.kind === "authorized";
+  const isRequesterView = !isPhysicalFit
+    && requesterPermission.kind === "authorized"
+    && requesterPermission.context.userId === request.requesterUserId;
+  if (!canReview && !isRequesterView) notFound();
+  const reviewerUserId = isPhysicalFit && fitPermission.kind === "authorized"
+    ? fitPermission.context.userId
+    : isOutboundDiscrepancy && recoveryPermission.kind === "authorized"
+      ? recoveryPermission.context.userId
+    : fifoPermission.kind === "authorized"
+      ? fifoPermission.context.userId
+      : requesterPermission.kind === "authorized" ? requesterPermission.context.userId : "";
+
+  if (isPhysicalFit) {
+    const fitSnapshot = request.targetSnapshot as { palletId?: string; allocations?: Array<{ location?: string; cartons?: number; cbm?: number }>; measurements?: Record<string, number | null> };
+    async function decidePhysicalFit(formData: FormData) {
+      "use server";
+      const approve = formData.get("decision") === "approve";
+      const reason = String(formData.get("reason") ?? "");
+      try {
+        await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) =>
+          tx.execute({ sql: "SELECT public.decide_receiving_fit_approval($1::uuid,$2::boolean,$3::text)", params: [approvalId, approve, reason] }));
+        redirect(`/approvals/${approvalId}`);
+      } catch (error) {
+        if (error && typeof error === "object" && "digest" in error) throw error;
+        redirect(`/approvals/${approvalId}?error=${encodeURIComponent("Decision could not be recorded. Refresh and review the current request.")}`);
+      }
+    }
+    const pendingFit = request.status === "pending" && request.expiryAt.getTime() > Date.now() && !request.deletedAt;
+    const selfFit = reviewerUserId === request.requesterUserId;
+    return <main className="mx-auto w-full max-w-3xl px-4 py-5 text-slate-950 sm:px-6">
+      <PageBreadcrumb backHref="/approvals" backLabel="Approvals" currentLabel={request.requestNumber} monoCurrent className="mb-4" />
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Receiving · Physical fit</p>
+        <h1 className="mt-1 text-2xl font-bold">Verify pallet placement</h1>
+        <p className="mt-2 text-sm text-slate-700">Physically check this pallet and its assigned Storage positions. Approval records the check; Receiving revalidates capacity before posting.</p>
+        <dl className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+          <div><dt className="font-semibold text-slate-600">Pallet ID</dt><dd className="break-all font-mono text-base font-bold">{fitSnapshot.palletId ?? "Unavailable"}</dd></div>
+          <div><dt className="font-semibold text-slate-600">Status</dt><dd className="font-bold">{request.status === "pending" ? "Awaiting supervisor verification" : request.status.toUpperCase()}</dd></div>
+          <div className="sm:col-span-2"><dt className="font-semibold text-slate-600">Assigned locations and cartons</dt><dd>{(fitSnapshot.allocations ?? []).map((line,index)=><p key={index}>{line.location ?? "Storage"} · {line.cartons ?? 0} cartons · {Number(line.cbm ?? 0).toFixed(3)} CBM</p>)}</dd></div>
+        </dl>
+        {decisionError && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{decisionError}</p>}
+        {pendingFit && selfFit && <p role="status" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">You requested this check. Another authorized supervisor must decide.</p>}
+        {pendingFit && !selfFit && <form action={decidePhysicalFit} className="mt-5 space-y-3">
+          <label className="block text-sm font-semibold">Physical check notes <span className="font-normal text-slate-600">(required, at least 10 characters)</span><textarea name="reason" required minLength={10} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm" placeholder="Describe the physical fit check" /></label>
+          <div className="flex flex-col gap-2 sm:flex-row"><button name="decision" value="approve" className="min-h-11 flex-1 rounded-lg bg-brand-navy px-4 text-sm font-bold text-white">Approve physical fit</button><button name="decision" value="reject" className="min-h-11 flex-1 rounded-lg border border-rose-300 px-4 text-sm font-bold text-rose-800">Reject and return to Receiving</button></div>
+        </form>}
+        {!pendingFit && request.status === "rejected" && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">Rejected: {request.decisions?.[0]?.reason ?? "Review the decision record, then change the pallet location before requesting another check."}</p>}
+      </section>
+    </main>;
+  }
+
   // Cast targetSnapshot — FifoOverrideSnapshot per design.md §3.
-  const snapshot = request.targetSnapshot as FifoOverrideSnapshot | null;
+  const snapshot = isOutboundDiscrepancy ? null : request.targetSnapshot as FifoOverrideSnapshot | null;
+  const discrepancySnapshot = isOutboundDiscrepancy ? request.targetSnapshot as {
+    discrepancy_id?: string; discrepancy_version?: number; manifest_line_id?: string; manifest_source_id?: string;
+    allocation_id?: string; source_pallet_id?: string; source_pallet_label?: string; pallet_content_id?: string; source_location_id?: string;
+    expected_cartons?: number; expected_quantity?: number; recounted_cartons?: number; recounted_quantity?: number;
+    condition?: string;
+  } : null;
   const status = request.status as ApprovalStatus;
 
+  const formatPreferences = await getFormatPreferences();
   const now = new Date();
   const isExpired = request.expiryAt.getTime() <= now.getTime();
   const isDeleted = Boolean(request.deletedAt);
-  const canArchive = !isDeleted && (request.status === "expired" || (request.status === "pending" && isExpired));
+  const canArchive = canReview && !isDeleted && (request.status === "expired" || (request.status === "pending" && isExpired));
 
   // Self-approval and expiry guards are UX only. Server actions re-check both
   // conditions authoritatively before recording a decision.
@@ -189,8 +270,8 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   // establish the current version (no snapshot, or the balance row no longer
   // exists), we fail toward "stale" so a reviewer is never shown a false
   // all-clear.
-  let isStale = request.status === "pending";
-  if (snapshot && request.status === "pending") {
+  let isStale = canReview && request.status === "pending";
+  if (canReview && snapshot && request.status === "pending") {
     const [balanceRow] = await db
       .select({ version: lotLocationBalances.version })
       .from(lotLocationBalances)
@@ -215,7 +296,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   let systemRecommendation: SystemRecommendationLine[] = [];
   let systemRecommendationStrategy: "FIFO" | "FEFO" | null = null;
   let systemRecommendationUnavailable = false;
-  if (snapshot) {
+  if (canReview && snapshot) {
     const stockRows = await listStockView(db);
     const requestedQtyNum = Number(snapshot.requested_qty);
     const preview = buildStockAllocationPreview(
@@ -278,16 +359,12 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
   return (
     <div className="mx-auto max-w-container">
-      {/* Back link — ChevronLeft + touch target h-11 (44px) */}
-      <nav aria-label="Breadcrumb" className="mb-4">
-        <Link
-          href="/approvals"
-          className="inline-flex h-11 items-center gap-1 rounded font-label text-label text-brand-navy hover:text-brand-royal-blue focus:outline-none focus:ring-2 focus:ring-brand-navy"
-        >
-          <ChevronLeft size={16} aria-hidden="true" />
-          {isDeleted ? "Archived Approvals" : "Approval Queue"}
-        </Link>
-      </nav>
+      <PageBreadcrumb
+        backHref={isRequesterView ? "/approvals?view=mine" : isDeleted ? "/approvals?tab=deleted" : "/approvals"}
+        backLabel={isRequesterView ? "My Requests" : isDeleted ? "Archived Approvals" : "Approval Queue"}
+        currentLabel={request.requestNumber}
+        monoCurrent
+      />
 
       {/* Page heading — Fira Sans SemiBold per §2 type scale */}
       <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
@@ -345,7 +422,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             <div className="mt-2 flex items-center gap-2">
               {/* Status badge — radius-full, §1.3 semantic colors */}
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${STATUS_CLASSES[status] ?? ""}`}
+                className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${STATUS_CLASSES[status] ?? ""}`}
               >
                 {STATUS_LABELS[status] ?? status.toUpperCase()}
               </span>
@@ -375,19 +452,21 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             <dd className="mt-1 font-body text-body-md text-on-surface">
               {request.approvalType === "fifo_override"
                 ? "FIFO Override"
+                : request.approvalType === "outbound_source_discrepancy"
+                  ? "Outbound Source Discrepancy"
                 : request.approvalType}
             </dd>
           </div>
           <div>
             <dt className="font-label text-label text-text-grey">Created</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.createdAt.toLocaleString()}
+              {formatDateTime(request.createdAt, formatPreferences)}
             </dd>
           </div>
           <div>
             <dt className="font-label text-label text-text-grey">Expires</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.expiryAt.toLocaleString()}
+              {formatDateTime(request.expiryAt, formatPreferences)}
             </dd>
           </div>
           <div>
@@ -417,7 +496,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           <div>
             <dt className="font-label text-label text-text-grey">Requested At</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {request.createdAt.toLocaleString()}
+              {formatDateTime(request.createdAt, formatPreferences)}
             </dd>
           </div>
           {snapshot?.actor_user_id && (
@@ -442,6 +521,24 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
       </div>
 
       {/* Item / Lot snapshot — FifoOverrideSnapshot per design.md §3 */}
+      {discrepancySnapshot && (
+        <section aria-labelledby="source-discrepancy-snapshot" className="mt-6 rounded-2xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-1">
+          <h2 id="source-discrepancy-snapshot" className="font-heading font-semibold text-data-display text-on-surface">Exact source pallet recount</h2>
+          <p className="mt-1 font-body text-body-sm text-text-grey">Review this frozen source identity and recount before deciding. Approval records a decision; dispatch remains blocked until the source resolver confirms the same current allocation.</p>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div><dt className="font-label text-label text-text-grey">Discrepancy / version</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.discrepancy_id ?? "Unavailable"} / {discrepancySnapshot.discrepancy_version ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Condition</dt><dd className="mt-1 font-body text-body-md capitalize text-on-surface">{discrepancySnapshot.condition?.replaceAll("_", " ") ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Source Pallet ID</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.source_pallet_label ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Pallet content / location</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.pallet_content_id ?? "Unavailable"} / {discrepancySnapshot.source_location_id ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Manifest line / source</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.manifest_line_id ?? "Unavailable"} / {discrepancySnapshot.manifest_source_id ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Allocation</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.allocation_id ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Expected</dt><dd className="mt-1 font-mono text-mono-md text-on-surface">{discrepancySnapshot.expected_cartons ?? "?"} cartons / {discrepancySnapshot.expected_quantity ?? "?"} units</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Recounted</dt><dd className="mt-1 font-mono text-mono-md text-on-surface">{discrepancySnapshot.recounted_cartons ?? "?"} cartons / {discrepancySnapshot.recounted_quantity ?? "?"} units</dd></div>
+          </dl>
+        </section>
+      )}
+
+      {!isOutboundDiscrepancy && (
       <div className="mt-6 rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1 p-6">
         <h2 className="font-heading font-semibold text-data-display text-on-surface">
           Item / Lot Snapshot
@@ -452,8 +549,12 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
         {snapshot ? (
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
+              <dt className="font-label text-label text-text-grey">Customer Part Number</dt>
+              <dd className="mt-1 font-mono text-mono-md text-on-surface">{snapshot.customer_item_code || "Not recorded"}</dd>
+            </div>
+            <div>
               <dt className="font-label text-label text-text-grey">
-                Item Code
+                Internal Item Code
               </dt>
               <dd className="mt-1 font-mono text-mono-md text-on-surface">
                 {snapshot.item_code}
@@ -505,6 +606,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           </p>
         )}
       </div>
+      )}
 
       {/* Reason section — category chip + optional free-text note */}
       <div className="mt-6 rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1 p-6">
@@ -513,7 +615,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
         </h2>
         <div className="mt-3 flex flex-wrap items-start gap-3">
           {/* Category chip — Epilogue SemiBold uppercase, neutral color by default */}
-          <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-label text-label text-status-neutral uppercase tracking-[0.05em]">
+          <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-label text-label text-status-neutral uppercase tracking-wider">
             {REASON_CATEGORY_LABELS[request.reason] ?? request.reason}
           </span>
           {/* Optional reason note from snapshot */}
@@ -546,7 +648,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               shared 08 allocation engine (lib/db/queries/inventory.ts), never
               a duplicate implementation. */}
           <div className="rounded-xl border border-outline-variant/30 p-4">
-            <h3 className="font-label text-label uppercase tracking-[0.05em] text-text-grey">
+            <h3 className="font-label text-label uppercase tracking-wider text-text-grey">
               System {systemRecommendationStrategy ?? "FIFO"} Order
             </h3>
             <p className="mt-2 font-body text-body-sm text-text-grey">
@@ -588,7 +690,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
           {/* Override request */}
           <div className="rounded-xl border border-status-pending/40 bg-status-pending/5 p-4">
-            <h3 className="font-label text-label uppercase tracking-[0.05em] text-status-pending">
+            <h3 className="font-label text-label uppercase tracking-wider text-status-pending">
               Override Request
             </h3>
             {snapshot ? (
@@ -653,7 +755,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               {/* Approve — primary CTA: brand-red h-11 px-6 per task spec */}
               <button
                 type="submit"
-                className="flex h-11 items-center justify-center rounded-xl bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
+                className="flex h-11 items-center justify-center rounded-xl bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
               >
                 Approve
               </button>
@@ -680,12 +782,12 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   <span aria-hidden="true" className="text-brand-red">*</span>
                   <span className="sr-only">(required)</span>
                 </label>
-                <select
+                <SearchableSelect
                   id="reject-reason-category"
                   name="reason_category"
                   required
                   defaultValue=""
-                  className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 >
                   <option value="" disabled>
                     Select a reason…
@@ -695,7 +797,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                       {c.label}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Optional additional note */}
@@ -714,14 +816,14 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   name="reason_note"
                   rows={2}
                   placeholder="Any additional context for the requester…"
-                  className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
 
               {/* Reject — outline secondary button per task spec */}
               <button
                 type="submit"
-                className="flex h-11 items-center justify-center rounded-xl border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
+                className="flex h-11 items-center justify-center rounded-xl border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
               >
                 Reject
               </button>
@@ -734,8 +836,9 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
       {request.status === "pending" && isSelfApproval && (
         <div className="mt-6 rounded-2xl border border-outline-variant/30 bg-surface-light-grey p-6">
           <p className="font-body text-body-md text-text-grey">
-            You cannot approve your own request. Another supervisor must review
-            this request.
+            {isRequesterView
+              ? "Your request is waiting for an authorized supervisor. The decision and any review note will appear here when recorded."
+              : "You cannot approve your own request. Another supervisor must review this request."}
           </p>
         </div>
       )}
@@ -785,7 +888,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-[0.05em] ${
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase tracking-wider ${
                       dec.outcome === "approved"
                         ? "bg-status-available/10 text-status-available"
                         : "bg-status-held/10 text-status-held"
@@ -798,7 +901,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   </span>
                   <span className="inline-flex items-center gap-1 font-body text-body-sm text-text-grey">
                     <Clock size={16} aria-hidden="true" />
-                    {dec.decidedAt.toLocaleString()}
+                    {formatDateTime(dec.decidedAt, formatPreferences)}
                   </span>
                 </div>
                 {dec.reason && (
@@ -808,7 +911,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                 )}
                 {dec.consumedAt && (
                   <p className="mt-1 font-body text-body-sm text-status-neutral">
-                    Consumed at {dec.consumedAt.toLocaleString()}
+                    Consumed at {formatDateTime(dec.consumedAt, formatPreferences)}
                   </p>
                 )}
               </li>

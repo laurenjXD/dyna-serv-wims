@@ -10,7 +10,7 @@
 //     vmi_statements.read gate and is NOT rendered here).
 //   specs/22-parties-portal/tasks.md Task 5 (documents view — pick list /
 //     AR sub-tasks; VMI statements sub-task remains blocked).
-//   specs/00-steering/brand-design-system.md §6 (office Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office Level 1 elevation),
 //     §2 (typography), §9 (office table pattern), CLAUDE.md ("VMI prices shown
 //     on any document are a per-release reference only").
 //
@@ -37,7 +37,8 @@
 // billing-statement gate below — not something silently faked here.
 
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
+import { FileText } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { resolveActivePartyScope } from "@/lib/portal/resolve-party-scope";
@@ -119,16 +120,12 @@ export default async function PortalDocumentsPage({
       </div>
 
       {/* ── Tab navigation ─────────────────────────────────────────────────── */}
-      <div role="tablist" aria-label="Documents sections" className="mt-6 flex w-full min-w-0 gap-0 overflow-x-clip overflow-y-hidden border-b border-outline-variant/30">
+      <div role="tablist" aria-label="Documents sections" className={`mt-6 w-full ${tabListClassName}`}>
         <Link
           href="/portal/documents?tab=pick-lists"
           role="tab"
           aria-selected={activeTab === "pick-lists"}
-          className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap px-0 font-label text-[11px] font-semibold leading-none sm:text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-none focus:ring-2 focus:ring-brand-navy ${
-            activeTab === "pick-lists"
-              ? "border-b-2 border-on-surface text-on-surface"
-              : "text-text-grey hover:text-on-surface"
-          }`}
+          className={tabTriggerClassName(activeTab === "pick-lists", "min-w-0 flex-1 justify-center overflow-hidden px-2 text-[11px] leading-none sm:text-label")}
         >
           <span className="truncate">Pick Lists</span>
         </Link>
@@ -136,11 +133,7 @@ export default async function PortalDocumentsPage({
           href="/portal/documents?tab=acknowledgement-receipts"
           role="tab"
           aria-selected={activeTab === "ar"}
-          className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap px-0 font-label text-[11px] font-semibold leading-none sm:text-label motion-safe:transition-colors motion-safe:duration-150 focus:outline-none focus:ring-2 focus:ring-brand-navy ${
-            activeTab === "ar"
-              ? "border-b-2 border-on-surface text-on-surface"
-              : "text-text-grey hover:text-on-surface"
-          }`}
+          className={tabTriggerClassName(activeTab === "ar", "min-w-0 flex-1 justify-center overflow-hidden px-2 text-[11px] leading-none sm:text-label")}
         >
           <span className="truncate sm:hidden">Receipts</span>
           <span className="hidden truncate sm:inline">Acknowledgement Receipts</span>

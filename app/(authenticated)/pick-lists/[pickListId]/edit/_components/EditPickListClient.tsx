@@ -1,251 +1,158 @@
 "use client";
 
+// UI review topics: Apple HIG Accessibility, Layout, Inputs, and Buttons.
+// Applied as web patterns: explicit labels, predictable form order, visible
+// keyboard focus, and touch targets at least 44px while retaining WIMS tokens.
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, Save, ShieldCheck } from "lucide-react";
-import { updateQueuedPickListLineItems } from "../../../_actions";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { FileText, Plus, RefreshCw, ShieldCheck, Trash2 } from "@/components/ui/icons";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { deletePickList, updateQueuedPickListLineItems } from "../../../_actions";
 
 export type EditablePickListItem = {
-  id: string;
-  itemId: string;
-  itemCode: string;
-  customerItemCode: string | null;
-  itemDescription: string | null;
-  lotNumber: string;
-  locationLabel: string;
-  qty: number; // total units / pieces
-  spq: number;
-  numberOfBoxes: number;
+  id: string; itemId: string; itemCode: string; customerItemCode: string | null;
+  itemDescription: string | null; qty: number; spq: number; numberOfBoxes: number;
+};
+export type PickItemOption = { id: string; itemCode: string; customerItemCode: string | null; description: string | null; spq: number };
+type Demand = { itemId: string; itemCode: string; customerItemCode: string; description: string | null; spq: number; boxes: number };
+
+const revisionErrors: Record<string, string> = {
+  invalid_status: "This pick list can no longer be revised. Refresh it to review the current status.",
+  pick_list_paused: "This pick list is paused. Resume picking before editing the demand.",
+  commitment_not_active: "The reservation is no longer active. Refresh the pick list before making changes.",
+  physical_pick_requires_reconciliation: "Picking has started. Use the physical recount workflow before changing this list.",
+  physical_evidence_exists: "An outbound pallet has already been recorded. Resolve or dispatch it before revising this list.",
+  customer_part_number_invalid: "Enter the customer part number saved for this item.",
+  customer_part_number_duplicate: "Each item needs a distinct customer part number.",
+  quantity_must_match_spq: "Set each requested quantity to a whole number of boxes.",
+  unable_to_reserve_stock: "There is not enough eligible FIFO or FEFO stock for this revision. Review the quantities and try again.",
+  pallet_traceability_incomplete: "The available stock does not have complete pallet placement records. Ask a supervisor to review the inventory.",
+  idempotency_key_reused: "This save request was already used for different changes. Refresh the page before submitting again.",
 };
 
-export function EditPickListClient({
-  pickListId,
-  pickListNumber,
-  status,
-  initialItems,
-}: {
-  pickListId: string;
-  pickListNumber: string;
-  status: string;
-  initialItems: EditablePickListItem[];
+export function EditPickListClient({ pickListId, pickListNumber, status, error, paused = false, initialItems, itemOptions }: {
+  pickListId: string; pickListNumber: string; status: string; error?: string; paused?: boolean;
+  initialItems: EditablePickListItem[]; itemOptions: PickItemOption[];
 }) {
-  const [items, setItems] = useState<EditablePickListItem[]>(initialItems);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
+  const initialDemand = useMemo(() => {
+    const byItem = new Map<string, Demand>();
+    for (const line of initialItems) {
+      const existing = byItem.get(line.itemId);
+      if (existing) existing.boxes += line.numberOfBoxes;
+      else {
+        const master = itemOptions.find((item) => item.id === line.itemId);
+        byItem.set(line.itemId, { itemId: line.itemId, itemCode: line.itemCode,
+          customerItemCode: line.customerItemCode ?? master?.customerItemCode ?? "",
+          description: line.itemDescription ?? master?.description ?? null, spq: line.spq, boxes: line.numberOfBoxes });
+      }
+    }
+    return [...byItem.values()];
+  }, [initialItems, itemOptions]);
+  const [demands, setDemands] = useState(initialDemand);
+  const [reason, setReason] = useState("");
+  const [selectedItemId, setSelectedItemId] = useState("");
+  const [clientRequestId] = useState(() => crypto.randomUUID());
+  const payload = useMemo(() => JSON.stringify(demands.map((demand) => ({
+    itemId: demand.itemId, customerItemCode: demand.customerItemCode.trim(), qty: demand.boxes * demand.spq,
+  }))), [demands]);
+  const totalBoxes = demands.reduce((sum, demand) => sum + demand.boxes, 0);
 
-  const updateItem = (id: string, patch: Partial<EditablePickListItem>) => {
-    setItems((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-    );
-  };
+  function addItem() {
+    const option = itemOptions.find((item) => item.id === selectedItemId);
+    if (!option || demands.some((demand) => demand.itemId === option.id)) return;
+    setDemands((current) => [...current, { itemId: option.id, itemCode: option.itemCode,
+      customerItemCode: option.customerItemCode ?? "", description: option.description,
+      spq: option.spq, boxes: 1 }]);
+    setSelectedItemId("");
+  }
 
-  const handlePackagesChange = (id: string, val: string, currentSpq: number) => {
-    const boxes = Number(val) || 0;
-    updateItem(id, {
-      numberOfBoxes: boxes,
-      qty: boxes * currentSpq,
-    });
-  };
+  if (paused) return <main className="mx-auto max-w-3xl px-4 py-6" data-surface="floor" aria-labelledby="revision-paused-heading">
+    <PageBreadcrumb backHref={`/pick-lists/${pickListId}/pick-work`} backLabel="Picking workspace" currentLabel={pickListNumber} monoCurrent className="mb-4" />
+    <section role="status" className="rounded-2xl border border-status-pending/40 bg-status-pending/10 p-5">
+      <h1 id="revision-paused-heading" className="font-heading text-headline-md font-bold text-on-surface">This pick list is paused</h1>
+      <p className="mt-2 text-base text-text-grey">Its stock reservations are still held. Resume picking and revalidate the current source pallets before revising the demand.</p>
+      <Link href={`/pick-lists/${pickListId}/pick-work`} className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-brand-navy px-5 font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">Open picking workspace</Link>
+    </section>
+  </main>;
 
-  const handleTotalUnitsChange = (id: string, val: string, currentSpq: number) => {
-    const units = Number(val) || 0;
-    const boxes = Math.max(1, Math.ceil(units / (currentSpq || 1)));
-    updateItem(id, {
-      qty: units,
-      numberOfBoxes: val === "" ? 0 : boxes,
-    });
-  };
+  const visibleError = error ? revisionErrors[error] ?? "The revision was not saved. Refresh the pick list and review its current status." : null;
 
-  const handleSpqChange = (id: string, val: string, currentBoxes: number) => {
-    const spqVal = Number(val) || 1;
-    updateItem(id, {
-      spq: spqVal,
-      qty: currentBoxes * spqVal,
-    });
-  };
-
-  const lineItemsPayload = useMemo(() => {
-    return JSON.stringify(
-      items.map((item) => ({
-        lineId: item.id,
-        qty: item.qty,
-        spq: item.spq,
-        numberOfBoxes: item.numberOfBoxes,
-      })),
-    );
-  }, [items]);
-
-  const totalBoxes = items.reduce((sum, item) => sum + item.numberOfBoxes, 0);
-  const totalUnits = items.reduce((sum, item) => sum + item.qty, 0);
-
-  return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-outline-variant/30 pb-6">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/pick-lists/${pickListId}/dispatch`}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-outline-variant/30 bg-surface-white text-on-surface hover:bg-surface-light-grey focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
-            aria-label="Back to Pick List"
-          >
-            <ChevronLeft size={20} />
-          </Link>
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="font-heading text-headline-md font-extrabold text-on-surface">
-                Edit Pick List
-              </h1>
-              <span className="font-mono text-mono-lg font-bold text-brand-navy">
-                {pickListNumber}
-              </span>
-              <span className="inline-flex rounded-full bg-status-pending/20 px-2.5 py-0.5 font-label text-mono-xs font-bold uppercase text-status-pending">
-                {status}
-              </span>
-            </div>
-            <p className="mt-1 font-body text-body-sm text-text-grey">
-              Modify QTY, SPQ, or Box counts before dispatch. Changes update physical picking verification.
-            </p>
+  return <main className="mx-auto max-w-4xl px-4 py-6" data-surface="floor">
+    <PageBreadcrumb backHref={`/pick-lists/${pickListId}/pick`} backLabel="Pick list review" currentLabel={pickListNumber} monoCurrent className="mb-4" />
+    <header className="border-b border-outline-variant/30 pb-5">
+      <div className="flex flex-wrap items-center gap-3"><h1 className="font-heading text-headline-md font-extrabold text-on-surface">Revise allocated pick list</h1>
+        <span className="font-mono text-mono-md font-bold text-brand-navy">{pickListNumber}</span>
+        <span className="rounded-full bg-status-pending/15 px-3 py-1 font-label text-label-xs font-bold">{status}</span></div>
+      <p className="mt-2 max-w-2xl text-base text-text-grey">Add, remove, or change item quantities before picking. The server rebuilds FIFO/FEFO lots, locations, and source Pallet IDs, then replaces reservations in one transaction.</p>
+    </header>
+    {visibleError && <div role="alert" className="mt-4 rounded-xl border border-status-held/40 bg-status-held/10 p-4 text-base text-status-held">{visibleError}</div>}
+    <form action={updateQueuedPickListLineItems} className="mt-5 space-y-4">
+      <input type="hidden" name="pickListId" value={pickListId} />
+      <input type="hidden" name="clientRequestId" value={clientRequestId} />
+      <input type="hidden" name="lineItemsPayload" value={payload} />
+      <section aria-label="Demand by item code" className="space-y-3">
+        {demands.map((demand) => <article key={demand.itemId} className="rounded-2xl border border-outline-variant/40 bg-surface-white p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div><h2 className="text-lg font-bold text-brand-navy">{demand.customerItemCode || "Customer part number required"}</h2>
+              <p className="mt-1 font-mono text-base font-semibold">{demand.itemCode}</p>
+              {demand.description && <p className="mt-1 text-base">{demand.description}</p>}</div>
+            <button type="button" disabled={demands.length === 1} onClick={() => setDemands((current) => current.filter((row) => row.itemId !== demand.itemId))}
+              aria-label={`Remove ${demand.itemCode} from this pick list`} aria-describedby={demands.length === 1 ? "last-demand-help" : undefined}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-status-held/30 text-status-held focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40">
+              <Trash2 aria-hidden="true" /></button>
           </div>
+          <label htmlFor={`customer-pn-${demand.itemId}`} className="mt-4 block text-base font-semibold">Customer part number</label>
+          <input id={`customer-pn-${demand.itemId}`} required maxLength={100} value={demand.customerItemCode}
+            onChange={(event) => setDemands((current) => current.map((row) => row.itemId === demand.itemId ? { ...row, customerItemCode: event.currentTarget.value } : row))}
+            className="mt-1 min-h-12 w-full rounded-xl border border-outline-variant bg-white px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy" />
+          <label htmlFor={`boxes-${demand.itemId}`} className="mt-4 block text-base font-semibold">Requested boxes</label>
+          <input id={`boxes-${demand.itemId}`} type="number" min={1} step={1} inputMode="numeric" value={demand.boxes}
+            onChange={(event) => { const boxes = Number(event.currentTarget.value); if (Number.isSafeInteger(boxes) && boxes > 0) setDemands((current) => current.map((row) => row.itemId === demand.itemId ? { ...row, boxes } : row)); }}
+            className="mt-1 min-h-14 w-full rounded-xl border border-outline-variant bg-white px-4 text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy" />
+          <p className="mt-1 text-sm text-text-grey">{(demand.boxes * demand.spq).toLocaleString()} units · {demand.spq} units per box · FIFO/FEFO source plan will be recalculated.</p>
+        </article>)}
+      </section>
+      <section className="rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 p-4" aria-label="Add item">
+        <label htmlFor="add-item" className="block text-base font-semibold">Add an item code</label>
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+          <select id="add-item" value={selectedItemId} onChange={(event) => setSelectedItemId(event.target.value)}
+            className="min-h-12 flex-1 rounded-xl border border-outline-variant bg-white px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">
+            <option value="">Choose an item</option>
+            {itemOptions.filter((item) => !demands.some((demand) => demand.itemId === item.id)).map((item) => <option key={item.id} value={item.id}>{item.customerItemCode || "Customer PN needed"} · {item.itemCode} · {item.description ?? "No description"}</option>)}
+          </select>
+          <button type="button" disabled={!selectedItemId} onClick={addItem} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand-navy px-4 font-bold disabled:opacity-50"><Plus aria-hidden="true" />Add item</button>
         </div>
-
-        <form action={updateQueuedPickListLineItems} className="flex items-center gap-3">
-          <input type="hidden" name="pickListId" value={pickListId} />
-          <input type="hidden" name="lineItemsPayload" value={lineItemsPayload} />
-          <Link
-            href={`/pick-lists/${pickListId}/dispatch`}
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-outline-variant/30 bg-surface-white px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-label font-bold text-surface-white hover:bg-primary-hover shadow-elevation-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy active:scale-[0.98]"
-          >
-            <Save size={18} />
-            Save &amp; Update Pick List
-          </button>
-        </form>
+      </section>
+      <div id="last-demand-help" className="rounded-xl bg-surface-light-grey/50 p-4 text-sm text-text-grey" role="note">
+        Keep at least one item to save a revision. To cancel the pick list, use the separate cancellation action below. Revisions are blocked while paused, after picking starts, or after an outbound pallet is recorded.
       </div>
-
-      {/* Summary Chips */}
-      <div className="mt-6 flex flex-wrap gap-4">
-        <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3 shadow-elevation-1">
-          <p className="font-label text-label-xs uppercase text-text-grey">Total Packages (Boxes)</p>
-          <p className="mt-0.5 font-mono text-title-md font-bold text-brand-navy">{totalBoxes.toLocaleString()}</p>
-        </div>
-        <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3 shadow-elevation-1">
-          <p className="font-label text-label-xs uppercase text-text-grey">Total Dispatched Units (Pieces)</p>
-          <p className="mt-0.5 font-mono text-title-md font-bold text-brand-royal-blue">{totalUnits.toLocaleString()}</p>
-        </div>
+      <label htmlFor="revision-reason" className="block text-base font-semibold">Reason for this revision</label>
+      <textarea id="revision-reason" name="revisionReason" required maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)}
+        className="min-h-24 w-full rounded-xl border border-outline-variant bg-white p-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy" />
+      <p className="text-sm text-text-grey">Revised total: {totalBoxes} boxes. Item, customer PN, SPQ, and price snapshots are checked on the server.</p>
+      <div className="sticky bottom-0 flex flex-col gap-3 border-t border-outline-variant/30 bg-surface-white py-3 sm:flex-row">
+        <button type="submit" disabled={!reason.trim() || demands.length === 0 || demands.some((demand) => !demand.customerItemCode.trim())}
+          className="min-h-14 w-full rounded-xl bg-brand-navy px-6 text-base font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Save revision</button>
+        <Link href={`/pick-lists/${pickListId}/pick`} className="inline-flex min-h-14 items-center rounded-xl border border-outline-variant px-5 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">Back to pick list</Link>
       </div>
-
-      {/* Editable Line Items Table */}
-      <div className="mt-6 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left font-body text-body-sm">
-            <thead>
-              <tr className="border-b border-outline-variant/30 bg-surface-light-grey text-xs uppercase tracking-wider text-text-grey">
-                <th className="px-4 py-3 font-label font-bold">QTY (Total Units)</th>
-                <th className="px-4 py-3 font-label font-bold">SPQ</th>
-                <th className="px-4 py-3 font-label font-bold">No. of Pckgs (Boxes)</th>
-                <th className="px-4 py-3 font-label font-bold">Item Code</th>
-                <th className="px-4 py-3 font-label font-bold">Customer PN</th>
-                <th className="px-4 py-3 font-label font-bold">Item Description</th>
-                <th className="px-4 py-3 font-label font-bold">Lot Number</th>
-                <th className="px-4 py-3 font-label font-bold">Location</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/30">
-              {items.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).map((item) => (
-                <tr key={item.id} className="hover:bg-surface-light-grey/40">
-                  {/* QTY Input */}
-                  <td className="px-4 py-3">
-                    <label className="flex h-11 w-28 items-center rounded border border-outline-variant bg-surface-white px-2 focus-within:ring-2 focus-within:ring-primary">
-                      <input
-                        type="number"
-                        min="1"
-                        value={item.qty}
-                        onChange={(e) => handleTotalUnitsChange(item.id, e.target.value, item.spq)}
-                        className="w-full bg-transparent text-right font-mono text-mono-md font-bold text-on-surface outline-none"
-                        title="Total Units (Pieces)"
-                      />
-                    </label>
-                  </td>
-
-                  {/* SPQ Input */}
-                  <td className="px-4 py-3">
-                    <label className="flex h-11 w-24 items-center rounded border border-outline-variant bg-surface-white px-2 focus-within:ring-2 focus-within:ring-primary">
-                      <input
-                        type="number"
-                        min="1"
-                        value={item.spq}
-                        onChange={(e) => handleSpqChange(item.id, e.target.value, item.numberOfBoxes)}
-                        className="w-full bg-transparent text-right font-mono text-mono-md text-on-surface outline-none"
-                        title="Standard Packaging Quantity (SPQ)"
-                      />
-                    </label>
-                  </td>
-
-                  {/* No. of Pckgs (Boxes) Input */}
-                  <td className="px-4 py-3">
-                    <label className="flex h-11 w-28 items-center rounded border border-outline-variant bg-surface-white px-2 focus-within:ring-2 focus-within:ring-primary">
-                      <input
-                        type="number"
-                        min="1"
-                        value={item.numberOfBoxes}
-                        onChange={(e) => handlePackagesChange(item.id, e.target.value, item.spq)}
-                        className="w-full bg-transparent text-right font-mono text-mono-md font-bold text-on-surface outline-none"
-                        title="Number of Packages (Boxes)"
-                      />
-                    </label>
-                  </td>
-
-                  {/* Item Code */}
-                  <td className="px-4 py-3 font-mono font-bold text-on-surface">
-                    {item.itemCode}
-                  </td>
-
-                  {/* Customer PN */}
-                  <td className="px-4 py-3 font-mono text-text-grey">
-                    {item.customerItemCode || "—"}
-                  </td>
-
-                  {/* Description */}
-                  <td className="px-4 py-3 text-on-surface">
-                    {item.itemDescription || "—"}
-                  </td>
-
-                  {/* Lot Number */}
-                  <td className="px-4 py-3 font-mono text-on-surface">
-                    {item.lotNumber}
-                  </td>
-
-                  {/* Location */}
-                  <td className="px-4 py-3 font-mono font-semibold text-brand-navy">
-                    {item.locationLabel}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <TablePagination
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          totalCount={items.length}
-          pageCount={Math.ceil(items.length / pageSize) || 1}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < (Math.ceil(items.length / pageSize) || 1) - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-          onPageSizeChange={(newPageSize) => {
-            setPageSize(newPageSize);
-            setPageIndex(0);
-          }}
-          pageSizeOptions={[5, 10, 20, 50]}
-        />
+    </form>
+    <section className="mt-6 border-t border-outline-variant/40 pt-5" aria-labelledby="cancel-pick-list-heading">
+      <h2 id="cancel-pick-list-heading" className="text-lg font-bold text-on-surface">Cancel this pick list</h2>
+      <p className="mt-1 text-base text-text-grey">Reservations are released only after the cancellation is confirmed. If picking has begun, the system sends you to a physical return recount and supervisor review.</p>
+      <form action={deletePickList} className="mt-3 space-y-3">
+        <input type="hidden" name="pickListId" value={pickListId} />
+        <label htmlFor="cancel-reason" className="block text-base font-semibold">Reason for cancellation</label>
+        <textarea id="cancel-reason" name="reason" required maxLength={1000} className="min-h-24 w-full rounded-xl border border-outline-variant bg-white p-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy" />
+        <button type="submit" className="inline-flex min-h-12 items-center rounded-xl border border-status-held/50 px-5 font-bold text-status-held focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Cancel pick list</button>
+      </form>
+    </section>
+    <section className="mt-6 rounded-xl border border-status-pending/35 bg-status-pending/5 p-4">
+      <div className="flex items-start gap-3"><ShieldCheck aria-hidden="true" /><p className="text-base">Each revision keeps the previous demand, source Pallet IDs, reservation generation, actor, and reason in audit history.</p></div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link href={`/pick-lists/${pickListId}/print`} target="_blank" className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 font-bold"><FileText size={16} aria-hidden="true" />View PDF</Link>
+        <Link href="/inventory?tab=pick-lists" className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 font-bold"><RefreshCw size={16} aria-hidden="true" />Replacement draft</Link>
       </div>
-    </div>
-  );
+    </section>
+  </main>;
 }

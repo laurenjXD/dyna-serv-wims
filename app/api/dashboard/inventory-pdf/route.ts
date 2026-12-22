@@ -1,12 +1,10 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from "pdf-lib";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { getDashboardKpis, getDashboardMasterInventory } from "@/lib/db/queries/dashboard";
 import { db } from "@/lib/db/client";
-import { PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
+import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME, PDF_TYPE_SCALE } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
 
 const { width: PAGE_WIDTH, height: PAGE_HEIGHT } = PDF_PAGE.landscape;
@@ -17,8 +15,26 @@ function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): 
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
+    if (font.widthOfTextAtSize(word, size) > maxWidth) {
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+      let chunk = "";
+      for (const character of word) {
+        const candidate = `${chunk}${character}`;
+        if (chunk && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+          lines.push(chunk);
+          chunk = character;
+        } else {
+          chunk = candidate;
+        }
+      }
+      line = chunk;
+      continue;
+    }
     const candidate = line ? `${line} ${word}` : word;
-    if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !line) {
+    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
       line = candidate;
     } else {
       lines.push(line);
@@ -56,7 +72,7 @@ function drawCell(
   const textBlockHeight = (lines.length - 1) * lineHeight + size;
   const startY = top - (height - textBlockHeight) / 2 - size;
 
-  lines.slice(0, 2).forEach((line, index) => {
+  lines.forEach((line, index) => {
     const lineWidth = font.widthOfTextAtSize(line, size);
     let drawX = x + 4;
     if (align === "center") {
@@ -81,29 +97,29 @@ export async function GET() {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
-  const perm = await requirePermission(resolver, "reporting.read");
-  if (perm.kind !== "authorized") {
+  const exportPerm = await requirePermission(resolver, "reporting.export");
+  const financialPerm = await requirePermission(resolver, "reporting.financial_read");
+  if (exportPerm.kind !== "authorized" || financialPerm.kind !== "authorized") {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
-  const [kpiData, inventoryData] = await Promise.all([
+  const [kpiData, firstInventoryPage] = await Promise.all([
     getDashboardKpis(),
-    getDashboardMasterInventory({ limit: 50 }),
+    getDashboardMasterInventory({ limit: 500, offset: 0 }),
   ]);
+  const allItems = [...firstInventoryPage.items];
+  const inventoryPageSize = 500;
+  for (let offset = inventoryPageSize; ; offset += inventoryPageSize) {
+    const nextPage = await getDashboardMasterInventory({ limit: inventoryPageSize, offset });
+    if (nextPage.items.length === 0) break;
+    allItems.push(...nextPage.items);
+    if (nextPage.items.length < inventoryPageSize) break;
+  }
   const template = await getDocumentTemplate(db);
 
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-
-  let logoImage: any = null;
-  try {
-    const logoPath = template.logoUrl?.startsWith("/") ? template.logoUrl.slice(1) : "logo-hd.png";
-    const logoPng = await readFile(path.join(process.cwd(), "public", logoPath));
-    logoImage = await pdf.embedPng(logoPng);
-  } catch {
-    // Fallback if logo not found
-  }
 
   const nowStr = new Date().toLocaleString("en-US", {
     month: "short",
@@ -117,23 +133,14 @@ export async function GET() {
   const widths = [85, 210, 50, 150, 90, 75, 65, 60.89];
 
   function renderPageHeader(page: PDFPage, pageNum: number, totalPages: number, isFirstPage: boolean): number {
-    if (logoImage) {
-      page.drawImage(logoImage, { x: MARGIN, y: 520, width: 34, height: 34 });
-    }
-    const headerX = MARGIN + (logoImage ? 44 : 0);
-    page.drawText(template.companyName, { x: headerX, y: 542, size: 14, font: bold, color: ACCENT_NAVY });
-    page.drawText(template.subtitle || "Warehouse Operations & Master Inventory Executive Summary Report", { x: headerX, y: 526, size: 8.5, font: bold, color: MUTED });
-
-    page.drawText(`GENERATED: ${nowStr}`, { x: 610, y: 542, size: 7.5, font: bold, color: INK });
-    page.drawText(`STATUS: AUTHORIZED REAL-TIME TELEMETRY`, { x: 610, y: 528, size: 6.5, font: regular, color: MUTED });
-    if (totalPages > 1) {
-      page.drawText(`PAGE ${pageNum} OF ${totalPages}`, { x: 740, y: 554, size: 7, font: bold, color: MUTED });
-    }
+    page.drawText(template.companyName, { x: MARGIN, y: 552, size: PDF_FONT_SIZE, font: bold, color: INK });
+    const pageLabel = totalPages > 1 ? `${nowStr}  |  Page ${pageNum} of ${totalPages}` : nowStr;
+    page.drawText(pageLabel, { x: PAGE_WIDTH - MARGIN - regular.widthOfTextAtSize(pageLabel, PDF_FONT_SIZE), y: 552, size: PDF_FONT_SIZE, font: regular, color: MUTED });
 
     if (isFirstPage) {
-      // Top KPI Summary Cards on First Page
-      const kpiY = 506;
-      const cardW = (PAGE_WIDTH - MARGIN * 2 - 24) / 4;
+      page.drawText("Inventory summary", { x: MARGIN, y: 528, size: PDF_FONT_SIZE, font: bold, color: INK });
+      const kpiY = 508;
+      const cardW = (PAGE_WIDTH - MARGIN * 2) / 4;
       const cards = [
         {
           title: "TOTAL INVENTORY VALUATION",
@@ -158,71 +165,83 @@ export async function GET() {
       ];
 
       cards.forEach((card, i) => {
-        const cx = MARGIN + i * (cardW + 8);
-        page.drawRectangle({
-          x: cx,
-          y: kpiY - 44,
-          width: cardW,
-          height: 44,
-          color: HEADER_FILL,
-          borderColor: GRID,
-          borderWidth: 0.6,
+        const cx = MARGIN + i * cardW;
+        page.drawText(card.title, { x: cx, y: kpiY, size: PDF_TYPE_SCALE.caption, font: bold, color: ACCENT_NAVY });
+        page.drawText(card.value, { x: cx, y: kpiY - 15, size: PDF_FONT_SIZE, font: bold, color: INK });
+        wrapText(card.sub, regular, PDF_TYPE_SCALE.caption, cardW - 10).forEach((line, index) => {
+          page.drawText(line, { x: cx, y: kpiY - 29 - index * (PDF_TYPE_SCALE.caption + 2), size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
         });
-        page.drawText(card.title, { x: cx + 6, y: kpiY - 12, size: 6.5, font: bold, color: ACCENT_NAVY });
-        page.drawText(card.value, { x: cx + 6, y: kpiY - 26, size: 10, font: bold, color: INK });
-        page.drawText(card.sub, { x: cx + 6, y: kpiY - 38, size: 6.5, font: regular, color: MUTED });
       });
 
-      const tableTitleY = 448;
-      page.drawText("LIVE MASTER INVENTORY POSITIONS & BALANCES", { x: MARGIN, y: tableTitleY, size: 8.5, font: bold, color: ACCENT_NAVY });
+      const tableTitleY = 430;
+      page.drawText("Inventory positions", { x: MARGIN, y: tableTitleY, size: PDF_FONT_SIZE, font: bold, color: INK });
       const colHeaderY = tableTitleY - 8;
       let x = MARGIN;
       headings.forEach((heading, index) => {
-        drawCell(page, heading, x, colHeaderY, widths[index], 20, bold, 6.5, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
+        drawCell(page, heading, x, colHeaderY, widths[index], 28, bold, PDF_TYPE_SCALE.table, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
         x += widths[index];
       });
-      return colHeaderY - 20;
+      return colHeaderY - 28;
     } else {
       const colHeaderY = 506;
       let x = MARGIN;
       headings.forEach((heading, index) => {
-        drawCell(page, heading, x, colHeaderY, widths[index], 20, bold, 6.5, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
+        drawCell(page, heading, x, colHeaderY, widths[index], 28, bold, PDF_TYPE_SCALE.table, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
         x += widths[index];
       });
-      return colHeaderY - 20;
+      return colHeaderY - 28;
     }
   }
 
-  const allItems = inventoryData.items || [];
-  const ROWS_PAGE_1 = 14;
-  const ROWS_SUBSEQUENT_PAGE = 20;
-  const totalPages = allItems.length <= ROWS_PAGE_1 ? 1 : 1 + Math.ceil((allItems.length - ROWS_PAGE_1) / ROWS_SUBSEQUENT_PAGE);
+  const rowValues = (item: (typeof allItems)[number]) => [
+    item.itemCode,
+    item.description,
+    item.flowType.toUpperCase(),
+    item.partyName,
+    `${item.availableQty.toLocaleString()} ${item.uom}`,
+    `${item.reorderLevel.toLocaleString()} ${item.uom}`,
+    item.status === "available" ? "AVAILABLE" : item.status === "low_stock" ? "LOW STOCK" : "HELD",
+    item.primaryLocation,
+  ];
+  const rows = allItems.map((item) => {
+    const values = rowValues(item);
+    const rowHeight = Math.max(
+      18,
+      ...values.map((value, index) =>
+        wrapText(value, regular, PDF_TYPE_SCALE.table, widths[index]! - 8).length * (PDF_TYPE_SCALE.table + 2) + 8,
+      ),
+    );
+    return { item, values, height: rowHeight };
+  });
+  type InventoryPdfRow = (typeof rows)[number];
+  const pageRows: InventoryPdfRow[][] = [];
+  let rowCursor = 0;
+  while (rowCursor < rows.length || pageRows.length === 0) {
+      const maxHeight = pageRows.length === 0 ? 350 : 392;
+    const current: InventoryPdfRow[] = [];
+    let usedHeight = 0;
+    while (rowCursor < rows.length) {
+      const next = rows[rowCursor]!;
+      if (current.length > 0 && usedHeight + next.height > maxHeight) break;
+      current.push(next);
+      usedHeight += next.height;
+      rowCursor += 1;
+    }
+    pageRows.push(current);
+  }
+  const totalPages = pageRows.length;
 
-  let itemCursor = 0;
-  let pageIndex = 0;
+  if (pageRows.some((items, index) => items.some((row) => row.height > (index === 0 ? 350 : 392)))) {
+    return NextResponse.json({ error: "An inventory value is too long to fit on a printable report page. Review the source record before downloading again." }, { status: 409 });
+  }
 
-  while (itemCursor < allItems.length || pageIndex === 0) {
-    pageIndex++;
+  for (const [pageOffset, pageItems] of pageRows.entries()) {
+    const pageIndex = pageOffset + 1;
     const isFirst = pageIndex === 1;
     const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     let rowTop = renderPageHeader(page, pageIndex, totalPages, isFirst);
-
-    const pageSize = isFirst ? ROWS_PAGE_1 : ROWS_SUBSEQUENT_PAGE;
-    const pageItems = allItems.slice(itemCursor, itemCursor + pageSize);
-    itemCursor += pageItems.length;
-
-    for (const item of pageItems) {
+    for (const { values, height } of pageItems) {
       let x = MARGIN;
-      const values = [
-        item.itemCode,
-        item.description,
-        item.flowType.toUpperCase(),
-        item.partyName,
-        `${item.availableQty.toLocaleString()} ${item.uom}`,
-        `${item.reorderLevel.toLocaleString()} ${item.uom}`,
-        item.status === "available" ? "AVAILABLE" : item.status === "low_stock" ? "LOW STOCK" : "HELD",
-        item.primaryLocation,
-      ];
 
       values.forEach((value, col) => {
         drawCell(
@@ -231,37 +250,17 @@ export async function GET() {
           x,
           rowTop,
           widths[col],
-          18,
+          height,
           col === 0 ? bold : regular,
-          6.5,
+          PDF_TYPE_SCALE.table,
           col >= 4 && col <= 5 ? "right" : col === 2 || col === 6 ? "center" : "left"
         );
         x += widths[col];
       });
 
-      rowTop -= 18;
+      rowTop -= height;
     }
 
-    // On final page, render the signature footer
-    if (pageIndex === totalPages || itemCursor >= allItems.length) {
-      const footerY = 54;
-      page.drawLine({ start: { x: MARGIN, y: footerY + 16 }, end: { x: PAGE_WIDTH - MARGIN, y: footerY + 16 }, thickness: 0.8, color: GRID });
-      page.drawText("Confidential — Dyna-Serv WIMS Operations Report. Retention: Permanent hot/cold archival.", {
-        x: MARGIN,
-        y: footerY + 4,
-        size: 6.5,
-        font: regular,
-        color: MUTED,
-      });
-
-      const sigW = 160;
-      page.drawText("PREPARED BY / WAREHOUSE SUPERVISOR:", { x: PAGE_WIDTH - MARGIN - sigW * 2 - 20, y: footerY + 4, size: 6.5, font: bold, color: INK });
-      page.drawLine({ start: { x: PAGE_WIDTH - MARGIN - sigW * 2 - 20, y: footerY - 14 }, end: { x: PAGE_WIDTH - MARGIN - sigW - 30, y: footerY - 14 }, thickness: 0.6, color: INK });
-
-      page.drawText("VERIFIED BY / INVENTORY CONTROLLER:", { x: PAGE_WIDTH - MARGIN - sigW, y: footerY + 4, size: 6.5, font: bold, color: INK });
-      page.drawLine({ start: { x: PAGE_WIDTH - MARGIN - sigW, y: footerY - 14 }, end: { x: PAGE_WIDTH - MARGIN, y: footerY - 14 }, thickness: 0.6, color: INK });
-      break;
-    }
   }
 
   const bytes = await pdf.save();

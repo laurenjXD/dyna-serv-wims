@@ -18,11 +18,14 @@ export function filterVisibleRoutes(
   registry: readonly RouteRegistryEntry[] = ROUTE_REGISTRY,
 ): readonly RouteRegistryEntry[] {
   return registry.filter((row) => {
-    if (row.capability === "none") return true;
-    const [resource, action] = row.capability.split(".");
-    return context.grants.some(
-      (grant) => grant.resource === resource && grant.action === action,
-    );
+    const capabilityKeys = [row.capability, ...(row.alternateCapabilities ?? [])];
+    return capabilityKeys.some((capability) => {
+      if (capability === "none") return true;
+      const [resource, action] = capability.split(".");
+      return context.grants.some(
+        (grant) => grant.resource === resource && grant.action === action,
+      );
+    });
   });
 }
 
@@ -51,7 +54,7 @@ export interface NavSection {
 // `routes`; entries within a section keep their existing relative order.
 // Not used by the floor bottom tab bar, which stays a flat row by design —
 // a floor session's visible entry count is small and horizontal grouping
-// would cost tap-target space for no real benefit (brand-design-system.md
+// would cost tap-target space for no real benefit (ui-ux-design-plan.md
 // §3's floor-priority rules favor fewer, larger targets over taxonomy).
 // A group with zero visible entries after filtering is omitted entirely,
 // never rendered as an empty header.

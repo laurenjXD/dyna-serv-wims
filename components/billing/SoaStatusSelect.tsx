@@ -1,7 +1,9 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/ui/icons";
 
 export const SOA_STATUSES = ["Draft", "Issued", "Paid", "Archived"] as const;
 export type SoaStatus = (typeof SOA_STATUSES)[number];
@@ -68,19 +70,19 @@ export function SoaStatusSelect({
 
   return (
     <div className={`relative inline-flex items-center ${className}`}>
-      <select
+      <SearchableSelect
         value={currentStatus}
         onChange={handleChange}
         disabled={disabled}
         aria-label="SOA Status"
-        className={`appearance-none cursor-pointer rounded-full border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed ${sizeClasses} ${styleClasses}`}
+        className={`appearance-none cursor-pointer rounded-full border transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed ${sizeClasses} ${styleClasses}`}
       >
         {SOA_STATUSES.map((st) => (
           <option key={st} value={st} className="bg-white text-slate-900 font-normal">
             {st}
           </option>
         ))}
-      </select>
+      </SearchableSelect>
       <ChevronDown
         size={size === "sm" ? 12 : 14}
         className="pointer-events-none absolute right-2.5 text-current opacity-70"

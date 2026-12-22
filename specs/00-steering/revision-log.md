@@ -1,5 +1,896 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-22 — Outbound intact-pallet Inspection guard candidate
+
+The candidate retains the inbound disposition and transfer allocation insert
+guard. A separate insert trigger matches outbound Inspection splits to their
+approved discrepancy, child contents, actor, and Inspection destination. The
+integration fixture now repeats the request after both concurrent transactions
+commit and checks the recorded movement count.
+
+The focused integration suite stopped during schema setup on disposable
+PostgreSQL 16. Migration `20261213153336_0081_receiving_line_loop.sql`
+references `public.receiving_lot_groups` before that table exists. The
+workflow test was skipped. RLS, retry, concurrency, rollback, and quantity
+conservation remain unverified for the candidate.
+
+## 2026-12-22 — Operator-selected migration scope and item identifiers
+
+Every workbook sheet now requires an explicit organization, inventory model,
+and import treatment before column mapping. Workbook content and AI may
+suggest field mappings but cannot supply or override those scope choices.
+VMI customer item codes, end-customer item codes, supplier item codes, and
+company DSGC identifiers have distinct mapping semantics; adopting a supplier
+code as the company/WIMS code requires an explicit mapping decision. See the
+approved Spec 24 amendment for requirements, design guidance, and sign-offs.
+
+## 2026-12-21 — Data migration workbook drop zone
+
+Migration Setup now accepts `.xlsx`, `.xls`, and `.csv` files by drag and drop
+or by keyboard-accessible file browsing. The drop target shows an active drag
+state, reports the selected filename and size, rejects unsupported extensions
+with guidance, and keeps workbook discovery behind the existing Read workbook
+action. Discovery and migration approval/commit behavior are unchanged.
+
+Reviewed Apple HIG Drag and Drop, Accessibility, and Entering Data guidance.
+Applied visible drop feedback, an equivalent browse action, a visible label,
+keyboard focus, and immediate file-selection feedback for this web surface.
+Applied local `/ui-ux-pro-max` accessibility, touch, and form-feedback guidance.
+No Apple-platform conformance is claimed.
+
+## 2026-12-21 — Dashboard overview focus and global warehouse search
+
+Removed the warehouse search card from the dashboard and added a compact
+office-shell search entry at the top of the desktop sidebar and mobile
+navigation sheet. `Ctrl+K` / `Command+K` open the same accessible dialog. It
+reuses the existing authorized item, lot, and location suggestions and lookup,
+with the QR scanner available on mobile. Floor and Organization Portal
+navigation remain unchanged.
+
+Layout and saved-view controls now appear together only in Edit Dashboard
+mode, on the established cream surface. Dashboard refresh and PDF export stay
+grouped in the secondary Actions menu; unavailable-data feedback remains
+conditional on the source state. Current Work and Needs Attention remain
+separate because the approved contract assigns them distinct, non-duplicating
+queues.
+
+Reviewed Apple HIG Search Fields, Searching, Sidebars, Keyboards, and
+Accessibility guidance, and `/ui-ux-pro-max` focus, keyboard, and touch-target
+guidance. The sidebar entry is a dialog trigger because this warehouse lookup
+has rich suggestions; it does not filter navigation. Applied familiar,
+keyboard-discoverable web behavior, visible focus, 44px targets, and existing
+WIMS cream/navy surfaces. No Apple-platform conformance is claimed. Production
+build and TypeScript checks are recorded after completion; UI tests and manual
+viewport review are not claimed unless run.
+
+## 2026-12-21 — Pallet monitoring shared table and tooltip motion
+
+Pallet Monitoring now uses the shared `DataTable` for its header, semantic
+desktop rows, stacked mobile records, expandable manifest details, and the
+shared page-size/pagination control. Search, status filtering, and sort remain
+server-backed through the existing route parameters. Pallet quantities,
+location allocations, status derivation, and full-record navigation are
+unchanged. The separate sidebar tooltip now uses a fade only, matching the
+shared tooltip; positional and scale motion were removed.
+
+Reviewed Apple HIG Lists and Tables, Layout, and Accessibility guidance and
+translated it to readable column headings, responsive stacked records, a
+separate manifest disclosure, and labeled keyboard/touch controls for the web
+surface. No Apple-platform conformance is claimed.
+
+## 2026-12-21 — WRR enrollment resumes from a persisted draft
+
+The Product Owner confirmed both approvals for replacing WRR's inline item
+enrollment popup with the complete Data Management Item Enrollment page. The
+approved design stores the WRR creation payload in a private, owner-scoped,
+non-inventory draft row, reuses the existing item creation/validation path,
+returns with a stable target-line key, and removes the saved payload in the
+successful WRR creation transaction. Item enrollment errors preserve the
+existing form; cancellation returns to the saved WRR. Reviewed Apple HIG
+Navigation, Entering Data, Feedback, and Layout guidance alongside the
+approved UI plan and receiving/enrollment specifications.
+
+## 2026-12-20 — Approval queue responsive review and action feedback
+
+The Approval Queue keeps the existing approval lifecycle: create a request,
+review its target snapshot, record an append-only approve/reject decision, and
+soft-archive expired requests while retaining their history. The UI now uses
+compact actionable queue counts, a single filter/action card, stacked request
+cards below the desktop table breakpoint, and the shared accessible modal for
+review, creation, and explicit archive confirmation. Approval results remain
+visible as persistent in-page status after the server confirms them; transient
+toasts are reserved for secondary, low-risk feedback. The global shell remains
+the breadcrumb/navigation source, and labeled controls do not get redundant
+tooltips or popovers.
+
+Reviewed Apple HIG Layout, Accessibility, Alerts, and Buttons guidance and the
+local `impeccable` Operate, Audit, and Craft Floor guidance. Applied responsive
+hierarchy, keyboard-operable dialogs, visible action state, clear destructive
+scope, and touch-sized controls without changing approval or retention rules.
+
+## 2026-12-20 — Dashboard zoom and card overflow correction
+
+The Product Owner supplied dashboard screenshots showing oversized stock
+figures, narrow-card overflow, and Recent Activity timestamps crowding long
+descriptions. Within the approved Spec 27 presentation contract, stock metric
+typography and columns now use a compact responsive scale, and activity entries
+stack timestamps when cards are narrow. Apple HIG Layout and Accessibility
+guidance was reviewed and translated to responsive web layout and readable
+text; brand and floor workflows remain unchanged.
+
+## 2026-12-20 — Floating assistant docks to screen edges
+
+The Product Owner requested that the draggable assistant launcher not remain
+in the middle of the screen. On pointer/touch release, it now animates to the
+nearest safe viewport edge while preserving its position along that edge.
+Keyboard arrows dock it to a chosen edge, and Shift plus arrow keys moves it
+along that edge. Stored positions and window-resize updates are edge-clamped.
+Reviewed Apple HIG Accessibility and Gestures guidance; keyboard repositioning
+provides an alternative to pointer/touch dragging. See `specs/15-ai-chatbot/design.md`.
+
+The user then requested more space from the edge, matching the provided
+reference. The standard safe inset is now 24 CSS pixels on each dockable edge;
+the floor mobile navigation clearance remains larger where needed.
+
+## 2026-12-19 — Receiving continuation, shared stage layout, and fit approval handoff
+
+The Step 1 continuation bug came from using the filtered editable-line list as
+the completion signal: committed, malformed, or otherwise non-editable WRR
+lines could make the page look complete without proving that all expected
+cartons were committed. Staged pallets were listed without their carton totals
+or a per-pallet next action. Step 1 also used a narrower page width than
+Location, Pallet QR, and Confirmation.
+
+Step 1 now computes expected, committed, staged, and unallocated cartons
+separately. It only shows Receiving complete when valid WRR lines are fully
+committed and no staged pallets remain. Staged pallet cards show item/lot line
+and carton totals, preserve the distinction between staged and posted stock,
+and resume at Location Assignment or Pallet QR. All four stages and the split
+recovery route use the same 960px responsive receiving shell and aligned
+heading, button, and spacing styles.
+
+Physical-fit review was also presented inline on the worker's placement page,
+mixing the request and supervisor decision actions. Requests now remain staged
+with their pallet, allocations, and scanned Pallet ID; the worker sees
+"Awaiting supervisor verification," while authorized non-requesters use the
+Approval detail route. Pending allocations are locked in both the UI and server
+action so the reviewed snapshot cannot drift. Rejection notes are surfaced with
+a path back to change the location. Unconfigured positions remain selectable when known CBM and
+pallet-slot limits allow, with a clear physical-fit warning and supervisor
+approval requirement.
+
+Reviewed Apple HIG Layout, Typography, Buttons, and Accessibility, and the
+local `/ui-ux-pro-max` skill. Applied adaptive widths, hierarchy, touch-sized
+controls, visible states, and accessible status text as web patterns; no
+Apple-platform conformance is claimed. Targeted Receiving UI/action tests and
+typecheck pass. Wider legacy receiving suites still fail on assertions for
+retired per-line/carton-scan screens; the rollback-only database test could not
+connect because the configured Supabase host failed DNS resolution. Database
+workflow verification remains open.
+
+## 2026-12-18 — Approved Master Inventory pallet monitoring and digital carton traceability
+
+The Product Owner and second approver approved the attached Master Inventory
+implementation plan. Its update clarifies the 2026-12-17 physical pallet-only
+scan decision: pallet QR remains the only physical carton-handling scan, while
+internal digital carton identities are retained for location/status/history
+traceability. `lot_location_balances` remains the quantity authority; pallet
+and carton records reconcile to it and do not form an independent balance.
+The approved scope covers the Receiving commit integration, existing Stock
+View hierarchy, Pallet Monitoring metrics/search/filter/sort/pagination,
+on-demand digital carton detail, pallet details/events, cross-module
+consistency, UI refinement, and regression verification. The canonical
+amendment is
+[`specs/01-core-data-model/amendment-master-inventory-pallet-monitoring-2026-12-18.md`](../01-core-data-model/amendment-master-inventory-pallet-monitoring-2026-12-18.md).
+
+Migration `0138_internal_digital_carton_identity.sql` removes the 0134 trigger
+that rejected the still-approved internal carton traceability inserts. It
+does not add carton labels/scans or rewrite historical records. Migration
+`0134_receiving_putaway_allocation_update_policy.sql` had a duplicate numeric
+prefix; the source file is now numbered `0137` so future migration ordering is
+unique. In the authorized development database, migrations `0120`, `0134`,
+`0135`–`0139`, and `0140` were applied after a rollback-only preflight. The
+database had been missing `0120`'s handling-unit fields and `0134`'s pick /
+dispatch schema. Migration `0140` fixes a retry visibility failure: row-level
+security previously hid a just-committed draft from the `SELECT FOR UPDATE`
+idempotency path. The immutable draft transition trigger continues to reject
+edits after commit.
+
+A rollback-only real-Postgres Receiving integration test exercised the live
+staged draft: a forced late inventory-transaction failure left no partial
+pallet, then a valid commit succeeded and the repeated request returned its
+saved result. The outer transaction rolled back and the original staged draft
+and location assignments remained unchanged. Live Pallet Monitoring queries
+also passed for all filters and pallet-ID sorting. No production data was
+changed. The existing Supabase migration ledger remains untouched because its
+version data is unreliable. Browser and physical scanner checks remain open.
+
+UI guidance reviewed: Apple HIG Layout, Accessibility, Inputs, and Buttons;
+the Dyna-Serv UI/UX plan; and `.claude/skills/ui-ux-pro-max/SKILL.md`. Relevant
+principles are applied as web patterns, with no claim of Apple-platform
+conformance.
+
+## 2026-12-17 — Step 4 pallet scan and continue
+
+The Product Owner simplified Step 4 to Pallet ID scan verification followed
+by an explicit Continue action. The scanner clears after a matching server
+verification; batch rows show Pending, Verified, and Completed as pallets
+advance. Routine location recount and general presence-attestation inputs are
+removed. Saved Step 2 allocations, destination/capacity checks, expiry policy,
+authorization, atomic posting, and idempotency remain enforced. The approved
+specification amendment is
+[`specs/07-incoming-receiving/amendment-step4-scan-and-continue-2026-12-17.md`](../07-incoming-receiving/amendment-step4-scan-and-continue-2026-12-17.md).
+
+## 2026-12-17 — Receiving location search and live capacity feedback
+
+Step 2's location picker filters suggestions as the user types, keeps the
+suggestion list scrollable, and displays remaining CBM with a progress bar in
+each location choice and for the selected location. Capacity projections
+update as carton counts and destinations change, including saved allocations
+for other staged pallets in the same WRR. Keyboard selection, visible focus,
+accessible combobox/listbox semantics, and text labels accompany color-coded
+capacity status. Reviewed Apple HIG Accessibility, Layout, Inputs, and Controls
+alongside the approved Receiving design and UI/UX plan; applied these as
+accessible web patterns without claiming Apple-platform conformance.
+
+## 2026-12-17 — Settings layout centering and save area alignment
+
+- Centered General and Security settings within the content pane and aligned
+  their shared sticky save area to each form's width. Save feedback stays
+  together above the actions, and the action controls reflow for narrow and
+  medium widths.
+- Kept the approved Spec 21 secondary settings rail and made it remain visible
+  during desktop page scrolling, with its own scroll only when its contents
+  exceed the available viewport height.
+- Reviewed Apple's current HIG Layout, Text Fields, Sidebars, and Accessibility
+  topics alongside Spec 21 and the steering design plan. Applied adaptable
+  content widths, clear label/input grouping, consistent control placement,
+  and keyboard-operable navigation as web patterns. No Apple-platform
+  conformance is claimed.
+- The post-change local screenshot attempt could not connect because no app
+  server was listening on port 3000; source review and the read-only
+  design-system-auditor pass completed.
+## 2026-12-17 — Development/staging Step 2 location load repaired
+
+The configured development/staging database lacked both receiving allocation
+tables, which caused the Step 2 location route to fail before rendering.
+With Product Owner authorization, migrations `0132` and `0133` were applied.
+Read-only checks confirmed both tables, six allocation policies, the updated
+receiving draft/commit guards, three staged pallets on WRR-20261216-995709,
+and 806 eligible active Storage locations. `npm run typecheck` passed. The
+existing Supabase migration ledger was not modified because its non-numeric
+row is already flagged as unreliable in this log. Production was not changed;
+browser/scanner and real-Postgres/RLS workflow verification remain open.
+The Step 2 UI now saves each staged pallet's locations in sequence and opens
+the pallet-label step only after every pallet's carton totals are allocated.
+Direct Step 3 access returns to the next pallet needing locations. Typecheck
+passed; browser/scanner verification remains open.
+
+## 2026-12-17 — Role-aware assistant work modes
+
+The Product Owner requested five task-focused assistant personalities:
+Inventory & Receiving Helper, Imports & UBoT Migration Reviewer, Reports &
+Analytics Analyst, Admin & WIMS Guide, and Troubleshooting Guide. They are
+selectable presentation modes, not autonomous agents. They do not change current role-derived persona,
+capabilities, sources, tools, party/flow scope, or the read-only boundary.
+Page family supplies a sensible default. The assistant launcher is draggable
+with pointer/touch and keyboard support, viewport clamping, and locally saved
+placement. See `specs/15-ai-chatbot/design.md` and
+`specs/15-ai-chatbot/tasks.md`.
+
+Runtime check: Vercel logged one successful chat request on the `v1` Preview
+deployment (`/api/ai/chat`, 2026-12-17 14:25 Manila) using a free model. The
+Production log query returned no chat requests in its retained last-30-minute
+window. This confirms Preview can answer; it does not confirm Production is
+using the same deployment or OpenRouter key. A 429 from an older request
+remains attributable to OpenRouter, but its exact free-quota versus provider
+capacity cause was not recorded in that deployment log.
+
+## 2026-12-16 — Receiving visual workspace amendment
+
+The Product Owner and second approver approved the attached Receiving workflow
+visual enhancement. The four-step stepper and reusable SVG pallet visuals are a
+presentation layer over the existing grouping, label, placement, split, and
+reconciliation routes. The approved contract preserves one committed destination
+per pallet, uses the recorded child-pallet split workflow for different physical
+destinations, and keeps pallet QR verification plus inventory posting atomic at
+placement. See `specs/07-incoming-receiving/amendment-receiving-visual-workspace-2026-12-16.md`.
+
+## 2026-12-16 — Mixed pallet placement rejected valid rack zones
+
+The placement failure for pallet `DSGC-PLT-20261216-000002` at active Storage
+location `FS5-09` was traced to `mixed_pallet_placement_guard`: it accepted only
+the old zone values `storage`, `rcv`, and `hold`, while this location has zone
+`FS` and location type `storage`. Migration `0131` changes the mixed pallet
+guard to validate active Storage or Inspection location types and derives the
+`storage` marker used by the one-pallet-per-position index. The migration is
+prepared locally; production application and receipt verification remain open.
+
+## 2026-12-15 — Pallet label stock size selected
+
+The Product Owner selected a 2 × 2 inch pallet label. Browser print output
+must use an exact 2 × 2 inch page with zero page margins, and the printer
+must use matching label stock. The receiving pallet label print stylesheet
+sets the page and label dimensions to 2 × 2 inches. Physical printer support
+for the QR and Code 128 formats remains unverified. The pallet placement page
+now offers searchable active destinations, displays remaining Storage CBM,
+accepts exact handheld scanner input, and filters locations against the same
+per-carton capacity and occupied-pallet rules used at commit time.
+
+## 2026-12-14 — Dashboard grid dependency and unused-read optimization
+
+The Product Owner authorized `react-grid-layout` v2 after the earlier
+no-dependency choice for dashboard customization. The editor now uses a
+dynamically loaded responsive grid for bounded drag and resize; the existing
+keyboard controls remain available, the saved desktop layout remains a
+12-column configuration, and floor/portal surfaces stay outside the editor.
+Recharts remains the chart library, and widget availability/data access remain
+capability-gated by the server. The root dashboard also stopped querying the
+full stock view for inventory preview/ownership data that `OfficeLanding` did
+not render, and its `reporting.financial_read` precheck was removed with that
+unused read. Runtime/type/accessibility verification remains outstanding.
+
+## 2026-12-13 — Product Owner approves tooltip, toast, and breadcrumb coverage
+
+The Product Owner approved the cross-screen tooltip/toast/breadcrumb coverage request in conversation. The approved presentation-only rules and business-term/feedback inventory are recorded in [tooltip-toast-breadcrumb-coverage-2026-12-13.md](tooltip-toast-breadcrumb-coverage-2026-12-13.md). Existing business behavior, permissions, calculations, and workflow contracts do not change. Tooltips are supplemental on office screens; floor-critical instructions and outcomes remain inline. Toasts require confirmed, non-duplicative outcomes; breadcrumbs use the shared component on office routes with meaningful parent navigation. Initial implementation adds keyboard-discoverable term help to the VMI billing overview, SOA archive, migration workspace, and Master Inventory register. Remaining route coverage and rendered browser review are outstanding.
+
+## 2026-12-13 — Product Owner approves shared data-table design direction
+
+The Product Owner approved `specs/00-steering/data-table-design-proposal-2026-12-03.md` in conversation and collectively conveyed the second approver sign-off; it was not separately named. It is now the shared design direction for data tables, ledgers, and Master Inventory: choose semantic tables, stacked rows/cards, or expandable details per task and available width; assign per-table column priorities; and use sticky identity/action columns only where they preserve alignment, focus, and readability during scrolling. Wide ledgers may horizontally scroll within their container, with a sticky left identity column where the table's design record calls for it. Master Inventory retains its approved Item Code-first hierarchy and expandable detail pattern. Application changes remain gated by the required approval/sign-offs in each owning feature's `tasks.md`; the proposal's coverage matrix and validation remain required for consolidation.
+
+The shared TanStack `DataTable` now supports per-table responsive breakpoints and sticky leading identity columns, exposes the horizontally scrollable table as a keyboard-focusable named region, and uses keyboard-operable sort buttons with `aria-sort`. Its shared filter/search and pagination controls meet the 44px office target. The live Inventory Register uses the `md` table/card breakpoint, pins Item Code in the wide table, and displays the oldest received date for available lots in both layouts. Interactive record lists and ledgers across inventory, receiving, pick lists, outgoing/transfers, master data, approvals/documents, billing/pricing, reports, and settings now use the shared component, including the editable import/commitment grids with custom cells. The [2026-12-13 coverage matrix](data-table-coverage-matrix-2026-12-13.md) records responsive priorities and explicit exceptions: print/document layouts, accessible chart alternatives, visualizations, data-entry form matrices, gated portal runtime, and unused legacy components. Focused table migration tests pass (45/45). The full suite reports 3,278 passed, 11 failed, and 73 skipped; the remaining failures are in in-progress receiving tests and unresolved test dependency imports, as detailed in the matrix. `npm run typecheck` remains blocked by in-progress receiving diagnostics, missing UI packages/types and shared UI typing errors; no diagnostic was reported in the migration files. Manual responsive/accessibility review remains outstanding.
+
+## Dynamic warehouse locations approval and implementation draft (2026-12-13)
+
+The Product Owner confirmed both required sign-offs for spec 28's requirements,
+design, and tasks package. Spec 28 supersedes spec 25's fixed, read-only PDF
+map for future work. The existing layout remains the rollout fallback until
+the additive database migrations are separately rehearsed and approved for
+production. Existing location IDs, inventory, and unmatched location rows are
+preserved. The current implementation draft adds versioned rack geometry,
+manual links from unmapped locations to cells, and guarded merge/split SQL.
+The 0100–0104 migrations passed a disposable PostgreSQL 16 rehearsal with
+stable legacy IDs/balances, 472 seeded cells, location linking, two selective
+merges, occupancy and pending-transfer/WRR rejection, split/history, capacity
+calculate/override/restore, direct-write guards, auditing, and a competing
+versioned save. The non-integration suite passed 3,620 tests and the app build
+passed. It is not signed off as deployed or complete: production-copy parity,
+rack/level defaults, non-rack areas, full editor interaction and downstream
+consumer verification remain open in spec 28's tasks. No production migration
+was authorized by the two document sign-offs.
+The Product Owner later chose to retain all 367 unmatched locations in an
+Unmapped list for individual staff placement, including the 32 with stock.
+The map now exposes the full list, and rack geometry drafts support Undo/Redo
+before save. This decision does not authorize automatic reassignment.
+The follow-up workflow pass made `location_type` authoritative for rack-zone
+receiving, pallet occupancy, and the spatial capacity forecast. Migrations
+0105–0107 relax the legacy zone constraint without rewriting existing zones
+and update the pallet/receiving guards. Disposable PostgreSQL verified rack-zone
+occupancy and capacity rechecks; the receiving-loop integration suite passed
+202 cases after two missing-`spq_snapshot` fixture values were corrected.
+The legacy receipt commit rereads capacity before its claim and preserves
+split Storage/Inspection balances; all 15 of its real-Postgres cases pass,
+including a two-receipt capacity race. WRR `unit_cbm` is per carton in both
+receiving paths.
+Production remains untouched.
+
+
+
+## Track A inventory-plan reconciliation (2026-12-12)
+
+The older Milestone 2/Track A planning notes were stale: the Pick Lists index
+route and Stock View item → lot → location grouping plus protected Excel export
+were already present on `v1`. Focused Pick Lists route, inventory-page, and
+Stock View export suites pass 7 tests. The planning notes now record those
+items as complete; Receiving visual polish/floor validation and broader QA
+remain separate work.
+
+The shared Receiving queue then received a readability/target pass: section
+tabs, operational metadata, empty/pagination copy, and recovery text now use
+the declared typography tokens, queue actions and pagination controls meet
+the 44px office target, and unused local queue helpers/imports were removed.
+Focused Receiving suites pass 23 tests; TypeScript, scoped ESLint, and the
+production build pass. The existing `print:hidden` CSS optimizer warning
+remains. Live 375px/430px browser validation is still pending because no
+connected browser was available in this session.
+
+The remaining-work audit's decision list was reconciled as well: the Sentry
+bump, `text-label-xs` sizing, targeted floor sizing, and floor breadcrumb
+choices are resolved by the shipped follow-up passes. LoadingSpinner
+retirement, design-plan/token reconciliation, pagination consolidation, floor
+toast policy, audit-write failure behavior, and FEFO received-at semantics
+remain explicitly open for owner/spec decisions.
+
+The dashboard then received a responsive card-layout pass. Dense KPI/chart and
+customizable-dashboard grids stay stacked until `2xl`, the dashboard header
+toolbar wraps below its title at constrained widths, and long card labels and
+values now have `min-w-0`/wrap protections. The shared `Card` primitive applies
+the same protections to its header/content regions. Focused dashboard/card
+tests pass 29 tests; scoped ESLint, TypeScript, and the production build pass.
+
+The same responsive contract was then applied to the Reports KPI surface and
+reusable analytics KPI cards: four-column KPI layouts wait until `2xl`,
+narrower layouts stack or use two columns, card labels/values wrap inside
+`min-w-0` containers, and the Reports header title/actions wrap at constrained
+widths. Focused dashboard, reports, and shared-card suites pass 36 tests;
+scoped ESLint is clean.
+
+## BoardUI slice 11 floor-state pass (2026-12-12)
+
+The decision-free floor-state portion of BoardUI slice 11 was implemented on
+`v1` after the approved settings-audit package. `OnlineOnlySubmitButton` now
+shows inline offline guidance, all four declared floor routes have shared
+skeleton/error/not-found boundaries, and the pick-list approval route handles
+an empty committed-line result explicitly and blocks approval until a line is
+available. The floor `EmptyState` contrast was aligned with the light warehouse
+surface. Focused verification passed 11 tests across 3 files; floor sizing,
+`text-label-xs`, unavailable/data-table coverage, and other decisions listed in
+the remaining-work audit remain open.
+
+The shared `DataTable` was then extended with explicit `no-data`, `no-match`,
+and opt-in `unavailable` states for both desktop and mobile renderings. Failed
+authoritative reads now have an alert role and cannot be presented as an empty
+dataset. Its focused suite passes 8 tests; floor sizing and typography remain
+open decisions.
+
+The recorded non-major `@sentry/nextjs` advisory was then addressed by pinning
+`10.78.0` and regenerating the npm and pnpm lockfiles. A frozen pnpm install,
+clean typecheck, 273-file/3,593-test non-integration suite, zero-error lint,
+and production build passed. The build also exposed and the pass corrected the
+missing local `"use client"` directives on the four route-level error
+boundaries; existing build/runtime warnings remain documented in the audit.
+
+The previously undeclared `text-label-xs` token was resolved using the audit's
+recommended split: 14px/20px for office and 16px/24px for floor surfaces. The
+dashboard landing, receiving loop, pick approval, and dispatch roots now mark
+their floor surface. Focused token/floor tests pass 43 tests; broader floor
+body-text and touch-target corrections remain separate.
+
+The targeted floor sizing pass then raised the dashboard landing primary CTA to
+64px and brought pick approval's secondary controls to 56px, its approval CTA
+to 64px, and its status/table copy to the 16px floor body step. The shared
+office receiving queue's `QuickJumpScanner` remains on its office 44px tier;
+global radius/pill and full-width-primary changes remain separate decisions.
+The targeted FloorLanding and pick-page suites pass 11 tests.
+
+The office-only breadcrumb rule was then applied to the three explicit floor
+routes: receiving reconciliation, pick approval, and dispatch. Each now uses a
+direct 56px back action with floor-sized copy; dispatch also uses the same
+recovery action in its permission-denied state. The WRR detail route retains
+its breadcrumb because its page contract is Office and its header has no safe
+replacement yet. Focused receiving, pick approval, and dispatch suites pass 28
+tests.
+
+The shared floor skeleton primitives were then corrected for the light
+warehouse surface: `Skeleton`, `SkeletonCard`, and `SkeletonTable` use visible
+surface/border tokens rather than white translucency. Office skeleton styling
+is unchanged. Focused skeleton and floor-boundary suites pass 8 tests.
+
+The authenticated root loading fallback then moved from a spinner-only state
+to a layout-shaped skeleton with `aria-busy` semantics. After ten seconds it
+shows a truthful connection/retry message and a 44px office recovery control.
+Focused loading-state tests pass 2 tests.
+                 
+`ShellStateView` then gained skeleton visuals and `aria-busy` semantics for
+transient session/route/retry/navigation progress states, including connection
+checks, synchronization, and pending sign-out. Terminal failure and access
+states retain their explicit recovery copy without loading UI. Focused
+ShellStateView tests pass 42 tests.
+
+The shared `Button.isLoading` path then replaced its legacy spinner with an
+inline skeleton pulse, preserved loading text and dimensions, and added
+`aria-busy="true"`. The standalone `LoadingSpinner` export remains pending
+the separate component-retirement decision. Focused Button tests pass 5 tests.
+
+The final floor readability slice raised landing-dashboard and dispatch
+checklist copy to the 16px floor minimum, raised checklist and shortage
+controls to at least 56px, and removed two unused landing icon imports.
+Focused FloorLanding and dispatch suites pass 13 tests; typecheck is clean and
+scoped lint has zero errors.
+
+The receiving floor readability pass then raised receiving/putaway helper copy
+to the 16px floor step, raised location, camera, acknowledgement, and shortage
+controls to at least 56px, and removed blur from the sticky carton-placement
+surface. Receiving state transitions and server actions were unchanged.
+Focused receive-page and putaway suites pass 21 tests.
+
+The floor bottom tab bar and its `More` control then moved from hard-coded 11px
+labels to the shared `text-label-xs` floor override. Compact labels remain
+compact through wording rather than undersized type; 56px targets and office
+sidebar typography are unchanged. Focused ShellNavigation suites pass 57
+tests.
+
+## Review package: settings-audit follow-up amendments (2026-12-11 / 2026-12-12)
+
+**Approved 2026-12-12.** Three specification amendments, submitted together to
+Lauren (Product Owner) and Andj (Technical Lead) and signed off by both on
+2026-12-12 in their words, "we both approve". Every sign-off line in all three
+documents is now filled. No `tasks.md` Status has changed and **nothing in the
+package had been implemented at the time of sign-off** — approval authorizes implementation and nothing more;
+each amendment's own testing contract, plus `db-migration-verifier` and
+`rbac-rls-reviewer` where named, remain mandatory before any part is complete.
+
+- **`01-core-data-model/design.md`** — write-time `audit_log` classification
+  (`audit_module`/`audit_severity` columns, an `audit_action_catalog`, and a
+  `BEFORE INSERT` trigger), closing audit finding S9.
+- **`04-services-and-infrastructure/design.md` §10.5** — a fifth storage bucket,
+  `branding-assets`, so the facility logo stops living as a base64 data URL
+  inside the `system_settings` row.
+- **`02-rbac-roles/design.md`** — a real settings capability, because `users.read`
+  (a read capability) currently authorizes writes to system configuration at both
+  the application layer and in RLS.
+
+### The four open decisions, as resolved on 2026-12-12
+
+Each was drafted with a recommendation and an alternative; approval confirmed the
+recommendation in every case. Decision 3 was additionally put back to the Product
+Owner on its own, because the draft deliberately declined to choose for them.
+
+1. **The `system_config` `audit_module` value** (`01` §D) — **confirmed as
+   drafted.** `general_settings_updated` and `security_policy_updated` are
+   `system_config`, and the ledger's module filter gains that option.
+2. **The `auth_password_changed` severity** (`01` §F) — **confirmed `info`.** The
+   related finding it exposed was closed before sign-off: `resendInvite` now
+   writes `admin_password_reset_initiated` for a credential reset against a
+   confirmed account (`01` §F.2), so the parity test carries no named exception.
+3. **The `branding-assets` bucket's access mode** (`04` §10.5.2) — **public read,
+   authenticated write**, confirmed knowingly as a precedent and not only as a
+   judgement about this asset. The mitigation is therefore binding, not optional:
+   the rule scoping this bucket to branding alone, and requiring any further
+   public bucket to be decided on its own merits, is recorded in `04` §10.1's
+   bucket table rather than left to the migration to remember.
+4. **The settings capability key** (`02` §C) — **the `settings.manage` /
+   `settings.security_manage` split as recommended**, with `settings.read` for the
+   route guard, and §D's deferral of the `system_settings_select` predicate to its
+   own change confirmed. `04` §10.5.5 takes `settings.manage`, since the logo
+   belongs to the General tab's print template.
+
+### Disposition of the "found, not fixed" items
+
+Decided 2026-12-12 alongside the sign-offs. **The three documentation defects
+below ride along** with the implementation work and are corrected in `01`. **The
+swallowed `.catch(() => {})` does not** — it is held back as its own change,
+because fixing it means deciding whether a failed audit write should fail a
+credential reset the auth provider has already accepted, and that trade is a
+decision about an action's failure behaviour rather than a correction. The
+decision applies to every audit write sharing the pattern, not to one call site.
+
+### Found, not fixed
+
+Four pre-existing defects surfaced while drafting. None is corrected in this
+package; the Product Owner decides whether they ride along.
+
+- **A failed audit write on an administrator credential reset is swallowed.**
+  `resendInvite`'s audit insert ends in `.catch(() => {})`
+  (`app/(authenticated)/settings/team/actions.ts`), so if the row fails to
+  write, the credential reset still completes and nothing records that it
+  happened. This is not a documentation issue and it is the one item here with
+  a security consequence: now that the action is correctly named as a
+  credential reset (§F.2 of the `01` amendment), an **unrecorded** reset is
+  worse than a mis-named one. It is left alone deliberately — changing it
+  alters the action's failure behaviour, since the alternative is failing a
+  credential reset the auth provider has already accepted, and that trade is a
+  decision rather than a fix. The same `.catch(() => {})` pattern appears on
+  other audit writes in this file and in `security/actions.ts`, so a decision
+  here should be applied consistently rather than to this one call site.
+
+- **Wrong migration number in `01`** — the 2026-12-10 section proposes migration
+  `0083` for item scan mode, but `0083` is actually
+  `0083_user_profiles_password_changed_at.sql` and scan mode landed as
+  `0086_item_scan_mode_and_party_proof_requirement.sql`. **The most consequential
+  of the three**: a reader following `01` would write against the wrong migration
+  number.
+- **`01` §1.2 on browser mutation paths** — its statement that browser clients
+  have no direct mutation path became approximate when `0093` added two scoped
+  INSERT policies.
+- **`01` §1.2 on hot/cold archiving** — it describes the archive-and-verify job in
+  the present tense, although no such job exists anywhere in the codebase.
+
+The sign-offs that were blocking implementation are recorded. The approved
+settings package was subsequently implemented; see the dated implementation
+entry below. The remaining verification gates in that entry still apply.
+
+## `02` amendment drafted: a settings capability; `users.read` must stop authorizing configuration writes (2026-12-12)
+
+The third and last amendment in the settings-audit package. `saveGeneralSettings`
+gates on `requirePermission(resolver, "users.read")`
+(`app/(authenticated)/settings/general/actions.ts:64-66`), and so do
+`saveSecuritySettings` and the whole `/settings` area's
+`RouteGuard(capability: "users.read")`. This is not only an application-layer
+problem: `supabase/migrations/0050_system_settings.sql:11-20` gives
+`system_settings` `ENABLE` + `FORCE ROW LEVEL SECURITY` and two policies —
+`system_settings_select` (`FOR SELECT`) and `system_settings_write`
+(**`FOR ALL`**) — *both* gated on
+`rbac_internal.has_permission('users', 'read', 'global')`, followed by
+`GRANT SELECT, INSERT, UPDATE, DELETE ... TO authenticated`. A read capability is
+therefore the enforcement boundary for writes to facility identity, timezone,
+date/clock formats, scanner configuration, alert thresholds, print-template
+content, and every Security-tab policy — password rules, MFA policy, session idle
+timeouts, and the Wi-Fi/IP ranges that gate floor actions. `0005` seeds the
+capability at `:68` and grants it to `administrator` only at `:130`, while
+`users.invite`/`activate`/`deactivate` exist at `:69-71` — so the catalog already
+separates reading users from mutating them; settings simply has no capability of
+its own and borrowed the nearest one. `system_settings` also appears in no section
+of `02` today, so `0050` wrote a boundary this document never described.
+
+**The defect is latent, not theoretical, and the trigger is a shipped feature.**
+In the static seed only `administrator` holds `users.read`, which is the entire
+mitigation. `0071_dynamic_rbac_administration.sql` added runtime role creation
+against the live capability catalog, where `users.read` reads as "View user
+profiles and their status." — exactly the innocuous grant someone would include
+when building an HR-viewer, team-lead, or auditor role, silently handing that role
+write access to security policy. Nothing in the capability's description warns
+them. That is the argument for amending the catalog rather than only the action.
+
+**Proposed:** a `settings` resource with `settings.manage` (General tab) and
+`settings.security_manage` (Security tab), both `global`, `administrator` by
+default, plus `settings.read` for the area guard. The split is recommended over a
+single key because a print template and a network-enforcement range are not the
+same blast radius, and a single key makes "no grant" the only safe grant. A
+convention check against §3.2 found no `write` action anywhere in the catalog —
+`manage` is the established write verb for configuration resources
+(`items.manage`, `forex_rates.manage`) and qualified compound actions already
+exist (`reporting.financial_read`) — so `settings.write`/`settings.security_write`
+is recorded as the variant, not the recommendation. **The verb and the split are
+the Product Owner's confirmation.** The resource key is `settings`, not
+`system_settings`; §7.4 and §13's `'pick_list'`/`'pick_lists'` finding record that
+a resource string not matching the seeded row denies silently.
+
+**Read access is deliberately not assumed symmetric.** `system_settings_select` is
+what `lib/user-settings/shell-settings.ts` reads through on every navigation
+app-wide, so its blast radius is wider than the write path's; the amendment seeds
+`settings.read` but defers the select-policy change to its own change with its own
+verification, after establishing which Postgres role the shell's Drizzle query
+actually runs as.
+
+**Order matters and is stated explicitly.** An unseeded resource string makes
+`has_permission` return false for everyone — the silent total denial
+`0008_rls_policies.sql` warns about. Seed and grant the three capabilities to
+every role holding `users.read` at migration time (including `0071`-created custom
+roles, discovered by query, not assumed to be none), then switch the policies,
+then tighten the application gates. The RLS policy and the application gate must
+change **together**: policy first breaks settings for everyone, action first
+leaves the database admitting the looser rule. `04/design.md` §10.5.5 is waiting
+on this same key. The message at `general/actions.ts:68`, "Access restricted to
+administrators.", is also wrong in two directions — it names a role instead of the
+capability, and it misdescribes who is admitted — and is corrected per
+`error-message-writing-guide.md`.
+
+This entry records a drafted specification amendment only. Its sign-off lines are
+blank, `02/tasks.md` Status is unchanged, and no migration file, policy, server
+action, `RouteGuard`, or message string has been written or changed.
+
+## `04` amendment drafted: `branding-assets` storage bucket for the facility logo (2026-12-11)
+
+The remaining "Logo in Supabase Storage" item in
+`settings-page-audit-2026-12-11.md` §5.4 is addressed at the infrastructure
+level. `04-services-and-infrastructure/design.md` §10.1 is a closed four-bucket
+plan and a feature may not invent a bucket inline, so the amendment appended as
+§10.5 describes a fifth bucket, **`branding-assets`**, holding the facility logo
+and any future brand mark used on generated documents and screen headers. The
+§10.1 and §10.2 tables are amended in place. Branding assets are recorded as a
+sixth category that is explicitly **not** a tracked document type and is linked
+to no source record — the logo belongs to the `general` `system_settings` key —
+which is why none of the four existing buckets fit. The object path is
+`branding/general/{asset_uuid}/{sanitized-filename}`, whose second segment is
+the settings key rather than a resource UUID, and a new `asset_uuid` per upload
+makes objects immutable, so the amendment states the cleanup expectation
+(delete the previous object on successful replacement). Proposed constraints: a
+1 MB cap and a PNG/JPEG allowlist, with SVG excluded as a script vector that
+`pdf-lib` cannot embed anyway.
+
+**The access mode is a pending Product Owner decision, not a drafted
+conclusion.** Every existing bucket is private; the recommendation is **public
+read, authenticated write**, because a private bucket means minting a
+short-lived signed URL on every document render and PDF generation, and a
+logo's signed URL expiring mid-print is a failure mode with no security
+benefit. The alternative — private with ≤ 60-minute signed URLs per §10.2 — is
+stated with its costs. This would be the project's **first public bucket** and
+**conflicts with §10.1's existing sentence "Protected content never moves to a
+public bucket for convenience"** unless that sentence is read as applying to
+*protected* content only; the amendment narrows it by emphasis, but the
+substantive choice is the Product Owner's and must be made knowingly.
+
+**Backward compatibility is a hard requirement.** Existing base64 `data:` URL
+logos must keep rendering. `printTemplate.logoUrl` stays one string field and
+gains a third accepted shape with a documented resolution order — storage
+object → legacy `data:` URL → `public/` asset path → built-in default — with no
+forced data migration; an existing data-URL logo is rewritten to a storage
+object only when an administrator next uploads or saves. The two PDF routes
+(`app/api/dashboard/inventory-pdf/route.ts`,
+`app/api/pick-lists/[pickListId]/receipt/route.ts`) today `readFile` the value
+from `public/` and so cannot render a data-URL logo at all, falling back
+silently; that pre-existing gap must be closed by the same change.
+
+**The settings-write capability is unresolved.** `saveGeneralSettings` gates on
+`users.read` — a read capability authorizing a write. The bucket's
+`storage.objects` policies must not silently copy that incoherence into an
+enforcement boundary. The correct capability (a `settings`-scoped write
+capability, or an existing administrative one) must be settled and confirmed in
+the RBAC/RLS review; no capability key is proposed here as settled.
+
+This entry records a drafted specification amendment only. Its sign-off lines
+are blank, `04/tasks.md` Status is unchanged, and no migration file, bucket,
+upload action, or RLS policy has been written.
+
+## `01` amendment drafted: write-time `audit_log` classification (2026-12-11)
+
+Finding **S9** of `settings-page-audit-2026-12-11.md` §5.4 is addressed at the
+schema level. The Security audit ledger currently derives each row's module and
+severity by substring-matching the stored entity and action strings, ending in a
+catch-all that files any unrecognised action under "Security & BYOD" / "info"
+without signalling that classification did not happen. The amendment appended to
+`01-core-data-model/design.md` replaces that derivation with stored
+classification: two `NOT NULL` enum columns on `audit_log` — `audit_module`
+(`floor_stock`, `financial_billing`, `rbac_admin`, `security_byod`,
+`system_config`, `unclassified`) and `audit_severity` (`info`, `warning`,
+`critical`) — plus a new `audit_action_catalog` reference table seeded with all
+21 current action names, a `BEFORE INSERT` trigger `audit_log_classify()` that
+fills the columns from the catalog and writes `unclassified`/`info` on a catalog
+miss, and a typed `lib/audit/record.ts` helper that makes an unregistered action
+a compile error. Both enforcement paths are required: nine of the 21 producers
+are SQL inside migration-defined functions and triggers, unreachable from any
+TypeScript helper, while only the helper gives compile-time safety for the
+twelve TypeScript sites.
+
+**`system_config` is a proposal, not a decision.** It is a sixth module value
+recommended because `general_settings_updated` and `security_policy_updated` fit
+none of the four existing labels, and cramming them into `rbac_admin` or
+`security_byod` would reproduce S9's mis-filing in a new place. It changes what
+the ledger's module filter offers users and therefore **needs Product Owner
+confirmation**; if rejected, those two actions must be assigned by explicit
+decision rather than defaulted.
+
+**Recorded exception to audit immutability.** `audit_log` has no UPDATE policy,
+no UPDATE grant, and no immutability trigger — immutability rests entirely on the
+absence of a policy under FORCE ROW LEVEL SECURITY, which means a plain backfill
+`UPDATE` affects zero rows silently. The one-time migration `UPDATE` that
+classifies existing rows is a deliberate, recorded exception to that contract: it
+adds classification only, alters no existing column, must run with
+`SET LOCAL row_security = off` so an unprivileged role errors instead of updating
+nothing, and must assert its affected row count against the expected count and
+raise on mismatch. No equivalent UPDATE path is granted to any runtime role
+before, during, or after the migration.
+
+Four catalog assignments are flagged as judgment calls needing sign-off rather
+than silent acceptance: `auth_password_changed` (`info` vs `warning` — a
+credential change, but routine self-service), `dynamic_role_saved` (`warning` vs
+`critical` — editing a role's permission set can escalate privilege for every
+holder), `scan_mode_changed` (`info` vs `warning` — it alters floor proof
+requirements), and the `system_config` module itself.
+
+This entry records a drafted specification amendment only. Its sign-off lines are
+blank, `01/tasks.md` Status is unchanged, and no migration file, trigger, helper
+module, or read-path change has been written.
+
+## Specification cleanup — stock-count handoff, stale plans, and mockup labels (2026-12-03)
+
+Audited standalone specification artifacts against the current runtime and
+steering decisions. The Stock Count & Reconciliation feature is implemented
+in the repository, so its future-tense implementation plan was removed. Its
+approved requirements/design/tasks were retained, the stale
+`25-stock-intake-and-scanning` folder name was replaced with the unique
+`26-stock-count-and-reconciliation` identifier, and the current delivery map
+now records runtime presence separately from outstanding automated/browser
+verification. The runtime presence was checked in source; no tests were run.
+
+The `05` mockup and old implementation kickoff remain available for history
+but are explicitly marked superseded. No approved feature contract was
+deleted. See `stale-reference-audit.md` for the remaining stale/conflicting
+spec references.
+
+## Product Owner direction: item-level material expiry policy (2026-11-04)
+
+The Product Owner accepted an explicit per-item choice between **Block release** and **Allow with acknowledgement** for stock past its recorded expiry date. Non-perishability alone never grants permission. Permissive release requires a visible lot/date/days-past warning, an explicit acknowledgement and reason at pick-list generation, and current validation/acknowledgement at dispatch. Quality holds, quarantine, rejection, authorization, and FIFO/FEFO override rules remain independent controls.
+
+The accepted supporting workflow covers expired incoming stock, expiry in storage, expiry after reservation, reviewed replacement allocation or shortage recovery, physical segregation when blocked, and recorded return or authorized write-off. Physical quantities/history are retained until a real disposition changes them; expiry alone never zeros stock. The proposed date boundary is the day after the printed expiry date in Asia/Manila. Permissive expired materials may be accepted into Storage with acknowledgement if no independent inspection/quality restriction applies.
+
+The detailed cross-feature draft and verification tasks are in [Material expiry policy amendment](material-expiry-policy-amendment.md), referenced by the requirements/design/tasks of `01`, `02`, `06`, `07`, `08`, `10`, `11`, `14`, and `16`. This records approval of the business direction, not technical verification or runtime completion. Existing Approved baselines/sign-offs are preserved. Canonical `01` persistence/read-model design, authorization review, applicable verification, and feature-level amendment reconciliation must precede implementation; use the repository's standing second-approver convention when its gates are satisfied rather than inventing a new manual approval step.
+
+This pass changes specifications only. It does not claim the existing past-date receiving/allocation/dispatch gaps are fixed.
+
+## `08` Full DRA import review implemented against approved R1.8 (2026-11-04)
+
+The multi-item pick-list draft now opens a DRA review that retains every extracted row until corrected or explicitly excluded. Excel/CSV imports support worksheet, header-row, and source-column mapping; searchable PDFs use `PDFParse` v2. Uploads are limited to 10 MB; scanned image PDF OCR is not implemented. The operator reviews Organization, Inventory Model, model-specific recipient, item identity, quantities, and an editable Customer item code. Only unique exact/canonical item-code matches are preselected. Unknown or changed recipient text clears stale suggestions, document/requesting-Organization mismatches require acknowledgement, and conflicting Customer item codes for one item must be reconciled or split across pick lists.
+
+Enrolled SPQ controls boxes/base-unit conversion, with acknowledgement for corrected document quantity/SPQ discrepancies. Repeated item demand consumes available stock cumulatively through the existing FIFO/FEFO allocator; shortages preserve the full demand and block generation. Applying review requires confirmation before replacing entered draft work. Importing remains local preview work: it makes no inventory/reservation write, introduces no schema change, and does not alter dispatch or carton QR behavior. Existing Approved R1.8 and its sign-offs authorize this implementation; no new approval is asserted here.
+
+Verification: all 59 DRA-focused tests pass (19 parser, 11 Server Action, 10 import-review UI, 19 multi-item draft), with allocation regression coverage passing separately. TypeScript and production build pass; lint reports no errors and three pre-existing warnings. The initial broad suite had 2,430 passes and three failures: its DRA failure was fixed and passed focused rechecks, while two untouched dispatch source-string tests still expect older wording. This records the DRA task as implemented without claiming the full system suite or UAT is complete.
+
+## `07` Missing-carton receipt failed because OS&D RLS was incomplete (2026-11-04)
+
+The carton-level Missing destination correctly reached the receiving commit, but `receiving_discrepancies` had Row Level Security enabled without an INSERT policy or authenticated INSERT grant. Migration `0074_receiving_discrepancy_rls_policies.sql` adds receiving-confirm INSERT access, scoped read access, and supervisor/administrator resolution UPDATE access. Storage-only receipts were unaffected; mixed or Missing placements now can record the OS&D discrepancy atomically.
+
+## `09` FIFO override expiry extended to one day (2026-11-04)
+
+The Product Owner changed the `fifo_override` approval request validity window from 30 minutes to 24 hours. New requests receive an `expiry_at` timestamp 24 hours after creation; decision-time expiry validation and archived-request handling remain unchanged. Existing requests retain their persisted expiry timestamps.
+
+## `07` carton destination is authoritative; floor Hold toggle retired (2026-11-04)
+
+The Product Owner clarified the approved one-QR placement workflow: after a valid scan identifies a WRR line, the operator assigns each declared carton to Storage, Inspection, or Missing. The carton destination is the authoritative receiving outcome; the separate floor-level `Hold for Inspection` / `Return to Store` toggle is removed. Storage cartons become available, inspection cartons become quarantined and open an inbound inspection case, and Missing cartons create only the OS&D shortage.
+
+Because `lots.status` is lot-level while the placement decision is carton-level, a mixed line creates separate available and quarantined lot segments sharing the same business `lot_number` and WRR source line. `inventory_units` retains the carton-specific location/status, and the line-level `wrr_items.disposition` remains only for pre-receiving compatibility. The `07` requirements, design, and tasks documents were amended and approved in conversation; runtime implementation follows this contract.
+
+## Pick-list location selection and duplicate lot-card correction (2026-11-03)
+
+The grouped FIFO/FEFO plan now provides location checkboxes and editable box quantities directly inside each business lot card. Repeated lot numbers in the same rank are visually grouped even when opening balances have separate internal lot IDs; each location retains its exact stock identity for server validation. Both manual drafts and DRA-import drafts use this editor, and displayed allocations track manual changes. The duplicate allocation cards and add-location dropdown are removed from multi-location mode. Verified with 90 focused tests and TypeScript.
+
+## Product Owner clarification: shared FIFO/FEFO date ranks in pick-list and DRA plans (2026-11-03)
+
+FIFO rank identifies the receipt calendar date group, and FEFO rank identifies the expiry calendar date group. Multiple distinct lots may share one rank and remain separate beneath it; each lot shows its own locations. Timestamps/sequences order lots within a rank, and the UI presents rank → lot → location for both manual pick-list drafts and DRA-import previews. The approved `08` amendment and standing second-approver sign-off are recorded in `08/tasks.md`.
+
+## Product Owner request: draggable mobile navigation handle (2026-11-03)
+
+The Product Owner explicitly requested dragging the mobile navigation sheet by its top handle. The approved `05-ui-shell-and-navigation` amendment adds touch/mouse/pen resizing, 55/85/95 dynamic-viewport-height snap positions (85 initially), downward dismissal below 35%, cancellation recovery, a keyboard-accessible handle, and independent navigation-list scrolling. The existing close/backdrop/Escape controls remain available. Approval and the standing second-approver convention are recorded in `05/tasks.md`; implementation verification is tracked there. This is local shell presentation behavior and changes no business data or authorization.
+
+## Product Owner clarification: document-driven Organization-first forms (2026-10-23)
+
+For CIPL/WRR and DRA workflows, the source or requesting **Organization is
+identified first**. The system then derives the Inventory Model when that
+Organization has one valid relationship, or asks the operator to choose among
+that Organization's valid relationships. This corrects the earlier generic
+model-first wording for document-driven workflows. Stock View pick-list
+creation may remain model-first because the operator begins from inventory
+context, but all Organization choices remain role-specific.
+
+The DRA parser maps the requesting Organization before item/quantity
+allocation. Ambiguous or unmatched Organization references block generation
+until reviewed. The WRR/CIPL form maps the source Organization before deciding
+VMI, Trading, or Supplies.
+
+## Product Owner decision: strict Organization selector contract (2026-10-22)
+
+The Product Owner directed the project to apply the best-practice resolution for all Organization/Inventory Model selector edge cases. The adopted contract is context-first (Organization first for document workflows, Inventory Model first where Stock View is the starting context), exact-role/relationship filtering, server-side repeat validation, and no permissive generic-customer fallback for new writes.
+
+- Receiving: VMI Customer for VMI, Supplier for Trading, Internal Supplies for Supplies.
+- Outgoing: VMI Customer + End Customer for VMI, Trading Customer for Trading, Internal Supplies Organization for Supplies.
+- Supplies auto-defaults only when exactly one active, authorized Internal Supplies Organization is eligible; zero blocks with a remediation path and multiple requires an explicit restricted-list choice.
+- Changing a model or controlling Organization clears invalid dependent state and draft allocations after confirmation. Historical legacy records remain readable, but incomplete generic relationships cannot create new WRRs or pick lists.
+- Existing `vendor_party_id`, `customer_party_id`, and non-null `end_customer_party_id` columns are retained as compatibility storage. In Trading/Supplies the latter is a recipient snapshot, not evidence of an End Customer role. Internal Supplies remains role-only and gains no flow row.
+
+The detailed contract and tests are in the workflow remediation plan and the approved `07` and `08` amendments. This is compatibility-first: no schema rename or destructive data migration is authorized by this decision.
+
+## Product Owner approval: workflow remediation and Organization / Inventory Model nomenclature direction (2026-10-22)
+
+**Decision**: The Product Owner approved the cross-cutting workflow remediation
+plan at `specs/00-steering/workflow-edge-case-remediation-plan.md` as the
+implementation direction for the audit's critical defects, workflow gaps, and
+edge cases.
+
+**Canonical product nomenclature**:
+
+1. **Organization** is the canonical product/domain term for an organization
+   or company record. Existing `party`/`parties` schema vocabulary is legacy
+   compatibility vocabulary until an approved data-model/RBAC migration
+   replaces or isolates it.
+2. **Inventory Model** is the canonical product-facing term for the existing
+   `vmi`, `trading`, and `supplies` partition; `flowType` is legacy/internal
+   compatibility vocabulary until refactored through approved feature work.
+3. The organization-role model contains exactly four role families:
+   - **Supplier** — Trading only.
+   - **Customer** — explicitly either Trading Customer or VMI Customer.
+   - **End Customer** — VMI only.
+   - **Internal Supplies** — Supplies only; it remains the existing
+     organization business classification and does not add a flow-relationship
+     value.
+4. Stock owner, stock source, and destination describe workflow context; they
+   are not additional organization roles. Roles must be explicit and must not
+   be inferred from another role.
+
+**Implementation gate**: This decision authorizes preparation of feature-level
+spec amendments and the terminology migration plan. It does not authorize a
+schema, RLS, API, or application-code rename until the applicable
+requirements/design/tasks amendments are reviewed and signed off under the
+repository's normal governance rule.
+
+**Feature-level amendment approval**: The Product Owner approved the drafted
+`01-core-data-model`, `02-rbac-roles`, and `06-party-and-item-enrollment`
+requirements/design/tasks amendments on 2026-10-22. The repository's standing
+second-approver convention is recorded alongside each amendment. The documents
+are Approved; their unchecked implementation and real-Postgres verification
+tasks remain required before each corresponding code change is considered
+complete.
+
 ## Nomenclature updates (Internal Supplies, Material tab, Compliance Fee) & End-Customer non-billable rule (2026-10-13)
 
 **What changed**:
@@ -118,8 +1009,7 @@ Merged `origin/fix-it-felix` changes including multi-item draft pick list builde
 
 ## Product Owner decision on the `fix-it-felix` batch-vs-per-unit contradiction: batch putaway model adopted, per-unit model retired (2026-08-24)
 
-**Resolves the immediately-following entry ("`fix-it-felix` branch merge into `v1` reconciled... genuine contradiction flagged, not silently picked," same date).** That entry deliberately left `07-incoming-receiving`'s batch-vs-per-unit receiving-commit contradiction open, preserving both the already-implemented, real-Postgres-verified per-unit model (2026-08-20/21) and the `fix-it-felix` branch's proposed batch putaway model side by side, flagged rather than decided. The application code on this branch has since been reconciled — `lib/actions/receiving.ts`'s prior unresolved `<<<<<<< HEAD`/`>>>>>>> origin/fix-it-felix` merge-conflict markers have been resolved in favor of the batch model, and the Product Owner has now made the explicit call this spec set was waiting on: **the batch putaway model is authoritative; the per-unit model is retired.**
-
+**Resolves the immediately-following entry ("`fix-it-felix` branch merge into `v1` reconciled... genuine contradiction flagged, not silently picked," same date).** That entry deliberately left `07-incoming-receiving`'s batch-vs-per-unit receiving-commit contradiction open, preserving both the already-implemented, real-Postgres-verified per-unit model (2026-08-20/21) and the `fix-it-felix` branch's proposed batch putaway model side by side, flagged rather than decided. The application code on this branch has since been reconciled — `lib/actions/receiving.ts`'s prior unresolved `
 **What shipped in code** (read directly to ground this entry, not inferred): `commitWrrLine` (`lib/actions/receiving.ts`) is now the single commit function for both `store` and `inspect` WRR-line dispositions — `commitStoreUnit`, `commitInspectLine`, and the per-unit idempotency-key mechanism no longer exist. It accepts either a single `locationId` (whole line to one place) or a batch placement (`allocations`: explicit per-location quantities, or `unitLocationIds`: one location per physical box, index-aligned with the line's `expectedQty`, grouped server-side into `allocations`). A batch placement requires `presenceAttested === true`; the assigned total must equal `expectedQty` exactly. A successful commit posts, in one transaction: one lot, one `wrr_item_putaway_allocations` row per allocation (`store` disposition only; migration `0032_wrr_item_putaway_allocations.sql`, confirmed migrated and live — not merely proposed, as the prior entry's snapshot had it), one `lot_location_balances` row per allocation, one durable `inventory_units` row per physical box (deterministic id via `deriveWrrUnitId`, `lib/barcode/wrr-unit.ts` — for both dispositions, not `store` only), and one `inventory_transactions` row per allocation. `recordScan` was reverted to its simpler pre-2026-08-20 behavior: it unconditionally increments `wrr_items.scanned_qty` for every disposition again, since the store-disposition skip introduced 2026-08-20 (to make per-unit commits the sole writer of that column) no longer has a reason to exist. The floor UI (`app/(authenticated)/receiving/[wrrId]/receive/page.tsx`, `PutawayLocationSelector.tsx`) was replaced wholesale with `fix-it-felix`'s batch UI: a "Put all N boxes in [location]" single-location quick action, a collapsible "Split or adjust individual boxes" per-box assignment, a placement summary with current/projected CBM and stored contents, a required presence-attestation checkbox, and one primary "Store all N boxes" command; the individual-label scan path remains available as a secondary recovery option.
 
 **Why `08-outgoing-withdrawal-and-two-stage-commitment` R3.3's exact-box dispatch guarantee still holds under the batch model, resolving the prior entry's central concern**: `inventory_units` is populated from each physical box's actually-assigned location at the line's single batch commit, using an identity derived deterministically from `(wrr_item_id, box_index)` — not from an unverified freehand slot number. A box's assigned location is a real value the operator entered against a real candidate-location list (backed by real remaining-CBM capacity), not an assertion divorced from the placement UI. This is weaker than the per-unit model's guarantee that every box's *barcode* was individually re-scanned at placement time, but the Product Owner's decision accepts that trade-off in favor of batch placement's lower floor-operator friction — this entry records that trade-off explicitly rather than silently treating the two guarantees as equivalent.
@@ -142,8 +1032,7 @@ Merged `origin/fix-it-felix` changes including multi-item draft pick list builde
 
 **One region is a genuine, substantive contradiction and was flagged rather than resolved unilaterally, per instruction.** `fix-it-felix`'s branch also carried forward a "batch putaway allocation" proposal (one accepted label scan opens N numbered allocation slots that are *not* individually re-scanned, committed via a single per-line "Store All"/"Hold All", staged in a `wrr_item_putaway_allocations` table) — itself still labeled "pending reapproval" in its own text, and never actually migrated or implemented (`0033`-`0040`'s real migration chain and every `lib/db/schema/*.ts` file were checked; no such table exists). This is not a wording difference from the per-unit model: the 2026-08-20 per-unit amendment was a *dated, Product-Owner-directed reversal* of exactly this batch/per-line behavior (see the 2026-08-20 "`07` store/hold sequence narrowed to per-unit" entry below), subsequently implemented and real-Postgres-verified (2026-08-21 entry below). Batch allocation's un-scanned slot numbering also undermines the exact-box guarantee `08` R3.3 now depends on, since a location assigned to slot N without scanning that physical box is an assertion, not a verified fact. Resolved by preserving the full original proposal text verbatim (requirements.md R2a, design.md §9.0's blockquote, tasks.md Task 6's four sub-items), explicitly labeled as flagged/unresolved/not-authoritative, with a new open item recording the contradiction and requiring an explicit Product Owner decision (requirements.md §5a Item 3, design.md §12's new checkbox) — retire the proposal in favor of the already-implemented per-unit model, or reopen it with an explanation of how it would preserve `08` R3.3's guarantee. Neither `Status` header was changed; both remain `Approved`, consistent with this log's established pattern of treating same-spec-owner amendments and flagged-but-undecided open items as not requiring a fresh sign-off (see, e.g., the 2026-08-20 per-unit entry's own §6.4 treatment of its own unresolved item).
 
-**Important limitation surfaced while doing this, outside this pass's scope**: `git status`/a repo-wide search for conflict markers showed eight *code* files still carrying live, unresolved `<<<<<<< HEAD`/`>>>>>>> origin/fix-it-felix` markers — `lib/actions/receiving.ts`, `lib/actions/withdrawals.ts`, `lib/db/queries/withdrawals.ts`, `lib/actions/__tests__/withdrawals.test.ts`, `components/global/ShellChrome.tsx`, `components/barcode/WRRUnitLabelGenerator.tsx`, `app/(authenticated)/receiving/[wrrId]/receive/page.tsx`, and `app/(authenticated)/receiving/[wrrId]/receive/_components/PutawayLocationSelector.tsx`. `lib/actions/receiving.ts` in particular still contains both the per-unit (`commitStoreUnit`) and batch (`isBatch`/`wrrItemPutawayAllocations`) commit code paths side by side, unreconciled — the code does not currently compile and is not a reliable source of "what actually landed" for anything beyond confirming `inventory_units` genuinely exists as a schema/import (which it does). This spec-documentation pass did not touch any of those files — resolving application code is outside a documentation-only pass's scope, and the same batch-vs-per-unit contradiction flagged above in the specs applies to the code, so it should not be resolved by silently picking a side there either. Whoever picks up the code-level merge should read this entry and the flagged spec items first.
-
+**Important limitation surfaced while doing this, outside this pass's scope**: `git status`/a repo-wide search for conflict markers showed eight *code* files still carrying live, unresolved `
 **Files touched**: `specs/07-incoming-receiving/requirements.md`, `design.md`, `tasks.md` (all three, conflict markers removed, `Approved` unchanged). `specs/00-steering/revision-log.md` (this entry). No code file was touched.
 
 ## `billing/trading` branch merged into `v1`: full VMI billing + Trading pricing backend, migration renumbering, and a substantive `dispatchPickList` reconciliation (2026-08-22)
@@ -1740,3 +2629,1736 @@ active Supervisor and Administrator users. Duplicate alerts for the same item
 and recipient are suppressed for 24 hours. Notification delivery is advisory
 and never changes the authoritative inventory transaction outcome.
 
+## PDF-aligned A-E location normalization (2026-10-21)
+
+The Product Owner requested that the live location registry be aligned with
+the supplied `DSGC PALLET POSITION.pdf` layout. The existing A-E records were
+an earlier incorrect grid (for example, Rack A had four levels with thirty
+positions) alongside stock-bearing legacy labels such as `A01-1`.
+
+The live data was normalized to the approved map geometry:
+
+- Rack A: 30 levels × 4 positions = 120 locations.
+- Racks B-E: 12 levels × 4 positions = 48 locations each.
+- Total A-E: 312 active canonical locations.
+
+Stock-bearing and operationally referenced location IDs were preserved and
+renamed in place so balances, transactions, pick lists, receiving references,
+and carton history remain attached to the same records. Unused out-of-grid
+duplicates were removed only after reference checks confirmed they had no
+operational references. The repeatable data migration is
+`0057_align_pdf_rack_locations_a_e.sql`. The PDF provides pallet-position
+geometry, not CBM; existing CBM values were preserved and used for newly
+created empty slots until a capacity reconciliation is approved.
+
+## Excel Racking ID source for F-I map geometry (2026-10-21)
+
+The Product Owner selected the workbook `Copy of V2_UBOT HK_VMI System_Billing - Full Setup.xlsx`, `Racking ID` sheet, as the current source for F-I location geometry because the supplied PDF may be outdated. The map now renders F/G as 30 levels x 4 positions and H/I as 28 levels x 4 positions. The workbook's position-level labels are normalized into WIMS's canonical level-position labels (for example, workbook `F1-05` becomes WIMS `F5-01`).
+
+Migration `0058_remap_excel_racking_id_f_i.sql` preserves referenced location IDs and stock, updates denormalized pick-list labels, removes only duplicate/unreferenced legacy rows, and completes the 464-cell F-I registry.
+
+## Visible RACKING tab geometry correction (2026-10-21)
+
+The Product Owner clarified that the visible `RACKING` tab supersedes the
+hidden `Racking ID` tab for the live warehouse map. Its canonical footprint is
+Rack A at four levels × thirty positions and Racks B-G at four levels × fifteen
+positions. The map column order is A, then stacked F/B, G/C, and D/E. The
+previous A-I map geometry was therefore transposed and included a source set
+not present in the visible tab.
+
+The map now renders the 480-cell A-G footprint. Migration
+`0059_align_racking_tab_a_g.sql` rotates the earlier stored level/position
+interpretation in place, preserves referenced location IDs and pick-list
+labels, removes only safe duplicate/out-of-grid rows, and fills any missing
+canonical cells. Legacy H/I records remain outside the aligned map registry so
+their operational history is not deleted without a separate source-backed
+decision.
+
+## A-I rack footprint restored from supplied position drawing (2026-10-23)
+
+The Product Owner clarified that the warehouse location registry and map must
+cover **Racks A through I**, matching the supplied pallet-position drawing.
+The prior A-G implementation was an incorrect regression from the approved
+`25-warehouse-map-visualization` A-I contract and must not be treated as the
+canonical footprint.
+
+The corrected geometry is:
+
+- Rack A: 30 levels × 4 positions (120 locations).
+- Racks B-E: 12 levels × 4 positions (48 locations each).
+- Racks F-G: 14 levels × 4 positions (56 locations each).
+- Racks H-I: 12 levels × 2 positions (24 locations each).
+- Total: 472 canonical rack locations.
+
+The map layout is versioned as `v5-pdf-rack-a-i`, with the reference drawing's
+position order preserved per rack. Migration
+`0062_align_pdf_rack_locations_a_i.sql` rotates the transposed A-G rows from
+the prior map implementation, normalizes H-I to the supplied footprint,
+preserves referenced location IDs and stock, and removes only duplicate or
+out-of-grid rows with no operational references.
+## End-customer recipient identity (2026-10-22)
+
+The Product Owner clarified that `customer` is the company's direct commercial buyer for both VMI and Trading. `supplier` is the Trading-side inbound source. `end_customer` is the non-billable outbound recipient and may also be classified as a supplier or customer. The approved amendment adds `pick_lists.end_customer_party_id`, backfills it from the legacy `customer_party_id`, requires recipient selection before commitment, keeps commercial customer/bill-to identity in `customer_party_id`, and displays the physical recipient in the ICL/Pick Lists queue, dispatch, Outgoing Ledger, pick-list print, and acknowledgement receipt. Same-party cases display one combined value; post-commitment changes require release/reissue or superseding documentation.
+
+The same role boundary applies to master-data enrollment: the default inbound-source/supplier selector admits only Supplier-classified organizations (legacy `vendor` only for migration compatibility); Customer is not a Trading supplier, and End-Customer is not an inbound source merely because it is an outbound recipient. Multi-role parties remain valid, but each workflow uses the relationship-specific role and field.
+
+## FS1/FS2 are not warehouse locations (2026-10-23)
+
+The Product Owner clarified that `FS1-*` and `FS2-*` records are not part of
+the physical warehouse location layout, and no stock is stored there. Empty
+legacy FS rows must not appear as “unmapped” exceptions on the Rack A-I map.
+The map now reports only unmapped locations that contain live stock. Migration
+`0063_remove_unused_fs_locations.sql` removes unreferenced FS1/FS2 rows while
+retaining any row with operational references for historical safety.
+
+## Rack operating-level range clarified (2026-10-23)
+
+The Product Owner further clarified the operating range: Rack A runs through
+level 30, while every rack B-I runs through level 15. The map and enrollment
+generator now use that range, retaining four positions for B-G and two
+positions for H-I. The resulting operating registry is 540 cells. Migration
+`0064_expand_rack_levels_a_30_b_i_15.sql` adds only the newly required empty
+locations and leaves existing location IDs, stock, and history unchanged.
+
+## Custom-role management requested for RBAC v1 (2026-10-27)
+
+The Product Owner requested true administrator-managed custom-role creation,
+editing, assignment, and deactivation after reviewing the Role Capability
+Reference surface. The prior v1 decision (protected system roles only) is
+therefore superseded by a pending amendment, not silently implemented in
+application code.
+
+The proposed contract keeps the four seeded system roles protected and permits
+custom roles only as compositions of the canonical active permission catalog.
+Permission invention, system-role mutation, role-name authorization branches,
+and hard deletion of assigned roles remain prohibited. Custom-role mutations
+must be transactional, audited, RLS-protected, and covered by disposable
+real-Postgres tests before release.
+
+`specs/02-rbac-roles/{requirements,design,tasks}.md` are marked `Pending
+Reapproval` and contain the amendment and its sign-off checklist. No
+application or migration code for custom roles may be written until that
+checklist is complete under the repository implementation gate.
+
+## Runtime schema and migration-history blocker pass (2026-10-27)
+
+The configured runtime database was read-audited against the current repository
+contracts. The approved additive schemas for canonical `party_rbe_classifications`,
+`system_settings`, `compliance_applications`/`compliance_application_fees`, and
+the optional `billing_frequency` type were applied and verified without changing
+existing party-role rows. Runtime migration history was repaired only for schema
+effects already verified present. Duplicate local migration prefixes were given
+unique ordered filenames so future Supabase migration checks are deterministic.
+
+The location rewrite was not applied. The live registry still contains
+referenced legacy transposed rack rows and unused FS rows; the existing guard
+correctly refuses a conversion that could move or delete operational references.
+The location migrations remain a release blocker pending approval of the current
+zone/location contract and a source-backed disposable-copy conversion test.
+
+The real-Postgres integration tier now covers 4 files and 23 tests, including
+approval reviewer boundaries and administrator-versus-supervisor enrollment and
+settings mutations. The disposable database was removed after verification.
+
+## WRR quantity grain corrected for carton labels and total units — superseded (2026-10-27)
+
+The Product Owner clarified that `wrr_items.expected_qty` is the total base-unit
+quantity already calculated as `SPQ × cartons`; it is not the physical carton
+count. The receiving contract now adds `wrr_items.carton_qty` as the explicit
+CIPL/WRR carton count. `scanned_qty`, putaway allocations, and durable
+`inventory_units` remain at carton grain, while inventory balances,
+transactions, receipts, and expected-quantity displays use base units.
+
+This was the intermediate proposal and is superseded by the later same-day
+decision below. It is retained only as decision history.
+
+## WRR carton count is derived, not persisted (2026-10-27)
+
+The Product Owner clarified the quantity contract again: WRR/CIPL stores only
+the authoritative total base-unit quantity. Material Enrollment already stores
+the item's SPQ, so the number of carton QR labels is derived as
+`expected_qty / enrolled_item.spq`; no expected-carton field, manual actual
+carton field, or manual label-status field is added to the WRR. `scanned_qty`
+remains the accepted physical carton scan count.
+
+The implementation keeps migration `0066` as the upgrade step that converts
+legacy carton-grain expected quantities to base units, then migration `0067`
+removes the now-redundant persisted `carton_qty` column. Missing enrollment/SPQ
+or a non-divisible total blocks label generation and receipt commit. Under-scan
+is handled as a shortage, over-scan is rejected, duplicate/reprinted labels
+remain deterministic and idempotent, and mixed or partial packaging requires
+separate WRR lines or a separately approved packaging override.
+
+## WRR inherits Inventory Model from Organization (2026-10-27)
+
+The Product Owner clarified that the WRR Inventory Model must be inherited from
+the selected Organization's active receiving relationship. The WRR form no
+longer exposes a free-choice model selector. VMI Customer resolves to VMI,
+Trading Supplier resolves to Trading, and Internal Supplies resolves to
+Supplies. Missing or ambiguous Organization relationships block staging, and
+the server rejects direct payloads that try to submit a different model.
+
+### 2026-10-27 — VMI owner derives from selected Organization
+
+The outbound VMI draft no longer asks the operator to select or display the
+VMI Customer / Stock Owner separately. The selected Organization is the VMI
+stock owner/customer, and the commitment server normalizes
+`customer_party_id` from `party_id`. End Customer remains a separate physical
+recipient because it may differ from the owner.
+
+### 2026-10-27 — Stock Count & Reconciliation replaces Stock Intake
+
+The Product Owner clarified that the intended feature is physical stock
+verification: compare the system snapshot with warehouse counts, resolve
+shortages/surpluses/unmatched stock, and post an approved audited adjustment.
+The incorrect inbound Stock Intake implementation was removed. Inbound WRR/CIPL
+work remains under Receiving, while opening/legacy balances remain under Data
+Migration. The replacement feature is named Stock Count & Reconciliation and
+will post only approved `inventory_reconciliation` transactions.
+
+### 2026-10-27 — Same-day receiving, QR, document, and stock-control release register
+
+The following implementation decisions and fixes were delivered and are now part
+of the system documentation and user manual:
+
+- Receiving uses a staged scan loop. A valid carton/unit QR resolves the active
+  line and derived carton work; Store/Hold is a server-confirmed line commit,
+  and the operator returns to the first screen for the next line.
+- Receiving blocks incomplete allocation totals, exposes Start Receiving failure
+  reasons, supports explicit missing/shortage and inspection/hold outcomes, and
+  keeps shortage resolution in the supervisor OS&D path.
+- WRR model is inherited from the selected Organization; VMI ownership is
+  derived from that Organization; UOM/SPQ is inherited from item enrollment;
+  carton count is derived from total base units/SPQ; redundant owner and manual
+  CIPL attachment inputs were removed.
+- QR labels use stable lot/unit/carton identities, valid-SPQ gating, centered
+  2×2 output, and browser render handling. Omni Scanner resolves internal UUID
+  or carton identifiers to the related item/lot/carton record.
+- Pick-list fields follow the operator flow; item selection is searchable; FIFO
+  carton allocation is derived; DRA mappings are validated and duplicate demand
+  is consolidated.
+- Documents Center loads tab counts on initial render, shows finalized archive
+  artifacts, uses embedded previews, and applies organization filters according
+  to document family and RBAC scope. The full company name and neutral Welcome
+  login branding are used.
+- Stock Count & Reconciliation adds searchable/filterable location selection,
+  location overview, snapshot-based count, variance/recount evidence, visible
+  start errors, supervisor review, and approved audited posting.
+- Official document previews and PDFs share one 11pt Helvetica-family contract.
+
+The authoritative implementation references are commits `a12508d` through
+`64947af` on the 2026-10-27 release line; this register summarizes the
+user-visible and operationally material changes rather than replacing commit
+history.
+
+## Dynamic RBAC implementation approved (2026-11-03)
+
+Lauren approved the audit recommendation and implementation in this session.
+The signed contract is appended to 02 requirements/design/tasks and supersedes
+older v1 read-only/custom-role deferrals. Root coordinates shared-file writes;
+database-builder owns 0071, frontend-builder owns the Team role/account access
+components; root owns Team actions, tests, and spec records. Migration 0071 is
+reserved for controlled dynamic role administration. No other track should edit
+these files during this work. Verification sign-offs remain separate from approval.
+
+Implementation result: migration 0071 and Team custom-role/multi-role editors are
+implemented locally, with scoped authorization and transactional audit. Independent
+real-PostgreSQL WASM verification passed 21 tests after applying all 80 migrations;
+full unit/component suite passed 2,299 tests. Hosted migration application, actual
+Supabase/PgBouncer concurrency and authenticated browser E2E remain separate checks.
+No real staff accounts or hosted database were modified in this session.
+
+## Jackwrapped line dispatch QR clarification approved (2026-11-03)
+
+Lauren clarified that dispatch follows receiving's batch confirmation behavior:
+one matching carton/item/lot QR identifies a jackwrapped committed line and
+confirms that line's full committed box quantity. A line split across locations
+still requires one identifying scan for each location line. The final dispatch
+command remains the only inventory-decrement boundary. The 08 requirements,
+design, and tasks now record this contract. The implementation retains the
+server-side pick-list line lock and assigns no more than the exact committed
+internal unit count; repeated scans after line completion are rejected.
+
+## Pending cross-track requests: bam pre-integration repair (2026-11-03)
+
+The Product Owner requested fixes before any merge. Work is isolated on `fix/bam-premerge`; `v1` remains unchanged. Root owns all shared files for this repair; independent integration/RBAC review was completed after implementation. Reserve `0072_offline_scan_replay_receipts.sql` for the approved 01/03 receipt repair, preserving `0071_dynamic_rbac_administration.sql`. Restore the approved approval-reason requirement and remove bam's conflicting policy-relaxation migration. Resolve the pick-draft conflict while preserving box quantities, server-authoritative FIFO/FEFO, provisional-code gating, and the mobile drag work. No production migration or branch merge is authorized by this repair request.
+
+### Pre-integration repair verification
+
+Resolved the pick-draft content conflict; blank Customer PN is omitted from the request rather than serialized as null. Normal multi-location FIFO allocation proceeds without a spurious override, while out-of-sequence allocation retains server validation and the existing one-alternate-location approval boundary. Required approval reasons and provisional supplier/DSGC-code checks remain enforced. Shared-device receiving restores only the signed-in actor's pending counts, and carton-specific dispatch replay validates its bound line before mutation.
+
+Verification: 2,364 unit/component tests; seven real PostgreSQL 16 migration/retry/concurrency/rollback/permission tests using Drizzle; scoped lint; typecheck; production build; independent integration/RBAC review. Temporary local verification uses only the explicitly named disposable database. The candidate is isolated in `D:/dyna-serv/bam-premerge-fixes` on `fix/bam-premerge`. No merge into `v1`, remote push, deployment, or live migration has been performed. Migration 0072 must be applied through the normal reviewed deployment process before the repaired sync endpoint is enabled; without it sync fails closed with retryable responses.
+
+Source snapshots: the tested candidate contains the reviewed `bam` snapshot `c87f8e85` combined with `v1` snapshot `51eeb3b2` and the repairs above. It is recorded directly on top of the v1 snapshot so the prepared conflict resolutions are preserved without a merge commit. During verification, `origin/bam` advanced by three commits through `f75620e3`; those later allocation/dispatch changes are outside this tested candidate and need a separate review before inclusion.
+
+## Current bam allocation update merged (2026-11-03)
+
+After the Product Owner explicitly requested fetching and merging the current
+`bam` branch, `origin/bam` was fetched at `5bd3391d` and merged into `v1` as
+`b56d3324`. This later authorization supersedes the no-merge scope of the
+earlier pre-integration repair request. The merge brings in the lot-first
+FIFO/FEFO allocation plan, shared plan ordering, complete-box validation at
+commit, perishable FEFO behavior, and the associated pick-list and inventory
+query changes. The pick-list component and allocation helper conflicts were
+resolved in favor of the fetched lot-first implementation. Duplicate preview
+rows were removed so users see the requested quantity and actual allocated
+locations without the repeated `0 / available` plan panel. DRA quantities
+continue to allocate across eligible locations and later FIFO/FEFO lots when
+the first location or lot cannot satisfy the full request. Verification:
+TypeScript check and 88 focused allocation, withdrawal, inventory, and
+pick-list tests passed. The merge is local; no push or deployment was done.
+
+## Cross-system user-facing message contract (2026-11-03)
+
+The canonical user-facing message guide now explicitly covers success statements
+and states alongside errors, validation, warnings, loading, empty, unavailable,
+offline, and other feedback. System-wide guidance requires accurate confirmed
+outcomes, clear partial/pending states, and a concrete next action where useful.
+UI feedback and state presentation also use the local `/ui-ux-pro-max` skill.
+
+## 2026-11-04 — Location Map cells represent pallet positions
+
+The Product Owner clarified that each rendered cell in Location Map View equals
+one pallet position. Rack A therefore has a map maximum of 120 positions
+(4 levels × 30 positions). The map may show this layout-position maximum, but
+live CBM capacity, utilization, and stock status remain sourced from canonical
+location data and are not derived from the cell count.
+
+## 2026-11-04 — Material expiry implementation continued
+
+Continued the explicitly approved material-expiry implementation. The shared
+change set now includes the versioned item policy, Manila-date eligibility,
+immutable staged acknowledgements, migration-backed release guards/read models,
+inventory warning and allocation handling, dispatch review/recovery, and
+deduplicated expiry attention. Receiving's floor placement form now displays
+past-expiry Storage destinations and requires an explicit reasoned
+acknowledgement bound to its selected destinations and quantities. A database
+guard now also requires matching generation-stage evidence for permissive
+past-expiry commitment lines. Pick List print and Acknowledgement Receipt views
+now display the immutable expiry acknowledgement for each matching lot,
+location and quantity. Verification, inspection disposition integration,
+generated-PDF snapshot integration, hosted migration application, and UAT remain
+open; no verification or deployment claim is made here.
+
+---
+
+## 2026-12-10 — System audit, stale-reference cleanup, and remediation plan
+
+Product Owner asked for a current-state audit of the whole system, removal or correction of stale documentation references (especially under `specs/`), and an implementation plan.
+
+**Changes made (documentation only, no application code):**
+
+- Retired visual systems (Epilogue, Outfit, Roboto Mono, Fira Sans, `#002060`, `#2E4094`, `#E30613`) replaced with role-token references in `specs/16` and `specs/10`, and in `.claude/agents/{design-system-auditor,frontend-builder,project-scaffolder}.md`. Exact font families and palette values are **pending decisions D1 and D2**, not chosen here.
+- Dead `brand-design-system.md` and `specs/00-steering/CLAUDE.md` references corrected to `ui-ux-design-plan.md` and `CLAUDE.md`. Migration path in `specs/12` corrected to the real filename.
+- Superseded `implementation-kickoff.md` pointers redirected to `gantt-mapping.md` in `CLAUDE.md`, the implement-feature skill, and the receiving amendment.
+- UI-facing terminology corrected: "Daily Inspection" → "Inspection" / "aging Inspection" (`specs/11`), "SKU" → "item" and "internal warehouse" → "internal Supplies" (`specs/01`, `specs/20`).
+- `design-system/dyna-serv-wims/MASTER.md` marked superseded.
+- `supabase/replication-inventory-2026-12-07.md` counts corrected to live values checked 2026-12-10 (121 public tables, 120 policies, 314 functions, 438 indexes, 0 storage policies); missing schema snapshot documented.
+
+**Findings recorded:** `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md` (F1–F18). Most important: the VMI daily-balance `pg_cron` job is not present in the live database; the app function region (`hnd1`, Tokyo) does not match the live database region (`ap-southeast-1`); four migration files carry malformed numeric prefixes; the test suite has not been run in this pass.
+
+**Open decisions (not yet recorded as decided):** D1 heading/body font family; D2 colour token source; D3 sync-status indicator vs skeleton rule; D4 Daily Inspection surface (Stock View vs Master Inventory); D5 migration renumbering; D6 function region; D7 re-creation of the VMI cron schedule in the live database. Each needs Product Owner sign-off before the owning spec changes.
+
+Specs `05`, `03`, and `08` still contain the conflicting font and spinner instructions until D1–D3 are decided. No feature was re-approved or re-scoped by this entry.
+
+---
+
+## 2026-12-10 — Product Owner decisions D1–D7 and U1–U3
+
+Recorded from the Product Owner's answers to `system-audit-and-implementation-plan-2026-12-10.md` §4.
+
+- **D1 Fonts:** Inter for headings, body, and labels; JetBrains Mono for codes and identifiers. Applied to `tailwind.config.ts` and to the steering and feature specs (`00`, `05`, `08`, `12`, `16`, `22`). Historical records are unchanged.
+- **D2 Colours:** company palette. Brand blue `#0A2FAE`, navy `#071A63`, red `#D40007`, ink `#33414F`, slate `#5A6787`, pale canvas `#F3F6FE`. Applied to `tailwind.config.ts` and specs. Status-semantic colours (`status-held`, `status-neutral`) are not yet changed and need their own decision.
+- **D3 Loading:** skeletons for content loading; sync is a live status label (no spinner, no skeleton). Applied to spec `03` wording. Code spinners (F8) remain.
+- **D4 Daily Inspection:** starts from the Master Inventory dashboard, matching the Product Owner decision already recorded in `CLAUDE.md`. Applied to spec `11` requirements. The glossary line "Stock View replaces Master Inventory" in spec `11` is still to be confirmed.
+- **D5 Migrations:** applied migrations are not renamed. The malformed prefixes (`003201_`, `003301_`, `003401_`, `003501_`) are documented; new migrations use sequential numbers.
+- **D6 Region:** functions moved from `hnd1` (Tokyo) to `sin1` (Singapore) in `app/layout.tsx` and `app/(authenticated)/inventory/export/route.ts`, to match the live database (`ap-southeast-1`). Deployment not yet verified.
+- **D7 VMI cron:** approved in principle. **Not executed.** It needs the Edge Function secrets and a confirmed target before the live database is changed.
+- **U1 UI dependency:** Radix UI approved for dialog focus behaviour. To be installed with the modal slice.
+- **U2 Components:** own components plus Recharts; no full admin template.
+- **U3 Chart motion:** short, reduced-motion-aware animation on office dashboards; none on floor screens.
+
+---
+
+## 2026-12-10 — Receiving lot groups and customisable locations: Product Owner approval
+
+The Product Owner approved the amendment `receiving-lot-groups-and-location-customisation-amendment.md` (decisions D1–D5, R-LG-1 to R-LG-15) and the recommended defaults for its §9 questions: measurements optional; one inspection case per lot group; free-text lot numbers; committed WRR lot numbers kept as history only.
+
+- Approval is recorded here from the Product Owner's chat approval. **The second sign-off is still open** and needs its named approver before any owning `tasks.md` item can be Approved.
+- Amendment tasks were added to `07`, `06`, `01`, `22`, and `08` as blocked items. No application code was written.
+- Per-page audit added: `specs/00-steering/per-page-status-2026-12-10.md`. None of its fixes are implemented yet.
+
+**Amendment §9 decisions, 2026-12-10 (Product Owner, final):** capacity is enforced only by `max_cbm_capacity`; length, width and height are optional reference data and do not drive allocation. Inspection cases are opened per WRR line, not per lot group. Lot numbers are free text (1–100 characters, no format rule). Committed WRR lot numbers remain history only.
+
+**Second sign-off, 2026-12-10:** andjhelyn approved the receiving lot-group and customisable-location amendment, relayed by the Product Owner in chat. Both sign-offs are now recorded in `07-incoming-receiving/tasks.md`. The amendment items are unblocked; none are implemented yet.
+
+**Code approval scope, 2026-12-10 (Product Owner):** code approved for the receiving lot-group work (WP1–WP8) in `implementation-brief-2026-12-10.md`. Screen fixes (WP9–WP11) need task items and both sign-offs first. VMI cron (WP13) stays blocked: the Edge Function secrets are not yet available.
+
+## 2026-12-10 — Inspection case grain reinstated per lot group (Product Owner, in conversation)
+
+**Change:** the 2026-12-10 entry above that opened inspection cases per WRR line is superseded. Product Owner direction in conversation: one inspection case per **lot group** at receiving, and one per lot segment for stored stock. Each lot group that goes to Inspection opens its own case, so each lot's inspection is traceable on its own.
+
+**Affected:** `00-steering/receiving-lot-groups-and-location-customisation-amendment.md` (§6 and §9, status line); `23-carton-level-traceability/amendment-inspection-sampling-and-holds.md` (I1, R-IN-1, open question 4); `07-incoming-receiving/amendment-receiving-line-loop.md` (R-RL-9, edge-case table).
+
+**Sign-off status:** the Product Owner's direction is recorded here. **The second approver must reapprove this item** before it is treated as approved. No second sign-off has been recorded for this change.
+
+**Impact to check:** the receiving lot-group work (WP1–WP8) was approved for code on 2026-12-10. Any code that groups inspection cases by WRR line must be checked against this change before it is merged.
+
+## 2026-12-10 — Reapproval: inspection case per lot group
+
+- Product Owner: User. Second approver: andjhelyn. Both approvals relayed in chat, 2026-12-10.
+- Scope: the inspection case grain change recorded above (one inspection case per lot group at receiving; one per lot segment for stored stock).
+- Not covered by this reapproval: the inspection amendment draft itself (`23-carton-level-traceability/amendment-inspection-sampling-and-holds.md`) and the receiving line-loop draft (`07-incoming-receiving/amendment-receiving-line-loop.md`). Both remain Drafts awaiting their own sign-off.
+- The WP1–WP8 code impact flagged in the entry above still needs checking before merge.
+
+## 2026-12-10 — Approval: inspection sampling and holds; receiving line loop
+
+- Product Owner: User. Second approver: andjhelyn. Both approvals relayed in chat, 2026-12-10.
+- Approved: `23-carton-level-traceability/amendment-inspection-sampling-and-holds.md` (per-lot-group inspection cases, sampling from storage without moving the pallet, whole-pallet hold as the exception).
+- Approved: `07-incoming-receiving/amendment-receiving-line-loop.md` (per-line loop, commit once at placement, edge cases, open decisions).
+- Dependency: the line loop relies on the pallet label, scan-per-pallet, label placement, and one-pallet-per-position drafts in `23`. Those have **not** been approved and remain Drafts. The line loop's pallet-scan steps cannot be built until they are.
+- Still open within the approved drafts: stored-stock inspection case grain, sampling rule, hold reasons, re-inspection (inspection draft §4), and commit grain, blocked-line handling, lot pre-fill (line-loop draft §5).
+
+## 2026-12-10 — Approval: pallet label, scan-per-pallet, label placement, one-pallet-per-position
+
+- Product Owner: User. Second approver: andjhelyn. Both approvals relayed in chat, 2026-12-10.
+- Approved: `23-carton-level-traceability/amendment-pallet-label-format.md`, `amendment-scan-per-pallet.md`, `amendment-label-printing-placement.md`, `amendment-one-pallet-per-position.md`.
+- Withdrawn earlier and **not** approved: `amendment-gs1-logistics-units.md`.
+- Open questions inside the approved drafts remain open and are not closed by this approval:
+  - Pallet label: VMI item code field (`supplier_item_code` vs `customer_item_code`); pallet ID format; mixed vendor pallets; provisional trading code; label stock.
+  - Scan-per-pallet: which items are `carton` scan mode; count entry (recommended blind count, to confirm in the record); `18` unit labels for vendors with unique per-carton labels.
+  - Label placement: pallet reprint route; breakout screen location; split screen location; capability keys for splits, breakout, and migration; online-only label printing.
+  - One-pallet-per-position: pallet scan at putaway; loose cartons in a position; pallet size vs position; staging location type.
+- The approved line loop, inspection amendment, and lot-group amendment depend on these. Their code cannot be built until the reconciliation into `01`, `07`, `08`, `18`, `23`, `25` is written.
+
+## 2026-12-10 — Reconciliation of approved amendments into owning specs
+
+- Approved amendments reconciled into: `01` (requirements, design, tasks), `07` (requirements, design, tasks), `08` (requirements, design, tasks), `11` (requirements, design, tasks), `18` (design, tasks), `23` (requirements, design, tasks), `25` (design, tasks).
+- Method: each owning spec gets a dated section that cites its source amendment and states what it supersedes. Approved text is not rewritten, so history stays visible.
+- Superseded: `07` tasks line 43 (putaway after commit), `18` §2.2 as the default label rule, `23` R1 as a physical per-carton label rule.
+- Withdrawn and not reconciled: `amendment-gs1-logistics-units.md`.
+- New tasks are blocked until their phase starts under `00-steering/implementation-plan-receiving-and-carton-traceability.md`. Checkboxes stay unchecked until RED → GREEN → VERIFY evidence exists.
+- Sign-off: these sections inherit the approvals of their source amendments. Owning `tasks.md` items still need the usual verification before they are checked.
+- Open questions inside the amendments remain open and are listed in each source amendment.
+
+## 2026-12-10 — Product Owner approval of reconciled specs and day-one scope
+
+- Product Owner: User. Approved in conversation, 2026-12-10: all reconciled sections in `01`, `07`, `08`, `11`, `18`, `23`, and `25`, and the day-one scope in `00-steering/implementation-plan-receiving-and-carton-traceability.md` §7.
+- Second sign-off: **pending**, andjhelyn. Not recorded in this entry.
+- Scope deferred to after turnover: partial-pallet breakout and loose-carton moves, inspection sampling (whole-pallet holds only for day one), Location Map, `carton` scan mode, and the data backfill.
+- Code: none changed yet. Per `CLAUDE.md`, code needs the owning `tasks.md` to be Approved with both sign-offs before it starts.
+
+## 2026-12-10 — Second sign-off: reconciled specs and day-one scope
+
+- Second approver: andjhelyn. Approval relayed by the Product Owner in chat, 2026-12-10.
+- Scope: all reconciled sections in `01`, `07`, `08`, `11`, `18`, `23`, and `25`, and the day-one scope in `00-steering/implementation-plan-receiving-and-carton-traceability.md` §7.
+- Both sign-offs are now recorded. Code may start one phase at a time, each with RED → GREEN → VERIFY evidence.
+- Not yet started: no code has been changed. Phase 0 is complete.
+
+## 2026-12-10 — Scope revised to full implementation for Saturday turnover
+
+- Product Owner: User, in conversation. The day-one cut (§7 of the implementation plan) is withdrawn.
+- Scope: all phases 0–9 of `00-steering/implementation-plan-receiving-and-carton-traceability.md`, including partial-pallet breakout, loose-carton moves, inspection sampling, Location Map, `carton` scan mode, all label types (L3–L6), and the data backfill.
+- Risk recorded: this scope is larger than the earlier cut. Each phase still needs RED → GREEN → VERIFY evidence before it is marked done.
+
+## 2026-12-10 — Decisions: partial-pick proof level and short-count approval (Product Owner, in conversation)
+
+- **Proof level (D-PK1):** count-level proof by default for partial picks. Carton-level proof where the item is in `carton` scan mode or a customer requires it, with the customer requirement overriding the item setting.
+- **Short counts (D-PK2):** a short stop shows the missing quantity and proposes alternate pallets in FIFO/FEFO order. A picker cannot use an alternate until a supervisor approves it through the approval queue (`09`). The line stays open until resolved and is never dispatched with a shortfall.
+- Recorded in `08-outgoing-withdrawal-and-two-stage-commitment` requirements, design, and tasks.
+- Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-12 — Approved settings-audit package implemented
+
+The approved Lauren/Andj package in `settings-page-audit-2026-12-11.md` §5.6 is
+implemented on `v1`:
+
+- `0095` seeds the settings capability split and replaces the shared
+  `system_settings` write policy with key-scoped RLS policies.
+- `0096` stores audit module/severity at write time, seeds the action catalog,
+  backfills existing rows with a checked row count, adds the trigger and search
+  indexes, and moves Security ledger filtering to the server.
+- `0097` creates the public-read/authenticated-write `branding-assets` bucket;
+  General Settings uploads sanitized PNG/JPEG object paths and document
+  generation resolves storage logos as well as legacy data URLs and public
+  assets.
+- Settings action/route gates now use `settings.read`, `settings.manage`, and
+  `settings.security_manage`, with read-only UI for callers lacking write
+  capabilities. The TypeScript audit action map is parity-tested against the
+  SQL seed.
+
+Focused Vitest and changed-file ESLint checks pass. Real-Postgres/RLS,
+live-Storage, full dependency-backed build, and browser verification remain
+open and are not claimed by this entry. The swallowed audit-write failure
+policy remains intentionally unresolved per the settings audit.
+
+## 2026-12-10 — Schema: item scan mode and customer proof requirement (Product Owner, in conversation)
+
+- Added to `01-core-data-model` requirements, design, and tasks: `items.scan_mode` (default `pallet`) and `parties.proof_requirement` (default `count`), planned as migration `0083`.
+- Snapshots: `pick_list_items.proof_level` (set at commitment) and `receiving_lot_groups.scan_mode` (set at commit). Later changes never rewrite history.
+- Closes gap G1 in the screen change plan.
+- Second sign-off: not separately recorded for this change.
+
+## 2026-12-10 — Gap G2: `05` route table extended for receiving and picking screens
+
+- Source: `screen-change-plan-receiving-picking.md` §2, §3, §5 (gap G2). Documentation only; no approved requirement text changed, no existing route-table row changed or removed.
+- Added to `05-ui-shell-and-navigation/design.md` §3.2 (six rows):
+  - `/receiving/new` (office, `receiving.confirm`) and `/receiving/[wrr_id]/edit` (office, `receiving.confirm`): plan O3. Both routes already exist in `app/`; the table now lists them.
+  - `/receiving/[wrr_id]/receive` (floor, `receiving.scan`; placement commit also requires `receiving.confirm`): plan F1 and F2 (receive loop and putaway step on one route). Matches the guard in the existing page and the entry already in `lib/shell/scan-loop.ts`.
+  - `/receiving/[wrr_id]/print` (office, `receiving.view`) and `/pick-lists/[pickListId]/print` (office, `pick_list.read`): plan O12 (WRR print shows lot groups; pick list shows stops). Owned by `10`.
+  - `/inventory/pallets/[pallet_id]` (shared, `pick_list.read`, **Planned**): plan F5 and O5 pallet detail. **The plan names no path; this one is proposed** and needs Product Owner or Track A confirmation before the route is built.
+- Plan items that need no new row: F3 and F4 (`/pick-lists/[pickListId]/pick` and `/dispatch`), O1/O2/O4 (`/receiving`, `/receiving/[wrr_id]`), O6/O11/F6 (`/inventory` tabs; `?tab=inspection` is a query, not a route), O7 (`/approvals`), O12 (`/documents`). O8–O10 (locations, items, parties) and O13 (Location Map) live on `/enrollment` (`?tab=locations&view=map` for the map per `25`); the `/master-data/*` rows in the table are the older paths that redirect there. That drift predates this change and is left as is.
+- Not done here (outside the "table and log only" scope), still open under G2:
+  - `lib/shell/registry.ts` has no entry for `/receiving/[wrr_id]/receive` (Track A locked file).
+  - `05/design.md` §3.3 surface-routing table does not yet list the new routes.
+
+## 2026-12-10 — Floor foundations: Product Owner decisions on shared receiving/picking patterns
+
+Recorded from the Product Owner's answers in conversation. Applies to the shared floor components in `components/floor/` (screen change plan §4) and closes the open items from the G2 entry above. Second sign-off: not separately recorded for these decisions.
+
+- **Route and registry (G2 closed):** pallet detail stays at `/inventory/pallets/[pallet_id]` (Planned). `lib/shell/registry.ts` now has `receiving-receive` (`/receiving/[wrr_id]/receive`, floor, `receiving.scan`) and the registry test fixture lists it. `05/design.md` §3.3 surface table lists the new routes. Scan-loop registration for pallet detail and sample-result routes is done when each route is built, not now.
+- **Status colours:** added floor-use tokens `status-success-strong` (#047857, 5.5:1) and `status-warning-strong` (#92400E, 7:1) to `tailwind.config.ts`; the global `success`/`warning` tokens are unchanged and are not used for floor icons, borders or fills. Status is always icon + text label.
+- **Radius:** inside `[data-surface="floor"]`, `rounded-2xl` is 16px (design plan §9); office and party overrides unchanged. `FloorPrimaryAction` is now `rounded-full` with a visible focus ring.
+- **Copy:** wording follows `screen-state-icon-matrix.md` for every next action. Over-quantity no longer shows the expected count (blind count). Offline copy no longer says "nothing was saved" and does not mention the server; queued scans use a distinct `queued` state with an offline icon. Final wording remains a Product Owner review item.
+- **Pessimistic UI:** `ScanFlowShell` results use `confirmed` and require `serverConfirmed: true`; the scan input is not cleared on submit and shows "Checking …" until a new result arrives.
+- **Approval card:** Approve and Reject are both 56px (queue cards have no single primary action).
+- **Legacy translucency removed:** `ScanDiscrepancyModal` (blur and translucent overlay), and the `surface="floor"` variants of `Alert` and `Card` are now solid. The only non-test consumer of the floor `Card`/`Alert` is the design-system page; check its floor mode visually.
+- Not changed: office `Alert`/`Card` styles, `lib/shell/scan-loop.ts`. Real 375/430px layout, contrast and focus checks still need the Playwright prototypes (gap G4).
+
+## 2026-12-10 — F1 receive screen: build order and G4 waiver (Product Owner, in conversation)
+
+- Build order for F1 (`/receiving/[wrr_id]/receive`): backend first (pallet schema, lot-group commit, placement confirmation, unwrap and split, each with RED → GREEN → VERIFY), then the F1 UI.
+- Gap G4 (floor prototype at 375px and 430px reviewed with a warehouse user before build) is **waived for F1 only**. F1 is verified instead by a scanner-simulated Playwright test at 375px and 430px and by `design-system-auditor`. F3 keeps its G4 gate.
+- Second sign-off: not separately recorded for this decision.
+
+## 2026-12-10 — Phase 1a schema: pallets, one pallet per position, free location labels (Product Owner decisions, in conversation)
+
+- **Numbering:** `0079_pallets.sql` and `0080_one_pallet_per_position.sql` (swapped from the earlier plan, because the one-pallet index needs the pallets table). `0078_location_free_label_and_pick_sequence.sql` unchanged. `01` design and the implementation plan updated to match.
+- **Position link:** `pallets.location_id`. One active pallet per **storage** position; receiving and hold zones may hold several pallets.
+- **Status values:** `active`, `released`, `consumed`. Add inspection states when inspection is built.
+- **Owner link:** pallets carry `lot_id` (required) and `wrr_item_id` (optional) so party-scoped reads and the label's owner/WRR fields can be served later. Read access stays global until the portal needs it.
+- **Write access:** per-transition, existing capability keys only (placement and split: `receiving.confirm`; location moves also `transfers.execute` or `inspection.perform`; release, consume and count decrease: `pick_list.execute` or `dispatch.execute`). Pallets cannot be deleted; Pallet IDs are never reused and are unique ignoring case and surrounding spaces. A live pallet's ID, item, lot and parent never change.
+- **Review:** an RLS review and an independent real-Postgres verification found and closed three blockers in the first draft (identity rewritable, delete allowing ID reuse, unconstrained insert). Pallet ID format remains proposed and is not enforced in the database yet.
+- Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-11 — One visual style on floor and office; BoardUI slice 2 scope (sidebar / shell)
+
+**Status: Product Owner direction, given in conversation on 2026-12-11 and recorded here by the implementing session. No second sign-off taken; this governs the visual layer only.** It sits under the BoardUI adoption amendment (`boardui-adoption-amendment.md`, Approved 2026-12-11) and the C1–C5 entry below.
+
+**Decision 1 — mobile uses the same visual style as desktop.** Floor and office surfaces share one style: the same colours, type family, radii, borders, shadows and component styling. They differ only in sizing and density, which continue to follow `ui-ux-design-plan.md` §3 — floor targets ≥ 56px (primary ≥ 64px), floor text ≥ 16px, no `backdrop-blur` or glass, skeletons rather than spinners. This replaces the earlier working assumption that the floor surface carried a visual language of its own.
+
+**Decision 2 — the floor bottom tab bar stays.** BoardUI's sidebar replaces only the office/party desktop sidebar (`data-testid="desktop-sidebar"`) and its narrow-screen navigation sheet. The bottom tab bar's structure and behaviour (`data-testid="floor-tab-bar"`, its primary entries, the "More" sheet, scroll-hide, scan-loop suppression) do not change; it is restyled with the same tokens and nothing more. Spec 05's floor/office presentation split is unaffected.
+
+**What slice 2 did with that direction.** The BoardUI `sidebar` registry item (~62 KB, 13 registry dependencies, tabs/team menu/user menu/settings modal/theme toggle) was trimmed to its panel and nav-row styling in `components/global/BoardUiSidebar.tsx`; the leaf items `cx`, `counter` and `kbd` were copied with the C5 header (source URL, fetch date 2026-12-11, registry schema). BoardUI's token names are mapped onto existing brand tokens in `app/globals.css`'s `@theme` block (`accent` → brand blue `#0A2FAE`, hover `#08248A`, navy `#071A63`, error `#D40007`); no new colour value was introduced and no raw hex sits outside that block. Two registry behaviours were dropped on brand grounds: the selected row's gradient (gradients are disallowed on application surfaces, and the brand-blue tint plus accent ring keeps the non-colour active signal spec 05 R3.7 requires) and the collapse `blur-[3px]` (replaced by opacity and max-width, honouring `prefers-reduced-motion`). `react-aria-components` and `@remixicon/react` were **not** installed — the shell keeps its own tooltip and brand icon set — so the only new dependency is `tailwind-merge`.
+
+**Design-system audit of the slice (`design-system-auditor`, 2026-12-11).** Acted on in this slice: brand blue removed from nav-row *text* (it stays on the fill, ring, rail marker and icon, §6); `font-medium` raised to `font-semibold` and the unused `--text-body-medium` token dropped (§7 weights); the copied `Kbd`'s `font-sans` corrected to `font-label`, which would otherwise have resolved to Tailwind's stock stack rather than Inter (decision D1); `--shadow-sidebar` retinted from literal black to the slate the brand uses for elevation (§10); press feedback (`active:`) added to nav rows and the trailing chevron made permanently visible on floor-reachable rows, since floor surfaces must not depend on hover (§12); unused bridge tokens removed so the token surface did not widen; and dark-theme rules added for the shell, without which the new brand-blue selected row sat at about 1.6:1 on the dark panel (it was white on navy before).
+
+**Deviations from `ui-ux-design-plan.md` §11 that this slice knowingly carries, for the Product Owner to confirm or reject.** §11 describes the active nav item as a *full-radius pill* in Vibrant Blue at *10%* opacity. The adopted BoardUI row is a 10px-radius row at 8% (the 8% is what the shell already used and what spec 05's tests pin), and idle rows take a hover/press fill where §11 says "no background". §11 pre-dates the BoardUI amendment; if BoardUI's row shape is accepted, §11 needs amending to match.
+
+**Open floor-rule findings that pre-date this slice and were left alone:** the floor tab bar's labels are 11px (`text-[11px]`, pinned by `ShellNavigation.test.tsx`) against §7's 16px floor minimum; idle tab labels sit at about 5.6:1 against §13's AAA requirement; the nav labels use `text-mono-*` tokens for prose (also test-pinned); and the pending-approval count is styled Error red where §6 maps "pending attention" to Amber. Each needs a decision rather than a quiet edit, because approved tests encode the current values.
+
+**Known documentation gap, not fixed here:** `specs/05-ui-shell-and-navigation/requirements.md` still states that design tokens live in `tailwind.config.ts`, a file removed by the Tailwind v4 slice (`61733a8f`). Tokens now live in `app/globals.css`'s `@theme` block. Correcting an approved requirements document needs a Product Owner amendment, so it is flagged rather than edited.
+
+**Product Owner sign-off:** pending — recorded from conversation, not yet countersigned.
+**Second approver sign-off:** not taken.
+
+## 2026-12-11 — BoardUI adoption: decisions C1–C5 (all approved)
+
+**Status: C1–C5 approved on 2026-12-11 by Lauren (Product Owner) and Andj (Second approver), in conversation. C4 remains limited to free-tier components until the component licence text is recorded here.** Per `boardui-adoption-amendment.md`, no BoardUI source may be copied, no `boardui` CLI run, and no Tailwind change made until this entry is completed and the amendment is `Approved` with both sign-offs. Recommendations come from the amendment (§4) and its probe findings (§7, §9); all were accepted as written.
+
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| C1 | Reverse `implementation-brief-2026-12-10.md` WP11/U2 ("own components plus Recharts; no admin template") so the dashboard, tables and navigation shell use BoardUI? | Yes, for dashboard, tables and nav shell only. Charts stay on Recharts unless BoardUI charts are verified. | **Approved as recommended.** |
+| C2 | Approve a Tailwind v3.4 → v4 migration as its own slice before any BoardUI component is copied? (`globals` uses `@import "tailwindcss"`; most of the kit depends on it.) | Approve as a separate slice with its own tests, full build and visual check. Alternative: stay on v3 and port only components verified to work there (for example `button`). | **Approved as recommended:** Tailwind v4 as its own slice. |
+| C3 | Dialog/accessibility primitive: React Aria or Radix? Not both. | React Aria (matches BoardUI). If chosen, the "Use Radix Dialog" line in brief WP9 and `shared-ui-board-components-amendment.md` §4.1 is superseded. | **Approved: React Aria.** |
+| C4 | Licence and tier. Which components are free, are Pro components permitted, and does the licence allow copying source into this private repo? | Free-tier only until the component licence text is supplied. The registry JSON has no licence field; the MIT claim covers the CLI package, not component source. | **Approved: free tier only** until the component licence text is supplied and recorded here. |
+| C5 | Owner and update policy for copied BoardUI source. | Name an owner. Pin the registry version at copy time, record it in the file header, and review upstream changes manually. | **Approved.** Owner of copied BoardUI source: jaime.t.quidit.jr (the requesting user, per git identity; confirm full name). |
+
+**Conditions that still apply**
+- Official repository: confirmed in conversation as `BoardUI/boardui`; `mertcanesmergul/boardui` (declared by the npm CLI package) is the original open-source author. The official docs URL and the component licence text are still unverified.
+- Hard rules carried into every slice: never run `npx boardui init` (it overwrites `AGENTS.md`/`CLAUDE.md` and `globals.css`); run any CLI only with `BOARDUI_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1`; floor rules in `ui-ux-design-plan.md` §3 override BoardUI defaults.
+
+**Product Owner sign-off:** Lauren — 2026-12-11 (in conversation)
+**Second approver sign-off:** Andj — 2026-12-11 (in conversation)
+
+## 2026-12-11 — CIPL import: audit, defect correction, and design reconciliation (`07`)
+
+**No new decision was made and no approval status changed.** This entry records a
+documentation reconciliation to a decision the Product Owner already took on
+2026-08-28, plus the defects found and fixed while reconciling it.
+
+**The contradiction.** On 2026-08-28 structured CIPL parsing was adopted for WRR
+pre-receiving staging, recorded as a resolved item in `07`'s implementation gate
+and specified in `07/requirements.md` R1a. That amendment stated `design.md` §5 had
+been updated. It had not. `design.md` §5 continued to read "The CIPL file is an
+external reference... not machine-parsed in v1. Structured CIPL parsing is not in
+scope" while `lib/parsers/cipl-parser.ts` and `CiPlImportModal.tsx` were built and
+routed against it. The approved requirement, the approved design and the shipped
+code disagreed with each other for three and a half months.
+
+**What was audited.** Both document-import pipelines, at the user's request: CIPL
+into the WRR form, and DRA into the Master Inventory Pick Lists tab. Full findings
+in `specs/00-steering/import-pipeline-audit-2026-12-11.md`. The DRA pipeline
+(`08` design.md §3.2, implemented 2026-11-04) held up; its contract is what the
+CIPL fixes were measured against. The CIPL pipeline carried eight defects, two of
+them blockers:
+
+- **No authorization check.** `uploadAndParseCiplDocument` is an export of a
+  `"use server"` module and ran without `requirePermission` or a session, while
+  interpolating a browser-generated WRR id into the private bucket's object path
+  and writing with `upsert: true`.
+- **PDF import could never work.** The parser called the v1 `pdf-parse` signature
+  against the installed v2 package, which has no callable default export.
+- Excel dates read as serial numbers and passed to the expiry policy as `"46239"`.
+- Pack-size columns (`PCS/CTN`, `Standard Pkg`) captured as carton counts.
+- Unknown headers falling back to fixed column positions 1/6/7.
+- Carton quantities loaded as base-unit totals, violating R1a item 2.
+- The parsed carton count discarded between the modal and the line form.
+- A two-row-header rule that made every exact-match column synonym unreachable.
+
+**What changed.** All eight are fixed, with 52 unit tests; the full unit suite,
+typecheck, lint and production build pass. `design.md` §5's superseded sentence is
+replaced and the implemented contract is recorded as a new §5.1b, written to the
+same shape as `08` §3.2. `07/tasks.md`'s implementation item is updated to the
+actual state and **deliberately left unchecked**: four lower-severity findings
+remain open (no `wrr_documents.cipl_file_url` link for the stored object, no
+`audit_log` entry, MIME-versus-extension validation mismatch, and auto-population
+at medium match confidence), and no browser or UAT verification has been run.
+
+**Process note.** The 2026-08-28 entry asserted a design edit that was never made.
+A spec amendment that names the section it updates should be checked against that
+section before the item is marked resolved.
+
+**Sign-off:** not required and not recorded — reconciling documentation to the
+already-approved 2026-08-28 decision. Checking off the `tasks.md` implementation
+item, and any decision on the four open findings, remain the Product Owner's.
+
+### Follow-up, same day — the four open findings and the dead DRA path closed
+
+**Still no new decision and no approval status changed.** The four findings the
+entry above left open (audit A8, A9, A10 and §C) are fixed, together with B1, the
+unreferenced single-item DRA import. Resolution notes are dated in the audit
+document; `07/design.md` §5.1b now records file validation, item resolution, the
+document link and audit record, and the orphan decision as part of the implemented
+contract.
+
+- **A8** — the stored object's path reaches `wrr_documents.cipl_file_url`, and
+  `createWrr` writes a `wrr_imported_from_cipl` `audit_log` row naming the actor,
+  the object, the invoice reference and the line count. The path is
+  client-supplied, so `validateCreateWrr` confines it to the WRR's own
+  `cipl/{wrr_id}/` prefix — the detail page signs that path for download, and an
+  unconfined value would read another organization's document.
+- **Orphan decision (new, implementer's call, recorded for the Product Owner's
+  awareness):** objects are left **reclaimable** rather than deferred to submit.
+  Every object lives under `cipl/{wrr_id}/`, so one whose id matches no row is
+  unreferenced by construction. No sweep job is scheduled yet; it is housekeeping,
+  not correctness. Say so if upload-on-submit is preferred instead.
+- **A9** — validation is by file extension, the signal the parser dispatches on,
+  with the rejection naming the formats that actually work; unreadable quantities
+  warn per row instead of vanishing; the summary-row filter is anchored to the
+  first populated cell, so a line described "TOTAL MIX CAP" survives.
+- **A10 and §C** — one shared `isAutomaticIdentity` predicate, applied by both
+  import review surfaces: a unique scorer at 95+ on a field other than the item
+  name. Fuzzy, description-only and tied-duplicate matches are suggestions the
+  operator confirms.
+- **B1** — `DraImportModal.tsx` and `GeneratePickListForm.tsx` deleted.
+
+`07/tasks.md`'s implementation item **stays unchecked**. What is still owed is
+verification, not defects: no browser or UAT pass over the rebuilt review modal, no
+`design-system-auditor` review of it, no real CIPL PDF run end to end, and no sweep
+job for unreferenced objects. Listed in `import-pipeline-remaining-work.md`, where
+W6 (the deprecated `header.customerOrganization` alias) is also still open.
+
+## Pending cross-track request: personal dashboard configuration (2026-12-10)
+
+The approved `27-dashboard-customization` feature needs one new
+presentation-only table and RLS policies. Reserve migration
+`0084_dashboard_configurations.sql` after the core migration sequence reserved
+through `0083`; do not renumber or alter existing migration files. The table
+will store only one user's dashboard title, description, validated widget JSON,
+schema version, customization flag, and timestamps. It will not add
+`warehouse_id`, inventory fields, workflow state, or capability decisions.
+
+Root owns the shared schema/RBAC/migration files for this request. The
+database/RLS slice must be independently real-Postgres verified before the
+feature's implementation tasks are marked complete.
+
+## 2026-12-10 — `0076` hosted ownership finding; `0085_expiry_policy_writer_schema_create.sql`; `0072` replay bug found
+
+**Problem.** `0076_material_expiry_policy.sql` (on `custom`, `v1`, `spec/lot-groups-reconciliation`) runs nine `ALTER FUNCTION ... OWNER TO expiry_policy_writer` statements, the first at line 66, but never grants `expiry_policy_writer` `CREATE` on schema `public`. Hosted Supabase's `postgres` is `NOSUPERUSER CREATEROLE BYPASSRLS`, so the Postgres rule "the new owner must hold CREATE on the object's schema" applies there. This is the same failure and fix as `rbac_definer` in `0008` (2026-08-08 entry above).
+
+**Hosted state** (project `dyna-serv-wims`, `umyvanbqxwoebvgcxjep`; read-only catalog queries):
+
+- `0076` was applied. The nine functions are owned by `expiry_policy_writer`, and schema `public` grants `expiry_policy_writer=UC/pg_database_owner`.
+- Hosted follows the `bam` line: `bam`'s `0077`/`0078` objects are present, and `custom`'s `receiving_lot_groups` and `dashboard_configurations` are not.
+- `bam` carries a different committed `0076`. Commit `19ea4e88` (2026-11-10) edited the file in place to add `GRANT CREATE ON SCHEMA public TO expiry_policy_writer`.
+- That `bam` copy is how the ownership transfer succeeded on hosted.
+- Both migration ledgers (`supabase_migrations.schema_migrations` and `drizzle.__drizzle_migrations`) still hold a single non-numeric row, as already recorded in `supabase/replication-inventory-2026-12-07.md`. The row value is an external `.onion` URL and was not followed. It is flagged for the database owner to investigate (see P3); the ledgers cannot be used as a record of what was applied.
+
+**Fix (D5: applied migrations unchanged, sequential numbers).** Added `supabase/migrations/0085_expiry_policy_writer_schema_create.sql`:
+
+- It grants the missing privilege only if the role exists, and running it again changes nothing.
+- On hosted it is a no-op that brings the repo chain's end state in line with hosted.
+- `0076` was not edited.
+- Test: `lib/db/__tests__/expiry-policy-writer-schema-create.integration.test.ts`. It was written RED by `test-writer`, then `database-builder` added `0085`.
+
+**Real-Postgres verification** (`db-migration-verifier`, PG16, superuser `supabase_admin`, `postgres` demoted to `NOSUPERUSER CREATEROLE BYPASSRLS`, chain applied as `postgres`):
+
+- **Repo chain, no shim:** fails at `0072:84` with `must be able to SET ROLE "offline_replay_writer"` (see the open item below).
+- **Repo chain, harness-only `0072` shim:** fails at `0076:66` with `permission denied for schema public`. `0085` cannot help, because `0076` runs first.
+- **Hosted history (`bam`'s `0076`), harness-only `0072` shim:** the full chain through `0085` completes.
+  - Running `0085` a second time succeeds.
+  - All nine functions are owned by `expiry_policy_writer`.
+  - `expiry_policy_writer` holds `CREATE` on `public`, cannot log in, and is not reachable from `authenticated` or `anon`.
+- **Superuser chain:** the integration test passes 4/4.
+- **Role absent:** `0085` is a no-op.
+- None of `0077`, `0084`, `0085` contains an executable `OWNER TO` statement.
+
+**Product Owner decision (2026-12-10, same day): sync `custom`'s `0076` to the `bam` copy hosted applied.**
+
+- `supabase/migrations/0076_material_expiry_policy.sql` on this line is now byte-identical to `origin/bam`'s copy. That copy adds `GRANT CREATE ON SCHEMA public TO expiry_policy_writer` (line 22), before all nine `OWNER TO` statements.
+- This is a deliberate, PO-approved exception to "never edit a committed migration". The repo text now matches what hosted actually ran, so D5's "leave applied migrations unchanged" is honoured against the applied version.
+- `0085` stays as an idempotent safety net for databases that ran the earlier `custom` text. Only its header comment changed.
+
+**Re-verification** (`db-migration-verifier`, PG16, demoted `postgres`, repo chain as committed):
+
+- **With the harness-only `0072` shim:** all 89 files apply through `0085`, and running `0085` again succeeds.
+  - All nine functions are owned by `expiry_policy_writer`.
+  - `expiry_policy_writer` holds `CREATE` on `public`, cannot log in, and is not reachable from `authenticated` or `anon`.
+- **Without the shim:** the chain stops only at `0072:84`.
+- **Integration test:** 4/4 pass.
+
+**Still open, Product Owner decisions:**
+
+1. ~~Fresh non-superuser replay of `0076`~~ — resolved by the sync above.
+2. ~~`0072` replay bug~~. Resolved the same day by a **Product Owner-approved in-place fix**, since `0072` had not been applied on hosted.
+   - `0072`'s role-creation `DO` block now also runs `GRANT offline_replay_writer TO postgres`, guarded on `postgres` existing. This is the same pattern as `0008` and `0076`.
+   - **Re-verification** (`db-migration-verifier`, PG16, demoted `postgres`, **no harness shim**): all 89 files apply through `0085`.
+     - The three `offline_internal` functions are owned by `offline_replay_writer`.
+     - `offline_replay_writer` cannot log in and is not reachable from `authenticated` or `anon`.
+     - `server-replay.integration.test.ts` passes 7/7 and the expiry test passes 4/4.
+   - Running `0072` a second time stops at its pre-existing plain `CREATE TABLE`, as it did before this fix. The new `GRANT` itself re-runs cleanly.
+   - **`bam` still carries the unfixed `0072`**, and hosted follows `bam`. Hosted must take this branch's `0072` text before applying it.
+3. **Branch divergence:** `bam` vs `custom` disagree on `0076` text and on what `0077` means. Both must be reconciled in P3 before any `db push`.
+
+## 2026-12-10 — Second sign-off: item scan mode and customer proof requirement
+
+- Second approver: andjhelyn. Confirmed by the Product Owner in conversation, 2026-12-10.
+- Scope: the `01-core-data-model` section "Reconciled schema — item scan mode and customer proof requirement" and its tasks (migration `0083`: `items.scan_mode`, `parties.proof_requirement`, `pick_list_items.proof_level`, `receiving_lot_groups.scan_mode`). Supersedes "Second sign-off: not separately recorded" in the entry above for this change only.
+- Not covered: the partial-pick proof level and short-count decisions (D-PK1, D-PK2) entry, whose second sign-off is still not separately recorded.
+- Both sign-offs are now recorded for `0083`. Each task still needs its real-Postgres evidence before it is checked.
+
+## 2026-12-10 — Decisions: inspection quantity held, pallet capability keys, combine and split records (Product Owner, in conversation)
+
+The Product Owner directed "best industry practice" for three items left open during Phase 1 (`implementation-plan-receiving-and-carton-traceability.md`):
+
+- **Inspection quantity held (`23` inspection amendment R-IN-2; §4 Q4).** Each inspection case stores the quantity it holds in base units, plus the carton count, fixed when the case opens. Outcome quantities (released, rejected) may never exceed the quantity held. Stored-stock cases are one per lot segment (the drafted default in §4 Q4, now confirmed). Legacy cases opened before this change keep a NULL quantity; new cases require it.
+- **Capability keys for splits, combines and breakouts (`23` label placement amendment §6 Q4).** Each operation gets its own permission (least privilege, separation of duties): `pallets.split`, `pallets.combine`, `cartons.breakout`. They are seeded to every role that holds `receiving.confirm` today, so current access is unchanged. Custom roles can be narrowed through dynamic RBAC (`02` FR-7.10/7.11). Breakout for inspection sampling is also granted to roles holding `inspection.perform`. Label reprint and migration-printing keys stay open.
+- **Combine and split records (`23` pallet label amendment R-PL-4, R-PL-4a).** The database enforces at commit, with deferred constraint triggers, that a pallet retired as `combined` has exactly one combine record naming its target, that every combine target has at least two sources, and that a pallet retired as `split` has at least one child pallet. A retirement without its records rolls the whole transaction back.
+- Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-11 — Phase 1 merge: parallel builds reconciled; decisions on held quantity and capability keys
+
+- **Merge.** `v1` fast-forwarded to include `phase-1-carton-identity-inspection-cases` (`0081_carton_identity_pallet_link_and_breakout.sql`, `0082_inspection_cases_per_lot_group.sql`). With `0078`–`0080` already on `v1`, these are the canonical Phase 1 migrations. A second, parallel build of the same items (uncommitted in another session) is discarded. Its review findings are checked against the canonical migrations and any gap becomes a new follow-up migration.
+- **Scan mode and proof requirement:** this migration was planned as `0083` and is renumbered to `0086`, because `0083`–`0085` were taken on other branches. Final order, all three merged into `v1` on 2026-12-11: `0083_user_profiles_password_changed_at.sql` (`boardui-docs`), `0084_dashboard_configurations.sql` (`custom`), `0085_expiry_policy_writer_schema_create.sql` (`claude/modest-brahmagupta-h3bswe`), then `0086_item_scan_mode_and_party_proof_requirement.sql`. The second sign-off recorded above for this change is unchanged.
+- **Inspection quantity held (Product Owner, in conversation):** add the columns now and require them later. The held-quantity columns and their rules (positive, both-or-neither, within the lot group, fixed once set) are added without requiring a value. A later migration makes them required, after the receiving and transfer code that opens cases sets them. Nothing that runs today breaks.
+- **Capability keys `pallets.split`, `pallets.combine`, `cartons.breakout`:** second sign-off by andjhelyn, confirmed by the Product Owner in conversation, 2026-12-11. Where these keys or the 2026-12-10 combine and split rules assume pallet statuses (`split`, `combined`) that the canonical Phase 1a model (`active`, `released`, `consumed`) does not have, the Phase 1a model governs. They are applied to the transitions it actually has.
+
+## 2026-12-11 — Phase 2/3 receiving line loop backend: open questions resolved (Product Owner: "go ahead with your recommended answers")
+
+- **Pallet ID issuing:** the server issues `DSGC-PLT-YYYYMMDD-NNNNNN` from a database sequence **when a pallet is counted** (scan time), not only at commit, because the line loop and the label need an ID as soon as a pallet exists. Clients may not supply IDs in this format; vendor or pre-printed labels go in `external_reference`. Phase 4 label printing reads this ID; it does not issue a new one.
+- **Splits across destinations:** a child pallet stays in its parent's lot group (the pallets guard requires the same lot). A carton that goes to a different destination is counted as its own pallet in the other lot group, not split off. No guard change.
+- **Unwrap count mismatch:** a split whose children plus remainder do not equal the original count is refused and writes nothing; the operator recounts. Discrepancies are recorded at line level on commit, not per split.
+- **Over-quantity:** rejected at scan time, with a next action (recount or ask a supervisor). Supervisor disposition of an over-count stays with the existing disposition flow.
+- **Undeclared shortage:** a counted shortage not declared as a Missing group commits like a declared one: presence attestation is required and a `receiving_discrepancies` row is written. A line where every counted pallet is Missing commits as an OS&D shortage with no stock.
+- **Carton scan mode (R-SP-9):** every item uses pallet mode until the Product Owner lists the carton-mode items (still open).
+- **Not built, still open:** loose cartons in a position (R-PP-9), blocked-line handling. An unplaceable line stays open (R-RL-10).
+- **Staged scans on a cancelled WRR:** cannot be discarded by the counter; they are left as history. Accepted.
+- Second sign-off: not separately recorded for these decisions.
+
+## 2026-12-13 — Approved replacement: organization-owned pre-alerts and mixed-pallet receiving
+
+- **Approval and scope:** Product Owner instruction “we approve pls fix all my concerns,” clarified as “Implement the approved receiving changes now,” 2026-12-13. The Product Owner collectively conveyed the second sign-off for the amended receiving and carton-traceability contracts.
+- **Pre-alert ownership:** every new WRR/CIPL line must be explicitly linked to an active item owned by the selected Organization. CIPL source codes remain import evidence and cannot silently bind an item or create an unresolved inventory line. Enrollment/reselection routes through Master Data.
+- **Physical receiving:** receiving is per physical pallet. A pallet may contain multiple item/lot rows, and an item/lot may span pallets. The WRR remains the expected total source; CIPL data does not imply pallet composition.
+- **Identity and placement:** the server issues a unique Pallet ID when saved contents become a staged physical pallet. Its QR payload is the ID only. Label retry/reprint preserves that ID. Inventory is posted only after placement confirmation; one pallet has one destination, and different destinations require split/breakout with per-item/lot conservation.
+- **Canonical amendments:** `07-incoming-receiving/amendment-mixed-pallet-receiving.md` and `23-carton-level-traceability/amendment-mixed-pallet-contents.md` supersede the line-bound and single-item/single-lot pallet assumptions where they conflict. Implementation checkboxes remain open until real-Postgres/RLS, end-to-end placement, reconciliation, split/breakout, and scanner evidence is recorded.
+
+## 2026-12-13 — Profile/settings migration convergence applied
+
+- **Implementation and review:** `0101_repair_settings_capabilities_and_profile_password_timestamp.sql` was added under this named request and received a static `rbac-rls-reviewer` pass with no blocker.
+- **Application:** applied to the connected `dyna-serv-wims` Supabase project on 2026-12-13 after read-only inspection confirmed the profile column/settings capabilities were absent and the shared settings write policy remained.
+- **Verification:** live read-only SQL confirmed `password_changed_at` exists, all three settings capabilities are active, the administrator role has three global settings grants, and only the two approved key-scoped write policies remain. Real-Postgres test-suite verification is still outstanding.
+
+## 2026-12-14 — Spec 28 location schema applied to the connected WIMS project
+
+- **Approval:** Product Owner confirmed both required parties approved the
+  production location migration in conversation.
+- **Preflight:** The runtime database URL was verified against the app's
+  Supabase project reference. The live database had no `warehouse_layout`
+  table or Spec 28 editor RPCs. The 807 existing location rows passed the new
+  zone/capacity checks; the pallet preflight found no duplicate active storage
+  placements and no active storage pallets needing marker updates.
+- **Hosted-role defect found and fixed:** The first all-or-nothing apply rolled
+  back at migration 0113. Migration 0112 revokes `CREATE` on `public`, but 0113
+  did not temporarily restore it before creating functions. 0113 now grants
+  `CREATE` to `warehouse_layout_writer` for function creation and revokes it
+  before commit. This was not caught by the earlier disposable superuser replay.
+- **Application:** Migrations 0100–0116 were then applied and recorded together
+  in a single transaction. Because 0100/0101 prefixes collide with existing
+  migration files and the hosted ledger uses timestamp versions, the 17
+  original filenames were mapped to unique versions
+  `20261214153642`–`20261214153658`. Existing migration-ledger rows were left
+  untouched. Migration 0117 was not included in this location migration.
+- **Live verification:** `warehouse_layout.version=1`; 9 active racks; 472 map
+  cells (440 linked, 32 empty); all 807 pre-existing locations retained, 367
+  still unmapped; 0 active merges and 0 active areas. The 32 stock-bearing
+  unmapped locations remain in the Unmapped list; no inventory was reassigned.
+  Layout editing, merge, level-default and area functions are present, and RLS
+  is enabled on all seven layout tables.
+- **Remaining:** This applies only the Spec 28 migration set. The broader P3
+  migration-history reconciliation, production-copy rehearsal, rollback and
+  performance review, and hands-on mobile/accessibility checks remain open.
+
+## 2026-12-15 — All-rack rearrangement and cascade save
+
+- Removed the rack nudge-arrow panel. The location editor now has a dedicated
+  all-rack arrangement draft: any rack can be dragged or moved with keyboard
+  arrows, and neighboring racks cascade into available space. Undo, redo and
+  cancel operate on the complete unsaved arrangement.
+- Added migration `0118_save_reflowed_warehouse_racks.sql`. Its versioned RPC
+  locks the layout, validates the exact active-rack set and final rack/area
+  geometry, writes changed coordinates and per-rack audit rows, then advances
+  the layout version in one transaction.
+- Disposable PostgreSQL 16 checks passed for migration ownership/grants,
+  multi-rack cascade persistence, one-version atomic save, per-rack audit,
+  overlap rejection, stale-version rejection, and unauthenticated rejection.
+  Client reflow tests passed 2/2; targeted ESLint and `git diff --check` passed.
+- After the existing both-party Spec 28 approval, migration 0118 was applied
+  atomically to the connected WIMS database and recorded as
+  `20261214161537`. Live verification confirmed the `warehouse_layout_writer`
+  owner, `authenticated` execute grant, no `anon` execute grant, and unchanged
+  layout version 1.
+- Full `tsc --noEmit` still reports the existing missing
+  `react-grid-layout` module and implicit-any errors in Dashboard components.
+  Manual mobile/keyboard review, broader performance checks and the remaining
+  location-consumer parity review remain open.
+
+## 2026-12-15 — Simplified Location editor and atomic rack configuration
+
+- Removed the duplicate-rack action, Map X/Y fields, Done editing action, and
+  standalone mapped-location move, rack-grid, rack-default, and floor/service
+  area panels. The editor now keeps rack setup in one selected-rack form.
+- Levels and positions are editable beside Map length/height and a labeled
+  footprint diagram. Physical dimensions and default CBM for new locations are
+  in an expandable section. Existing location capacities are not changed by
+  rack defaults. Undo/Redo are left aligned; Cancel/Save are right aligned in
+  the same row. Unmapped locations display two rows with vertical scrolling.
+- Migration `0119_save_rack_configuration.sql` adds one authorized,
+  version-checked transaction for rack metadata, grid cells and defaults. It
+  refuses to remove assigned/merged cells and rejects overlap with racks or
+  areas before any changes are committed.
+- Disposable PostgreSQL 16 checks passed for valid combined edits, linked-cell
+  preservation, occupied shrink rejection, overlap rejection, stale version,
+  unauthenticated denial, and audit. Migration 0119 was applied atomically to
+  WIMS with ledger version `20261214163820`; live verification confirmed its
+  `warehouse_layout_writer` owner, authenticated-only execute grant, and no
+  change to the saved layout data/version.
+
+## 2026-12-15 — Approved pallet-based end-to-end workflow
+
+- **Approval:** Product Owner supplied the “Pallet-Based Inventory Tracking and End-to-End Workflow Integration” request and confirmed “both parties approved.” The amendment is recorded in `23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`; affected `01`, `07`, `08`, `11`, `18`, `23`, and `28` specs reference it. It supersedes representative-carton physical dispatch scans for pallet-mode stock while retaining exact digital carton identities and legacy carton QR support.
+- **Decision:** Preserve original receiving pallet provenance and track current handling unit separately. Reuse pallet/event, breakout, commitment, location, transaction, and carton-history structures; add only missing links. `lot_location_balances` remain the sole quantity authority. This approval does not authorize a production migration or inventory backfill.
+
+## Cross-track request — pallet handling-unit schema and workflow
+
+- **Migration authored:** `0120_pallet_current_handling_unit.sql`; it remains subject to schema review, real-Postgres verification, and renumbering if a newer migration exists.
+- **Scope:** Additive current-handling-unit relationship and consistency/RLS rules needed by the approved workflow. No second quantity ledger and no unverified legacy backfill.
+- **Approval:** The user approved the feature direction. Real-Postgres and RLS review is required before deployment. This migration has not been applied to production.
+
+## 2026-12-15 — Shared original pallet QR across storage splits
+
+- **Clarification:** Every digital carton keeps its original pallet ID/QR reference regardless of current location. Distributing cartons across storage locations uses the existing location identifiers and does not create a new QR, split-group identity, physical carton label, or mandatory carton scan. Individual carton records remain for digital monitoring and movement history.
+- **Visibility:** The original pallet view displays its remaining cartons by current location/item/lot. Each location links back to the original pallet and its all-location distribution. A physical outbound pallet/tote may receive a new QR when picked cartons are consolidated, while each carton keeps its original pallet reference.
+- **Picking:** For cartons still together, staff confirm the reserved count using the current pallet/tote QR. For cartons distributed as location-only stock, staff confirm the reserved count at the assigned source using that location's existing identifier; the system selects only the exact reserved digital carton rows for that location.
+- **Exception:** An additional physical identifier may be used only when staff cannot reliably identify the stock through existing location and physical storage identification; document the reason.
+- **Specification updates:** This clarification governs the approved pallet workflow amendment and supersedes older mandatory split-label/two-scan language for storage moves. No production migration or backfill is authorized by this clarification.
+
+## 2026-12-15 — Pallet workflow implementation progress
+
+- Added current handling-unit tracking while preserving `inventory_units.pallet_ref`, location-based confirmation for stock split across storage positions, pallet monitoring/detail pages, and pallet links from location detail.
+- Transfer completion now validates source/destination scans, stock, location eligibility, carton quantities, inspection state, and records the location movement without changing original pallet provenance. Transfer ledger rows now link to their exact transfer line.
+- Dispatch can optionally issue an outbound tote QR and item/lot carton manifest in the same transaction as the existing dispatch. It reuses the dispatched carton rows, records source pallet IDs, keeps original `pallet_ref` values, and opens the tote monitoring page after success. No carton QR labels or duplicate inventory rows are created.
+- Local verification: TypeScript passed; 72 focused tests passed across transfer, withdrawal/dispatch, and dispatch-page suites; ESLint and `git diff --check` passed. Real PostgreSQL 16 replayed the full migration chain through 0121 in a disposable Docker database; all 8 current-HU, original-pallet distribution, outbound-tote monitoring, RLS, and schema integration tests passed. Migrations 0120–0121 have not been applied to production. Physical outbound-QR verification before dispatch, migration review, and hands-on floor checks remain open, so implementation checklists stay open.
+- Follow-up regression fixes: the outbound tote event had been building its item/lot manifest from fields omitted by the dispatch query; dispatch now loads the pick-list line's item code and lot number. Real-Postgres testing caught that the selected-carton query must scope `FOR UPDATE` to `inventory_units` because its pallet join is left-optional. The canonical `pallet_contents` table remains receiving-only; outbound tote manifests stay in `pallet_events`, and live tote detail is derived from the same dispatched carton rows. A real-Postgres workflow test covers pallet QR confirmation, unchanged on-hand stock before dispatch, partial source remainder, outbound tote monitoring, preserved original pallet provenance, manifest item/lot identities, one balance decrement, one pick transaction, and no duplicate inventory-unit rows; the complete 8-test withdrawal integration suite and 49 unit tests pass. TypeScript, targeted ESLint, and `git diff --check` pass.
+
+## 2026-12-15 — Pre-dispatch outbound tote QR verification
+
+- Outbound tote creation is now an explicit pre-dispatch step after source carton confirmation. The screen displays the issued QR; staff scan it before dispatch. Server actions verify the tote belongs to the active pick list and that its item/lot/carton manifest still matches selected carton rows. Dispatch rechecks the created and verified events, manifest, source pallet IDs, and exact selected counts in its transaction; omitting verification after issuing a tote is rejected.
+- Updated migration 0120's deferred active-pallet guard: receiving pallets still require reconciled `pallet_contents`; outbound totes instead require an `outbound_created` event whose line carton counts sum to the tote carton count. This uses the existing event manifest and carton rows, with no added inventory rows or quantity ledger.
+- Disposable PostgreSQL 16 integration passed all 8 withdrawal tests and all 8 current-HU/schema/monitoring tests. The workflow test includes idempotent issuance/verification, wrong QR rejection, dispatch blocked before tote scan with balances unchanged, then successful exact-manifest verification and dispatch, original pallet provenance, source remainder, and monitoring. TypeScript, 55 focused withdrawal/dispatch page tests, ESLint (one existing unused-variable warning), and `git diff --check` pass. Migration 0120 remains unapplied to production; full cross-feature race/return review and floor hardware checks remain open.
+
+## 2026-12-15 — Dashboard daily productivity assessment
+
+- Reviewed Specs 27 and 30. Existing office customization covers widget sizing, per-widget filters, location occupancy, Quick Access and account density preferences.
+- Improved approved Quick Access using destination permission checks, compact office spacing and a Move to top layout action. Move to top changes ordering and does not create a persistent pin.
+- Drafted the proposed daily productivity amendment under `27-dashboard-customization/daily-productivity-amendment`. Named reusable views, multiple layouts, persistent pins, work queues, shift and period comparisons, new alerts and additional warehouse metrics await Technical Lead and Product/Operations Lead approval.
+- Preserve floor and portal behavior, owner-only configuration RLS, source permissions and online-only writes. No migration or new permission was introduced.
+- Verification on 2026-12-15: dashboard and quick-link tests passed 22/22. Typecheck and the clean production build passed. Repository lint passed with 110 warnings. The full unit run passed 3,761 tests and failed three in existing floor-button and receiving-message tests. These floor files were left unchanged.
+- The dashboard settings now use native labelled selects within the modal to avoid nested popover interaction issues. Compact spacing applies to both the office view and editor, and the designated drag handle is no longer cancelled by the grid's button selector.
+
+## Pending cross-track request: dashboard workspace persistence (2026-12-15)
+
+Spec 27 daily productivity amendment has Technical Lead and Product/Operations
+Lead approval confirmed collectively by the Product Owner in conversation.
+Request migration 0126 to add a nullable workspace JSONB column to the existing
+owner-scoped dashboard_configurations table. Preserve existing policies and v1
+widget compatibility. Database builder owns the migration and schema mapping.
+Independent real-Postgres RLS verification is required before deployment.
+Hosted deployment is outside this work.
+
+## 2026-12-15 — Daily warehouse productivity implementation
+
+- Product Owner confirmed both required sign-offs for the Spec 27 amendment.
+  The approved design uses copied personal templates, up to six layouts and 20
+  views, owner-scoped workspace persistence, revision-checked saves and Manila
+  calendar periods with Monday-start weeks and equal elapsed comparisons.
+- Added permission-scoped work queues, shift summaries, actionable alerts,
+  period comparisons, inventory aging, inspection queues and stock-count
+  progress. Existing occupancy, Quick Access and density preferences remain in
+  use. Personal layouts support pins, reusable filters and matching row heights.
+- Cross-track request for migration 0126 is implemented and independently
+  verified. PostgreSQL 19 replayed all 139 migrations with minimal Supabase
+  bootstrap stubs. Owner access and cross-owner denial passed. All 13 current
+  productivity SQL templates executed against the migrated schema with seeded
+  counts and authenticated RLS claims. Migration 0126 was applied to the linked
+  dyna-serv-wims project as `20261215100732`. The nullable JSONB column was
+  verified in the hosted schema.
+- Scope decisions preserve existing workflow permissions, online-only writes,
+  canonical stock quantities and floor/portal behavior. Overdue alerts use the
+  existing approval expiry. Root dashboard payloads exclude financial values.
+- Verification: 100 targeted dashboard tests passed across 20 files. Typecheck,
+  targeted ESLint and the final production build passed. Full repository lint
+  reported six errors in unrelated release scripts and password recovery UI.
+  The full unit suite ran with a D:-backed temporary directory because C: has no
+  free space. It passed 3,841 tests and failed three unrelated floor and receiving
+  assertions. Authenticated Playwright coverage requires disposable accounts and
+  was not run in this pass.
+
+## 2026-12-16 — Search and autosuggest contract
+
+- Product Owner requested contextual autosuggestions for all search fields and
+  searchable/autosuggest behavior for all value-selection dropdowns.
+- Amended approved Spec 05 R10 and design §8.1. Exact scanner inputs remain
+  exact-match and scan-first; action menus and dedicated date/time pickers
+  retain their distinct semantics. Suggestions stay within existing server
+  authorization/RLS scope; recent search history is not persisted.
+- Reviewed Apple's current Search Fields, Searching, Text Fields, and Pickers
+  guidance and recorded the topics in Spec 05. The guidance is translated to
+  accessible web patterns without claiming Apple-platform conformance.
+- Audit and implementation tracking: `docs/search-autosuggest-audit-2026-12-16.md`.
+- Completed the shared search/select controls and call-site sweep. Documents
+  now has one shared search/filter toolbar; the two remaining native selects
+  are the dedicated date picker's month/year controls.
+
+## 2026-12-15 — Require pallet QR scan during receiving placement
+
+- Review found the pallet-mode receiving route bypassed the legacy carton/item
+  scanner and proceeded from manual pallet contents directly to destination
+  selection. The printed pallet QR was displayed but never scanned or checked.
+- Pallet-mode receiving now keeps manual item/lot carton counts (individual
+  carton labels remain unnecessary), then requires the exact staged Pallet ID
+  QR before location confirmation. The scan can use a handheld scanner or the
+  existing camera scanner; destination scanning by handheld and destination
+  search remain available. The commit action rejects missing or mismatched
+  pallet scans and stores successful verification in the received-pallet event.
+- Focused scanner and server-action tests pass 6/6; targeted ESLint passes.
+  Typecheck remains blocked by the missing `@radix-ui/react-dialog` dependency
+  and resulting implicit-any errors in the unrelated `DashboardModal.tsx`.
+  Real-Postgres and hands-on hardware checks remain pending; no production
+  database change was made.
+
+## 2026-12-15 — Migrated item identifier reconciliation
+
+- Reconciled 19 item cross-references in the committed UBoT migration using
+  the explicit UBoT and customer part-number pairs in CIPL PR260030P.
+  Each match required the committed CODES identity and a matching description.
+- Preserved canonical item codes, IDs, barcodes, lots and inventory history.
+  The update and 19 audit entries committed together under correlation
+  `fedca9c1-6951-44ea-be61-1e3cc0d157cc`. The source SHA-256 was
+  `6ee9f4e663ff6f75ffe75f89d13d4e6f564e56fd88c5083fb87f13a0412970ba`.
+- The available CIPL did not establish identifiers for 533 records, and one
+  additional description differed. These records remain unchanged pending
+  source evidence. A repeat dry run planned zero changes.
+- The reconciliation script defaults to a read-only dry run and requires the
+  source hash and expected count for application.
+- Chromium checked shipment fields, date-picker bounds and inventory pills at
+  375, 430, 768, 1024 and 1440 pixels using the real components with synthetic
+  data. The date picker now opens above the field when needed.
+
+## 2026-12-16 — AI assistant provider and import review scope
+
+- Product/Operations and Technical/Security approved Specs 15 and 24
+  amendments for a role-scoped, read-only OpenRouter assistant and suggestion-
+  only AI import review. OpenRouter is server-only, configured for free-only
+  routing, ZDR and data-collection denial. Provider failover stays within the
+  selected free model and privacy-eligible endpoints; model or paid fallback is
+  disabled.
+  Route-specific privacy and data-policy facts remain a production release gate;
+  `OPENROUTER_DATA_POLICY_APPROVED` stays false until verified.
+- Reports and dashboard use permission-scoped structured projections with
+  source/as-of citations. Import suggestions are stored as review metadata and
+  require explicit human accept/reject; deterministic validators and human
+  approval remain authoritative. Upstash supports direct and Vercel Marketplace
+  environment variable names.
+- The floating assistant is mounted in the authenticated shell and can be
+  dragged or repositioned by keyboard. Mobile/floor, role-scope, RLS, provider
+  policy, and real-Postgres verification remain pending on the feature branch.
+- The Product Owner retired the separate Opening Stock importer; UBoT migration
+  is the only opening-balance path.
+## 2026-12-16 — Dashboard layout and chart review
+
+- Reviewed the approved Spec 27 dashboard and daily-productivity contracts,
+  the steering UI design plan, and the message-writing guide before this
+  visual refinement. No new widget data sources, permissions, or workflows
+  are introduced.
+- Reviewed Apple's current Human Interface Guidelines topics Layout, Charts,
+  Charting Data, and Typography. Applied their guidance to align related
+  content, remove accidental grid gaps, adapt card composition to available
+  space, use chart marks only for meaningful trends/comparisons, and retain
+  concise chart context and accessible data summaries. These principles are
+  translated to the existing accessible web patterns; no Apple-platform
+  conformance is claimed.
+- Applied the local Impeccable layout and craft-floor guidance and UI/UX Pro
+  Max checks for empty-state clarity, responsive behavior, chart accessibility,
+  and consistent spacing. The screenshots' large whitespace and overlaps came
+  from sparse saved rows, mismatched peer heights, and overflowing widget
+  content. View rendering now packs rows, scales each row to the full 12-column
+  grid, equalizes peer heights, and contains widget overflow; saved geometry
+  and drag/resize behavior remain intact in the editor. Dashboard widget-card
+  text uses the requested compact 12px scale, with 44px control hit areas.
+- Restored native labelled selects in the widget settings panel so chart style,
+  period, and filter edits update the saved dashboard draft. Focused dashboard
+  tests pass (21/21), typecheck and `git diff --check` pass. Playwright could not
+  start because the isolated worktree's `node_modules` junction resolves Next.js
+  to the source workspace's absolute module path; no browser result is claimed.
+
+## 2026-12-16 — Shared control corner radius
+
+- Product Owner selected the attached rounded-rectangle reference and asked
+  for buttons, fields, and related controls to share a restrained radius.
+  Updated Spec 05 and the steering UI/UX design plan to define a 12px
+  `radius-control`; card radii remain distinct and fixed-size indicators stay
+  circular.
+- Reviewed Apple's current Human Interface Guidelines topics Buttons, Text
+  Fields, and Layout. Used rounded-rectangle and consistent-control guidance
+  as accessible web design input; no Apple-platform conformance is claimed.
+- Applied the local Impeccable refinement guidance and UI/UX Pro Max
+  consistency and touch-target principles. No workflow, labels, permissions,
+  or business behavior changed.
+
+## 2026-12-16 — Dashboard activity calendar and personal reminders
+
+- Implemented the approved Spec 27 amendment and dependent Specs 01/02/03
+  contracts: a lazily loaded historical Activity Calendar with Manila-day and
+  movement-category counts, plus owner-only online Personal Reminders.
+- Applied migration `0130_personal_reminders` to the active production
+  `dyna-serv-wims` Supabase project at the user's explicit direction. Confirmed
+  migration history, eight table columns, forced RLS, and four authenticated
+  owner-scoped policies. The independent disposable-Postgres behavior tests
+  remain outstanding because Docker is unavailable and no `TEST_DATABASE_URL`
+  was configured; the user explicitly directed proceeding to production.
+- Focused tests and dashboard-grid Playwright passed; scoped lint passed.
+  Typecheck remains blocked by the existing `PreferencesTab.test.tsx`
+  `ByRoleOptions.exact` error. The production build compiled but did not finish
+  type validation.
+
+## 2026-12-17 — Storage-only pallet location splits
+
+- Product Owner approved Option 2 for pallet receiving: retain one original
+  pallet identity and QR while digitally allocating its cartons across storage
+  locations. Child pallets and carton QR codes are not created.
+- The approved contract adds persisted pallet/item/lot/location allocation
+  records, conservation and identification-issue guards, batch-aware Steps 2–4,
+  and original-pallet tracing in Master Inventory and Location.
+- A multi-location pallet does not occupy multiple racks in the pallet master;
+  allocation records and carton inventory-unit rows are authoritative. Runtime
+  migration, RLS, transaction, and scanner verification remain implementation
+  work tracked in Spec 07.
+
+## 2026-12-17 — Storage-only pallet allocation persistence
+
+Migration `0132_storage_only_pallet_allocations.sql` adds the persisted Step 2
+draft allocation workspace and immutable committed `pallet_location_allocations`
+trace, with storage-location checks, one-row-per-destination uniqueness,
+actor-scoped RLS, and grants. Migration `0133_allow_multi_location_pallet_commit.sql`
+updates the receiving draft/commit guards so a multi-location pallet keeps one
+original pallet row with a null pallet position. The receiving transaction now
+locks and conserves allocations, posts balances/transactions/carton units per
+destination, and retains one pallet ID/QR. Independent real-Postgres/RLS and
+scanner verification remain required before deployment.
+
+## 2026-12-17 — Incoming Ledger and CIPL validation implementation
+
+The Receiving Ledger tab now reads committed `receiving` and `putaway`
+`inventory_transactions`, resolves WRR/lot/item/organization/user/location
+context, and supports validated date/model/search filters with bounded server
+pagination. WRR references open the permission-gated detail page; the ledger
+has no mutation path. CIPL attachment and parsing now check file signatures
+(CSV is checked as UTF-8 text) against the extension and store a MIME type
+derived from the validated format instead of trusting browser metadata. The
+existing WRR creation flow already links the uploaded CIPL object and records
+the import audit event; item suggestions already require exact/high-confidence
+identity before auto-populating. Browser/UAT, query-scope, real-Postgres, and
+receiving scanner verification remain open in Spec 07.
+
+## 2026-12-17 — Pallet preview carton illustration
+
+Updated the pallet-building preview to use stacked perspective cartons on a
+wooden pallet, with tape and small shipping marks. Single-item previews use
+cardboard tones; mixed-item previews keep the existing distinct item colors.
+The SVG retains its text alternative and item legend. UI guidance reviewed:
+Apple HIG Accessibility (perceivable content, contrast, labels) and Layout
+(visual hierarchy, grouping, and resizing), plus the `ui-ux-pro-max` UX
+guidance on accessible image alternatives and not relying on color alone.
+References: https://developer.apple.com/design/human-interface-guidelines/accessibility/
+and https://developer.apple.com/design/human-interface-guidelines/layout/.
+
+## 2026-12-17 — Compact Receiving actions
+
+Removed directional arrow icons and glyphs from Receiving actions and navigation
+labels. Standardized prominent action controls to a 48px minimum height with
+consistent text sizing; compact secondary controls retain at least a 44px touch
+target. UI guidance reviewed: Apple HIG Buttons (consistent button heights,
+clear labels, and minimum hit regions) and `ui-ux-pro-max` guidance for clear,
+consistent interactive controls.
+Reference: https://developer.apple.com/design/human-interface-guidelines/buttons.
+
+## 2026-12-17 — Concise pallet verification and placement retry fix
+
+After QR verification, Step 4 now shows the pallet ordinal and Verified state
+with a larger saved-location summary; it removes repeated scan and success
+copy. Fixed pallet placement to use the saved allocation's location ID when
+creating the pallet and event, and removed a stale URL location-label comparison
+from commit validation. Saved Step 2 allocations remain authoritative, and the
+next staged pallet opens with an empty scan field.
+
+The receiving location picker now marks occupied Storage positions unavailable,
+and both allocation save and placement commit recheck occupancy. A concurrent
+one-pallet-per-position conflict returns an actionable location error instead
+of a generic placement failure.
+
+## 2026-12-17 — Consistent Receiving step actions
+
+Receiving forward-step buttons now share the primary color and use only the
+destination label format “Proceed to Step N,” without extra step descriptions.
+
+## 2026-12-17 — Compact on-screen pallet QR cards
+
+Reduced the Step 3 pallet QR card padding, QR size, and contents typography to
+fit more labels in the on-screen view. Print CSS keeps the established label
+dimensions and QR size. UI guidance reviewed: Apple HIG Layout and
+`ui-ux-pro-max` guidance for scannable content hierarchy and compact spacing.
+
+## 2026-12-17 — Thermal pallet label pagination
+
+Matched print page dimensions to the configured 50 × 50 mm thermal stock and
+kept each pallet label together on one page, with a small print-safe inset.
+UI guidance reviewed: Apple HIG Layout and `ui-ux-pro-max` layout guidance for
+predictable sizing and avoiding clipped content across output sizes.
+
+## 2026-12-17 — Receiving allocation navigation and location reservations
+
+Step 2 now shows one active pallet allocation card. Other staged pallets show
+Pending or Completed status; Completed allocations can be opened with Edit.
+Storage locations assigned to another staged pallet are unavailable in
+suggestions and rejected on save, preventing two pallets from reserving one
+position before either is committed. Existing invalid or conflicting saved
+allocations now appear as Pending instead of Completed, and the Step 2 error
+state directs staff to the location choices already on screen. UI guidance
+reviewed: Apple HIG Layout (visual hierarchy and progressive disclosure) and
+`ui-ux-pro-max` progress and form-feedback guidance.
+
+## 2026-12-17 — Receiving Step 2 handoff correction
+
+Corrected Step 2 batch navigation: after saving the current pallet's complete
+allocation, the pending lookup now skips that pallet and routes to another
+Pending pallet or Step 3. The forward button label is based on other pallets
+that still need locations. Staged allocations may share a Storage location
+when combined CBM remains within capacity; active pallet occupancy remains a
+block. This supersedes the staged-location reservation rule recorded above.
+
+The Step 4 commit handler now reads PostgreSQL's `constraint_name` field as
+well as wrapped `constraint` values. An occupied-position uniqueness failure
+therefore returns the location-conflict state and lets the operator edit the
+Step 2 allocation instead of seeing the generic placement failure.
+
+Follow-up: Step 2 reserves a position for a staged pallet with one destination,
+preventing a later one-pallet-per-position commit conflict. Multi-location
+staged pallets can share locations with other multi-location pallets subject
+to combined CBM capacity, consistent with their null `pallets.location_id` at
+commit.
+
+## 2026-12-17 — Approved Receiving/Inventory integration refinement
+
+Both parties approved the attached Receiving and Inventory integration and
+mobile refinement plan. Added a Stock View drilldown from lot to original
+pallet, current location, and digital carton identities, using
+`inventory_units` as the traceability source. Pallet Monitoring now provides a
+compact gallery alongside its existing table; QR and movement history remain
+on the pallet detail page. Reviewed Apple HIG Layout, Accessibility, Buttons,
+Inputs, Feedback, and Navigation and Search alongside the steering UI plan and
+`ui-ux-pro-max` web guidance. PostgreSQL end-to-end confirmation and responsive
+viewport QA remain open until run in an environment with the required database
+and browser access.
+
+## 2026-12-18 — Receiving placement database failure fixed
+
+Replayed the failed staged pallet through the real development database inside
+a transaction that forced deferred constraints and rolled back. The exact
+first failure was the `wrr_item_putaway_allocations` conflict update: its RLS
+contract allowed insert but had no authorized update path. Migration 0134 now
+grants `receiving.confirm` the update policy and only the `qty`/`updated_at`
+columns. The replay then exposed JSONB strings where PostgreSQL requires JSON
+objects; the placement action now passes structured values for the pallet
+event, expiry acknowledgement, and idempotency result. A second full rollback
+replay passed, including deferred constraints. No inventory was posted and the
+staged pallet remains available for the operator to retry. See the approved
+Receiving/Inventory refinement amendment for the verification record.
+
+
+## 2026-12-18 — Approved shared Storage position capacity and Receiving layout
+
+The Product Owner approved multiple active pallets per Storage position when
+configured pallet count, effective CBM, weight, physical dimensions, and
+stacking/clearance rules permit it. Existing positions keep a maximum of one
+pallet until explicitly configured. Receiving estimates mixed-manifest CBM and
+gross weight from item-master outer-carton snapshots, supports optional
+measured pallet overrides, and treats missing physical-fit evidence as
+unverified. Capacity checks must be transactional and include other staged
+allocations without counting the current original pallet more than once.
+Historical pallet and inventory quantities remain unchanged.
+
+Approved cross-feature contract: `storage-position-shared-pallet-capacity-
+amendment-2026-12-18.md`; requirements/design/tasks updated for 01, 06, 07,
+08, 23, 25, and 26. UI guidance reviewed: Apple HIG Layout, Inputs, and
+Accessibility; local `/ui-ux-pro-max` guidance for progressive disclosure,
+compact forms, and clear validation feedback.
+
+## 2026-12-19 — Approved global rack capacity editor and location synchronization
+
+Both parties approved the attached global capacity editor request. Rack
+defaults remain defaults for newly created positions; existing positions now
+have a separate, versioned bulk edit flow that targets all racks, selected
+racks, selected levels, or empty positions. Partial updates preserve unrelated
+fields and existing dimension/CBM overrides unless the user explicitly applies
+the changed fields to overridden positions. Dimension-only edits preserve
+effective CBM; geometric recalculation is explicit. The transaction updates
+canonical `locations` capacity, audits each target, and enforces capacity and
+physical-fit guards. Location-consuming Next.js paths are revalidated after
+the saved transaction.
+
+Receiving recommendations now use current location limits and occupancy,
+including active pallets and other staged allocations, and sort verifiably
+eligible positions first. Known invalid positions remain searchable with a
+specific disabled reason. The migration-backed integration suite is present,
+but real-Postgres verification remains open because no disposable database URL
+or running local PostgreSQL service was available; Docker Desktop's daemon was
+also unavailable. No database migration was applied to a shared or production
+environment.
+
+UI guidance reviewed: Apple HIG Layout, Typography, Buttons, Inputs, and
+Accessibility; `specs/00-steering/ui-ux-design-plan.md`; and
+`.claude/skills/ui-ux-pro-max/SKILL.md` (responsive forms, bulk editing,
+numeric input, touch and keyboard interaction, and accessible feedback).
+These were applied as web patterns; no Apple-platform conformance is claimed.
+
+Verification continuation (2026-12-19): after the user made the local Docker
+daemon available, a clean disposable PostgreSQL 16 replay applied migrations
+0153–0154. Both integration cases passed, covering effective-CBM preservation,
+explicit recalculation, weight-only edits, override preservation/replacement,
+stale layout versions, per-location audit writes, and versioned physical limits.
+Focused Receiving/layout tests passed 27/27; typecheck, targeted ESLint, and
+`git diff --check` passed. The test's audit assertion was corrected to query
+through the privileged fixture connection rather than the authenticated role.
+No shared or production database was changed. Broader legacy regression failures
+and manual device, performance, and consumer-parity review remain open; see
+`specs/28-dynamic-warehouse-locations/tasks.md`.
+
+## 2026-12-19 — Approved dashboard and desktop sidebar Control Center refresh
+
+The Product Owner requested implementation of the attached final Dashboard &
+Sidebar design. The office desktop sidebar now uses the established navy brand
+surface with a connected, main-background active route, semantic icon accents,
+and consistent 264px/78px states. Floor navigation and permission-filtered
+routes are unchanged. The recommended dashboard default now places Current
+Work and Calendar across a 7/5 desktop split, Needs Attention under Calendar,
+and the existing Inventory Overview below Current Work. Mobile ordering is
+defined for only the untouched recommended layout. Current Work uses a compact
+four-card presentation; Calendar and Needs Attention retain their existing
+data sources and behavior.
+
+Only the exact untouched previous default is migrated. Customized layouts and
+pinned order remain intact. Apple HIG Layout, Sidebars, Typography, and
+Accessibility guidance and local `/ui-ux-pro-max` accessibility, responsive,
+token, and motion guidance were reviewed and recorded in specs 05 and 27.
+
+Focused verification: 82 dashboard/shell unit tests passed, TypeScript passed,
+targeted ESLint passed with one pre-existing `<img>` optimization warning in
+`ShellChrome.tsx`, and `git diff --check` passed.
+
+Visual verification continuation (2026-12-19): the original logo now belongs
+to the full-height desktop sidebar, and the main header starts at the sidebar's
+current 78px/264px edge. The collapsed active route reaches the sidebar edge
+without moving its icon off-center. Active fill and both curve shadows resolve
+to the exact `--color-background` token. Verified Dashboard/Receiving ×
+expanded/collapsed at 375px, 768px, 1280px, and 1440px using a temporary local
+preview around the actual ShellNavigation; the temporary route was removed.
+The page background token and active fill both computed to `#f3f6fe`; the
+pseudo-element fills computed to the same RGB value. The current Apple HIG
+Sidebars and Layout guidance and local `/ui-ux-pro-max` responsive/accessibility
+guidance were reviewed. Focused shell tests, typecheck, and targeted ESLint
+passed; ESLint retains the pre-existing mobile `<img>` optimization warning.
+
+## 2026-12-19 — Final desktop sidebar active-pill and logo badge correction
+
+Per the Product Owner's final sidebar brief, `specs/05-ui-shell-and-navigation`
+R14 supersedes R13's connected active-route surface. The active item returns to
+a fully contained rounded navy/blue pill with a subtle blue outline; its
+background curves, pseudo-elements, and negative-margin extensions are removed.
+The unchanged Dyna-Serv logo is enclosed in a token-white, padded circular
+badge in both expanded and collapsed sidebar states. The top-right panel corner
+is squared to remove the light-background leak; the left edge remains square
+and the bottom-right curve remains. Navigation state, routes, permissions,
+counters, profile, and floor navigation are unchanged.
+
+Apple HIG Sidebars, Layout, and Accessibility were reviewed. The attached
+implementation request is recorded as Product Owner approval, with the
+standing User / System second-approval convention. Verification completed:
+focused ShellNavigation suites pass (59/59), TypeScript passes, and full ESLint
+exits 0 with 126 existing warnings and no errors. Browser geometry checks at
+375, 768, 1024, 1440, and 1920px show no horizontal overflow; expanded and
+collapsed sidebar geometry, the 48px pure-white circular badge, contained
+active pill, and panel corners were confirmed. The final visual pass corrected
+active-label contrast and kept the brand title on one line. The temporary
+preview route was removed after review.
+
+## 2026-12-19 — Collapsed sidebar icon and alignment amendment
+
+The Product Owner requested white navigation icons with uniform 2.5px strokes,
+a thicker consistent active-pill outline, and a slightly wider collapsed rail
+with centered icons. R15 records an 88px collapsed rail and matching header/page
+offsets; destinations and navigation behavior remain unchanged. Apple HIG
+Sidebars, Layout, and Accessibility were reviewed for legibility, consistency,
+responsive layout, and selected-state clarity. Implementation and verification
+are in progress.
+
+Implementation verified 2026-12-19: ShellNavigation, ShellChrome, and BoardUI
+focused tests pass (93/93); TypeScript passes; targeted ESLint exits 0 with one
+existing `<img>` optimization warning in `ShellChrome.tsx`. The 44px icon row
+and active pill remain centered in the 88px collapsed rail; the header and page
+offsets match the new rail width. Expanded width and navigation behavior are
+unchanged.
+
+## 2026-12-19 — Receiving Step 2 capacity-only correction
+
+The Product Owner directed removal of physical-fit checks and supervisor
+approval as Receiving blockers. Receiving still checks active Storage status,
+CBM capacity, pallet-count, carton conservation, identity, authorization,
+expiry, and transaction integrity. The prior physical-fit approval amendment
+is superseded; historical approval records and permissions are retained.
+
+Implementation removes the Receiving fit approval UI and gating, preserves
+UUID-based location assignment, and adds migration
+`0156_receiving_capacity_only_placement.sql` to route only staged Receiving
+placements through the existing active-location/CBM/pallet-count reservation
+guard. Other pallet/location writes retain the full capacity guard. Focused
+Receiving tests pass (15/15) and TypeScript passes. The actual database workflow
+remains unverified: the configured `DATABASE_URL_RUNTIME` host failed DNS
+resolution (`ENOTFOUND`) from this environment, so no migration or allocation
+write was attempted.
+
+## 2026-12-19 — D-shaped sidebar edge correction
+
+The Product Owner clarified the desktop sidebar silhouette: keep the viewport
+edge straight and round both exposed right corners to form a D shape. This
+supersedes the prior square top-right corner treatment. The same 24px radius is
+used at top-right and bottom-right; sidebar width, rail alignment, and
+navigation behavior are unchanged. Apple HIG Sidebars and Layout guidance was
+reviewed for the shape and responsive boundary.
+`ShellNavigationBoardUi.test.tsx` passes (15/15), and `git diff --check` passes.
+
+## 2026-12-19 — Scrollable desktop sidebar navigation
+
+The Product Owner requested a scrollable sidebar. The navigation list now has
+an explicit, keyboard-focusable vertical scroll region bounded between the
+stationary brand header and account footer. Scrolling is contained in the list;
+navigation behavior is unchanged. Apple HIG Sidebars and Accessibility guidance
+was reviewed for navigation continuity and focus visibility. ShellNavigation
+and BoardUI sidebar suites pass (59/59), TypeScript passes, and targeted ESLint
+passes.
+
+## 2026-12-19 — Pallet QR gallery sizing and centering
+
+The Product Owner requested smaller QR previews and a centered single-pallet
+label. Step 3 now groups one label in a centered constrained card, centers two
+as a group, and uses up to three columns for larger batches on wide screens.
+The on-screen QR preview is reduced to 112px; dedicated 50mm print labels and
+their existing 15mm QR size remain unchanged. Apple HIG Layout and Accessibility
+guidance was reviewed for responsive grouping and scan readability.
+TypeScript and targeted ESLint pass; responsive breakpoints were checked in the
+layout rules, and print CSS retains its original physical label dimensions.
+
+## 2026-12-19 — Master Inventory Pallet Monitoring consolidation
+
+The Product Owner directed removal of the separate Pallet Monitoring Inventory tab and consolidation of its search, filters, sorting, pagination, metrics, and pallet trace into Stock View. The item → lot grouping remains; original pallets and their split locations are disclosed beneath the relevant lot, with digital carton rows optional. Mixed-item or mixed-lot pallets can appear under each applicable stock grouping, while original-pallet totals count each original Pallet ID once. This supersedes only the separate-tab/standalone presentation language in `01-core-data-model/amendment-master-inventory-pallet-monitoring-2026-12-18.md`; tables, inventory authority, and workflows remain unchanged.
+
+Apple HIG Lists and Tables, Disclosure Controls, and Accessibility were reviewed for semantic grouping, progressive disclosure, and keyboard/focus behavior. Applied as responsive web patterns; no Apple-platform conformance is claimed. Verification coverage includes grouping/reconciliation, legacy tab bookmarks, embedded pallet controls, and original-pallet query filtering. Live cross-module database reconciliation remains subject to the configured database being reachable.
+
+## 2026-12-20 — Dedicated Locations editing surface
+
+The Locations table retains Map and View actions and uses one Edit Locations entry point. The editor presents searchable rack selection beside single-rack configuration and selected-rack capacity updates. It reuses the versioned rack and bulk position save actions; blank bulk fields remain unchanged, and the user reviews affected racks and positions before applying changes. Apple HIG Lists and Tables, Layout, and Disclosure Controls were reviewed for clear selection feedback, responsive panels, and progressively shown defaults. These were applied as accessible web patterns without claiming Apple-platform conformance.
+
+## 2026-12-20 — Requester approval history and application audit-log review
+
+Unified the requester and reviewer experiences in `/approvals` with
+permission-aware **Review Queue** and **My Requests** tabs. Users with only
+`fifo_override.request` see their own FIFO override history; users who also
+have `fifo_override.approve` can switch to the reviewer queue. The legacy
+`/approvals/mine` path redirects to the My Requests tab. The single shell entry
+is visible with either capability so custom reviewer-only roles can still
+reach the queue. Request details retain the requester-only RLS boundary. No
+request cancellation action was added because the current approved UI/command
+surface does not provide one.
+
+The application audit review is documented in
+`application-audit-log-audit-2026-12-20.md`. The shared ledger covers selected
+security/admin and operational mutations, but it is not a record of every
+page/ledger/document view and mutation coverage is not uniform. Approval
+request/decision rows, inventory transactions, and document/domain events
+remain separate canonical histories. The typed `recordAudit()` helper has no
+current producer call sites. Follow-up should prioritize
+transaction-coupled mutation logging and selective access events for sensitive
+details, PDF downloads, and exports; routine list reads should not be logged by
+default. The review also records that the classification migration is present
+although the December 11 revision entry still describes it as drafted, and
+that permanent tiered-retention implementation/deployment was not verified.
+
+Apple HIG Tab Bars, Lists and Tables, and Design Principles were reviewed for
+related view navigation, list scannability, navigation feedback, consistent
+status presentation, and accessibility. These were applied as responsive web
+patterns with straight active underlines within the approved floor-first
+design; no Apple-platform conformance is claimed.
+`git diff --check` passes; no test suite was run.
+
+## 2026-12-20 — Form save spacing and phone field correction
+
+The Organization and Item forms each had a sticky save/cancel row plus an
+unneeded `pb-28` form spacer, leaving excess blank space after the actions.
+Removed the duplicate spacer and tightened the shared sticky action row while
+preserving safe-area padding and 44px controls. Tightened the normal-flow
+Location action row to match the spacing while keeping it at the end of the
+shorter form. The form audit also found that
+the phone input's transparent searchable country selector left its search,
+clear, and disclosure icons visible over the national-number field. Replaced
+that overlay with a labeled native select over the flag/dial-code trigger.
+Location, Settings, Billing, Receiving, floor workflow, Profile, Dashboard,
+and Reports form action patterns were reviewed; intentional inline and
+workflow-safe sticky actions were left in place. Findings and guidance are in
+`form-action-spacing-audit-2026-12-20.md`.
+
+Reviewed Apple HIG Layout, Text Fields, and Design Principles alongside
+approved feature specifications, the steering UI plan, and local UI/UX Pro Max
+guidance. Applied the relevant principles as responsive web patterns. No
+Apple-platform conformance is claimed. `git diff --check` passes; tests and
+visual browser QA were not run. TypeScript was attempted and is blocked by an
+unrelated existing `TS2790` error in `components/global/__tests__/ThemeToggle.test.tsx:25`
+(a `delete` operand is not optional); no form-change diagnostic was reported.
+## 2026-12-20 — Sidebar discoverability and dark appearance
+
+The desktop sidebar now opens expanded so destination labels are immediately
+visible; the existing header control still lets users collapse it. In dark
+mode, the sidebar uses the metallic charcoal surface and a neutral raised
+active row, with a slim blue marker and icon to preserve the active cue. This
+keeps the active state distinguishable without making the whole sidebar a
+saturated navy block.
+
+Apple HIG Accessibility and Navigation and Search were reviewed. The change
+uses persistent destination labels, a distinct active marker, and readable
+contrast, translated to web navigation patterns alongside approved spec 05
+and the UI/UX design plan. Apple-platform conformance is not claimed.
+
+## 2026-12-20 — Dark component coverage and sidebar elevation
+
+Extended the metallic charcoal dark appearance to cover warehouse diagram SVG
+fills and outlines and the navy series used by scatter plots. The dark desktop
+sidebar now uses a directional shadow and a subtle inset edge highlight to
+separate navigation from content while retaining its solid surface.
+
+Reviewed Apple HIG Dark Mode, Materials, Color, and Accessibility guidance
+alongside the approved UI shell design plan: maintain legibility in both
+appearances, use contrast for text and controls, distinguish navigation with a
+restrained solid material, and keep meaning available beyond color alone.
+Applied those principles as accessible web patterns; no Apple-platform
+conformance is claimed.
+
+## 2026-12-21 — Dark sidebar surface and persistent brand logo
+
+The office sidebar and page-level background surfaces now use metallic
+charcoal in dark mode instead of the light-mode navy gradient and legacy navy
+background utility. The brand logo keeps its original blue and red artwork on
+a white circular badge in both themes. The favicon uses the same logo artwork.
+
+Reviewed Apple HIG Dark Mode, Color, Sidebars, and Accessibility alongside
+approved spec 05 and the steering UI plan. Applied the guidance as web patterns
+for consistent appearance, legible navigation, and preserving full-color brand
+artwork; no Apple-platform conformance is claimed.
+
+## 2026-12-20 — Multi-organization migration and opening-stock palletization
+
+Implemented the approved multi-organization Setup → Review → Palletize →
+Confirm flow. Opening stock, live pallets, source-linked manifests, balances,
+and audit transactions commit together. Historical movement imports remain
+ledger-only. The Palletize screen preserves the one-pallet-per-storage
+position and no-carton-identity rules from Spec 23. The design follows the
+approved WIMS UI plan and applies the Unslop UI craft guidance to sheet
+progressive disclosure, count review, and ID-only pallet label printing.
+
+## 2026-12-20 — Dashboard density, greeting, and card heading scale
+
+Applied the user-approved amendments in specs 27 and 16 to the office dashboard
+and Reports and Analytics. The dashboard now greets the authenticated user,
+shows a live weekday/date/time using the configured facility timezone and
+clock format, and no longer repeats receiving discrepancies under Needs
+Attention. Dashboard cards use content-driven sizing with compact, consistent
+gutters; featured cards balance Current Work and Needs Attention alongside the
+calendar, and view-mode widgets no longer impose independent scrolling. Card
+section headings use the approved 20px scale and nested headings use 16px;
+page headings, KPI values, and floor-screen typography retain their roles.
+
+Apple HIG Typography, Layout, and Accessibility were reviewed for hierarchy,
+legibility, constrained layout, and responsive text. The principles were
+applied as accessible web patterns alongside the approved specs, design plan,
+and local impeccable typeset/layout and craft-floor guidance. No Apple-platform
+ conformance is claimed.
+
+## 2026-12-21 — Dark surfaces, table filters, and pagination
+
+Replaced the blue-heavy dark surface ramp with neutral charcoal layers and
+mapped dashboard surface tokens to dark variants, including the cream dashboard
+toolbar surface. Brand blue remains an interactive accent. Desktop tables expose
+column filters in their headings; stacked layouts keep one column-filter
+popover in the table header. Mobile row details use a collapsed chevron beside
+the primary identifier. Table page-size selection uses a native select instead
+of a searchable control with redundant search and clear affordances.
+
+Reviewed Apple HIG Dark Mode, Color, Layout, and Accessibility guidance. Applied
+the relevant principles as accessible web patterns: distinct dark base and
+raised surfaces, readable foreground contrast, familiar controls, and responsive
+control placement. No Apple-platform conformance is claimed.
+
+## 2026-12-21 — Appearance-aware action hover states
+
+Added stronger neutral hover surface and border tokens for light and dark
+themes. Shared Button secondary, outline, and ghost variants now use those
+tokens; primary hover brightens in dark mode while keeping white label contrast.
+Common page-local neutral hover utilities are normalized to the same visible
+surface and edge, and office action controls without an explicit hover get a
+clear outline hover. Disabled controls and floor surfaces are excluded; floor
+controls keep their approved press feedback.
+
+Reviewed Apple HIG Buttons, Color, Dark Mode, and Accessibility. Applied the
+relevant guidance as accessible web patterns: consistent interactive color,
+separate adapted dark and light colors, and legible foreground contrast. No
+Apple-platform conformance is claimed.
+
+## 2026-12-21 — Approved office dashboard and reports visual refresh
+
+The Product Owner approved a coordinated compact, chart-led refresh for the
+office dashboard and Reports & Analytics. Dashboard and report panel headings
+use 14px typography, with KPI values and meaningful charts as the visual focus.
+Existing dashboard and report customization, keyboard alternatives, role/data
+scope, financial gates, canonical data sources, and floor-priority presentation
+remain in force. Implementation is authorized by the linked Spec 27 and Spec 16
+office-visual-refresh amendments; their task checklists remain open pending
+implementation and recorded verification. The shared plan is
+`office-dashboard-reports-visual-refresh-plan-2026-12-21.md`.
+
+No new chart framework or query library was added. Dashboard movement
+comparisons use operational `inventory_transactions` receiving/pick quantities
+for the rolling last seven days against the preceding seven days, grouped by
+Inventory Model. Reports movement compares the selected range against the
+preceding range of equal duration. VMI and Trading comparisons use their
+canonical daily ledger records. Live queue counts and stock snapshots remain
+labeled as current operational facts instead of receiving fabricated
+historical comparisons. The default dashboard keeps Current Work and Calendar
+first, then places the 7/12-width movement chart beside the 5/12-width
+occupancy breakdown. Implementation and browser/accessibility verification
+remain open; no validation is claimed here.
+
+For the redesign, local `unslop` and `ui-ux-pro-max` guidance and current Apple
+HIG Charts, Motion, Accessibility, and Layout topics were reviewed and
+translated to accessible web patterns. No Apple-platform conformance is
+claimed.
+
+## 2026-12-21 — Receiving and pallet workflow reconciliation
+
+Receiving closure now locks the WRR and rejects unresolved OS&D rows. OS&D
+resolution requires an accountable note and records audit evidence in the same
+RLS transaction. The approved Spec 01/08 source-discrepancy amendment requires
+exact allocation/pallet-content/location recount, independent recovery
+approval, and atomic stock/reservation reconciliation. Spec 26 now requires
+pallet-specific count evidence and posting. Candidate discrepancy DDL replays
+on a synthetic baseline only; full canonical replay, source resolver, realistic
+RLS tests, and production application remain open.
+
+Read-only ledger review found 89 distinct rows; the list endpoint omits two
+rows whose SQL statements are null. The local migration map and full source
+comparison remain incomplete. No production migration was applied.
+
+## 2026-12-21 — Migration inventory reconciliation
+
+Reconciled the local active migration directory to the 89 distinct production
+ledger version/name rows. Eighty-seven statement-bearing entries have
+normalized source matches. The two ledger rows with NULL statements have
+byte-for-byte local matches to the named files on their recorded source branch
+(SHA-256 recorded in the per-row map), although the production ledger cannot
+confirm their historical SQL text. The per-row map is
+`supabase/migration-source-map-2026-12-21.csv`.
+Unapplied, duplicate, and colliding SQL sources are preserved under
+`supabase/migration-archive/non-ledger/`; the source-pallet discrepancy DDL
+remains a candidate outside the active migration directory. No production SQL
+was applied. Canonical disposable replay and resolver/RLS verification remain
+required before migration application.
+
+The candidate's decision-policy ordering and enum/text comparison were corrected
+and replayed successfully against a disposable clone of the existing local
+`wims_test` schema. This proves candidate DDL compatibility with that schema,
+not a fresh canonical migration-chain replay. The wired resolver remains limited
+to an independently approved exact-pallet recount that confirms no quantity
+change. Damaged-to-Inspection, atomic alternate recovery, reservation
+reconciliation, replacement manifest/verification, and realistic PostgreSQL
+RLS/concurrency/rollback/conservation checks remain open. Fresh full-chain replay
+still stops at `0130_personal_reminders.sql` because its `user_profiles` baseline
+is unavailable. No production migration was applied.
+
+Review of the approved Spec 11 pick-damage amendment against active migration
+`20261220101019_pick_damage_inspection_isolation.sql` found a contract mismatch:
+the spec permits a child Pallet ID only when stock is physically split, but the
+schema currently requires a child ID for every outbound Inspection case. Do not
+wire the damage action against that mismatch. Resolve it with an approved,
+additive schema candidate and disposable PostgreSQL replay first.
+
+The discrepancy reviewer read policies now include the independent
+`pick_recovery.approve` capability so reviewers can read the exact source rows
+required by decision RLS. Revised candidate DDL replay passed again on the
+disposable local schema clone. Focused approval/manifest tests passed (47 tests);
+the broader legacy `withdrawals.test.ts` focused file remains failing (31 of 49)
+with stale pallet-traceability fixtures and old dispatch expectations. It is not
+counted as passing. Production remains untouched.
+
+The user authorized checking archived early SQL as a baseline candidate. Live
+production `user_profiles` matches the base columns, `user_profile_status`
+labels, and self-reference in archived `0004_rbac_tables.sql`; production has
+the later `password_changed_at` column as well. `0004` alone depends on prior
+`flow_type` and party schema, so the full archived sequence is still under
+disposable replay review and is not yet accepted as the canonical baseline.
+
+The Product Owner confirmed the damage identity/count contract: an intact
+whole-pallet move to Inspection retains its Pallet ID; a physical split gets a
+child Pallet ID with parent lineage; cumulative good/damaged/missing counts are
+separate and must sum to reserved cartons. Good includes already-picked and
+remaining-good cartons, with picked as a sub-count. Specs 08 and 11
+requirements/design/tasks record this clarification. The archived replay probe
+passed through 0038 and initially failed at 0039 (`trading_policies` absent);
+after applying its separately numbered creator `003301_trading_pricing.sql`
+before 0039, that pair replayed on disposable PostgreSQL. The archive's full
+ordering and production equivalence remain unresolved. No production writes
+were made.
+
+Further disposable baseline work replayed the 0062 rack-alignment and migration-
+origin files in both orders; tested table signatures matched. The archived
+alignment yields 472 A–I positions, while the live production rack counts are
+A=120, B–G=60 each, H/I=112 each, plus other rack/location groups. Later layout
+migrations may explain the difference, so this is not enough to select a
+canonical archived source.
+
+Drizzle models now mirror the deployed Spec 11 damage-isolation fields and the
+`pallet_allocation_movements` inspection links. Focused schema tests passed
+55/55 and `npx tsc --noEmit` passed. This is model reconciliation only; runtime
+damage isolation and same-ID whole-pallet action support remain unimplemented,
+and the database's outbound-case constraint still requires a child ID until an
+additive candidate migration is replayed and verified.
+
+Disposable archive replay through 0099 plus active 0130–0134 passed after the
+archived mixed-pallet 0100 supplied `receiving_pallet_drafts`. Active 0135 then
+failed on missing `handling_unit_type`. Adding the active timestamped 0100
+mixed-pallet SQL after its archived counterpart failed on an already-existing
+trigger. The archive and active sources require a reconciled single baseline
+and dependency order; production remains unchanged.
+# 2026-12-21 — Spec 24 warehouse-friendly migration flow
+
+Approved and implemented the Spec 24 amendment replacing Setup → Review →
+Confirm with Upload → Check Data → Import. The flow adds selectable detected
+sheet cards, inline row correction and explicit row exclusion, plain-language
+scope labels, and a ready-record import path. Existing server-side validation,
+permission checks, opening stock palletization, reconciliation, and atomic
+commit flow remain in place. Customer Item Code is distinct from internal Item
+Code; because the current item catalog has no customer-scoped alias relation,
+customer codes alone do not resolve an operational item. The UI review records
+Apple HIG Layout, Accessibility, Entering Data, Feedback, and Writing guidance
+and local `/ui-ux-pro-max` guidance. Production build and typecheck passed;
+tests were not run.
+
+## 2026-12-22 — Spec 24 Receiving-style guided wizard
+
+Approved and implemented the five-stage organization, material,
+inventory/movement, billing-source, and final-review flow. It supersedes the
+visible three-step flow while retaining its safeguards. Unsupported billing
+data stays source evidence. HIG topics reviewed: Layout, Accessibility,
+Entering Data, Text Fields, Feedback, Design Principles, and Writing. Local
+`/ui-ux-pro-max` review covers inline validation, labelled forms, submit
+feedback, responsive no-overflow layouts, and progressive disclosure.
+# 2026-12-22 — Migration mapping UI switched to field-based detection
+
+Approved `specs/24-data-migration-and-seeding/amendment-field-based-automatic-detection.md`.
+It supersedes the Receiving-style amendment's sheet-card UI while retaining
+its five workflow stages and all server-side migration safeguards. Product
+sign-off came from the user's field-based detection request; technical review
+approved implementation against the existing discovery and staging contracts.
+The design review records Apple HIG Layout, Accessibility, Entering Data, Text
+Fields, Feedback, Design Principles, and Writing topics plus local
+`/ui-ux-pro-max` guidance.
+
+## 2026-12-22 — Restore compact detected-sheet choices in migration stages
+
+The Product Owner clarified that all detected sheets must remain selectable and
+that selecting a sheet should reveal its own columns. The approved amendment
+now includes a compact stage-specific sheet list (not a card grid); auto-detected
+sheets start selected, and their columns and sample values appear inline.
+Unresolved field suggestions are filtered to selected sheets. Existing backend
+validation and overlap controls remain unchanged.
+
+## 2026-12-22 — Production manifest-source trigger repair
+
+Applied the independent forward repair to production project
+`umyvanbqxwoebvgcxjep` through Supabase migration API. Its live version is
+`20261221231457_fix_outbound_manifest_child_sources`. Verified the guard
+resolves `manifest_line_id` and both child triggers remain installed. The
+production ledger now contains 90 rows. Remaining workflow candidates require
+separate validation; this change does not post or rewrite stock.
+
+## 2026-12-22 — Pick-list notification trigger permission repair
+
+Company production logs showed pick-list inserts rolling back inside
+`enqueue_notification_workflow_event()` because its `SECURITY DEFINER` owner
+could execute `auth.uid()` but lacked `USAGE` on schema `auth`. The source for
+0149 already includes this grant; live privilege inspection found it missing
+on `notification_outbox_definer`. The ledgered grant migration
+`20261222051048_restore_notification_outbox_auth_usage` did not change the
+Supabase-owned schema ACL. Applied
+`20261222051525_notification_trigger_read_jwt_claims` to company project
+`zxcofgceiwgdfnzlzkku`; the trigger now reads the transaction-local JWT `sub`
+claim directly. Live inspection confirmed the function remains owned by
+`notification_outbox_definer`, remains `SECURITY DEFINER`, and no longer calls
+`auth.uid()`. Pick/dispatch behavior and actor attribution are unchanged.

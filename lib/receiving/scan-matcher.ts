@@ -1,6 +1,7 @@
 // lib/receiving/scan-matcher.ts
 //
-// Pure business-logic barcode-to-WRR-line matching for the floor scan workflow.
+// Legacy item-code lookup matcher retained for compatibility. Current receiving
+// uses pallet manifests and Pallet ID scans, so no carton identity is parsed.
 //
 // Traceability:
 //   specs/07-incoming-receiving/design.md §6 — Floor scan and reconciliation
@@ -16,16 +17,28 @@
 //     whose own flow_type does not match the WRR's flow_type SHALL produce immediate
 //     non-success feedback and a recoverable exception state.
 
+import { exactCartonCount } from "@/lib/inventory/quantities";
+
 export type WrrLine = {
   id: string;
   itemId: string | null;
   itemBarcode: string | null;
   /** Visible item code accepted as the camera-free manual fallback. */
   itemCode?: string | null;
-  lotNumber: string;
+  /** Alternate item identities printed on supplier/customer/DSGC labels. */
+  itemSupplierCode?: string | null;
+  itemCustomerCode?: string | null;
+  itemDsgcNumber?: string | null;
+  /** Legacy WRR-line lot; new receiving flow supplies lot groups separately. */
+  lotNumber?: string | null;
   manufactureDate?: string | null;
   expiryDate?: string | null;
   isPerishable?: boolean;
+  /** Derived carton quantity; not an individual physical identity. */
+  cartonCount?: number;
+  spq?: number;
+  /** Per-carton volume on the WRR line, used for commit-time capacity checks. */
+  unitCbm?: number;
   expectedQty: number;
   scannedQty: number;
   disposition: "store" | "inspect";
@@ -34,87 +47,83 @@ export type WrrLine = {
 };
 
 export type ScanMatchResult =
-  | { matched: true; line: WrrLine; remainingQty: number; scanQty: number; unitId?: string; unitIds?: string[] }
+  | { matched: true; line: WrrLine; remainingQty: number; scanQty: number }
   | {
       matched: false;
       reason:
         | "invalid_barcode"
         | "unknown_item"
+        | "no_match"
         | "fully_scanned"
         | "over_quantity"
         | "flow_type_mismatch"
         | "duplicate_unit_scan";
     };
 
+function normalizeScanIdentity(value: string): string {
+  return value.trim().toLowerCase();
+}
+
 /**
- * Attempts to match a scanned barcode against the WRR's expected lines.
+ * Matches an item-code lookup against expected WRR lines for legacy callers.
  *
  * Priority order for failure reasons:
  * 1. invalid_barcode — barcode is empty or whitespace-only
  * 2. unknown_item — no line matches the barcode, or matched line has null itemId
  * 3. flow_type_mismatch — matched line's itemFlowType differs from the WRR's flowType
- * 4. duplicate_unit_scan — the wrr_item_unit payload's unit_id was already scanned (Spec 18 §2.2)
- * 5. over_quantity — matched line's scannedQty already exceeds expectedQty (corrupted state)
- * 6. fully_scanned — matched line's scannedQty equals expectedQty
+ * 4. duplicate_unit_scan — reserved legacy result; legacy unit payloads are not parsed.
+ * 5. over_quantity — matched line's scannedQty already exceeds the derived carton count (corrupted state)
+ * 6. fully_scanned — matched line's scannedQty equals the derived carton count
  *
  * When multiple lines share the same barcode, the first non-exhausted line is selected.
- * Every accepted QR represents one physical pallet or unit.
+ * A Store-line QR confirms the line and consumes its remaining declared cartons;
+ * an Inspect-line item barcode consumes one carton at a time.
  *
- * `alreadyScannedUnitIds` (added for Spec 18 §2.2's per-unit duplicate
- * detection): when the barcode parses as a `wrr_item_unit` payload and its
- * `unit_id` is present in this set, the scan is rejected as
- * `duplicate_unit_scan` before quantity-state checks run — an *exact*
- * duplicate-label check, not the fuzzy running-count comparison every other
- * barcode type falls back to. On a successful match, the parsed `unit_id` is
- * returned on the result so the caller can persist it.
+ * The final argument remains for source compatibility and is ignored.
  */
 export function matchScan(
   barcode: string,
   lines: WrrLine[],
   wrrFlowType?: "vmi" | "trading" | "supplies",
-  alreadyScannedUnitIds?: Set<string>
+  _alreadyScannedUnitIds?: Set<string>
 ): ScanMatchResult {
+  const normalizedBarcode = normalizeScanIdentity(barcode);
+
   // Guard: reject empty or whitespace-only barcodes
-  if (barcode.trim() === "") {
+  if (normalizedBarcode === "") {
     return { matched: false, reason: "invalid_barcode" };
   }
 
-  // Parse JSON wrr_item_unit payload if present (Spec 18 §2.2)
-  let parsedWrrItemId: string | null = null;
-  let parsedUnitId: string | null = null;
-  let parsedCartonId: string | null = null;
-  if (barcode.trim().startsWith("{")) {
+  // A unit label belongs to the exact WRR line encoded on it. Legacy item
+  // lookup must not turn a label from another receipt into an unknown item.
+  if (normalizedBarcode.startsWith("{")) {
     try {
-      const parsed = JSON.parse(barcode.trim());
-      if (parsed?.type === "wrr_item_unit" && typeof parsed?.wrr_item_id === "string") {
-        parsedWrrItemId = parsed.wrr_item_id;
-        if (typeof parsed?.unit_id === "string") {
-          parsedUnitId = parsed.unit_id;
-        }
-        if (typeof parsed?.carton_id === "string") {
-          parsedCartonId = parsed.carton_id;
-        }
+      const payload = JSON.parse(normalizedBarcode) as { type?: unknown; wrr_item_id?: unknown };
+      if (payload.type === "wrr_item_unit" && typeof payload.wrr_item_id === "string"
+        && !lines.some((line) => line.id === payload.wrr_item_id)) {
+        return { matched: false, reason: "no_match" };
       }
-    } catch {
-      // Not valid JSON — fall through to standard string matching
-    }
+    } catch { /* The normal barcode matcher handles malformed input. */ }
   }
 
-  // Find matching lines by wrr_item_id (JSON payload), itemBarcode, itemId, id, or lotNumber
+  // Structured physical labels are intentionally not decoded. Match only
+  // enrolled item/line lookup values used by legacy callers.
   const matchingLines = lines.filter((l) => {
-    if (parsedWrrItemId) {
-      return l.id === parsedWrrItemId;
-    }
-    return (
-      l.itemBarcode === barcode ||
-      l.itemCode === barcode ||
-      l.itemId === barcode ||
-      l.id === barcode ||
-      l.lotNumber === barcode
-    );
+    return [
+      l.itemBarcode,
+      l.itemCode,
+      l.itemSupplierCode,
+      l.itemCustomerCode,
+      l.itemDsgcNumber,
+      l.itemId,
+      l.id,
+      l.lotNumber,
+    ].some((identity) => identity != null && normalizeScanIdentity(identity) === normalizedBarcode);
   });
 
   if (matchingLines.length === 0) {
+    // Unknown values remain rejected. Pallet IDs are resolved by the pallet
+    // workflow, not this compatibility item-code matcher.
     return { matched: false, reason: "unknown_item" };
   }
 
@@ -138,40 +147,33 @@ export function matchScan(
     // Exact duplicate-label check (§2.2): takes priority over quantity-state
     // checks, since a duplicate physical label is a rejection independent of
     // the line's quantity state, not a consequence of it.
-    if (parsedUnitId !== null && alreadyScannedUnitIds?.has(parsedUnitId)) {
-      return { matched: false, reason: "duplicate_unit_scan" };
-    }
-
     // Corrupted/malformed state: scanned already exceeds expected
-    if (line.scannedQty > line.expectedQty) {
+    const cartonCount = line.cartonCount ?? exactCartonCount(line.expectedQty, line.spq) ?? 0;
+    if (cartonCount <= 0) {
+      return { matched: false, reason: "over_quantity" };
+    }
+    if (line.scannedQty > cartonCount) {
       return { matched: false, reason: "over_quantity" };
     }
 
     // Line is already fully scanned; continue to next matching line
-    if (line.scannedQty >= line.expectedQty) {
+    if (line.scannedQty >= cartonCount) {
       continue;
     }
 
-    // A valid unique carton QR acts as the physical shortcut for its WRR
-    // line: the WRR determines the related carton identities and one scan
-    // receives the entire declared group. The IDs are persisted together so
-    // a later scan of any related label is an exact duplicate.
-    const scanQty = parsedCartonId !== null ? line.expectedQty - line.scannedQty : 1;
-    const unitIds = parsedCartonId !== null && /^[0-9a-f-]{36}$/i.test(line.id)
-      ? Array.from({ length: line.expectedQty }, (_, index) => {
-          const source = line.id.replaceAll("-", "").toLowerCase();
-          const hex = `${source.slice(0, 24)}${(index + 1).toString(16).padStart(8, "0")}`;
-          return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-        })
-      : undefined;
-    const remainingQty = line.expectedQty - line.scannedQty - scanQty;
+    // Store lines use one valid QR as the line key. The WRR already knows the
+    // line's declared carton count, so the scan completes the line's scan
+    // step and opens whole-line putaway. Inspection lines retain the
+    // one-carton-at-a-time scan behavior because Hold is location-first.
+    const scanQty = line.disposition === "store"
+      ? cartonCount - line.scannedQty
+      : 1;
+    const remainingQty = cartonCount - line.scannedQty - scanQty;
     return {
       matched: true,
       line,
       remainingQty,
       scanQty,
-      ...(parsedUnitId !== null ? { unitId: parsedUnitId } : {}),
-      ...(unitIds ? { unitIds } : {}),
     };
   }
 

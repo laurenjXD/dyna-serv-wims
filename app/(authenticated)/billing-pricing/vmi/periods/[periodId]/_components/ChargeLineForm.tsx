@@ -1,5 +1,8 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { useActionState } from "react";
 import { createVmiChargeLineAction, type VmiChargeLineState } from "../../_actions";
 
@@ -47,7 +50,7 @@ export function ChargeLineForm({
       </div>
 
       {state.error && <p className="rounded-lg bg-status-held/10 p-3 font-body text-body-sm text-status-held">Charge line not saved: {state.error}</p>}
-      {state.ok && <p className="rounded-lg bg-status-available/10 p-3 font-body text-body-sm text-status-available">Charge line saved.</p>}
+      {state.ok && <p role="status" className="rounded-lg bg-status-available/10 p-3 font-body text-body-sm text-status-available">Charge line added to this period.</p>}
 
       {lines.length > 0 ? (
         <div className="overflow-x-auto rounded-lg border border-outline-variant/20">
@@ -76,19 +79,19 @@ export function ChargeLineForm({
             <input type="hidden" name="periodId" value={periodId} />
             <div>
               <label htmlFor="charge-type" className="block font-label text-label font-bold text-on-surface">Charge type</label>
-              <select id="charge-type" name="chargeType" defaultValue="documentation" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm">
+              <SearchableSelect id="charge-type" name="chargeType" defaultValue="documentation" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm">
                 <option value="documentation">Documentation</option><option value="delivery">Delivery</option><option value="cargo_transfer_fee">Cargo transfer fee</option><option value="rtv">RTV</option><option value="admin_fee">Admin fee</option><option value="insurance">Insurance</option><option value="other">Other</option>
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label htmlFor="charge-receipt" className="block font-label text-label font-bold text-on-surface">Acknowledgement receipt</label>
-              <select id="charge-receipt" name="acknowledgementReceiptId" required className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm">
+              <SearchableSelect id="charge-receipt" name="acknowledgementReceiptId" required className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm">
                 {receipts.map((receipt) => <option key={receipt.id} value={receipt.id}>{receipt.documentNumber}</option>)}
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label htmlFor="charge-date" className="block font-label text-label font-bold text-on-surface">Charge date</label>
-              <input id="charge-date" name="chargeDate" type="date" min={periodStartDate} max={periodEndDate} defaultValue={periodStartDate} required className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-sm" />
+              <FilterDateInput id="charge-date" name="chargeDate" label="Charge date" min={periodStartDate} max={periodEndDate} defaultValue={periodStartDate} required />
             </div>
             <div>
               <label htmlFor="charge-amount" className="block font-label text-label font-bold text-on-surface">Amount</label>

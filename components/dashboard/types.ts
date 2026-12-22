@@ -3,6 +3,7 @@
 export type FlowTypeFilter = "all" | "vmi" | "trading" | "supplies";
 
 export interface DashboardKpiData {
+  movementComparison?: import("@/components/analytics/types").MovementPeriodComparison;
   valuation: {
     total: number;
     trendPct: number;
@@ -28,6 +29,14 @@ export interface DashboardKpiData {
     pendingBillingAmount: number;
     pendingInvoicesCount: number;
   };
+  inventoryPosition: {
+    distinctItems: number;
+    totalPieces: number;
+    totalBoxes: number;
+    knownPalletEquivalent: number;
+    stockRows: number;
+    rowsMissingPalletFactor: number;
+  };
 }
 
 export interface MonthlyFlowDatum {
@@ -39,21 +48,21 @@ export interface MonthlyFlowDatum {
 
 export interface DeliveryPerformanceDatum {
   month: string;
-  otifRate: number;
-  otdRate: number;
-  inFullRate: number;
+  conformanceRate: number;
 }
 
 export interface DeliveryPerformanceMiniMetrics {
-  avgLeadTimeHours: number;
-  firstAttemptDeliveryRatePct: number;
-  freightDamageClaimsPct: number;
+  avgLeadTimeHours?: number;
+  firstAttemptDeliveryRatePct?: number;
+  freightDamageClaimsPct?: number;
   slaTargetPct: number;
 }
 
 export interface LocationOccupancyDatum {
   name: string;
   value: number;
+  /** Raw allocated volume used to size the chart slice. */
+  chartValue?: number;
   color: string;
   cbmUsed: number;
   cbmTotal: number;
@@ -106,6 +115,7 @@ export interface MasterInventoryItem {
   flowType: "vmi" | "trading" | "supplies";
   partyName: string;
   availableQty: number;
+  availableBoxes?: number;
   uom: string;
   reorderLevel: number;
   status: "available" | "low_stock" | "held";

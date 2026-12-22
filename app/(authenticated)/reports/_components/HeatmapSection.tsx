@@ -6,7 +6,7 @@
 //
 // Traceability:
 //   specs/16-reporting-and-analytics/design.md §4 ActivityHeatmap component
-//   specs/00-steering/brand-design-system.md §1.1a (accent colors for filter pills)
+//   specs/00-steering/ui-ux-design-plan.md §1.1a (accent colors for filter pills)
 
 import { useRouter } from "next/navigation";
 import { ActivityHeatmap } from "@/components/analytics/ActivityHeatmap";

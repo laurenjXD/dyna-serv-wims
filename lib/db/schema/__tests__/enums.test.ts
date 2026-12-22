@@ -56,12 +56,15 @@ describe("enums.ts — schema enum definitions (Req 2, 3, 7, 11)", () => {
     ]);
   });
 
-  it("exports pickListStatusEnum with allocated/picked/dispatched", async () => {
+  // `cancelled` is approved by specs/10 (pick-list status set) and added by
+  // migration 0076_material_expiry_policy.sql. The enum must include it.
+  it("exports pickListStatusEnum with allocated/picked/dispatched/cancelled", async () => {
     const { pickListStatusEnum } = await import("../enums");
     expect(pickListStatusEnum.enumValues).toEqual([
       "allocated",
       "picked",
       "dispatched",
+      "cancelled",
     ]);
   });
 

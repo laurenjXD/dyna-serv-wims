@@ -1,3 +1,5 @@
+> **SUPERSEDED — do not use for new UI (2026-12-10).** This file carries a retired palette and font set (Fira Sans, Outfit, Epilogue, Roboto Mono; `#002060`, `#2E4094`, `#E30613`), old route names (Party Portal, Daily Inspection) and glass/blur rules. It is kept only as history. Canonical source: `specs/00-steering/ui-ux-design-plan.md`. Open visual decisions: `specs/00-steering/system-audit-and-implementation-plan-2026-12-10.md`.
+
 # Design System — Dyna-Serv WIMS
 
 > **How to use:** When building a specific page, check `design-system/dyna-serv-wims/pages/[page-name].md` first.

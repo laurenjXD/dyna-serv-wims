@@ -5,10 +5,12 @@
 // (specs/21-user-profile-and-settings design.md §1.1's 2026-08-08
 // amendment, tasks.md Task 21.1). Tabs were replaced by three always-
 // rendered `<section>`s (Account/Security/Preferences) per
-// brand-design-system.md §3 ("tabs... are office patterns").
+// ui-ux-design-plan.md §3 ("tabs... are office patterns").
 
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render as renderUI, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { UserPreferencesProvider } from "@/lib/user-settings/preferences";
 import type { OwnProfile } from "@/app/(authenticated)/profile/actions";
 
 vi.mock("@/app/(authenticated)/profile/actions", () => ({
@@ -19,6 +21,13 @@ vi.mock("@/app/(authenticated)/profile/actions", () => ({
 
 vi.mock("@/app/(authenticated)/actions", () => ({
   signOutAction: vi.fn(),
+}));
+vi.mock("@/app/(authenticated)/profile/preference-actions", () => ({
+  getPersonalizationPreferences: vi.fn(),
+  savePersonalizationPreferences: vi.fn(),
+}));
+vi.mock("@/components/global/AuthenticatedShellBoundary", () => ({
+  useShellAuthorizationContext: () => null,
 }));
 
 vi.mock("@/lib/supabase/client", () => ({
@@ -34,6 +43,10 @@ vi.mock("@/lib/supabase/client", () => ({
 
 import { ProfileContainer } from "../ProfileContainer";
 
+function render(element: ReactElement) {
+  return renderUI(element, { wrapper: UserPreferencesProvider });
+}
+
 const profile: OwnProfile = {
   id: "user-1",
   email: "user@example.com",
@@ -42,6 +55,7 @@ const profile: OwnProfile = {
   phone: "+63 917 123 4567",
   avatarUrl: null,
   status: "active",
+  passwordChangedAt: null,
   roles: [
     {
       key: "supervisor",
@@ -71,14 +85,17 @@ const profile: OwnProfile = {
 };
 
 describe("ProfileContainer (design.md §1.1, 2026-08-08 amendment, Task 21.1)", () => {
-  it("renders all three sections simultaneously, none hidden behind a tab", () => {
+  it("keeps all three sections on one page with Account open and the others disclosed", () => {
     render(<ProfileContainer profile={profile} />);
-    expect(screen.getByTestId("profile-section-account")).toBeInTheDocument();
-    expect(screen.getByTestId("profile-section-security")).toBeInTheDocument();
-    expect(screen.getByTestId("profile-section-preferences")).toBeInTheDocument();
-    expect(screen.getByTestId("profile-section-account")).not.toHaveAttribute("hidden");
-    expect(screen.getByTestId("profile-section-security")).not.toHaveAttribute("hidden");
-    expect(screen.getByTestId("profile-section-preferences")).not.toHaveAttribute("hidden");
+    const account = screen.getByTestId("profile-section-account");
+    const security = screen.getByTestId("profile-section-security");
+    const preferences = screen.getByTestId("profile-section-preferences");
+    expect(account.tagName).toBe("DETAILS");
+    expect(security.tagName).toBe("DETAILS");
+    expect(preferences.tagName).toBe("DETAILS");
+    expect(account).toHaveAttribute("open");
+    expect(security).not.toHaveAttribute("open");
+    expect(preferences).not.toHaveAttribute("open");
   });
 
   it("renders the Account section's fields without needing any interaction", () => {
@@ -86,14 +103,27 @@ describe("ProfileContainer (design.md §1.1, 2026-08-08 amendment, Task 21.1)", 
     expect(screen.getByTestId("display-name-input")).toBeInTheDocument();
   });
 
+  it("lets the Account section collapse and reopen", () => {
+    render(<ProfileContainer profile={profile} />);
+    const account = screen.getByTestId("profile-section-account");
+    const heading = screen.getByRole("heading", { name: "Account & Personal Identity" });
+    fireEvent.click(heading);
+    expect(account).not.toHaveAttribute("open");
+    fireEvent.click(heading);
+    expect(account).toHaveAttribute("open");
+  });
+
   it("renders the Security section's password form without needing any interaction", () => {
     render(<ProfileContainer profile={profile} />);
+    fireEvent.click(screen.getByRole("heading", { name: "Security & Credentials" }));
     expect(screen.getByTestId("new-password-input")).toBeInTheDocument();
   });
 
-  it("renders the Preferences section's toggles without needing any interaction", () => {
+  it("reveals Preferences controls when the section and category are expanded", () => {
     render(<ProfileContainer profile={profile} />);
-    expect(screen.getByTestId("dark-mode-toggle")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("heading", { name: "Interface & Display Preferences" }));
+    fireEvent.click(screen.getByText("Appearance", { selector: "span" }));
+    expect(screen.getByLabelText("Color theme")).toBeInTheDocument();
   });
 
   it("provides every authenticated user a direct Sign Out control", () => {
@@ -102,7 +132,7 @@ describe("ProfileContainer (design.md §1.1, 2026-08-08 amendment, Task 21.1)", 
     expect(screen.getByRole("button", { name: "Sign Out" })).toBeInTheDocument();
   });
 
-  it("never renders a tablist/tab role — tabs are an office-only pattern (brand-design-system.md §3)", () => {
+  it("never renders a tablist/tab role — tabs are an office-only pattern (ui-ux-design-plan.md §3)", () => {
     render(<ProfileContainer profile={profile} />);
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();

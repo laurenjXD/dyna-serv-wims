@@ -2,6 +2,38 @@
 
 Status: Approved
 
+The approved [field-based automatic detection amendment](amendment-field-based-automatic-detection.md)
+supersedes the sheet-card operator presentation while retaining the guided
+wizard's backend and integrity requirements.
+
+## Approved palletization timing amendment
+
+The approved [deferred opening-stock palletization amendment](amendment-deferred-opening-palletization.md)
+supersedes the earlier pre-commit palletization timing. Opening counts,
+balances, and locations are committed with migration; pallet building is an
+optional post-commit task. Pending quantities count toward inventory but stay
+unavailable for pallet-based operations until staff build and confirm physical
+manifests. Physical pallet identities are never inferred from aggregate rows.
+
+## Approved amendment notice
+
+The approved [amendment-multi-organization-history-and-ux.md](amendment-multi-organization-history-and-ux.md)
+supersedes conflicting UBoT-only and reference-only historical clauses below.
+The required Specs 01, 04, 07, and 08 historical-import contract amendments
+are approved and linked from their parent specs. Historical pick-list or
+acknowledgement-receipt documents are not synthesized; Spec 10 is not a write
+dependency for the approved ledger-only history contract.
+
+The approved [warehouse-friendly three-step flow amendment](amendment-warehouse-friendly-three-step-flow.md)
+supersedes the visible Setup → Review → Confirm UX. Upload → Check Data →
+Import adds sheet selection, warehouse-language labels, server-persisted
+corrections, and acknowledged ready-record imports while retaining existing
+data-integrity and palletization gates. The approved
+[Receiving-style guided wizard amendment](amendment-receiving-style-guided-wizard.md)
+supersedes that amendment's visible three-step flow with Organization
+Detection → Material Identification → Inventory & Movements → Billing Data →
+Review & Import. The earlier amendment's safeguards remain binding.
+
 ## Confirmed Initial Migration Decisions
 
 Confirmed 2026-10-17:
@@ -142,6 +174,13 @@ resolution state. Failed rows SHALL not be silently discarded or committed.
    acknowledgement documents that do not exist in the source evidence.
 5. Unresolved ownership, lot, location, or quantity issues SHALL block commit or
    be explicitly approved as migration exceptions by an authorized user.
+6. The migration SHALL require reviewed physical opening counts and exact active storage positions for committed opening balances, but SHALL NOT require pallet creation, scanning, or printing before commit.
+7. Committed opening balances without a confirmed pallet SHALL be visible as palletization-pending inventory and SHALL NOT be allocated to picking, transfer, dispatch, or other pallet-based stock operations.
+8. A separate post-commit Pallet Builder SHALL let staff choose an exact storage position, search and assign the full confirmed quantities of item/lot source rows mapped there, generate a Pallet ID, confirm actual contents and location, and print the resulting ID label. Unselected rows remain pending. It SHALL preserve source-row provenance and quantity conservation.
+9. Grouping rows by a storage position MAY prefill a suggested pallet plan, but SHALL NOT create a pallet or imply that all grouped quantities occupy one physical pallet. Each active pallet SHALL occupy one exact storage position.
+10. Migration SHALL not create synthetic WRRs. Quantities without a confirmed pallet remain pending and unavailable to pallet-based operations.
+
+The detailed deferred builder flow is specified in [amendment-deferred-opening-palletization.md](amendment-deferred-opening-palletization.md).
 
 Historical sheets SHALL remain linked to the migration batch as reference
 evidence unless a separate historical-import mode is approved. A historical
@@ -182,12 +221,17 @@ not be treated as an active synchronization source.
 
 - continuous legacy-system synchronization;
 - importing every historical movement by default;
-- reconstructing missing carton identities from aggregate counts;
+- reconstructing individual physical identities from aggregate counts;
 - importing derived Excel billing ledgers as authoritative WIMS balances;
 - automatic invention of missing owners, lots, locations, dates, or prices; and
 - changing the approved receiving, withdrawal, inspection, or billing workflow.
 
 ## Acceptance criteria
+
+The approved [operator-selected sheet scope and item identifiers amendment](amendment-operator-selected-sheet-scope-and-item-identifiers.md)
+adds mandatory per-sheet operator scope and the distinct VMI, customer,
+supplier, and company DSGC identifier semantics. Its acceptance criteria are
+binding alongside the historical and UX amendments below.
 
 - The supplied workbook can be dry-run through `ubot-vmi-v1` without changing
   canonical data.
@@ -199,6 +243,13 @@ not be treated as an active synchronization source.
   opening snapshot.
 - Replaying the same committed batch is idempotently rejected or recognized.
 - Subsequent simulation activity is created through normal WIMS workflows.
+
+## Approved amendment acceptance criteria (implementation gated)
+
+See the proposed amendment for multi-organization setup, per-party/model
+mapping, historical movement import boundaries, reconciliation, and the
+Setup → Review → Confirm flow. These criteria are approved by the amendment;
+implementation remains gated by the dependent contract approvals listed in it.
 
 ## Sign-off
 

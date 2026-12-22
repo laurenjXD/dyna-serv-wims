@@ -223,3 +223,23 @@ describe("ShellStateView 3-component error feedback structure (requirements.md R
     },
   );
 });
+
+describe("ShellStateView loading presentation", () => {
+  it("pairs transient loading states with a visible skeleton and busy semantics", () => {
+    render(<ShellStateView state={{ kind: "loading" }} />);
+    const root = screen.getByTestId("shell-state-loading");
+
+    expect(root).toHaveAttribute("aria-busy", "true");
+    expect(root.innerHTML).toContain("animate-pulse");
+    expect(root).toHaveTextContent("Loading…");
+  });
+
+  it("keeps terminal forbidden states explicit without a loading skeleton", () => {
+    render(<ShellStateView state={{ kind: "forbidden" }} />);
+    const root = screen.getByTestId("shell-state-forbidden");
+
+    expect(root).not.toHaveAttribute("aria-busy", "true");
+    expect(root.innerHTML).not.toContain("animate-pulse");
+    expect(root).toHaveTextContent("You don't have access");
+  });
+});

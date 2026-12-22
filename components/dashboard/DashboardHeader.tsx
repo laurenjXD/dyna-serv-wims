@@ -2,10 +2,15 @@
 
 import React, { useState } from "react";
 import {
-  Calendar,
   RefreshCw,
   FileDown,
-} from "lucide-react";
+  Settings2,
+  AlertTriangle,
+  Filter,
+  CalendarDays,
+  ChevronDown,
+} from "@/components/ui/icons";
+import { Modal, ModalBody, ModalFooter } from "./DashboardModal";
 
 export type DateHorizon = "Today" | "7D" | "30D MTD" | "90D QTD" | "Custom";
 
@@ -14,6 +19,11 @@ interface DashboardHeaderProps {
   onDateHorizonChange: (horizon: DateHorizon) => void;
   onRefresh?: () => Promise<void> | void;
   onGenerateReport?: () => Promise<void> | void;
+  canCustomize?: boolean;
+  onEdit?: () => void;
+  showDateHorizon?: boolean;
+  compact?: boolean;
+  dataUnavailable?: boolean;
 }
 
 export function DashboardHeader({
@@ -21,9 +31,15 @@ export function DashboardHeader({
   onDateHorizonChange,
   onRefresh,
   onGenerateReport,
+  canCustomize = false,
+  onEdit,
+  showDateHorizon = true,
+  compact = false,
+  dataUnavailable = false,
 }: DashboardHeaderProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const presets: DateHorizon[] = ["Today", "7D", "30D MTD", "90D QTD", "Custom"];
 
@@ -50,71 +66,41 @@ export function DashboardHeader({
   };
 
   return (
-    <header className="mb-6 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-card">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        {/* Title & Subtitle */}
-        <div>
-          <h1 className="font-heading text-title-lg sm:text-headline-md font-extrabold text-brand-navy tracking-tight">
-            Operations Dashboard
-          </h1>
-          <p className="mt-0.5 font-body text-body-xs sm:text-body-sm text-text-grey">
-            Real-time warehouse telemetry, location occupancy, and stock positions
-          </p>
-        </div>
-
-        {/* Global Toolbar Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          {/* Date Horizon Switcher */}
-          <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-xl bg-surface-light-grey p-1 font-label text-[11px] font-bold sm:w-auto sm:text-label-xs">
-            {presets.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => onDateHorizonChange(preset)}
-                className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 transition-all sm:px-3 ${
-                  dateHorizon === preset
-                    ? "bg-brand-navy text-white shadow-sm font-extrabold"
-                    : "text-text-grey hover:text-on-surface hover:bg-surface/60"
-                }`}
-              >
-                {preset}
-              </button>
-            ))}
-          </div>
-
-          {/* Refresh Button */}
-          <button
-            type="button"
-            onClick={handleManualSync}
-            disabled={isSyncing}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label-xs font-bold text-text-grey hover:text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-none"
-            title="Refresh dashboard data"
-          >
-            <RefreshCw size={13} className={isSyncing ? "animate-spin text-brand-navy" : ""} />
-            <span>Refresh</span>
-          </button>
-
-          {/* Primary Action: Export / Generate Report */}
-          <button
-            type="button"
-            onClick={handleReportClick}
-            disabled={isGeneratingPdf}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-sm hover:bg-brand-navy/90 active:scale-98 focus:outline-none transition-all cursor-pointer"
-          >
-            {isGeneratingPdf ? (
-              <>
-                <RefreshCw size={13} className="animate-spin" />
-                <span>Generating...</span>
-              </>
-            ) : (
-              <>
-                <FileDown size={13} />
-                <span>Export Report (PDF)</span>
-              </>
-            )}
-          </button>
-        </div>
+    <header data-dashboard-surface="header" className={compact ? "grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center" : "grid min-w-0 gap-3 rounded-xl border border-border bg-surface p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"}>
+      <div className="min-w-0">
+        <h1 className="font-heading text-[18px] leading-6 font-semibold text-heading">Warehouse overview</h1>
+        <p className="mt-1 font-body text-base leading-6 text-text-grey">Current operations</p>
       </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
+        {showDateHorizon && <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-3 font-label text-[14px] font-semibold text-on-surface transition-colors hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-primary"><Filter size={16} aria-hidden="true" />Chart date range <span className="font-normal text-text-grey">{dateHorizon}</span></button>}
+
+        {dataUnavailable && <p role="status" className="flex min-w-0 max-w-sm items-start gap-2 px-1 font-body text-[13px] leading-4 text-text-grey">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-status-pending" aria-hidden="true" />
+          <span>Some dashboard data is unavailable. Choose Refresh from Actions to try again.</span>
+        </p>}
+
+        <details className="group relative z-30">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg bg-brand-navy px-3.5 font-label text-[14px] font-semibold text-white transition-colors hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+            <Settings2 size={16} aria-hidden="true" />Actions <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="absolute right-0 top-full mt-2 flex w-56 flex-col rounded-xl border border-border bg-surface p-2 shadow-elevation-2">
+            <button type="button" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void handleManualSync(); }} disabled={isSyncing} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-left font-label text-[14px] font-semibold text-on-surface hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60">
+              <RefreshCw size={16} aria-hidden="true" className={isSyncing ? "animate-spin" : ""} />Refresh
+            </button>
+            {canCustomize && onEdit && <button type="button" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onEdit(); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-left font-label text-[14px] font-semibold text-on-surface hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-primary">
+              <Settings2 size={16} aria-hidden="true" />Edit dashboard
+            </button>}
+            <button type="button" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void handleReportClick(); }} disabled={isGeneratingPdf} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-left font-label text-[14px] font-semibold text-on-surface hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60">
+              {isGeneratingPdf ? <RefreshCw size={16} className="animate-spin" aria-hidden="true" /> : <FileDown size={16} aria-hidden="true" />}
+              {isGeneratingPdf ? "Generating report…" : "Export report (PDF)"}
+            </button>
+          </div>
+        </details>
+      </div>
+      <Modal isOpen={showDateHorizon && filtersOpen} onClose={() => setFiltersOpen(false)} title="Chart date range" size="sm">
+        <ModalBody><div role="group" aria-label="Dashboard date range" className="grid grid-cols-1 gap-2 sm:grid-cols-2">{presets.map((preset) => <button key={preset} type="button" aria-pressed={dateHorizon === preset} onClick={() => onDateHorizonChange(preset)} className={`min-h-11 rounded-lg border px-3 text-left font-body text-[14px] font-semibold ${dateHorizon === preset ? "border-primary bg-primary text-white" : "border-border bg-surface text-on-surface hover:bg-surface-light-grey"}`}><CalendarDays size={16} className="mr-2 inline" aria-hidden="true" />{preset}</button>)}</div></ModalBody>
+        <ModalFooter><button type="button" onClick={() => setFiltersOpen(false)} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-white">Done</button></ModalFooter>
+      </Modal>
     </header>
   );
 }

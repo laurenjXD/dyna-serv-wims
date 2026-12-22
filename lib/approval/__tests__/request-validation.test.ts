@@ -172,8 +172,8 @@ describe("request-validation — unknown policy type returns a closed-failure er
   });
 });
 
-describe("request-validation — reason must satisfy policy minimum length (design.md §3 reason ≥10 chars)", () => {
-  it("returns { ok: false } when reason is fewer than 10 characters for fifo_override", async () => {
+describe("request-validation — approval reason/comment is optional", () => {
+  it("returns { ok: true } when reason is shorter than 10 characters for fifo_override", async () => {
     const { validateCreateRequest } = await import(
       "@/lib/approval/request-validation"
     );
@@ -183,7 +183,21 @@ describe("request-validation — reason must satisfy policy minimum length (desi
       reason: "Short",
     });
 
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
+  });
+
+  it("returns { ok: true } when reason is omitted", async () => {
+    const { validateCreateRequest } = await import(
+      "@/lib/approval/request-validation"
+    );
+
+    const input = { ...VALID_CREATE_REQUEST };
+    delete (input as Record<string, unknown>)["reason"];
+
+    const result = validateCreateRequest(input);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.validated.reason).toBe("");
   });
 });
 
@@ -249,4 +263,28 @@ describe("request-validation — never throws on malformed input (fail-closed, n
       expect(threw).toBe(false);
     }
   );
+});
+
+describe("request-validation — outbound source discrepancy approval snapshot", () => {
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const sourceSnapshot = {
+    discrepancy_id: id, discrepancy_version: 2, manifest_line_id: id, manifest_source_id: id,
+    allocation_id: id, source_pallet_id: id, source_pallet_label: "PLT-2026-0001", pallet_content_id: id,
+    source_location_id: id, source_content_updated_at: "2026-12-21T18:00:00.000Z",
+    source_allocation_updated_at: "2026-12-21T18:00:00.000Z", spq_snapshot: 10,
+    expected_cartons: 3, expected_quantity: 30, recounted_cartons: 3, recounted_quantity: 30,
+    condition: "missing", opened_by_user_id: id, recounted_by_user_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  };
+
+  it("accepts a source-bound, quantity-conserving snapshot", async () => {
+    const { validateCreateRequest } = await import("@/lib/approval/request-validation");
+    const result = validateCreateRequest({ type: "outbound_source_discrepancy", idempotency_key: "OUTBOUND-DISCREPANCY-1", reason: "Independent source pallet recount", target_snapshot: sourceSnapshot });
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects a snapshot that does not conserve carton and base quantities", async () => {
+    const { validateCreateRequest } = await import("@/lib/approval/request-validation");
+    const result = validateCreateRequest({ type: "outbound_source_discrepancy", idempotency_key: "OUTBOUND-DISCREPANCY-2", reason: "Recount evidence", target_snapshot: { ...sourceSnapshot, recounted_quantity: 31 } });
+    expect(result.ok).toBe(false);
+  });
 });

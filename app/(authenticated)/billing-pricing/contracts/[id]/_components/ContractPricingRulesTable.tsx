@@ -1,9 +1,12 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { Sliders, Plus, Search, Filter } from "lucide-react";
-import type { ContractDetailResult } from "@/lib/actions/contracts";
+import { Sliders, Plus, Search, Filter } from "@/components/ui/icons";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable } from "@/components/tables/DataTable";
 
 export interface PricingRuleRow {
   id: string;
@@ -69,6 +72,15 @@ export function ContractPricingRulesTable({ contractId, rules, currency }: Contr
     });
   }, [rules, searchQuery, selectedCategory]);
 
+  const columns = useMemo<ColumnDef<PricingRuleRow>[]>(() => [
+    { accessorKey: "chargeName", header: "Rule & Code", cell: ({ row }) => <div><div className="font-semibold text-on-surface">{row.original.chargeName}</div><div className="font-mono text-mono-xs text-text-grey">{row.original.chargeCode}</div></div> },
+    { accessorKey: "chargeCategory", header: "Category", cell: ({ getValue }) => { const category = String(getValue()); const catClass = CATEGORY_COLORS[category] ?? "bg-slate-50 text-slate-700 border-slate-200"; return <span className={`inline-flex rounded-lg border px-2.5 py-0.5 font-label text-label-xs font-bold uppercase ${catClass}`}>{category.replace("_", " ")}</span>; } },
+    { accessorKey: "billingBasis", header: "Basis", cell: ({ getValue }) => <span className="font-label text-label-xs uppercase font-medium text-text-grey">{formatBasis(String(getValue()))}</span> },
+    { id: "rate", header: "Rate", accessorFn: (row) => Number(row.rate), meta: { align: "right" }, cell: ({ row }) => <span className="font-mono font-bold text-brand-navy">{currency} {Number(row.original.rate).toFixed(4)}</span> },
+    { id: "minCharge", header: "Min Charge", accessorFn: (row) => row.minCharge == null ? null : Number(row.minCharge), meta: { align: "right" }, cell: ({ row }) => <span className="font-mono text-text-grey">{row.original.minCharge ? `${currency} ${Number(row.original.minCharge).toFixed(2)}` : "—"}</span> },
+    { accessorKey: "priority", header: "Priority", cell: ({ getValue }) => <span className="font-mono text-mono-xs font-bold text-on-surface">{getValue<number | null>() ?? 10}</span> },
+  ], [currency]);
+
   return (
     <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-1 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-outline-variant/20 pb-4">
@@ -99,16 +111,16 @@ export function ContractPricingRulesTable({ contractId, rules, currency }: Contr
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter rule name or code…"
-            className="h-10 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-4 font-body text-body-sm focus:border-brand-navy focus:bg-surface-white focus:outline-none"
+            className="h-10 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-4 font-body text-body-sm focus:border-brand-navy focus:bg-surface-white focus:outline-hidden"
           />
         </div>
 
         <div className="flex items-center gap-2">
           <Filter size={15} className="text-text-grey" />
-          <select
+          <SearchableSelect
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="h-10 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface focus:border-brand-navy focus:outline-none"
+            className="h-10 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface focus:border-brand-navy focus:outline-hidden"
           >
             <option value="all">All Categories</option>
             <option value="warehousing">Warehousing</option>
@@ -119,66 +131,20 @@ export function ContractPricingRulesTable({ contractId, rules, currency }: Contr
             <option value="loa">Compliance Fee (LOA / PEZA / Bond)</option>
             <option value="manpower">Manpower</option>
             <option value="trading">Trading</option>
-          </select>
+          </SearchableSelect>
         </div>
       </div>
 
-      {/* Rules Table */}
-      <div className="overflow-hidden rounded-xl border border-outline-variant/30">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left font-body text-body-sm">
-            <thead>
-              <tr className="border-b border-outline-variant/30 bg-surface-light-grey text-text-grey font-label text-label-xs uppercase tracking-wider">
-                <th className="px-4 py-3">Rule &amp; Code</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Basis</th>
-                <th className="px-4 py-3 text-right">Rate</th>
-                <th className="px-4 py-3 text-right">Min Charge</th>
-                <th className="px-4 py-3 text-center">Priority</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/20">
-              {filteredRules.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="p-8 text-center text-text-grey font-body text-body-sm">
-                    No pricing rules match your search or filter criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredRules.map((r: PricingRuleRow) => {
-                  const catClass = CATEGORY_COLORS[r.chargeCategory] ?? "bg-slate-50 text-slate-700 border-slate-200";
-
-                  return (
-                    <tr key={r.id} className="hover:bg-surface-light-grey/30 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-on-surface">{r.chargeName}</div>
-                        <div className="font-mono text-mono-xs text-text-grey">{r.chargeCode}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-lg border px-2.5 py-0.5 font-label text-label-xs font-bold uppercase ${catClass}`}>
-                          {r.chargeCategory.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-label text-label-xs uppercase font-medium text-text-grey">
-                        {formatBasis(r.billingBasis)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-brand-navy">
-                        {currency} {Number(r.rate).toFixed(4)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-text-grey">
-                        {r.minCharge ? `${currency} ${Number(r.minCharge).toFixed(2)}` : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-center font-mono text-mono-xs font-bold text-on-surface">
-                        {r.priority ?? 10}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable
+        title="Configured Dynamic Pricing Rules"
+        columns={columns}
+        data={filteredRules}
+        stickyColumnIds={["chargeName"]}
+        enableGlobalSearch={false}
+        initialSorting={[{ id: "priority", desc: false }]}
+        initialPageSize={10}
+        emptyMessage="No pricing rules match your search or filter criteria."
+      />
     </div>
   );
 }

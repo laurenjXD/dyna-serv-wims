@@ -9,7 +9,7 @@ import {
   RotateCcw,
   Layers,
   Filter,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { WrrPutawayAllocationRow } from "@/lib/db/queries/receiving";
 
 interface PutawayRoutingChecklistProps {
@@ -162,7 +162,7 @@ export function PutawayRoutingChecklist({
               <button
                 type="button"
                 onClick={markAllChecked}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-1.5 font-label text-label-xs font-bold text-brand-navy hover:bg-brand-navy/5 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-1.5 font-label text-label-xs font-bold text-brand-navy hover:bg-brand-navy/5 active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
               >
                 <CheckSquare size={14} />
                 Mark All Shelved
@@ -172,7 +172,7 @@ export function PutawayRoutingChecklist({
               <button
                 type="button"
                 onClick={resetAllChecked}
-                className="inline-flex items-center gap-1 rounded-lg border border-outline-variant/60 bg-surface-white px-2.5 py-1.5 font-label text-label-xs font-semibold text-text-grey hover:text-on-surface active:scale-[0.98] focus:outline-none"
+                className="inline-flex items-center gap-1 rounded-lg border border-outline-variant/60 bg-surface-white px-2.5 py-1.5 font-label text-label-xs font-semibold text-text-grey hover:text-on-surface active:scale-[0.98] focus:outline-hidden"
                 title="Reset local checklist progress"
               >
                 <RotateCcw size={13} />
@@ -198,7 +198,7 @@ export function PutawayRoutingChecklist({
         <div className="flex items-center gap-2.5 rounded-xl border border-status-available/40 bg-status-available/10 p-3.5 text-status-available">
           <CheckCircle2 size={22} className="shrink-0" />
           <p className="font-label text-body-sm font-bold">
-            100% Putaway Complete! All received boxes have been physically placed into their assigned rack locations.
+            All received boxes are marked as placed in their assigned rack locations.
           </p>
         </div>
       )}
@@ -312,7 +312,7 @@ export function PutawayRoutingChecklist({
                       key={alloc.id}
                       className={`flex items-start gap-3.5 rounded-xl border p-4 transition-all ${
                         isChecked
-                          ? "border-status-available bg-status-available/10 shadow-sm"
+                          ? "border-status-available bg-status-available/10 shadow-xs"
                           : "border-outline-variant/30 bg-surface-white hover:bg-surface-light-grey/40"
                       }`}
                     >
@@ -320,11 +320,11 @@ export function PutawayRoutingChecklist({
                       <button
                         type="button"
                         onClick={() => toggleCheck(alloc.id)}
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-transform active:scale-95 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
                         aria-label={`Mark ${alloc.locationLabel} as shelved`}
                       >
                         {isChecked ? (
-                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-available text-surface-white shadow-sm">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-available text-surface-white shadow-xs">
                             <CheckCircle2 size={22} className="stroke-[2.5]" />
                           </div>
                         ) : (

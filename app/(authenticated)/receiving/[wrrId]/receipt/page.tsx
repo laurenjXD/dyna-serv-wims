@@ -1,15 +1,18 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Printer, Truck, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, CheckCircle2 } from "@/components/ui/icons";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import type { WrrItemRow } from "@/lib/db/queries/receiving";
-import { WrrBarcode } from "../print/_components/WrrBarcode";
 import { PrintButton } from "../print/_components/PrintButton";
 import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
+import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
+import { boxesToPieces } from "@/lib/inventory/quantities";
+import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
+import { formatDateMedium } from "@/lib/user-settings/format";
 
 interface PageProps {
   params: Promise<{ wrrId: string }>;
@@ -32,16 +35,15 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
 
   const items = wrr.items || [];
   const receiptNumber = `IGR-${(wrr.wrrNumber || "00000").replace(/^WRR-/, "")}`;
-  const totalBoxes = items.reduce((sum, item) => sum + (Number(item.scannedQty) > 0 ? Number(item.scannedQty) : Number(item.expectedQty) || 0), 0);
+  const totalCartons = items.reduce((sum, item) => sum + (Number(item.scannedQty) > 0 ? Number(item.scannedQty) : Number(item.cartonCount) || 0), 0);
   const totalPieces = items.reduce((sum, item) => {
-    const spq = Number(item.spq) || 1;
-    const count = Number(item.scannedQty) > 0 ? Number(item.scannedQty) : Number(item.expectedQty) || 0;
-    return sum + (count * spq);
+    return sum + (Number(item.scannedQty) > 0 ? boxesToPieces(Number(item.scannedQty), item.spq) : Number(item.expectedQty) || 0);
   }, 0);
   const template = await getDocumentTemplate(db);
+  const formatPreferences = await getFormatPreferences();
 
   return (
-    <main className="mx-auto max-w-4xl bg-surface-white pb-12 print:max-w-none print:p-0">
+    <main data-document-root className="mx-auto max-w-4xl bg-surface-white pb-12 print:max-w-none print:p-0">
       <DocumentPrintStyles orientation="portrait" />
       {/* Print styles */}
       <style
@@ -81,13 +83,8 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
       />
 
       {/* Screen-only navigation bar */}
-      <div className="print-hide mb-6 flex items-center justify-between gap-4 rounded-xl border border-outline-variant/30 bg-surface-light-grey p-4 shadow-elevation-1">
-        <Link
-          href={`/receiving/${wrrId}`}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy"
-        >
-          <ChevronLeft size={16} /> Back to Receiving
-        </Link>
+      <div className="print-hide mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline-variant/30 bg-surface-light-grey p-4 shadow-elevation-1">
+        <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-0" />
         <div className="flex items-center gap-2">
           <PrintButton />
         </div>
@@ -95,39 +92,24 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
 
       {/* Official Inbound Goods Turnover Document Sheet */}
       <div className="rounded-xl border border-slate-300 bg-surface-white p-6 shadow-elevation-2 print:border-0 print:p-0 print:shadow-none">
-        {/* Header */}
-        <div className="flex items-start justify-between border-b-2 border-slate-800 pb-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={template.logoUrl || "/logo-hd.png"} alt={template.companyName} className="h-7 w-auto" />
-              <span className="font-heading text-xs font-bold uppercase tracking-wider text-slate-800">
-                {template.companyName}
-              </span>
-            </div>
-            <h1 className="font-heading text-sm font-extrabold uppercase tracking-wide text-brand-navy">
-              Inbound Goods Turnover Receipt
-            </h1>
-            <p className="font-mono text-[10px] text-slate-500">
-              Official Carrier Dock Handover &amp; Physical Receipt Record
-            </p>
-          </div>
-
-          <div className="text-right">
-            <p className="font-mono text-[10px] uppercase font-bold text-slate-500">
-              Receipt No.
-            </p>
-            <p className="font-mono text-xs font-extrabold text-brand-navy">
-              {receiptNumber}
-            </p>
-            <p className="font-mono text-[10px] text-slate-500">
-              Ref WRR: {wrr.wrrNumber}
-            </p>
-            <div className="mt-1.5 flex justify-end">
-              <WrrBarcode wrrNumber={receiptNumber} />
-            </div>
-          </div>
-        </div>
+        <MasterDocumentHeader
+          documentTitle="Inbound Goods Turnover Receipt"
+          documentNumber={receiptNumber}
+          documentDate={wrr.confirmedAt ?? wrr.createdAt}
+          status={wrr.status.toUpperCase()}
+          companyName={template.companyName}
+          logoUrl={template.logoUrl}
+          subtitle="Official carrier dock handover and physical receipt record"
+          facilityAddress={template.facilityAddress}
+          contactInfo={template.contactInfo}
+          taxOrPezaReg={template.taxOrPezaReg}
+          isoAccreditation={template.isoAccreditation}
+          headerAlignment={template.headerAlignment}
+          titleAlignment={template.titleAlignment}
+          orientation="portrait"
+          showPrintButton={false}
+          documentQrValue={receiptNumber}
+        />
 
         {/* Handover & Vendor Logistics Details */}
         <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 font-mono text-[11px] sm:grid-cols-4">
@@ -149,9 +131,7 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
           <div>
             <p className="text-[9px] uppercase font-bold text-slate-500">Dock Receipt Date</p>
             <p className="mt-0.5 font-bold text-slate-900">
-              {wrr.confirmedAt
-                ? new Date(wrr.confirmedAt).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })
-                : new Date(wrr.createdAt).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}
+              {formatDateMedium(wrr.confirmedAt ?? wrr.createdAt, formatPreferences)}
             </p>
             <p className="text-[10px] text-slate-500">STATUS: {wrr.status.toUpperCase()}</p>
           </div>
@@ -181,7 +161,7 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
                   Lot / Batch
                 </th>
                 <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">
-                  Boxes
+                  Cartons
                 </th>
                 <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">
                   Total Units
@@ -194,8 +174,8 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
             <tbody className="divide-y divide-slate-200">
               {wrr.items.map((item: WrrItemRow) => {
                 const spq = Number(item.spq) || 1;
-                const boxCount = item.scannedQty > 0 ? item.scannedQty : item.expectedQty;
-                const totalUnits = boxCount * spq;
+                const cartonCount = item.scannedQty > 0 ? item.scannedQty : item.cartonCount;
+                const totalUnits = item.scannedQty > 0 ? boxesToPieces(cartonCount, spq) : item.expectedQty;
 
                 return (
                   <tr key={item.id} className="hover:bg-slate-50">
@@ -209,7 +189,7 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
                       {item.lotNumber}
                     </td>
                     <td className="border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">
-                      {boxCount.toLocaleString()} {boxCount === 1 ? "box" : "boxes"}
+                      {cartonCount.toLocaleString()} {cartonCount === 1 ? "carton" : "cartons"}
                     </td>
                     <td className="border border-slate-300 px-2 py-1.5 text-right font-bold text-brand-navy">
                       {totalUnits.toLocaleString()} {item.uom || "PCS"}
@@ -229,7 +209,7 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
                   Grand Total Received:
                 </td>
                 <td className="border border-slate-300 px-2 py-1.5 text-right text-brand-navy">
-                  {totalBoxes.toLocaleString()} boxes
+                  {totalCartons.toLocaleString()} cartons
                 </td>
                 <td className="border border-slate-300 px-2 py-1.5 text-right text-brand-navy">
                   {totalPieces.toLocaleString()} pcs

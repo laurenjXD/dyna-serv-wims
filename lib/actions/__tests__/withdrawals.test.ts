@@ -87,7 +87,17 @@
 //
 // ---------------------------------------------------------------------------
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Expiry fixtures here are 2026 dates. Pin the wall clock before them so the
+// expiry gate (block_release) reads them as in-date, as the fixtures intend.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-01-15T00:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 import type {
   AuthorizationContext,
   AuthorizationResolution,
@@ -100,6 +110,7 @@ import {
   dispatchPickList,
   selectPickUnit,
   listOutgoingLedger,
+  updateCommittedPickListLineItems,
 } from "../withdrawals";
 import { mockRlsDeps } from "@/lib/db/__tests__/helpers/mock-rls";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
@@ -110,6 +121,8 @@ import {
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { locations } from "@/lib/db/schema/locations";
+import { pallets } from "@/lib/db/schema/pallets";
 
 // ---------------------------------------------------------------------------
 // Resolver mock helpers
@@ -183,6 +196,16 @@ const pickerResolver = () =>
     },
   });
 
+describe("committed pick-list corrections", () => {
+  it("rejects in-place line edits so corrections use a replacement draft", async () => {
+    const result = await updateCommittedPickListLineItems(pickerResolver(), "pick-list-1", [
+      { lineId: "line-1", qty: 200, spq: 100, numberOfBoxes: 2 },
+    ]);
+
+    expect(result).toEqual({ ok: false, errors: ["pick_list_replacement_required"] });
+  });
+});
+
 // ---------------------------------------------------------------------------
 // DB mock helpers
 // ---------------------------------------------------------------------------
@@ -213,16 +236,44 @@ function makeSelectChain(rows: unknown[], forCalls: string[] = []) {
   return chain;
 }
 
+// Available inventory_units rows for one commit line, one row per carton.
+function cartonRows(count: number, locationId = "loc-uuid-1", prefix = "carton"): AnyRecord[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${prefix}-id-${i + 1}`,
+    unitId: `${prefix}-unit-${i + 1}`,
+    cartonId: `${prefix.toUpperCase()}-${i + 1}`,
+    unitIndex: i + 1,
+    locationId,
+  }));
+}
+
 function makeWithdrawalDb(
   pickListRows: AnyRecord[] = [],
   selectRows: unknown[][] = [],
+  cartonQueue: AnyRecord[][] = [],
+  sourceLocationRows: AnyRecord[] = [],
 ) {
+  // Each inventory_units select (one per commit line) consumes the next entry in
+  // cartonQueue. The following carton update returns those same rows, as the
+  // real UPDATE ... RETURNING would for rows it locked and changed.
+  let lastCartonSelect: AnyRecord[] = [];
+  const cartonMode = cartonQueue.length > 0;
   const inserted: unknown[] = [];
   const updated: unknown[] = [];
   // Shared across every `db.select()` call this db instance produces, so a
   // test can assert `.for('update')` was requested at all without caring
   // which individual chain instance it was called on.
   const forCalls: string[] = [];
+  const organizationRows = [
+    { id: "party-uuid-customer", isActive: true, role: "customer", relationship: "vmi_customer", relationshipIsActive: true },
+    { id: "party-uuid-customer", isActive: true, role: "customer", relationship: "trading_customer", relationshipIsActive: true },
+    { id: "party-uuid-customer", isActive: true, role: "supplier", relationship: "trading_supplier", relationshipIsActive: true },
+    { id: "party-uuid-customer", isActive: true, role: "end_customer", relationship: null, relationshipIsActive: true },
+    { id: "party-uuid-owner", isActive: true, role: "customer", relationship: "vmi_customer", relationshipIsActive: true },
+    { id: "party-uuid-owner", isActive: true, role: "customer", relationship: "trading_customer", relationshipIsActive: true },
+    { id: "party-uuid-owner", isActive: true, role: "supplier", relationship: "trading_supplier", relationshipIsActive: true },
+    { id: "party-uuid-owner", isActive: true, role: "end_customer", relationship: null, relationshipIsActive: true },
+  ];
 
   return {
     _inserted: inserted,
@@ -230,9 +281,58 @@ function makeWithdrawalDb(
     _forCalls: forCalls,
     execute: vi.fn().mockResolvedValue([]),
 
-    select: vi.fn().mockImplementation(() =>
-      makeSelectChain(selectRows.shift() ?? pickListRows, forCalls),
-    ),
+    select: vi.fn().mockImplementation((selection?: Record<string, unknown>) => {
+      const chain = makeSelectChain([], forCalls);
+      chain.from.mockImplementation((table: Record<PropertyKey, unknown>) => {
+        const tableName = table[Symbol.for("drizzle:Name")];
+        if (tableName === "parties") {
+          return makeSelectChain(organizationRows, forCalls);
+        }
+        if (tableName === "trading_policies") {
+          return makeSelectChain([{
+            id: "trading-policy-uuid-1",
+            partyId: "party-uuid-customer",
+            itemId: "item-uuid-1",
+            buyCost: "10.0000",
+            buyCurrency: "PHP",
+            marginType: "percentage",
+            marginValue: "10.0000",
+            sellPrice: "11.0000",
+            sellPriceIsOverride: false,
+            sellCurrency: "PHP",
+            fxSource: null,
+            isActive: true,
+            effectiveFrom: new Date("2020-01-01T00:00:00.000Z"),
+            effectiveTo: null,
+          }], forCalls);
+        }
+        if (tableName === "forex_rates") {
+          return makeSelectChain([], forCalls);
+        }
+        if (tableName === "pallet_contents") {
+          return makeSelectChain([{
+            palletUuid: "source-pallet-uuid-1", palletId: "PAL-0001", createdAt: new Date("2026-08-01T00:00:00Z"),
+            contentId: "pallet-content-uuid-1", contentCartons: 20, contentQty: 100,
+            contentCartonsRemaining: 20, spqSnapshot: 5,
+          }], forCalls);
+        }
+        if (tableName === "pallet_pick_allocations") {
+          return makeSelectChain([], forCalls);
+        }
+        if (tableName === "locations") {
+          if (selection && Object.keys(selection).length === 1 && "id" in selection) {
+            return makeSelectChain(sourceLocationRows, forCalls);
+          }
+          return makeSelectChain([{ isActive: true, locationType: "storage" }], forCalls);
+        }
+        if (cartonMode && tableName === "inventory_units") {
+          lastCartonSelect = cartonQueue.shift() ?? [];
+          return makeSelectChain(lastCartonSelect, forCalls);
+        }
+        return makeSelectChain(selectRows.shift() ?? pickListRows, forCalls);
+      });
+      return chain;
+    }),
 
     insert: vi.fn().mockImplementation(() => ({
       values: vi.fn().mockImplementation((row: unknown) => {
@@ -243,12 +343,15 @@ function makeWithdrawalDb(
       }),
     })),
 
-    update: vi.fn().mockImplementation(() => ({
+    update: vi.fn().mockImplementation((table: Record<PropertyKey, unknown>) => ({
       set: vi.fn().mockImplementation((vals: unknown) => {
         updated.push(vals);
+        const isCartonUpdate = cartonMode && table?.[Symbol.for("drizzle:Name")] === "inventory_units";
         return {
           where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: "balance-uuid-1" }]),
+            returning: vi.fn().mockResolvedValue(
+              isCartonUpdate ? lastCartonSelect.map((carton) => ({ id: carton.id })) : [{ id: "balance-uuid-1" }],
+            ),
           }),
         };
       }),
@@ -306,6 +409,8 @@ function allocationRow(overrides: Partial<AnyRecord> = {}): AnyRecord {
     lotId: "lot-uuid-1",
     lotNumber: "LOT-001",
     lotStatus: "available",
+    expiryPolicy: "block_release",
+    expiryPolicyVersion: 1,
     lotFlowType: "trading",
     locationId: "loc-uuid-1",
     locationLabel: "A1-01",
@@ -478,7 +583,7 @@ describe("commitWithdrawal — provisional item code blocks generation (R1.3, de
 
 describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
   it("(AC: returns pickListId on success) returns { ok: true, pickListId: string } when authorized with valid non-provisional input", async () => {
-    const db = makeWithdrawalDb([], [[allocationRow()]]);
+    const db = makeWithdrawalDb([], [[allocationRow()]], [cartonRows(2)]);
 
     const result = await commitWithdrawal(
       supervisorResolver(),
@@ -494,6 +599,7 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
     expect(db.insert).toHaveBeenCalled();
     expect(db._inserted).toContainEqual(expect.objectContaining({
       status: "allocated",
+      endCustomerPartyId: "party-uuid-customer",
     }));
   });
 
@@ -505,7 +611,7 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
       lotNumber: "LOT-NEW",
       receivedAt: new Date("2026-02-01T00:00:00Z"),
     });
-    const db = makeWithdrawalDb([], [[oldest, newer]]);
+    const db = makeWithdrawalDb([], [[oldest, newer]], [cartonRows(2, "loc-uuid-1", "oldest")]);
     const input = validCommitInput();
     input.lines[0].lotId = "lot-newer"; // browser tries to skip FIFO
 
@@ -529,10 +635,26 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
     expect(db.insert).not.toHaveBeenCalled();
   });
 
+  it("accepts the lot owner organization for migrated VMI stock", async () => {
+    const db = makeWithdrawalDb([], [[allocationRow({
+      defaultSupplierPartyId: null,
+      organizationPartyId: "party-uuid-owner",
+      lotFlowType: "vmi",
+    })]], [cartonRows(2)]);
+    const input = validCommitInput();
+    input.partyId = "party-uuid-owner";
+    input.flowType = "vmi";
+
+    const result = await commitWithdrawal(supervisorResolver(), input, mockRlsDeps(db).deps);
+
+    expect(result.ok).toBe(true);
+    expect(db.insert).toHaveBeenCalled();
+  });
+
   it("uses the exact alternate pallet only when an approval reference is supplied", async () => {
     const oldest = allocationRow({ lotId: "lot-oldest", lotNumber: "LOT-OLD", receivedAt: new Date("2026-01-01T00:00:00Z") });
     const newer = allocationRow({ balanceId: "balance-uuid-2", lotId: "lot-newer", lotNumber: "LOT-NEW", locationId: "loc-uuid-2", receivedAt: new Date("2026-02-01T00:00:00Z") });
-    const db = makeWithdrawalDb([], [[oldest, newer]]);
+    const db = makeWithdrawalDb([], [[oldest, newer]], [cartonRows(2, "loc-uuid-1", "oldest")]);
     const input = validCommitInput();
     input.lines[0].lotId = "lot-newer";
     input.lines[0].locationId = "loc-uuid-2";
@@ -555,12 +677,47 @@ describe("requestFifoOverride — exact alternate pallet approval", () => {
     input.lines[0].lotId = "lot-newer";
     input.lines[0].locationId = "loc-uuid-2";
 
+    const before = Date.now();
     const result = await requestFifoOverride(supervisorResolver(), input, "Aisle A is temporarily inaccessible.", mockRlsDeps(db).deps);
+    const after = Date.now();
 
     expect(result).toEqual({ ok: true, requestId: "new-uuid-generated", requestNumber: "AR-000001" });
     expect(db._inserted).toContainEqual(expect.objectContaining({
       approvalType: "fifo_override",
       targetResourceId: "balance-uuid-2",
+    }));
+    const inserted = (db._inserted as Array<{ approvalType?: string; expiryAt?: Date }>).find(
+      (row) => row.approvalType === "fifo_override",
+    );
+    expect(inserted?.expiryAt).toBeInstanceOf(Date);
+    expect(inserted!.expiryAt!.getTime()).toBeGreaterThanOrEqual(before + 24 * 60 * 60 * 1000);
+    expect(inserted!.expiryAt!.getTime()).toBeLessThanOrEqual(after + 24 * 60 * 60 * 1000);
+  });
+
+  it("accepts the FIFO portion plus one alternate location and targets only the alternate quantity", async () => {
+    const oldest = allocationRow({ allocationVersion: 4 });
+    const newer = allocationRow({
+      balanceId: "balance-uuid-2",
+      lotId: "lot-newer",
+      lotNumber: "LOT-NEW",
+      locationId: "loc-uuid-2",
+      locationLabel: "B1-02",
+      receivedAt: new Date("2026-08-02T00:00:00Z"),
+      allocationVersion: 7,
+    });
+    const db = makeWithdrawalDb([], [[oldest, newer]]);
+    const input = validCommitInput();
+    input.lines = [
+      { ...input.lines[0], qty: 5 },
+      { ...input.lines[0], lotId: "lot-newer", locationId: "loc-uuid-2", qty: 5 },
+    ];
+
+    const result = await requestFifoOverride(supervisorResolver(), input, "Aisle A is temporarily inaccessible.", mockRlsDeps(db).deps);
+
+    expect(result).toEqual({ ok: true, requestId: "new-uuid-generated", requestNumber: "AR-000001" });
+    expect(db._inserted).toContainEqual(expect.objectContaining({
+      targetResourceId: "balance-uuid-2",
+      targetSnapshot: expect.objectContaining({ requested_qty: "5" }),
     }));
   });
 
@@ -575,11 +732,10 @@ describe("requestFifoOverride — exact alternate pallet approval", () => {
 
 // ---------------------------------------------------------------------------
 // commitWithdrawal — Commitment expiry: 24-hour TTL set at creation
-// (RED step — lib/actions/withdrawals.ts commitWithdrawal does not yet set
-// expiresAt on the inventory_commitments insert; the schema/enum support
-// already exist: lib/db/schema/commitments.ts's inventoryCommitments.expiresAt
-// nullable timestamp column, lib/db/schema/enums.ts's commitmentStatusEnum
-// 'expired' value)
+// (Implemented: commitWithdrawal sets expiresAt to now + 24h on the
+// inventory_commitments insert. Schema support: lib/db/schema/commitments.ts's
+// inventoryCommitments.expiresAt column and lib/db/schema/enums.ts's
+// commitmentStatusEnum 'expired' value.)
 //
 // Traceability:
 //   specs/00-steering/revision-log.md — "Spec 08 — Pick-list expiry
@@ -595,7 +751,7 @@ describe("requestFifoOverride — exact alternate pallet approval", () => {
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/tasks.md
 //     Task 1 (line ~46, resolved): "Expiry enforcement mechanism..." —
 //     records the mechanism decision this test protects.
-//     Task 4 (unchecked): "Implement safe cancellation/release/expiry before
+//     Task 4 (checked 2026-08-22): "Implement safe cancellation/release/expiry before
 //     dispatch with concurrency protection" — the implementation item this
 //     test is RED against.
 //
@@ -620,7 +776,7 @@ function resolveExpiresAtMs(value: unknown): number {
 
 describe("commitWithdrawal — sets a 24-hour expiresAt at creation (TTL PO decision; revision-log.md 'Pick-list expiry enforcement: Option C'; design.md §6; tasks.md Task 1 line ~46 / Task 4)", () => {
   it("(AC: inventory_commitments row includes a computed expiresAt ~24h after creation) inserts inventory_commitments with expiresAt set to approximately now + 24 hours", async () => {
-    const db = makeWithdrawalDb([], [[allocationRow()]]);
+    const db = makeWithdrawalDb([], [[allocationRow()]], [cartonRows(2)]);
     const before = Date.now();
 
     const result = await commitWithdrawal(supervisorResolver(), validCommitInput(), mockRlsDeps(db).deps);
@@ -641,7 +797,7 @@ describe("commitWithdrawal — sets a 24-hour expiresAt at creation (TTL PO deci
   });
 
   it("(AC: expiresAt is computed server-side, not client-suppliable) ignores a client-supplied far-future expiresAt on the input and still computes ~24h from now", async () => {
-    const db = makeWithdrawalDb([], [[allocationRow()]]);
+    const db = makeWithdrawalDb([], [[allocationRow()]], [cartonRows(2)]);
     const input = validCommitInput() as AnyRecord;
     // A client attempting to extend its own reservation lifetime.
     input.expiresAt = "2099-01-01T00:00:00.000Z";
@@ -662,29 +818,22 @@ describe("commitWithdrawal — sets a 24-hour expiresAt at creation (TTL PO deci
 });
 
 // ---------------------------------------------------------------------------
-// commitWithdrawal — Bug 1: allocation SELECT never projects the fields it
-// reads (lib/actions/withdrawals.ts commitWithdrawal, ~lines 165-222)
+// commitWithdrawal — regression guard: allocation SELECT must project the
+// fields allocate() reads (lib/actions/withdrawals.ts commitWithdrawal).
 //
-// The SELECT at lines 165-196 projects lotId/lotNumber/lotStatus/etc. from
-// `lots` and does `.orderBy(asc(lots.expiryDate), asc(lots.createdAt))`, but
-// never SELECTS `lots.expiryDate`/`lots.createdAt` into the row shape (no
-// `receivedAt`/`expiryDate` alias anywhere in the select). Lines 217-218 then
-// read `row.receivedAt`/`row.expiryDate` from those same rows — both always
-// undefined.
+// The commit SELECT projects `receivedAt: lots.createdAt` and
+// `expiryDate: lots.expiryDate` alongside the lot/item/location fields, and
+// orders by the same two columns. An earlier version omitted those aliases,
+// which left allocate()'s FIFO/FEFO comparators with undefined dates. That
+// projection bug is fixed; the tests below keep it from coming back.
 //
-// The tests directly above this block ("rebuilds FIFO allocation
-// server-side...") mask this bug entirely: allocationRow()'s fixture hands
-// `receivedAt`/`expiryDate` straight into the mocked db.select() return
-// value, bypassing the real SELECT's column projection altogether — so they
-// pass today regardless of whether the bug is fixed. makeSelectFidelityDb
-// below instead behaves like a real Postgres round-trip with respect to
-// column projection: a row's receivedAt/expiryDate fields are populated ONLY
-// when the `.select({...})` config actually passed to db.select() this call
-// names a key whose Drizzle Column#name is 'created_at' / 'expiry_date' (the
-// underlying lots columns) — exactly the two aliases the current SELECT is
-// missing. This makes these tests genuinely satisfiable by the real fix
-// (adding `receivedAt: lots.createdAt, expiryDate: lots.expiryDate,` to the
-// select object), not merely by a fixture change.
+// allocationRow()'s fixture hands receivedAt/expiryDate straight into the
+// mocked db.select() return value, so it bypasses column projection and
+// cannot catch a missing alias. makeSelectFidelityDb instead mimics projection:
+// a row's receivedAt/expiryDate are populated ONLY when the `.select({...})`
+// config passed to db.select() names a key whose Drizzle Column#name is
+// 'created_at' / 'expiry_date'. If the SELECT drops those aliases, the FIFO
+// and FEFO tests below fail.
 //
 // Traceability:
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/design.md
@@ -720,24 +869,33 @@ function fidelityLotRow(
     lotId: "lot-uuid-1",
     lotNumber: "LOT-001",
     lotStatus: "available",
+    expiryPolicy: "block_release",
+    expiryPolicyVersion: 1,
     lotFlowType: "trading",
     locationId: "loc-uuid-1",
     locationLabel: "A1-01",
-    // Deliberately no receivedAt/expiryDate keys here — matching today's
-    // actual SELECT shape. __realReceivedAt/__realExpiryDate are the values
-    // a real Postgres row WOULD carry once the select is fixed to project
-    // lots.created_at/lots.expiry_date; makeSelectFidelityDb below only
-    // surfaces them if the projection passed to db.select() actually asks
-    // for those two underlying columns.
+    // No receivedAt/expiryDate keys here: the mock supplies them only through
+    // projection. __realReceivedAt/__realExpiryDate are the values a real
+    // Postgres row carries for lots.created_at/lots.expiry_date; makeSelectFidelityDb
+    // surfaces them only if the projection passed to db.select() asks for
+    // those underlying columns.
     __realReceivedAt: realReceivedAt ?? new Date("2026-08-01T00:00:00Z"),
     __realExpiryDate: realExpiryDate === undefined ? null : realExpiryDate,
     ...rest,
   };
 }
 
-function makeSelectFidelityDb(rows: AnyRecord[]) {
+function makeSelectFidelityDb(rows: AnyRecord[], cartonQueue: AnyRecord[][] = []) {
   const inserted: unknown[] = [];
+  let lastCartons: AnyRecord[] = [];
+  const cartonMode = cartonQueue.length > 0;
   const updated: unknown[] = [];
+  const organizationRows = [
+    { id: "party-uuid-customer", isActive: true, role: "customer", relationship: "vmi_customer", relationshipIsActive: true },
+    { id: "party-uuid-customer", isActive: true, role: "customer", relationship: "trading_customer", relationshipIsActive: true },
+    { id: "party-uuid-customer", isActive: true, role: "supplier", relationship: "trading_supplier", relationshipIsActive: true },
+    { id: "party-uuid-customer", isActive: true, role: "end_customer", relationship: null, relationshipIsActive: true },
+  ];
 
   return {
     _inserted: inserted,
@@ -759,14 +917,42 @@ function makeSelectFidelityDb(rows: AnyRecord[]) {
         return visible;
       });
 
+      let resultRows = projectedRows;
+      const tradingPolicyRows = [{
+        id: "trading-policy-uuid-1",
+        partyId: "party-uuid-customer",
+        itemId: "item-uuid-1",
+        buyCost: "10.0000",
+        buyCurrency: "PHP",
+        marginType: "percentage",
+        marginValue: "10.0000",
+        sellPrice: "11.0000",
+        sellPriceIsOverride: false,
+        sellCurrency: "PHP",
+        fxSource: null,
+        isActive: true,
+        effectiveFrom: new Date("2020-01-01T00:00:00.000Z"),
+        effectiveTo: null,
+      }];
       const chain: AnyRecord = {};
-      for (const method of ["from", "where", "innerJoin", "leftJoin", "orderBy", "limit", "offset"]) {
+      for (const method of ["from", "where", "innerJoin", "leftJoin", "orderBy", "limit", "offset", "for"]) {
         chain[method] = vi.fn(() => chain);
       }
-      const resolved = Promise.resolve(projectedRows);
-      chain["then"] = resolved.then.bind(resolved);
-      chain["catch"] = resolved.catch.bind(resolved);
-      chain["finally"] = resolved.finally.bind(resolved);
+      chain.from.mockImplementation((table: Record<PropertyKey, unknown>) => {
+        const tableName = table[Symbol.for("drizzle:Name")];
+        if (tableName === "parties") resultRows = organizationRows;
+        if (tableName === "trading_policies") resultRows = tradingPolicyRows;
+        if (tableName === "forex_rates") resultRows = [];
+        if (cartonMode && tableName === "inventory_units") {
+          lastCartons = cartonQueue.shift() ?? [];
+          resultRows = lastCartons;
+        }
+        return chain;
+      });
+      chain["then"] = (onFulfilled: (value: unknown[]) => unknown, onRejected?: (reason: unknown) => unknown) =>
+        Promise.resolve(resultRows).then(onFulfilled, onRejected);
+      chain["catch"] = (onRejected: (reason: unknown) => unknown) => Promise.resolve(resultRows).catch(onRejected);
+      chain["finally"] = (onFinally: () => void) => Promise.resolve(resultRows).finally(onFinally);
       return chain;
     }),
 
@@ -779,12 +965,15 @@ function makeSelectFidelityDb(rows: AnyRecord[]) {
       }),
     })),
 
-    update: vi.fn().mockImplementation(() => ({
+    update: vi.fn().mockImplementation((table: Record<PropertyKey, unknown>) => ({
       set: vi.fn().mockImplementation((vals: unknown) => {
         updated.push(vals);
+        const isCartonUpdate = cartonMode && table?.[Symbol.for("drizzle:Name")] === "inventory_units";
         return {
           where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: "balance-uuid-1" }]),
+            returning: vi.fn().mockResolvedValue(
+              isCartonUpdate ? lastCartons.map((carton) => ({ id: carton.id })) : [{ id: "balance-uuid-1" }],
+            ),
           }),
         };
       }),
@@ -810,18 +999,20 @@ describe("commitWithdrawal — FIFO across 2+ non-perishable lots (Bug 1, design
       isPerishable: false,
       realReceivedAt: new Date("2026-02-01T00:00:00Z"),
     });
-    const db = makeSelectFidelityDb([oldest, newer]);
+    // Allocation: 15 from oldest (spq 5 → 3 cartons) then 5 from newer (1 carton).
+    const db = makeSelectFidelityDb([oldest, newer], [
+      cartonRows(3, "loc-uuid-1", "oldest"),
+      cartonRows(1, "loc-uuid-1", "newer"),
+    ]);
     const input = validCommitInput();
     input.lines[0].qty = 20; // spans both lots (15 + 5); genuinely available
 
     const result = await commitWithdrawal(supervisorResolver(), input, mockRlsDeps(db).deps);
 
-    // Today: the allocation SELECT never projects lots.created_at, so
-    // row.receivedAt is always undefined; allocate()'s FIFO branch does
-    // a.receivedAt.getTime() unconditionally, throwing a TypeError that
-    // commitWithdrawal's outer catch swallows into
-    // { ok: false, errors: ["unable_to_reserve_stock"] } — even though 30
-    // units are genuinely available for this 20-unit request.
+    // Regression guard: if the commit SELECT stops projecting lots.created_at
+    // as receivedAt, allocate()'s FIFO comparator reads undefined and the
+    // commit falls through to { ok: false, errors: ["unable_to_reserve_stock"] }
+    // even though 30 units are available for this 20-unit request.
     expect(result.ok).toBe(true);
   });
 
@@ -832,6 +1023,7 @@ describe("commitWithdrawal — FIFO across 2+ non-perishable lots (Bug 1, design
       lotNumber: "LOT-OLD",
       qtyRemaining: 5,
       isPerishable: false,
+      spq: 1,
       realReceivedAt: new Date("2026-01-01T00:00:00Z"),
     });
     const newer = fidelityLotRow({
@@ -840,12 +1032,17 @@ describe("commitWithdrawal — FIFO across 2+ non-perishable lots (Bug 1, design
       lotNumber: "LOT-NEW",
       qtyRemaining: 15,
       isPerishable: false,
+      spq: 1,
       realReceivedAt: new Date("2026-02-01T00:00:00Z"),
     });
     // Deliberately returned newest-first — a correct implementation must
     // sort by the real receivedAt value itself, not rely on rows already
     // arriving pre-sorted.
-    const db = makeSelectFidelityDb([newer, oldest]);
+    // Allocation: 5 from oldest then 7 from newer (spq 1 → one carton per unit).
+    const db = makeSelectFidelityDb([newer, oldest], [
+      cartonRows(5, "loc-uuid-1", "oldest"),
+      cartonRows(7, "loc-uuid-1", "newer"),
+    ]);
     const input = validCommitInput();
     input.lines[0].qty = 12; // exhausts the oldest lot (5) then takes 7 from newer
 
@@ -872,6 +1069,7 @@ describe("commitWithdrawal — FEFO across 2+ perishable lots (Bug 1, design.md 
       lotNumber: "LOT-EARLY",
       qtyRemaining: 5,
       isPerishable: true,
+      spq: 1,
       realExpiryDate: "2026-09-01",
     });
     const lateExpiry = fidelityLotRow({
@@ -880,26 +1078,28 @@ describe("commitWithdrawal — FEFO across 2+ perishable lots (Bug 1, design.md 
       lotNumber: "LOT-LATE",
       qtyRemaining: 15,
       isPerishable: true,
+      spq: 1,
       realExpiryDate: "2027-01-01",
     });
     // Deliberately returned with the LATER-expiring lot first — design.md §5
     // rule 2 requires FEFO ("by expiry") for perishable items; this must not
     // depend on rows already arriving pre-sorted by expiry.
-    const db = makeSelectFidelityDb([lateExpiry, earlyExpiry]);
+    // Allocation: 5 from earliest-expiry then 7 from later (spq 1).
+    const db = makeSelectFidelityDb([lateExpiry, earlyExpiry], [
+      cartonRows(5, "loc-uuid-1", "early"),
+      cartonRows(7, "loc-uuid-1", "late"),
+    ]);
     const input = validCommitInput();
     input.lines[0].qty = 12; // exhausts the earlier-expiring lot (5) then takes 7 from later
 
     const result = await commitWithdrawal(supervisorResolver(), input, mockRlsDeps(db).deps);
 
-    // Today: row.expiryDate is always undefined (never selected), so
-    // commitWithdrawal's mapping (line 218) maps it to `null` for every row;
-    // allocate()'s FEFO comparator then returns NaN for every null-vs-null
-    // comparison, which V8's stable sort treats as "no reorder" — silently
-    // preserving the (deliberately wrong) input order above instead of
-    // genuinely sorting by expiry. With lot-late listed first and having
-    // enough qty (15 >= 12) to satisfy the whole request alone, the buggy
-    // behavior allocates all 12 units from lot-late and never touches
-    // lot-early at all.
+    // Regression guard: if the commit SELECT stops projecting lots.expiry_date
+    // as expiryDate, every row maps to null, allocate()'s FEFO comparator
+    // returns NaN, and the stable sort keeps the deliberately wrong input order.
+    // With lot-late listed first and enough qty (15 >= 12) to satisfy the whole
+    // request alone, that regression allocates all 12 units from lot-late and
+    // never touches lot-early.
     expect(result.ok).toBe(true);
     const pickListItemInserts = (db._inserted as AnyRecord[]).filter(
       (row) => "lotNumber" in row && "qty" in row,
@@ -963,9 +1163,40 @@ describe("markPickListPicked — physical pick completion", () => {
 describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
   const sharedItemQr = "ITEM-1";
 
+  it("selects only the reserved cartons carried by one mixed source pallet QR", async () => {
+    const db = makeWithdrawalDb([], [
+      [
+        { id: "line-a", itemCode: "ITEM-A", itemBarcode: "ITEM-A", lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a", numberOfBoxes: 2, pickListStatus: "picked" },
+        { id: "line-b", itemCode: "ITEM-B", itemBarcode: "ITEM-B", lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-a", numberOfBoxes: 1, pickListStatus: "picked" },
+      ],
+      [{ id: "pallet-row", status: "active" }],
+      [
+        { id: "unit-a1", cartonId: "CTN-A1", locationId: "loc-a", pickListItemId: "line-a" },
+        { id: "unit-a2", cartonId: "CTN-A2", locationId: "loc-a", pickListItemId: "line-a" },
+        { id: "unit-b1", cartonId: "CTN-B1", locationId: "loc-a", pickListItemId: "line-b" },
+      ],
+      [],
+      [],
+    ]);
+
+    const result = await selectPickUnit(
+      warehouseStaffResolver(),
+      "pick-list-1",
+      "DSGC-PLT-20261215-000001",
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: true, selectedCount: 3, requiredCount: 3 });
+    expect(db._updated).toContainEqual({ status: "selected", updatedAt: expect.any(Date) });
+    expect(db._inserted).toContainEqual(expect.arrayContaining([
+      expect.objectContaining({ cartonId: "CTN-A1", previousStatus: "reserved", newStatus: "selected" }),
+      expect.objectContaining({ cartonId: "CTN-B1", previousStatus: "reserved", newStatus: "selected" }),
+    ]));
+  });
+
   it("rejects a QR that does not match any Pick List item or lot", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
     ]);
 
     const result = await selectPickUnit(
@@ -981,9 +1212,9 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
 
   it("counts a repeated matching QR against its matching line", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [{ id: "already-selected" }],
-      [{ id: "unit-row-1", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null }],
+      [{ id: "unit-row-1", cartonId: "CTN-1", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 1 }],
     ]);
 
     const result = await selectPickUnit(
@@ -1003,11 +1234,11 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
   it("chooses the matching Pick List line instead of a client-selected active line", async () => {
     const db = makeWithdrawalDb([], [
       [
-        { id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, pickListStatus: "picked" },
-        { id: "line-2", itemCode: "ITEM-2", itemBarcode: "ITEM-2", lotId: "lot-2", lotNumber: "LOT-2", locationId: "loc-b", numberOfBoxes: 1, pickListStatus: "picked" },
+        { id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" },
+        { id: "line-2", itemCode: "ITEM-2", itemBarcode: "ITEM-2", lotId: "lot-2", lotNumber: "LOT-2", locationId: "loc-b", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" },
       ],
       [],
-      [{ id: "unit-row-2", lotId: "lot-2", locationId: "loc-b", status: "available", pickListItemId: null }],
+      [{ id: "unit-row-2", cartonId: "CTN-2", lotId: "lot-2", locationId: "loc-b", status: "reserved", pickListItemId: "line-2", unitIndex: 2 }],
     ]);
 
     const result = await selectPickUnit(
@@ -1024,9 +1255,9 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
     }));
   });
 
-  it("counts a committed shared-QR box when a legacy lot is missing its internal unit row", async () => {
+  it("rejects a committed line if its reserved carton identities are missing", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [{ id: "already-selected" }],
       [],
       [{ wrrItemId: "wrr-item-1", unitIndex: 1 }],
@@ -1039,19 +1270,38 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
       mockRlsDeps(db).deps,
     );
 
-    expect(result).toEqual({ ok: true, selectedCount: 2, requiredCount: 2 });
+    expect(result).toEqual({ ok: false, errors: ["carton_traceability_conflict"] });
+  });
+
+  it("does not invent carton identities during dispatch when reserved rows are missing", async () => {
+    const db = makeWithdrawalDb([], [
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
+      [],
+      [],
+      [{ wrrItemId: null, migrationBatchId: "migration-1", unitIndex: null }],
+    ]);
+
+    const result = await selectPickUnit(
+      pickerResolver(),
+      "pick-list-1",
+      sharedItemQr,
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: false, errors: ["carton_traceability_conflict"] });
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
   it("verifies all remaining boxes for a wrapped pallet line in a single scan", async () => {
     const db = makeWithdrawalDb([], [
-      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 5, pickListStatus: "picked" }],
+      [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 5, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [], // no selections yet
       [
-        { id: "unit-1", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
-        { id: "unit-2", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
-        { id: "unit-3", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
-        { id: "unit-4", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
-        { id: "unit-5", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
+        { id: "unit-1", cartonId: "CTN-1", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 1 },
+        { id: "unit-2", cartonId: "CTN-2", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 2 },
+        { id: "unit-3", cartonId: "CTN-3", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 3 },
+        { id: "unit-4", cartonId: "CTN-4", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 4 },
+        { id: "unit-5", cartonId: "CTN-5", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 5 },
       ],
     ]);
 
@@ -1064,6 +1314,31 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
 
     expect(result).toEqual({ ok: true, selectedCount: 5, requiredCount: 5 });
     expect(db.update).toHaveBeenCalled();
+  });
+
+  it("confirms reserved cartons at a split storage location without a carton QR", async () => {
+    const db = makeWithdrawalDb([], [
+      [{ id: "line-a", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
+      [
+        { id: "unit-a1", cartonId: "CTN-A1", locationId: "loc-a", pickListItemId: "line-a", unitIndex: 1 },
+        { id: "unit-a2", cartonId: "CTN-A2", locationId: "loc-a", pickListItemId: "line-a", unitIndex: 2 },
+      ],
+      [],
+    ], [], [{ id: "loc-a" }]);
+
+    const result = await selectPickUnit(
+      pickerResolver(),
+      "pick-list-1",
+      "A1-01",
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: true, selectedCount: 2, requiredCount: 2 });
+    expect(db._updated).toContainEqual(expect.objectContaining({ status: "selected" }));
+    expect(db._inserted).toContainEqual(expect.arrayContaining([
+      expect.objectContaining({ cartonId: "CTN-A1", previousStatus: "reserved", newStatus: "selected" }),
+      expect.objectContaining({ cartonId: "CTN-A2", previousStatus: "reserved", newStatus: "selected" }),
+    ]));
   });
 });
 
@@ -1139,14 +1414,11 @@ describe("dispatchPickList — already dispatched (R7.6, design.md §7)", () => 
 // (R3.3, design.md §7 "the dispatch command rechecks ... pick-list status
 //  and commitment ownership" / "one atomic transaction")
 //
-// TOCTOU gap (offline-sync-reviewer, 2026-08-20; see the KNOWN GAP comment
-// directly above the `already_dispatched` guard in
-// lib/actions/withdrawals.ts): the initial `pick_lists` SELECT that backs
-// the already_dispatched idempotency guard above is currently a plain,
-// non-locking read under READ COMMITTED. Two genuinely concurrent
-// dispatchPickList calls for the same pickListId can both read
-// status !== 'dispatched' before either commits, both pass the guard, and
-// both run the full per-line loop — producing duplicate immutable
+// TOCTOU guard (offline-sync-reviewer, 2026-08-20): the initial `pick_lists`
+// SELECT that backs the already_dispatched idempotency guard must be a locking
+// read. Without one, two concurrent dispatchPickList calls for the same
+// pickListId can both read status !== 'dispatched' under READ COMMITTED, both
+// pass the guard, and both run the full per-line loop, producing duplicate
 // inventory_transactions rows and duplicate commitment-line executions.
 // R3.3's "atomically decrements... releases... writes an immutable pick
 // transaction" and design.md §7's "the dispatch command rechecks... pick-list
@@ -1200,7 +1472,7 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
     const picked = pickListRow({ status: "picked" });
     const db = makeWithdrawalDb([picked], [
       [picked],
-      [{ id: "pick-list-item-uuid-1", numberOfBoxes: 1 }],
+      [{ id: "pick-list-item-uuid-1", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false }],
       [{ id: "commitment-uuid-1", status: "active", expiresAt: null }],
     ]);
 
@@ -1236,6 +1508,13 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
         locationId: "loc-uuid-1",
         qty: 10,
         numberOfBoxes: 1,
+        // Expiry gate fields the implementation selects (lots.expiry_date,
+        // lots.status, items.expiry_policy*, items.is_perishable). In-date stock.
+        expiryDate: null,
+        lotStatus: "available",
+        expiryPolicy: "block_release",
+        expiryPolicyVersion: 1,
+        isPerishable: false,
       }],
       [{ id: "commitment-uuid-1", status: "active", expiresAt: null }],
       [{ pickListItemId: "pick-list-item-uuid-1" }],
@@ -1275,11 +1554,8 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
 
 // ---------------------------------------------------------------------------
 // dispatchPickList — Commitment expiry enforcement: Stage 2 real-time
-// rejection (RED step — dispatchPickList does not yet check expires_at at
-// all; every commitmentLineRow fixture below carries an expiresAt the
-// current implementation never reads, so the expired-commitment test is
-// expected to fail because dispatch still SUCCEEDS today (ok: true) instead
-// of being rejected, not because of a fixture typo.)
+// rejection. dispatchPickList reads the commitment's expires_at and rejects
+// an expired commitment with commitment_expired before any dispatch write.
 //
 // Traceability:
 //   specs/00-steering/revision-log.md — "Spec 08 — Pick-list expiry
@@ -1296,7 +1572,7 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
 //     protects; the check runs before any of §7's numbered dispatch-write
 //     steps (decrement/release/insert transaction/status transitions).
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/tasks.md
-//     Task 4 (unchecked): "Implement safe cancellation/release/expiry before
+//     Task 4 (checked 2026-08-22): "Implement safe cancellation/release/expiry before
 //     dispatch with concurrency protection."
 //
 // Error-string proposal (flagged, not gospel): "commitment_expired" — chosen
@@ -1323,6 +1599,11 @@ describe("dispatchPickList — commitment expiry enforcement (24-hour TTL PO dec
     locationId: "loc-uuid-1",
     qty: 10,
     numberOfBoxes: 1,
+    expiryDate: null,
+    lotStatus: "available",
+    expiryPolicy: "block_release",
+    expiryPolicyVersion: 1,
+    isPerishable: false,
   };
 
   it("(AC: expired commitment rejected in real time, no dispatch write) returns { ok: false, errors: ['commitment_expired'] } and inserts NO inventory_transactions 'pick' row when the commitment's expires_at is in the past", async () => {
@@ -1643,13 +1924,10 @@ function makeCapturingUpdate(opts: {
   // PostgresJsPreparedQuery.execute(), which returns `client.unsafe(...)`
   // directly, unmapped, whenever no `fields`/`customResultMapper` is
   // present, i.e. exactly the `.set().where()` shape with no `.returning()`
-  // this codebase's update call sites use). No existing call site in this
-  // codebase currently reads an affected-row-count from an update result --
-  // this is deliberately the first one to need it (see
-  // dispatchPickList's lot_location_balances CAS-guard update and its own
-  // documented residual gap), so this mock invents the shape that update
-  // will need to check against, rather than reusing an existing pattern
-  // that doesn't exist yet.
+  // this codebase's update call sites use). dispatchPickList's
+  // lot_location_balances CAS-guard update reads the affected-row count and
+  // returns concurrent_modification on zero rows, so this option is what
+  // lets the test simulate a lost race.
   //
   // Returning `undefined` from this callback (including when the option
   // itself is omitted entirely) preserves the exact prior behavior for
@@ -1674,14 +1952,17 @@ function makeCapturingUpdate(opts: {
         };
       }
       const rowCount = opts.rowCountForCall?.(table, n);
+      const whereResult = Promise.resolve(rowCount === undefined ? undefined : Object.assign([], { count: rowCount }));
+      Object.assign(whereResult, {
+        returning: vi.fn().mockResolvedValue([{ id: `updated-${table}-${n}` }]),
+      });
+      const where = vi.fn().mockReturnValue(whereResult);
       if (rowCount !== undefined) {
         return {
-          where: vi
-            .fn()
-            .mockResolvedValue(Object.assign([], { count: rowCount })),
+          where,
         };
       }
-      return { where: vi.fn().mockResolvedValue(undefined) };
+      return { where };
     }),
   }));
   return { fn, calls };
@@ -1696,19 +1977,33 @@ const lineA = {
   id: "pli-uuid-1",
   pickListId: dispatchPickListRow.id,
   itemId: "item-uuid-1",
+  itemCode: "ITEM-A",
   lotId: "lot-uuid-1",
+  lotNumber: "LOT-A",
   locationId: "loc-uuid-1",
   qty: 10,
   numberOfBoxes: 1,
+  expiryDate: null,
+  lotStatus: "available",
+  expiryPolicy: "block_release",
+  expiryPolicyVersion: 1,
+  isPerishable: false,
 };
 const lineB = {
   id: "pli-uuid-2",
   pickListId: dispatchPickListRow.id,
   itemId: "item-uuid-2",
+  itemCode: "ITEM-B",
   lotId: "lot-uuid-2",
+  lotNumber: "LOT-B",
   locationId: "loc-uuid-2",
   qty: 4,
   numberOfBoxes: 1,
+  expiryDate: null,
+  lotStatus: "available",
+  expiryPolicy: "block_release",
+  expiryPolicyVersion: 1,
+  isPerishable: false,
 };
 
 const balanceA = {
@@ -1764,6 +2059,7 @@ function makeFullDispatchDb(
       callNumberForTable: number,
     ) => number | undefined;
   } = {},
+  includeOutboundHandlingUnit = false,
 ) {
   const queues = new Map<TableRef, unknown[][]>();
   queues.set(pickLists, [[dispatchPickListRow]]);
@@ -1773,30 +2069,58 @@ function makeFullDispatchDb(
   // per line, matching each line's numberOfBoxes: 1.
   queues.set(inventoryUnits, [
     [
-      { pickListItemId: "pli-uuid-1" },
-      { pickListItemId: "pli-uuid-2" },
+      { id: "carton-1", cartonId: "CARTON-1", locationId: "loc-uuid-1", pickListItemId: "pli-uuid-1" },
+      { id: "carton-2", cartonId: "CARTON-2", locationId: "loc-uuid-2", pickListItemId: "pli-uuid-2" },
     ],
+    [
+      { id: "carton-1", palletRef: "original-pallet-1", pickListItemId: "pli-uuid-1" },
+      { id: "carton-2", palletRef: "original-pallet-2", pickListItemId: "pli-uuid-2" },
+    ],
+    includeOutboundHandlingUnit ? [
+      { currentHandlingUnitRef: "inserted-1" },
+      { currentHandlingUnitRef: "inserted-1" },
+    ] : [],
+    [],
   ]);
   // Consumed once per line, in pick_list_items order (lineA then lineB).
   queues.set(lotLocationBalances, [[balanceA], [balanceB]]);
   queues.set(inventoryCommitmentLines, [[commitLineA], [commitLineB]]);
+  queues.set(locations, [[{ isActive: true, locationType: "storage" }]]);
 
   const forCalls: Array<{ table: TableRef; strength: string }> = [];
   const select = makeQueuedSelect(queues, forCalls);
   const insertCap = makeCapturingInsert();
   const updateCap = makeCapturingUpdate(updateOpts);
+  const execute = vi.fn().mockResolvedValue([{ handling_unit_id: "DSGC-HU-20261215-000001" }]);
 
   return {
     select,
     insert: insertCap.fn,
     update: updateCap.fn,
+    execute,
     _insertCalls: insertCap.calls,
     _updateCalls: updateCap.calls,
+    _execute: execute,
     _forCalls: forCalls,
   };
 }
 
 describe("dispatchPickList — Stage 2 full transaction contract (R3.3, design.md §7)", () => {
+  it("keeps source-pallet dispatch on its original handling unit when no outbound tote QR is requested", async () => {
+    const db = makeFullDispatchDb();
+
+    const result = await dispatchPickList(
+      supervisorResolver(),
+      dispatchPickListRow.id,
+      ["pli-uuid-1", "pli-uuid-2"],
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(db._insertCalls.some((call) => call.table === pallets && call.values.handlingUnitType === "tote")).toBe(false);
+    expect(db._updateCalls.filter((call) => call.table === inventoryUnits).every((call) => call.values.status === "dispatched")).toBe(true);
+  });
+
   it(
     "(AC: one inventory_transactions row per pick_list_items line, with real per-line " +
       "lotId/itemId/qty/fromLocationId/pick_list_id, never a single aggregate row and " +
@@ -2020,8 +2344,8 @@ describe("dispatchPickList — Stage 2 full transaction contract (R3.3, design.m
 //     residual gap: "the balance update still has no `.returning()`/
 //     row-count check, so a lost race on a *different* pick list touching
 //     the same `lot_location_balances` row can't be detected... left as an
-//     accepted, documented follow-up, not blocking." This test closes that
-//     follow-up's RED step.
+//     accepted, documented follow-up, not blocking." This test covers that
+//     follow-up (the CAS zero-row check is now implemented).
 //   lib/actions/withdrawals.ts's own inline comment directly above the
 //     `lotLocationBalances` CAS-guard `.update()` call: "A losing writer's
 //     UPDATE affects zero rows and the caller has no way to notice and
@@ -2069,11 +2393,9 @@ describe(
           deps,
         );
 
-        // Must be a distinct, recoverable error result -- not a silent
-        // { ok: true }. The current implementation never reads the
-        // `.where(...)` result at all, so it cannot distinguish this case
-        // from an ordinary successful update and always resolves
-        // `{ ok: true }` here today.
+        // Must be a distinct, recoverable error result, not a silent
+        // { ok: true }. The CAS guard reads the affected-row count and returns
+        // concurrent_modification when it is zero.
         expect(result.ok).toBe(false);
         if (!result.ok) {
           expect(Array.isArray(result.errors)).toBe(true);

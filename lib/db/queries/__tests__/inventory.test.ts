@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildStockAllocationPreview, type StockViewRow } from "../inventory";
+
+// Perishable fixtures use 2026 expiry dates; pin the clock before them so the
+// expiry gate (evaluateExpiry, block_release) does not age them out.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-01-15T00:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const baseRow: StockViewRow = {
   itemId: "item-1", itemCode: "ITEM-1", itemName: "Test item", defaultSupplierPartyId: "party-1", uom: "piece",
@@ -36,6 +46,16 @@ describe("buildStockAllocationPreview", () => {
   it("never returns a partial plan when stock is insufficient", () => {
     expect(buildStockAllocationPreview([baseRow], "item-1", 11)).toEqual({
       ok: false, strategy: "FIFO", error: "insufficient_stock",
+    });
+  });
+
+  it("keeps palletization-pending migrated stock out of allocation", () => {
+    expect(buildStockAllocationPreview([
+      { ...baseRow, lotStatus: "palletization_pending", qtyRemaining: 80 },
+    ], "item-1", 1)).toEqual({
+      ok: false,
+      strategy: "FIFO",
+      error: "insufficient_stock",
     });
   });
 });

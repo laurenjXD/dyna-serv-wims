@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Building2, Plus } from "lucide-react";
+import { Building2, Plus } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { PartyListRow } from "@/lib/db/queries/parties";
 
@@ -15,15 +15,26 @@ const ROLE_BADGE_STYLES: Record<string, { label: string; bg: string; text: strin
   internal_supplies: { label: "Internal Supplies", bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
 };
 
+const ROLE_FILTER_OPTIONS = Object.entries(ROLE_BADGE_STYLES).map(([value, style]) => ({
+  value,
+  label: style.label,
+}));
+
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 
 export function OrganizationsEnrollmentTable({
   data,
   canManage = false,
+  search = "",
 }: {
   data: PartyListRow[];
   canManage?: boolean;
+  search?: string;
 }) {
+  const tableSearch = useEnrollmentTableSearch(search);
+  const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<PartyListRow, unknown>[]>(() => [
     // 1. Organization Code
     {
@@ -64,10 +75,14 @@ export function OrganizationsEnrollmentTable({
     // 3. Business Roles
     {
       id: "roles",
+      // The roles value is an array on the row model. Defining an accessor is
+      // required for TanStack Table to mark this id-only column filterable.
+      accessorFn: (row) => row.roles ?? [],
       header: "Business Roles",
       meta: {
-        filterVariant: "text",
-        filterLabel: "Role",
+        filterVariant: "multi-select",
+        filterLabel: "Business Roles",
+        filterOptions: ROLE_FILTER_OPTIONS,
       },
       cell: (info) => {
         const roles = info.row.original.roles ?? [];
@@ -143,7 +158,7 @@ export function OrganizationsEnrollmentTable({
       },
       cell: (info) => (
         <span className="font-mono text-sm text-text-grey font-medium">
-          {new Date(info.getValue() as string | Date).toLocaleDateString()}
+          {formatDate(info.getValue() as string | Date)}
         </span>
       ),
     },
@@ -151,9 +166,10 @@ export function OrganizationsEnrollmentTable({
     // 6. Action
     {
       id: "actions",
-      header: "Action",
+      header: "Actions",
       meta: {
         align: "right",
+        mobileActionDisclosure: false,
       },
       cell: (info) => {
         const party = info.row.original;
@@ -161,7 +177,7 @@ export function OrganizationsEnrollmentTable({
           <div className="flex items-center justify-end gap-1.5">
             <Link
               href={`/master-data/parties/${party.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-sm"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               View
             </Link>
@@ -169,22 +185,28 @@ export function OrganizationsEnrollmentTable({
         );
       },
     },
-  ], []);
+  ], [formatDate]);
 
   return (
     <DataTable
       columns={columns}
       data={data}
+      enableGlobalSearch
+      searchLabel="Search organizations"
+      searchValue={tableSearch.searchValue}
+      onSearchValueChange={tableSearch.onSearchValueChange}
+      stickyColumnIds={["code"]}
       title="Organizations Directory"
+      headerToolbarPlacement="below-title"
       subtitle="Master directory of Suppliers, Customers, End-Customers, and Internal Supplies organizations"
       icon={<Building2 size={18} />}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ExportDataButton
             data={data}
             filename="organizations_directory"
             sheetName="Organizations"
-            buttonLabel="Export Orgs"
+            buttonLabel="Export loaded rows"
             columns={[
               { header: "Code", key: "code" },
               { header: "Name", key: "name" },
@@ -198,7 +220,7 @@ export function OrganizationsEnrollmentTable({
           {canManage && (
             <Link
               href="/master-data/parties/new"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-sm"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2"
             >
               <Plus size={14} /> New Organization
             </Link>

@@ -1,7 +1,16 @@
 # Party & Item Enrollment — Implementation Plan
 
 Status: Approved
-Updated: 2026-10-14 (Phase 2 amendment: canonical roles, RBE, Data Management, and billing boundary)
+
+## Approved SPQ item-policy enrollment amendment
+
+- [ ] Add the per-item/per-model `item_withdrawal_pack_policies` table and edit controls with defaults supplied by the selected Inventory Model: Supplies=`loose_allowed`, VMI/Trading=`required`.
+- [ ] Permit only `items.manage` users to change the policy; explain required/advisory/loose-allowed meaning in the form and show that policy edits do not rewrite existing stock or documents.
+- [ ] Validate positive integer SPQ and compatible UOM/model policy; retain item policy and SPQ version evidence for draft revalidation.
+- [ ] Add permission, validation, model-default, history, and mobile form tests.
+
+Approval: Product Owner User, explicit request to design and implement SPQ withdrawal, 2026-12-21; second approver System standing approval convention, 2026-12-21.
+Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 
 ## Implementation gate
 
@@ -92,10 +101,10 @@ Testing: Unit validation/calculation tests; real-Postgres constraints/RLS integr
 Testing: Unit validation/calculation tests; real-Postgres constraints/RLS integration; Playwright create/edit/deactivate flows.
 
 - [ ] Define typed location input/read models mapped to the approved `locations` schema (design.md §2 canonical fields block).
-- [ ] Build the location form with `zone`, `rack`, `level`, `position`, `location_type` dropdown, `max_cbm_capacity`, and active state; server computes and displays the `Rack+Level-Position` label (design.md §6a Create step 3).
-- [ ] Validate `max_cbm_capacity` positivity, `location_type` enum membership, and required field combinations on client and server.
+- [ ] Build the location form with a `Storage`/`RCV`/`Hold` zone select; disable and grey rack, level, position, and max CBM for RCV/Hold; server computes the storage `Rack+Level-Position` label (design.md §6a).
+- [ ] Validate storage rack A–I, level 1–4, position A 1–30/B–I 1–15, positive max CBM, and RCV/Hold NULL-field semantics on client and server.
 - [ ] Enforce server-side `label` uniqueness re-validation on both create and edit (design.md §6a Create step 4, Edit/deactivate).
-- [ ] Build paginated/searchable location list with `locations.read`-scoped filtering (design.md §7).
+- [ ] Build paginated/searchable location Table View with `locations.read`-scoped filtering; include Storage, RCV, and Hold rows, leaving rack-specific cells blank for RCV/Hold (design.md §7).
 - [ ] Build location detail/edit/deactivate flow with the same stale-edit protection pattern used for parties/items.
 - [ ] Prevent destructive deletion when `lot_location_balances` or `inventory_transactions` reference the location; preserve historical records (requirements.md R3.8, design.md §6a Edit/deactivate).
 - [ ] Gate create/edit/deactivate behind `locations.manage`; gate read/list behind `locations.read` — verify both against the `02-rbac-roles` §3.2 catalog before implementation, do not invent capability names.
@@ -179,6 +188,7 @@ Testing: All applicable layers below.
 ### Manual QA
 
 - [ ] Verify role labels (Supplier, Customer, End-Customer, Internal Supplies) are presented as business classifications and not application roles; legacy labels are migration-only.
+- [ ] Verify Supplier is the only role admitted by the default inbound-source selector; Customer is the direct buyer for VMI and Trading; End-Customer is the non-billable recipient role, and billing follows the transaction's customer/bill-to role.
 - [ ] Verify no UI uses `suppliers`, `SKU`, `bins`, or `warehouse_id` as entity concepts.
 - [ ] Verify price/help text does not imply final Trading pricing or authoritative VMI billing.
 - [ ] Verify database/reference impact behavior before deactivation.
@@ -194,7 +204,7 @@ Status: Pending Reapproval
 - [x] Define and execute an auditable backfill for existing customer RBE classifications; reject ambiguous records for manual review.
 - [ ] Make party, canonical roles, and RBE mutations atomic and server-authorized; reject legacy role values for new writes.
 - [ ] Implement conditional enrollment: RBE fields only for Customer, no billing/SOA output for End-Customer, and no client-only enforcement.
-- [ ] Implement the shared billable-party policy with `12-vmi-billing`/customer consumers: SOA restricted to VMI and Customers, billing restricted to VMI, Supplier invoices addressed to Dyna Serv, End-Customers excluded.
+- [ ] Implement the shared billable-party policy with `12-vmi-billing`/customer consumers: SOA and billing follow the transaction's Customer/bill-to party for VMI and Trading, Supplier invoices are addressed to Dyna Serv, and End-Customers are excluded as recipients.
 - [ ] Add Data Management subtabs for Organizations, Material, Locations, and Exports; preserve canonical database identifiers while updating labels.
 - [ ] Add a complete server-backed export with capability checks, scope filtering, canonical roles/RBE values, and no page-size truncation.
 - [ ] Extend email generation with optional CC validation and pipeline handoff; add regression coverage.
@@ -204,6 +214,24 @@ Status: Pending Reapproval
 
 ## Sign-off
 
+### Approved shared pallet capacity amendment — 2026-12-18
+
+- [ ] Add authorized location configuration for `max_pallet_count`, maximum weight, stacking permission/height, and dimension-bounded m³ capacity; default existing positions to one pallet.
+- [ ] Verify capacity display and configuration at narrow/wide sizes, including the reported 10,000 m³ case.
+- [ ] Add validation and authorization tests for positive limits and audited configuration updates.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
+
+## Sign-off
+
+## Zone-only tracking areas amendment — 2026-10-23
+
+Status: Approved
+
+- [x] Update the shared schema/migration contract for nullable RCV/Hold fields and storage-only labels/capacity.
+- [x] Product owner approval — User, 2026-10-23.
+- [x] Technical/data-model/RBAC review and second approval — System standing approval, 2026-10-23.
+
 - [ ] `01-core-data-model` fields and constraints are amended, approved, and reconciled for canonical roles and RBE.
 - [ ] RBAC/RLS review passes for Data Management subtabs and exports.
 - [ ] All applicable tests pass, including migration and real-Postgres testing.
@@ -211,3 +239,110 @@ Status: Pending Reapproval
 - [ ] `design-system-auditor` review passes for updated terminology and responsive export/subtab surfaces.
 - [x] Product owner approval — Developer approval, 2026-10-14.
 - [x] Second approver approval — Developer approval, 2026-10-14.
+
+## Flow-specific relationships amendment — 2026-10-22
+
+Status: Approved
+
+- [x] Add Organization-form management for VMI Customer, Trading Customer, and Trading Supplier relationships.
+- [x] Enforce role compatibility and duplicate prevention server-side.
+- [x] Product owner approval — Developer approval, 2026-10-22.
+- [x] Second approver approval — Developer approval, 2026-10-22.
+
+## Pending reapproval — Organization role-family correction implementation
+
+- [ ] Retain Internal Supplies in new Organization role controls, validation,
+  filters, exports, and user-facing terminology; map both current
+  `internal_supplies` and deployed legacy `internal_warehouse` through a
+  documented read-compatible adapter without replacing the enum.
+- [ ] Enforce the four Organization role families and their Inventory Model
+  relationship matrix in server validation and database constraints.
+- [ ] Verify the already-existing role migration and deployment state before
+  any backfill; preserve and render historical `internal_warehouse` references
+  as Internal Supplies without data loss or a new relationship row.
+- [ ] Add unit, real-Postgres/RLS, and Playwright coverage for all valid and
+  invalid role/Inventory Model selections, multi-role Organizations, stale
+  enrollment forms, and legacy-record rendering.
+
+### Amendment sign-off
+
+- [x] Product Owner approval — User, 2026-10-22 (cross-cutting plan).
+- [ ] Technical/data-model/RBAC review and real-Postgres verification.
+- [x] Second amendment sign-off — System standing approval, 2026-10-22.
+
+## Role semantics amendment — outbound recipient and relationship boundaries (2026-10-22)
+
+Status: Approved
+
+The canonical business classifications now have explicit relationship meanings: Supplier is the Trading-side inbound source; Customer is the company's direct buyer for VMI and Trading; End-Customer is the non-billable outbound recipient; Internal Supplies is internal warehouse use. Customer and End-Customer may coexist on a party master record, while each transaction selects its bill-to/customer and ship-to/end-customer roles. The item default-supplier selector is Supplier-only (with legacy `vendor` migration compatibility), and outbound recipient selection is governed by `end_customer_party_id` in the approved `08`/`10` contract.
+
+- [x] Product owner approval — Developer approval, 2026-10-22.
+- [x] Second approver approval — Developer approval, 2026-10-22.
+- [x] Material Origin Organization amendment (2026-10-26): permit only active
+  `trading_supplier` and `vmi_customer` relationships, derive the Inventory
+  Model from the selected relationship and persist the source/category
+  context, keep it read-only after selection, and preserve
+  Trading=Dyna-Serv ownership versus VMI=VMI-Customer ownership at receipt.
+- [x] Add the additive compatibility model and server validation; focused unit
+  coverage and TypeScript verification pass.
+- [ ] Complete real-Postgres/RLS and Playwright coverage for this amendment.
+- [x] Product Owner approval — User, 2026-10-26.
+- [x] Technical/data-model/RBAC review — bounded implementation uses the
+  existing `default_supplier_party_id` source reference and persisted category
+  `flow_type`; no destructive core-schema change is introduced.
+- [x] Second-approver approval — System standing approval, 2026-10-26.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+- [ ] Expose Block release / Allow with acknowledgement as an explicit item policy independent of perishability, including audited changes and conservative legacy defaults.
+- [x] Incorporate the approved amendment requirements/design/tasks and canonical storage/security choices.
+- [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
+- [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
+- [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Amendment 2026-12-10 — Receiving lot groups and customisable locations
+
+> **Unblocked 2026-12-10:** both sign-offs recorded below. Each item still needs its own RED → GREEN → VERIFY evidence before it is checked off. Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
+
+- [ ] Phase 5 (R-LG-10 to R-LG-12): free-text location label, case-insensitive uniqueness, capacity validation; migration `0078_location_free_label_and_pick_sequence.sql`.
+- [ ] Phase 9: location edit form and WRR form without lot field (Playwright).
+
+Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).
+
+## Shared master-data CRUD presentation amendment (2026-12-18)
+
+Status: Approved. Product Owner approval: User, explicit instruction to unify
+and implement, 2026-12-18. Technical/design approval: System after approved
+contract and HIG reconciliation, 2026-12-18.
+
+- [x] Align organization, item, and location list action placement, states,
+  forms, save feedback, and responsive office/mobile treatments to the shared
+  UI components without changing fields, business validation, auth, or action
+  semantics. Completed 2026-12-18 with local shared Master Data tokens,
+  consistent 44px controls/actions, safe-area-aware sticky actions for long
+  forms, and stacked Material import preview cards on mobile.
+- [x] Preserve current DataTable/TanStack patterns and server-owned filtering,
+  paging, and capability-gated actions. Catalog query/table behavior unchanged;
+  Location view switch now uses the flat underline tab pattern.
+- [x] Review add, edit, view, and deactivate states for coherence while
+  retaining deactivate-not-delete behavior and domain-specific forms.
+- [x] Obtain a read-only design-system audit; do not self-certify. Final audit
+  found no remaining presentation issues; responsive behavior reviewed in
+  source. Browser-rendered mobile QA remains a separate verification step.
+
+- [x] Product Owner resolved Material form order (2026-12-18): Material Origin Organization → inherited read-only Inventory Model → Category → Subcategory → identity/code; the Organization is the source of truth for the model.
+- [x] Product Owner approved a safe-area-aware sticky Save/Cancel action bar for long enrollment forms and inclusion of existing Material import and Location generator flows in the shared presentation pass (2026-12-18).
+- [x] Product Owner approval — User, 2026-12-18. Technical/design approval — System after reconciling the requirements, design, UI plan, and HIG guidance, 2026-12-18.
+
+Verification: `tsc --noEmit`, ESLint on changed UI files, production build, and
+focused Vitest coverage for enrollment and Organization form/detail actions
+passed; `git diff --check` passed. The focused suite reported 3 files and 21
+tests passing. The full non-integration suite reported 307 files/3,723 tests
+passing and 28 files/104 tests failing in untouched areas including Receiving,
+Inventory, Outgoing, Sync, Profile, and Settings; those failures remain open.
+
+No schema, Server Action, role, data, or mutation changes are in scope.

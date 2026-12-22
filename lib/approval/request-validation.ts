@@ -1,5 +1,6 @@
 import { policyRegistry } from "./policy-registry";
 import { FifoOverrideSnapshotSchema } from "./fifo-override-snapshot";
+import { OutboundSourceDiscrepancySnapshotSchema } from "./outbound-source-discrepancy-snapshot";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -38,11 +39,12 @@ const SNAPSHOT_VALIDATORS: Record<
     }
     return { ok: true };
   },
-};
-
-// Minimum reason length per policy type
-const POLICY_REASON_MIN_LENGTH: Record<string, number> = {
-  fifo_override: 10,
+  outbound_source_discrepancy: (snapshot) => {
+    const parsed = OutboundSourceDiscrepancySnapshotSchema.safeParse(snapshot);
+    return parsed.success
+      ? { ok: true }
+      : { ok: false, messages: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`) };
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -109,13 +111,7 @@ export function validateCreateRequest(input: unknown): CreateRequestResult {
 
   // Step 3: Validate reason
   const rawReason = raw["reason"];
-  const minLength = POLICY_REASON_MIN_LENGTH[rawType] ?? 10;
-  if (typeof rawReason !== "string" || rawReason.length < minLength) {
-    addFieldError(
-      "reason",
-      `reason must be at least ${minLength} characters for policy type '${rawType}'.`,
-    );
-  }
+  const normalizedReason = typeof rawReason === "string" ? rawReason : "";
 
   // Step 4: Validate target_snapshot against policy-specific schema
   const rawSnapshot = raw["target_snapshot"];
@@ -151,7 +147,7 @@ export function validateCreateRequest(input: unknown): CreateRequestResult {
     validated: {
       type: rawType,
       idempotency_key: rawIdempotencyKey as string,
-      reason: rawReason as string,
+      reason: normalizedReason,
       target_snapshot: rawSnapshot,
     },
   };

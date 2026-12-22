@@ -2,6 +2,37 @@
 
 Status: Approved
 
+## Approved palletization timing amendment
+
+The approved [deferred opening-stock palletization amendment](amendment-deferred-opening-palletization.md)
+supersedes pre-commit pallet building. Migration commits reviewed item/lot
+quantities and exact locations first. Pending stock is visible in inventory,
+but not available to pallet-based operations. A separate post-commit builder
+confirms physical contents, creates pallets and allocations, and activates
+only the built quantities. Grouping by location is a suggestion only.
+
+## Approved amendment status
+
+The approved
+[amendment-multi-organization-history-and-ux.md](amendment-multi-organization-history-and-ux.md)
+supersedes conflicting UBoT-only and reference-only historical clauses in
+this design. Required Specs 01, 04, 07, and 08 historical-import contract
+amendments are approved and linked from their parent specs. Spec 10 documents
+are not synthesized by the approved ledger-only history contract.
+
+The approved [Receiving-style guided wizard amendment](amendment-receiving-style-guided-wizard.md)
+owns the current operator UX. It supersedes the visible three-step flow with
+Receiving-style progress, automatic organization/material/movement/billing
+detection, sheet-specific mapping, and progressive disclosure. Opening pallet
+counts, location checks, and manifest reconciliation remain required in Review
+& Import. Unsupported billing data remains linked source evidence.
+
+The approved [field-based automatic detection amendment](amendment-field-based-automatic-detection.md)
+supersedes only that amendment's sheet-card presentation. The current UI shows
+compact required-field mapping rows, expands unresolved fields, and exposes
+sheet/column selection only for manual changes. Existing detection and backend
+integrity contracts remain in effect.
+
 ## Confirmed Initial Profile Decisions
 
 The first simulation seed is for UBoT Incorporated Limited under the VMI
@@ -48,6 +79,13 @@ source workbook
 
 The source file and staging records are evidence. Canonical WIMS tables remain
 the operational source of truth after commit.
+
+Opening stock is committed with a non-pickable pending state until a physical
+Pallet Builder action is confirmed. The builder keeps exact source-row and
+balance provenance, allows multiple physical pallets at distinct positions,
+and conserves each item's lot quantity across built and still-pending amounts.
+Its position grouping only narrows the search set; it does not establish
+physical pallet contents.
 
 ## Adapter contract
 
@@ -142,9 +180,10 @@ reference evidence and may be viewed or exported with the migration batch.
 Opening balances represent the state at one explicit date; they are not
 pretended receiving documents. The implementation must use the core model's
 approved transaction/event convention so that stock totals, location balances,
-and audit history agree. Existing carton-level traceability rules remain in
-force: aggregate Excel box counts do not create fabricated individual carton
-identities. The initial UBoT date is `2026-10-09`. `RCV` balances are held as
+and audit history agree. Opening counts do not create fabricated physical
+identities from aggregate quantities. The initial UBoT date is `2026-10-09`.
+The post-commit Pallet Builder records only pallets that physically exist and
+links each manifest to source rows. `RCV` balances are held as
 temporary receiving/holding stock according to the approved location semantics,
 not silently treated as ordinary storage.
 
@@ -165,6 +204,78 @@ server-side and must not rely on a client-only review screen.
 - Authorization tests for upload, review, approval, commit, and override.
 - Playwright coverage for dry-run preview, error review, approval, commit, and
   post-seed inventory verification.
+
+## Superseded three-step UX review record
+
+The former approved three-step Setup → Review → Confirm flow applied progressive
+disclosure, a compact readiness/reconciliation summary, issue-first drilldown,
+and one primary action per step. Relevant Apple Human Interface Guidelines
+topics reviewed: Layout (visual hierarchy, progressive disclosure, adaptability),
+Accessibility (clear labels and status, information not conveyed by color alone),
+and Feedback (accurate progress and confirmed completion). Local impeccable
+guidance reviewed: distill and operate; reduce simultaneous controls and
+surface only the next useful decision while preserving access to detail. The
+repository `/ui-ux-pro-max` skill was applied: UX search covered visible
+keyboard focus, progress indicators, and inline error placement; Next.js search
+covered server-side validation and authorization. These notes are retained as
+history; the current layout and HIG review are recorded in
+[amendment-receiving-style-guided-wizard.md](amendment-receiving-style-guided-wizard.md).
+Apply all guidance as accessible web patterns; do not claim Apple-platform
+conformance.
+
+## AI mapping implementation review — 2026-12-21
+
+The generic multi-organization mapper may request OpenRouter suggestions only
+for columns left unclear by deterministic inference. The server sends bounded
+neutral sheet labels, headers, detected roles, and value-shape summaries;
+workbook rows, cell values, organization assignments, and source sheet names are
+not included. Suggestions are stored
+with provider/schema provenance and require an explicit accept/reject decision
+before an accepted target is added to staging input. The deterministic parser,
+role constraints, validators, reconciliation, and administrator commit remain
+authoritative. The action fails closed unless `OPENROUTER_DATA_POLICY_APPROVED`
+is explicitly true and the configured free-model provider is available.
+
+The review controls consulted Apple HIG Buttons, Accessibility, and Feedback on
+2026-12-20. Web translations use clear text labels, keyboard focus, touch-sized
+targets, inline live status, and no modal interruption for per-column review.
+Platform-only button treatments are not applied. Local impeccable Operate,
+Harden, and craft-floor guidance was reviewed; the controls sit within each
+sheet's progressive-disclosure section and provider failure leaves deterministic
+mapping available.
+
+## UI guidance reviewed for deferred Pallet Builder
+
+Apple HIG Feedback, Search Fields, Searching, Accessibility, and Layout were
+reviewed. The builder keeps pending status next to the stock it describes,
+uses search to find contents within the selected position, and reserves
+interruptive confirmation for the physical build action. These principles are
+translated to accessible web patterns and do not claim Apple-platform
+conformance. The local unslop skill was applied for quiet chrome, consistent
+spacing, concise labels, and a single prominent build action.
+
+## Operator-selected scope and item-code meaning
+
+The approved [operator-selected sheet scope and item identifiers amendment](amendment-operator-selected-sheet-scope-and-item-identifiers.md)
+requires a per-sheet setup stage before mapping. Organization, inventory model,
+and treatment begin unset and are selected by the operator. Detection and AI
+may suggest source-column mappings only; neither can override scope. Once
+setup is complete, show a compact read-only scope summary while the operator
+reviews field mappings. Keep date boundary controls beside only the treatments
+that need them.
+
+In field mapping, `Item Code` remains reviewable when its meaning depends on
+model. VMI may map the customer's item code to WIMS `item_code`. Trading maps
+the company DSGC identifier to WIMS `item_code`; a supplier source may also be
+mapped to `supplier_item_code`, and only an explicit second mapping adopts it
+as `dsgc_item_number`. `customer_item_code` is reserved for the end-customer's
+identifier. The copy near these fields explains the distinctions without
+adding a separate dialog or stage.
+
+Apple HIG Layout, Accessibility, Entering Data, Labels, Feedback, and Design
+Principles were reviewed for this change. Use labelled native controls,
+progressive disclosure, visible focus, and inline missing-field feedback as
+web patterns. No Apple-platform conformance is claimed.
 
 ## Sign-off
 

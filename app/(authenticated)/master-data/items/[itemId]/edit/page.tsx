@@ -1,3 +1,4 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 // Item edit page — requires items.manage.
 
 import { notFound } from "next/navigation";
@@ -11,6 +12,7 @@ import {
 } from "@/lib/db/queries/items";
 import { ItemForm } from "../../_components/item-form";
 import { updateItemAction } from "../../_actions";
+import { MASTER_DATA_FORM_PANEL } from "../../../_components/presentation";
 
 interface PageProps {
   params: Promise<{ itemId: string }>;
@@ -35,6 +37,7 @@ export default async function EditItemPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <PageBreadcrumb backHref={`/master-data/items/${itemId}`} backLabel="Item" currentLabel="Edit Item" />
       <div className="mb-6">
         <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
           Edit Item
@@ -44,7 +47,7 @@ export default async function EditItemPage({ params }: PageProps) {
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className={MASTER_DATA_FORM_PANEL}>
         <ItemForm
           action={updateItemAction}
           item={item}

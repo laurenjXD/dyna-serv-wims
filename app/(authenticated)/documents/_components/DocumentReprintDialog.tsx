@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCw, X, AlertCircle } from "lucide-react";
+import { RotateCw, X, AlertCircle } from "@/components/ui/icons";
 import { requestDocumentReprintAction } from "../_actions";
 
 interface DocumentReprintDialogProps {
@@ -40,8 +40,8 @@ export function DocumentReprintDialog({
       } else {
         setErrorMsg(res.error || "Failed to initiate reprint");
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || "An unexpected error occurred");
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "An unexpected error occurred");
     } finally {
       setIsSubmitting(false);
     }
@@ -52,7 +52,7 @@ export function DocumentReprintDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="reprint-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
     >
       <div className="relative w-full max-w-lg rounded-3xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-3">
         <div className="flex items-center justify-between border-b border-outline-variant/30 pb-4">
@@ -93,7 +93,7 @@ export function DocumentReprintDialog({
               placeholder="e.g. Lost original, customer copy damaged..."
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
+              className="mt-1 h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
             />
           </div>
 

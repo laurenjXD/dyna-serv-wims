@@ -1,8 +1,11 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import Link from "next/link";
 import { useActionState } from "react";
-import { X, CheckCircle, Calculator, FileCheck, AlertCircle } from "lucide-react";
+import { X, CheckCircle, Calculator, FileCheck, AlertCircle } from "@/components/ui/icons";
 import { closeVmiPeriodAction, recordVmiPaymentAction } from "../_actions";
 
 type Option = { id: string; name: string; code: string };
@@ -38,7 +41,7 @@ export function PeriodCloseModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-xs">
       <div className="w-full max-w-xl rounded-xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-3 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-outline-variant/30 pb-4">
           <div>
@@ -71,7 +74,7 @@ export function PeriodCloseModal({
             <div className="rounded-lg bg-status-available/10 p-4 text-status-available">
               <div className="flex items-center gap-2 font-bold text-title-sm">
                 <CheckCircle size={20} />
-                Billing Draft Created Successfully
+                Billing draft created
               </div>
               <p className="mt-1 font-body text-body-sm">
                 Period Number: <span className="font-mono font-bold">{state.result.periodNumber}</span>
@@ -159,7 +162,7 @@ export function PeriodCloseModal({
 
               {paymentState.ok && (
                 <div className="rounded-lg bg-status-available/10 p-3 font-body text-body-sm text-status-available">
-                  Payment recorded successfully. The SOA balance will refresh when this period is reopened.
+                  Payment recorded. Reopen this period to refresh the SOA balance.
                 </div>
               )}
 
@@ -172,15 +175,15 @@ export function PeriodCloseModal({
                 </div>
                 <div>
                   <label htmlFor="payment-date" className="block font-label text-label font-bold text-on-surface">Date</label>
-                  <input id="payment-date" name="paymentDate" required type="date" className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-md" />
+                  <FilterDateInput id="payment-date" name="paymentDate" label="Date" required />
                 </div>
                 <div>
                   <label htmlFor="payment-type" className="block font-label text-label font-bold text-on-surface">Type</label>
-                  <select id="payment-type" name="type" defaultValue="payment" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md">
+                  <SearchableSelect id="payment-type" name="type" defaultValue="payment" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md">
                     <option value="payment">Payment</option>
                     <option value="credit_memo">Credit memo</option>
                     <option value="adjustment">Adjustment</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label htmlFor="payment-notes" className="block font-label text-label font-bold text-on-surface">Notes</label>
@@ -216,19 +219,19 @@ export function PeriodCloseModal({
               <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">
                 VMI Organization <span className="text-brand-red">*</span>
               </label>
-              <select
+              <SearchableSelect
                 id="partyId"
                 name="partyId"
                 required
                 defaultValue={selectedPartyId}
-                className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-none"
+                className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden"
               >
                 {parties.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.code} - {p.name}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -236,7 +239,7 @@ export function PeriodCloseModal({
                 <label htmlFor="month" className="block font-label text-label font-bold text-on-surface">
                   Month
                 </label>
-                <select
+                <SearchableSelect
                   id="month"
                   name="month"
                   defaultValue={selectedMonth}
@@ -247,14 +250,14 @@ export function PeriodCloseModal({
                       {m}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label htmlFor="year" className="block font-label text-label font-bold text-on-surface">
                   Year
                 </label>
-                <select
+                <SearchableSelect
                   id="year"
                   name="year"
                   defaultValue={selectedYear}
@@ -265,7 +268,7 @@ export function PeriodCloseModal({
                       {y}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 

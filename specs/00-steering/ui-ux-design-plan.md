@@ -1,6 +1,28 @@
 Dyna-Serv WIMS — Unified UI/UX & Visual Design System
 Status: Unified planning and design reference
 Sources combined: UI/UX Design Plan — Workflow-Aligned Application Experience + Brand Identity & Design System — Dyna-Serv
+
+## Apple Human Interface Guidelines — standing redesign reference
+
+For every future redesign, audit and apply the relevant current Apple Human
+Interface Guidelines (HIG) alongside this plan and the owning approved feature
+spec. Treat the HIG as a standing design reference, not as a reason to replace
+the established Dyna-Serv brand or approved workflow contracts. Select guidance
+that applies to the target surface and platform; for this web application,
+translate applicable principles into web patterns rather than copying
+Apple-platform-only components or claiming Apple platform conformance.
+
+Reference: [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/), including [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility/) and [Layout](https://developer.apple.com/design/human-interface-guidelines/layout/).
+
+At minimum, each redesign review must consider the relevant HIG guidance for
+accessibility, layout and adaptability, typography, color and contrast, inputs,
+controls, feedback, and navigation. Check that the result has clear reading and
+focus order; accessible labels and announcements; keyboard and touch operation;
+adequate target size and spacing; readable text and contrast; status cues that
+do not rely on color alone; responsive behavior at narrow and wide sizes; and
+familiar, predictable form controls. Record the HIG topics consulted and any
+platform-specific guidance intentionally not applicable in the feature's
+design/implementation review.
 1. Purpose and Source Hierarchy
 This document combines the workflow-focused UI/UX plan with the approved visual design system into one reference for designing Dyna-Serv WIMS.
 It defines:
@@ -48,6 +70,11 @@ Scan results combine wording, iconography, and a short success/error signal. Sta
 Always show the current line, completed/total count, item/location/lot identity, and safe recovery path. Users should never need to infer whether a physical action was successfully committed.
 3.6 Progressive disclosure for office density
 Office screens may use search, filters, tabs, data tables, expandable rows, and inline drill-downs. Dense desktop patterns should not be carried into floor workflows.
+All tab bars use square tab edges and a flat, square-ended underline for the active tab. Do not use rounded pills, enclosed active tabs, or shadows on the active indicator.
+Reports section navigation keeps that same flat underline treatment and shares its row with Customize reports on wide screens. Reporting date/model controls align in a responsive grid with Apply filters; stack controls when the available width requires it.
+For data-list pages, keep search, filters, and list actions together inside the list's primary cream card. Do not render a second toolbar above the card or duplicate status filters elsewhere on the page.
+Place filter controls in a full-width region inside the card, separate from the title row when the controls cannot fit beside it. Use content-driven responsive grids that wrap or stack controls; never clip fields or create horizontal overflow in the card.
+For data tables with multiple page actions, keep the title and description in a dedicated row, then place search and grouping at the leading side of one shared toolbar row with page actions at the trailing side. Let the toolbar wrap as a unit when space is limited.
 3.7 Authorization is part of the experience
 Navigation is capability-filtered and server authorization remains authoritative. Unavailable access should be explained without exposing protected records.
 3.8 External context stays external
@@ -85,7 +112,7 @@ Outgoing Ledger: Read-only dispatched history. Filters by DR/AR reference, date,
 Logistics: Delivery and PEZA references, uploaded supporting documents, delivery status, manual updates. Includes Add Charges action (charge reason, amount, supporting evidence) and links to DR. 
 4.6 Master-Data
 Organizations: Organization name/code, organization role, registered country, shipping origin, contacts, addresses, registration/billing details.
-Items: The first field is Inventory Model. Form order: Inventory Model → Category (dropdown) → Subcategory (dropdown) → Item identity/code and the other information in the fields of our database.
+Items: The first field is Material Origin Organization. Show the Inventory Model derived from that Organization as read-only, then Category → Subcategory → Item identity/code and the other information in the fields of our database. This resolves the previous Inventory Model-first order per the Product Owner decision recorded 2026-12-18.
 Locations: Add bulk location generator, naming-convention configuration, preview, duplicate/error report, capacity, occupancy, and rejects-location fields.
 4.7 Billing and Pricing
 VMI Billing: Add daily VMI accrual featuring contract start/end dates, daily CBM calculation (Beginning, Inbound, Outbound, Ending, Chargeable), and fixed warehousing/delivery/handling charges.
@@ -108,7 +135,7 @@ Header: An independent horizontal floating pill (radius-full) at the top of the 
 
 Sidebar (Desktop): An independent vertical panel floating on the left side (radius-xl), not touching the screen edges.
 
-Mobile Tabs (Floor): A floating pill (radius-full) sitting 16px above the bottom of the screen. Must hide entirely during active scan flows.
+Mobile Tabs (Floor): A rounded floating bar with a solid surface, 16px outer spacing, and device safe-area clearance. Hide when scrolling down the page and reveal when scrolling back up or reaching the top. Keep available for keyboard navigation and while More is open; respect reduced motion and reserve bottom content clearance. Must hide entirely during active scan flows. Product Owner correction: 2026-11-04, superseding the earlier rectangular-bar request.
 
 Work queue: Filterable office table and floor card-list equivalent.
 
@@ -135,7 +162,7 @@ Hex
 Recommended Use
 Primary
 🔵 Vibrant Blue
-#2563EB
+#0A2FAE
 Primary buttons, links, active controls
 Primary Hover
 🔵 Deep Blue
@@ -151,7 +178,7 @@ Neutral
 Disabled/neutral states, secondary icons
 Background
 Cool Blue-Gray
-#F3F6FC
+#F3F6FE
 Main application background
 Surface
 ⬜ White
@@ -159,7 +186,7 @@ Surface
 Cards, tables, modals, sidebar content
 Text Primary
 🌑 Deep Navy
-#0F172A
+#33414F
 Headings, important numbers, main text
 Text Secondary
 🩶 Slate
@@ -182,7 +209,7 @@ Error
 #EF4444
 Failed, rejected, out of stock, destructive actions
 
-Text-color rule: Headings, labels, and body copy use Text Primary (#0F172A) or Text Secondary (#64748B), never Primary or Secondary brand colors. Brand colors are reserved for backgrounds, icons, borders, active-state fills, and chart marks.
+Text-color rule: Headings, labels, and body copy use Text Primary (#33414F) or Text Secondary (#64748B), never Primary or Secondary brand colors. Brand colors are reserved for backgrounds, icons, borders, active-state fills, and chart marks.
 7. Typography
 Use only two type families to establish hierarchy and clarity.
 Family Role
@@ -190,11 +217,11 @@ Font
 Weights
 Usage
 Primary Heading
-DM Sans
+Inter
 700, 600
 Page titles, large displays, hero numbers
 Secondary UI & Body
-Glacial Indifference
+Inter
 700, 400
 Body copy, navigation, labels, badges, buttons, table headers, data entry
 
@@ -204,39 +231,39 @@ Family / Weight
 Size
 Line height
 headline-xl
-DM Sans / Bold
+Inter / Bold
 40px
 48px
 headline-lg
-DM Sans / Bold
+Inter / Bold
 32px
 40px
 headline-md
-DM Sans / SemiBold
+Inter / SemiBold
 24px
 32px
 data-display
-DM Sans / SemiBold
+Inter / SemiBold
 20px
 24px
 body-lg
-Glacial Indifference / Regular
+Inter / Regular
 18px
 28px
 body-md
-Glacial Indifference / Regular
+Inter / Regular
 16px
 24px
 body-sm
-Glacial Indifference / Regular
+Inter / Regular
 14px
 20px
 label
-Glacial Indifference / Bold
+Inter / Bold
 14px
 16px
 
-Floor screens never use text below 16px. body-sm and 14px labels are office-only. Codes and IDs should utilize Glacial Indifference or system standard sans-serif; do not load secondary monospaced fonts to preserve performance.
+Floor screens never use text below 16px. body-sm and 14px labels are office-only. Codes and IDs should utilize Inter or system standard sans-serif; do not load secondary monospaced fonts to preserve performance.
 8. Responsive and Device Strategy
 8.1 Mobile-first operational screens
 Receiving, Picking, Inspection, and any warehouseman-operated withdrawal step are designed first for approximately 375–430px portrait handheld scanners. Office and supervisor screens may be desktop-first but must remain usable on mobile.
@@ -274,9 +301,11 @@ Spacing: Base spacing unit is 8px. Floor page padding is 16px. Office page margi
 
 Shapes:
 
-radius-sm (4px): Small pills/tags, inner table cells
+radius-sm (4px): Inner table cells and compact decorative details
 
-radius-default (8px): Standard inputs
+radius-default (8px): Compact content surfaces
+
+radius-control (12px): Buttons, fields, dropdown triggers, search/filter controls, and text badges. Use the same fixed radius for consistent rounded rectangles.
 
 radius-md (12px): Larger form elements and dropdown menus
 
@@ -284,25 +313,25 @@ radius-lg (16px): Mobile floor task cards and sub-panels
 
 radius-xl (24px): The default for all primary dashboard Mega-Cards, modals, and the floating office sidebar to create the soft, modern look.
 
-radius-full (9999px): Primary buttons, active sidebar navigation items, floating top header, and status badges.
+radius-full (9999px): Circular indicators and avatars. Keep the floating top header's independently specified pill shape.
 
 Note: The retired diagonal-cut motif must not be reintroduced.
-10. Surfaces and ElevationGlassmorphism and backdrop blur are completely retired across the application. Use solid surfaces to create the modular Bento layers.LevelSurfaceShadowUse0Cool Blue-Gray (#F3F6FC)noneBase application background canvas1Solid White (#FFFFFF)0 4px 12px rgba(15, 23, 42, 0.05)Floating Sidebar, Top Header, Mega-Cards, ModalsFloor cards use Level 1 solid White surfaces and avoid translucent effects.
+10. Surfaces and ElevationGlassmorphism and backdrop blur are completely retired across the application. Use solid surfaces to create the modular Bento layers.LevelSurfaceShadowUse0Cool Blue-Gray (#F3F6FE)noneBase application background canvas1Solid White (#FFFFFF)0 4px 12px rgba(15, 23, 42, 0.05)Floating Sidebar, Top Header, Mega-Cards, ModalsFloor cards use Level 1 solid White surfaces and avoid translucent effects.
 11. Component Guidance
 
 Buttons:
 
-Primary: Vibrant Blue (#2563EB), White text, Glacial Indifference Bold, radius-full (pill-shaped). Minimum 64px height and full-width on floor screens.
+Primary: Vibrant Blue (#0A2FAE), White text, Inter Bold, radius-control (12px rounded rectangle). Minimum 64px height and full-width on floor screens.
 
 Destructive: Red (#EF4444).
 
-Navigation: Office uses a floating Level 1 Solid White sidebar. Active items use a radius-full (pill shape) background in Vibrant Blue at 10% opacity, with Deep Navy (#0F172A) text. Inactive items use Slate (#64748B) text with no background.
+Navigation: Office uses a floating Level 1 Solid White sidebar. Active items use a radius-control background in Vibrant Blue at 10% opacity, with Deep Navy (#33414F) text. Inactive items use Slate (#64748B) text with no background.
 
-Status Badges: radius-full, Glacial Indifference Bold uppercase, semantic colors (Emerald, Amber, Red), and icons on floor screens.
+Status Badges: radius-control, Inter Bold uppercase, semantic colors (Emerald, Amber, Red), and icons on floor screens.
 
-Tables: Office tables use Glacial Indifference Bold uppercase headers and Regular for body copy. They must be housed within radius-xl Level 1 Mega-Cards with overflow-hidden. Floor workflows avoid dense tables entirely and use stacked radius-lg cards.
+Tables: Office tables use Inter Bold uppercase headers and Regular for body copy. They must be housed within radius-xl Level 1 Mega-Cards with overflow-hidden. Floor workflows avoid dense tables entirely and use stacked radius-lg cards.
 
-Forms: Use Glacial Indifference and a visible Vibrant Blue focus ring (radius-md). Minimize floor form fields; prefer scanning and single-tap selection.
+Forms: Use Inter, radius-control (12px) for fields, and a visible Vibrant Blue focus ring. Minimize floor form fields; prefer scanning and single-tap selection.
 
 Dashboard/KPI Cards: Rendered as modular radius-xl Level 1 Solid White floating cards on desktop. Floor screens do not use multi-tile KPI grids; show at most a single relevant large statistic within the task layout.
 12. Motion and Feedback
@@ -315,7 +344,7 @@ Respect prefers-reduced-motion throughout the application. Functional state chan
 13. Accessibility
 44px minimum office touch targets; 56px default floor targets; 64px floor primary actions.
 WCAG AA for office experiences; WCAG AAA for time-critical floor content.
-2px visible Vibrant Blue (#2563EB) focus ring on every interactive element.
+2px visible Vibrant Blue (#0A2FAE) focus ring on every interactive element.
 Never communicate status by color alone.
 No text below 16px on floor screens.
 Respect reduced-motion preferences.
@@ -344,11 +373,11 @@ Every critical journey includes loading, empty, error, offline/online-required, 
 Design review confirms token usage, contrast, touch targets, focus states, reduced motion, and responsive behavior.
 17. Implementation Guidance
 For a Next.js + Tailwind implementation:
-Define the exact new design tokens (e.g., #2563EB to primary, #F3F6FC to background) in tailwind.config.ts.
+Define the exact new design tokens (e.g., #0A2FAE to primary, #F3F6FE to background) in tailwind.config.ts.
 Components consume tokens rather than introducing undocumented hex colors.
 SVG/chart libraries must use exact documented tokens.
 Base/unprefixed Tailwind classes represent floor/mobile behavior; md: and lg: progressively enhance larger layouts.
-Load DM Sans and Glacial Indifference only at required weights. Do not load legacy fonts (Inter, JetBrains Mono).
+Load Inter and Inter only at required weights. Do not load legacy fonts (Inter, JetBrains Mono).
 Build and test floor components at 375px first.
 Generated pick lists and acknowledgement receipts should follow the same approved design values.
 18. Open Alignment Items

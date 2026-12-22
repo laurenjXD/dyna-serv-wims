@@ -3,9 +3,10 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { FileText } from "lucide-react";
+import { FileText } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const FLOW_LABELS: Record<string, string> = {
   vmi: "VMI",
@@ -27,6 +28,7 @@ export function WrrDocumentsTable({
   data: WrrDocumentRow[];
   canCreate?: boolean;
 }) {
+  const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<WrrDocumentRow, unknown>[]>(() => [
     // 1. WRR NUMBER
     {
@@ -80,6 +82,12 @@ export function WrrDocumentsTable({
       meta: {
         filterVariant: "status-pill",
         filterLabel: "Status",
+        filterOptions: [
+          { label: "Staged / Pending Arrival", value: "staged_pending_arrival" },
+          { label: "Receiving in Progress", value: "receiving_in_progress" },
+          { label: "Confirmed", value: "confirmed" },
+          { label: "Cancelled", value: "cancelled" },
+        ],
       },
       cell: (info) => {
         const st = String(info.getValue());
@@ -141,18 +149,23 @@ export function WrrDocumentsTable({
         const d = new Date(val as string | Date);
         return (
           <span className="font-mono text-slate-700 text-sm font-medium">
-            {d.toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })}
+            {formatDate(d)}
           </span>
         );
       },
     },
-  ], []);
+  ], [formatDate]);
 
   return (
     <DataTable
       columns={columns}
       data={data}
-      showHeader={false}
+      stickyColumnIds={["wrrNumber"]}
+      title="Search WRRs"
+      searchLabel="Search WRRs by number, organization, model, or status"
+      searchPlaceholder="Search WRR or organization…"
+      showHeader
+      headerToolbarPlacement="below-title"
       initialSorting={[{ id: "createdAt", desc: true }]}
       emptyMessage="No WRR documents found."
     />

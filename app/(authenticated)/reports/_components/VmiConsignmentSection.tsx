@@ -1,14 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import {
-  useReactTable,
-  getCoreRowModel,
-  getSortedRowModel,
-  flexRender,
-  type ColumnDef,
-  type SortingState,
-} from "@tanstack/react-table";
+import { useMemo } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   ResponsiveContainer,
   BarChart,
@@ -19,13 +12,14 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
-import { ShieldCheck, AlertCircle, Users, Receipt } from "lucide-react";
+import { ShieldCheck, AlertCircle, Users, Receipt } from "@/components/ui/icons";
 import type {
   VendorScorecardRow,
   ConsignmentLiabilityAgingRow,
   SellThroughComparisonDatum,
   VmiStockoutRiskRow,
 } from "@/lib/analytics/queries/vmi";
+import { DataTable } from "@/components/tables/DataTable";
 
 export type VmiConsignmentSectionProps = {
   vendorScorecards: VendorScorecardRow[];
@@ -42,8 +36,6 @@ export function VmiConsignmentSection({
 }: VmiConsignmentSectionProps) {
   const totalLiability = liabilityAging.reduce((acc, r) => acc + r.totalUnbilledLiability, 0);
 
-  const [liabilitySorting, setLiabilitySorting] = useState<SortingState>([]);
-  const [scorecardSorting, setScorecardSorting] = useState<SortingState>([]);
 
   const liabilityColumns = useMemo<ColumnDef<ConsignmentLiabilityAgingRow>[]>(
     () => [
@@ -185,24 +177,6 @@ export function VmiConsignmentSection({
     []
   );
 
-  const liabilityTable = useReactTable({
-    data: liabilityAging,
-    columns: liabilityColumns,
-    state: { sorting: liabilitySorting },
-    onSortingChange: setLiabilitySorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-  });
-
-  const scorecardTable = useReactTable({
-    data: vendorScorecards,
-    columns: scorecardColumns,
-    state: { sorting: scorecardSorting },
-    onSortingChange: setScorecardSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-  });
-
   return (
     <div className="space-y-5">
       {/* ── KPI Summary Strip ─────────────────────────────────────────────────── */}
@@ -285,7 +259,7 @@ export function VmiConsignmentSection({
       {/* ── Sell-Through Rate by Ownership Chart ─────────────────────────────── */}
       <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
         <div className="mb-4">
-          <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
             Sell-Through &amp; Depletion Velocity by Ownership
           </h3>
           <p className="font-body text-xs text-text-grey">
@@ -317,125 +291,43 @@ export function VmiConsignmentSection({
       {/* ── Consignment Liability Aging Report Table ─────────────────────────── */}
       <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
         <div className="mb-4">
-          <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
             Consignment Liability Aging Report
           </h3>
           <p className="font-body text-xs text-text-grey">
             Unbilled consumed VMI stock grouped by aging since withdrawal date.
           </p>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              {liabilityTable.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="border-b border-slate-200 bg-[#F4F6FB]">
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      className="px-4 py-3 font-heading text-xs font-bold uppercase tracking-wider text-slate-700 select-none cursor-pointer"
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                        {{
-                          asc: " ↑",
-                          desc: " ↓",
-                        }[header.column.getIsSorted() as string] ?? null}
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-body text-sm">
-              {liabilityTable.getRowModel().rows.length === 0 ? (
-                <tr>
-                  <td colSpan={liabilityColumns.length} className="py-6 text-center text-text-grey italic">
-                    No active consignment liabilities recorded.
-                  </td>
-                </tr>
-              ) : (
-                liabilityTable.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50 transition-colors">
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-4 py-3 align-middle">
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={liabilityColumns}
+          data={liabilityAging}
+          enableGlobalSearch={false}
+          enablePagination={false}
+          tableBreakpoint="md"
+          stickyColumnIds={["vendorName"]}
+          emptyMessage="No active consignment liabilities recorded."
+        />
       </div>
 
       {/* ── Vendor Scorecards Table ──────────────────────────────────────────── */}
       <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
         <div className="mb-4">
-          <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
             Vendor Scorecards (Fill Rate &amp; Inbound Accuracy)
           </h3>
           <p className="font-body text-xs text-text-grey">
             Supplier ranking evaluated on quantity conformance and receipt discrepancy frequency.
           </p>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              {scorecardTable.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="border-b border-slate-200 bg-[#F4F6FB]">
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      className="px-4 py-3 font-heading text-xs font-bold uppercase tracking-wider text-slate-700 select-none cursor-pointer"
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                        {{
-                          asc: " ↑",
-                          desc: " ↓",
-                        }[header.column.getIsSorted() as string] ?? null}
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-body text-sm">
-              {scorecardTable.getRowModel().rows.length === 0 ? (
-                <tr>
-                  <td colSpan={scorecardColumns.length} className="py-6 text-center text-text-grey italic">
-                    No vendor scorecard data available.
-                  </td>
-                </tr>
-              ) : (
-                scorecardTable.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50 transition-colors">
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-4 py-3 align-middle">
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={scorecardColumns}
+          data={vendorScorecards}
+          enableGlobalSearch={false}
+          enablePagination={false}
+          tableBreakpoint="md"
+          stickyColumnIds={["vendorName"]}
+          emptyMessage="No vendor scorecard data available."
+        />
       </div>
     </div>
   );

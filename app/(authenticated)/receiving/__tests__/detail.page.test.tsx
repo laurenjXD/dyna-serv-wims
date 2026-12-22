@@ -49,7 +49,7 @@
 //              receiving_in_progress → (commitWrr command) → confirmed. The
 //              detail page must surface both commands at the right status.
 //     §5.2  — Scan-line state: matched, under-scanned, over-scanned, exception.
-//   specs/00-steering/brand-design-system.md
+//   specs/00-steering/ui-ux-design-plan.md
 //     §6    — Office surface: glassmorphism Level 1 cards (bg-surface-white
 //             ), WRR header + status badge, items table.
 //     §3    — Touch targets h-11 (44 px) for office action buttons.

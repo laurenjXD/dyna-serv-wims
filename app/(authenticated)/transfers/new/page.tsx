@@ -1,10 +1,11 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // Create Transfer — office request form.
 //
 // Traceability:
 //   specs/11-transfer-and-inspection/design.md §2 (transfer_requests fields),
 //     §4 (staged initial status), §5 (request design)
 //   specs/11-transfer-and-inspection/requirements.md R1.1–R1.3
-//   specs/00-steering/brand-design-system.md §6 (office surface, Level 1 elevation),
+//   specs/00-steering/ui-ux-design-plan.md §6 (office surface, Level 1 elevation),
 //     §3 (touch targets h-11), §9 (primary CTA bg-brand-red)
 //
 // Surface: Office. Permission gate: transfer.request.
@@ -22,6 +23,7 @@ import { and, eq, asc, or } from "drizzle-orm";
 import { createTransfer } from "@/lib/actions/transfers";
 import { TransferLineItems } from "./_components/transfer-line-items";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { workflowValidationSummary } from "@/lib/ui/user-messages";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -85,7 +87,7 @@ async function handleCreateTransfer(formData: FormData): Promise<void> {
   }
 
   if (lineErrors.length > 0) {
-    redirect(`/transfers/new?errors=${encodeURIComponent(lineErrors.join("|"))}`);
+    redirect(`/transfers/new?errors=${encodeURIComponent(workflowValidationSummary("transfer", lineErrors))}`);
   }
 
   const rawRequiresApproval = formData.get("requiresApproval");
@@ -108,7 +110,7 @@ async function handleCreateTransfer(formData: FormData): Promise<void> {
     redirect(`/transfers/${result.transferId}`);
   }
 
-  const encodedErrors = encodeURIComponent(result.errors.join("|"));
+  const encodedErrors = encodeURIComponent(workflowValidationSummary("transfer", result.errors));
   redirect(`/transfers/new?errors=${encodedErrors}`);
 }
 
@@ -146,9 +148,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
     notFound();
   }
 
-  const errors = encodedErrors
-    ? decodeURIComponent(encodedErrors).split("|").filter(Boolean)
-    : [];
+  const errors = encodedErrors ? [decodeURIComponent(encodedErrors)] : [];
 
   const locationList = await db
     .select({
@@ -158,7 +158,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
       zone: locations.zone,
     })
     .from(locations)
-    .where(eq(locations.isActive, true))
+    .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
     .orderBy(asc(locations.label));
 
   const initialLines =
@@ -223,12 +223,12 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 </span>
                 <span className="sr-only">(required)</span>
               </label>
-              <select
+              <SearchableSelect
                 id="fromLocationId"
                 name="fromLocationId"
                 required
                 defaultValue={fromLocationId ?? ""}
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">Select source location…</option>
                 {locationList.map((loc) => (
@@ -236,7 +236,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                     {loc.label} ({loc.locationType} · Zone {loc.zone})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             {/* To Location ID — required */}
@@ -251,12 +251,12 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 </span>
                 <span className="sr-only">(required)</span>
               </label>
-              <select
+              <SearchableSelect
                 id="toLocationId"
                 name="toLocationId"
                 required
                 defaultValue={toLocationId ?? ""}
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">Select destination location…</option>
                 {locationList.map((loc) => (
@@ -264,7 +264,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                     {loc.label} ({loc.locationType} · Zone {loc.zone})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             {/* Inventory Model — required */}
@@ -279,18 +279,18 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 </span>
                 <span className="sr-only">(required)</span>
               </label>
-              <select
+              <SearchableSelect
                 id="flowType"
                 name="flowType"
                 required
                 defaultValue={flowType ?? ""}
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
                 <option value="">Select inventory model…</option>
                 <option value="vmi">VMI</option>
                 <option value="trading">Trading</option>
                 <option value="supplies">Supplies</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             {/* Reason — optional */}
@@ -307,7 +307,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 type="text"
                 defaultValue={reason ?? ""}
                 placeholder="Optional reason for the transfer"
-                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               >
               </input>
             </div>
@@ -318,7 +318,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 id="requiresApproval"
                 name="requiresApproval"
                 type="checkbox"
-                className="h-5 w-5 rounded border border-outline-variant/30 accent-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                className="h-5 w-5 rounded border border-outline-variant/30 accent-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
               />
               <label
                 htmlFor="requiresApproval"
@@ -336,8 +336,10 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
             Transfer Lines
           </h2>
           <p className="mt-1 font-body text-body-sm text-text-grey">
-            At least one line is required. Scan or enter the lot number and item
-            code/barcode, then enter the quantity to transfer.
+            Add one line for each item and lot. Enter the quantity being moved;
+            the item’s pack size is used to validate whole cartons. Pallet IDs
+            identify physical pallets, and cartons do not receive individual QR
+            codes.
           </p>
           <div className="mt-4">
             {/* TransferLineItems is a client component — handles dynamic add/remove. */}
@@ -347,16 +349,16 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
 
         {/* Form actions */}
         <div className="flex flex-wrap gap-3">
-          {/* Primary CTA — brand-red per brand-design-system.md §9, h-11 office touch target */}
+          {/* Primary CTA — brand-red per ui-ux-design-plan.md §9, h-11 office touch target */}
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Create Transfer
           </button>
           <Link
             href="/transfers"
-            className="flex h-11 items-center justify-center rounded border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-none focus:ring-2 focus:ring-brand-navy"
+            className="flex h-11 items-center justify-center rounded border border-outline-variant/30 px-6 font-label text-label text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             Cancel
           </Link>

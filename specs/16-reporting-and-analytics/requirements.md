@@ -1,5 +1,12 @@
 # Reporting & Analytics — Requirements
 
+The approved [report workspace amendment](report-workspace-amendment.md) adds
+personal layout and chart choices to the office reporting surface.
+The [model-specific value and monetization amendment](amendment-model-specific-value-and-monetization.md)
+defines distinct VMI warehousing revenue and Trading owned-capital/sales
+reporting. Its requirements, design, tasks, and sign-offs are recorded in the
+linked approved amendment.
+
 Status: Approved
 Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 
@@ -37,7 +44,7 @@ The Reporting dashboard (`/reports`) features:
 
 ## 5. Visual Design System & Error Feedback
 
-1. Surfaces use Level 0 Cream White (`#FFF7ED`) background, Level 1 Solid White (`#FFFFFF`) cards with `#2563EB` Vibrant Blue accents, and Etna Sans Serif + Glacial Indifference typography.
+1. Surfaces use Level 0 Cream White (`#F3F6FE`) background, Level 1 Solid White (`#FFFFFF`) cards with `#0A2FAE` Vibrant Blue accents, and Inter + Inter typography.
 2. All report loading/export errors display 3-component error feedback (**What happened**, **Why it failed**, **Next Action / Solution**).
 
 ## 6. Acceptance criteria
@@ -48,3 +55,51 @@ The Reporting dashboard (`/reports`) features:
 - [ ] Permanent tiered retention policy is enforced for `lot_history_export`.
 - [ ] Financial columns are gated by `reporting.financial_read` for Supervisor and Administrator.
 - [ ] 3-component error feedback is present on all report loading/export errors.
+
+## Material expiry policy amendment (2026-11-04)
+
+Status: Approved
+
+The [Material expiry policy amendment](../00-steering/material-expiry-policy-amendment.md) R1–R8 and D1–D5 is incorporated into this feature's requirements/design/tasks. Product Owner explicitly approved implementation on 2026-11-04; System supplies the second specification sign-off under the standing convention after design reconciliation. Canonical storage/state/security choices are in `01`/`02`. Runtime implementation and verification remain separately tracked; approval is not a claim that tests or deployment passed.
+
+Distinguish physically present, date-expired, blocked, and permitted-with-acknowledgement quantities using the shared eligibility contract without double counting or changing billing.
+
+The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Visualization amendment (2026-12-18)
+
+The approved `specs/00-steering/ui-unification-amendment-2026-12-18.md` is part
+of this feature's requirements, design, and tasks.
+
+### R7 — Truthful and accessible report visualization
+
+1. Reports SHALL present period and Inventory Model context before analytical
+   summaries, then movement and exception analysis.
+2. Chart form SHALL match the comparison: lines for multi-period trends and
+   paired bars for discrete period comparisons; chart forms SHALL not imply a
+   source or measure absent from the authorized data.
+3. Every chart SHALL identify purpose, units, contextual summary, series,
+   accessible underlying values, and distinct loading/empty/unavailable states.
+4. A reference target SHALL be labeled as a reference, never as measured data.
+   Receipt presence SHALL NOT be described as on-time/OTIF performance.
+5. Financial reporting remains capability-gated, and unavailable custom-report
+   generation or preview SHALL not be represented as functional.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+## Pending card typography amendment (2026-12-20)
+
+Status: Approved. Product/Operations Lead and Technical Lead approval reported
+by the user on 2026-12-20. Report data, calculations, financial authorization,
+and chart interactions are unchanged.
+
+### R8 — Reports and Analytics card heading scale
+
+1. Card-level section headings in Reports and Analytics SHALL use 20px type
+   where the approved design currently uses 24px.
+2. Nested/secondary card headings SHALL use 16px type where they currently use
+   20px.
+3. Page titles, KPI values, chart axes, body copy, labels, and floor-screen
+   typography SHALL retain their existing roles and sizes.
+4. Headings SHALL wrap without overlap or clipping at supported viewport widths
+   and browser zoom.
